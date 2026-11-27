@@ -339,7 +339,6 @@ msgid "Last name"
 msgstr "Cognome"
 
 #: modules/forms/src/FieldTypes.php:98
-#: build/barrio-admin.js:19
 #: build/barrio-admin.js:22
 msgid "Company"
 msgstr "Azienda"
@@ -5304,7 +5303,6 @@ msgstr "La posta elettronica certificata della società."
 msgid "The recipient code for electronic invoices."
 msgstr "Il codice destinatario per la fattura elettronica."
 
-#: build/barrio-admin.js:19
 #: build/barrio-admin.js:22
 msgid "Contacts"
 msgstr "Contatti"
@@ -5429,18 +5427,6 @@ msgstr "Il blocco Orari, o uno shortcode."
 #: build/barrio-admin.js:65
 msgid "They open by themselves on every page, and also from a link or a button with the ID of the popup."
 msgstr "Si aprono da soli in ogni pagina, e anche da un link o da un bottone con l'ID del popup."
-
-#: build/barrio-admin.js:19
-msgid "Offices"
-msgstr "Sedi"
-
-#: build/barrio-admin.js:22
-msgid "The Company details block, or the shortcode with the names of the details."
-msgstr "Il blocco Dati aziendali, o lo shortcode con i nomi dei dati."
-
-#: build/barrio-admin.js:22
-msgid "Shortcode"
-msgstr "Shortcode"
 
 #: build/barrio-admin.js:45
 msgid "The Form block, or the shortcode of the form, also in the text of a popup."
@@ -5677,3 +5663,7 @@ msgstr "Avvisi"
 #: build/barrio-admin.js:108
 msgid "Run the dry run again: what was already migrated is skipped."
 msgstr "Rilancia la prova a vuoto: ciò che è già stato migrato si salta."
+
+#: build/barrio-admin.js:22
+msgid "The Company details block, or a shortcode."
+msgstr "Il blocco Dati aziendali, oppure uno shortcode."

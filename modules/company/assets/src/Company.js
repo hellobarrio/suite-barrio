@@ -7,7 +7,6 @@ import {
 	AddButton,
 	Card,
 	Details,
-	Group,
 	HowTo,
 	Icon,
 	Permissions,
@@ -54,40 +53,6 @@ const FIELDS = [
 	[ 'address', __( 'Registered office', 'barrio-suite' ) ],
 	[ 'offices', __( 'Operating offices', 'barrio-suite' ) ],
 ];
-
-// I nomi dello shortcode, come le card della pagina, ognuno con il nome leggibile accanto.
-const GROUPS = [
-	[
-		__( 'Company', 'barrio-suite' ),
-		[
-			'name',
-			'legal_name',
-			'vat_id',
-			'tax_code',
-			'registration_number',
-			'share_capital',
-			'invoice_code',
-		],
-	],
-	[
-		__( 'Contacts', 'barrio-suite' ),
-		[ 'phone', 'mobile', 'email', 'certified_email', 'privacy_email' ],
-	],
-	[ __( 'Offices', 'barrio-suite' ), [ 'address', 'offices' ] ],
-];
-
-const Codes = ( { codes } ) => {
-	const labels = Object.fromEntries( FIELDS );
-	return (
-		<div className="barrio-merge-tags">
-			{ codes.map( ( code ) => (
-				<span key={ code }>
-					<code>{ code }</code> { labels[ code ] }
-				</span>
-			) ) }
-		</div>
-	);
-};
 
 // I telefoni o le email di una sede: il valore e l'etichetta facoltativa, una riga ciascuno.
 function Contacts( {
@@ -500,25 +465,16 @@ export const companySettingsSection = {
 		<>
 			<HowTo
 				description={ __(
-					'The Company details block, or the shortcode with the names of the details.',
+					'The Company details block, or a shortcode.',
 					'barrio-suite'
 				) }
-			>
-				<Group label={ __( 'Shortcode', 'barrio-suite' ) }>
-					<Codes
-						codes={ [
-							'[barrio_company]',
-							'[barrio_company layout="list"]',
-							'[barrio_company fields="legal_name,vat_id"]',
-						] }
-					/>
-				</Group>
-				{ GROUPS.map( ( [ title, names ] ) => (
-					<Group key={ title } label={ title }>
-						<Codes codes={ names } />
-					</Group>
-				) ) }
-			</HowTo>
+				codes={ [
+					'[barrio_company]',
+					'[barrio_company layout="list"]',
+					'[barrio_company fields="legal_name,vat_id"]',
+					'[barrio_company labels="false"]',
+				] }
+			/>
 			<Permissions
 				description={ __(
 					'Who can edit the company details. Administrators can always do everything; only administrators change these settings.',
