@@ -442,9 +442,8 @@ export function Card( {
  * @param {Object}   props
  * @param {string}   props.description
  * @param {string[]} [props.codes]     Gli esempi da copiare.
- * @param {Object}   [props.children]  Altro sotto gli esempi (i nomi dei dati aziendali).
  */
-export const HowTo = ( { description, codes = [], children } ) => (
+export const HowTo = ( { description, codes = [] } ) => (
 	<Card
 		className="barrio-wide"
 		icon="editor-code"
@@ -458,7 +457,6 @@ export const HowTo = ( { description, codes = [], children } ) => (
 				) ) }
 			</div>
 		) }
-		{ children }
 	</Card>
 );
 
