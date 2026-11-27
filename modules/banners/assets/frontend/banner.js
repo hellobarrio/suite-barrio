@@ -8,12 +8,11 @@ const SPEED = 50;
 /**
  * La scritta che scorre: copie del testo, nascoste agli screen reader, fino a riempire la barra più una, e una Web
  * Animation lunga quanto il testo con il suo spazio, così il giro non salta. Si rifà quando cambiano le misure (i font
- * caricati, la finestra). Col mouse, il focus e il tocco rallenta fino a fermarsi, e poi riparte; il bottone di pausa,
- * che c'è solo mentre scorre, la ferma fino al clic dopo (WCAG 2.2.2). Con prefers-reduced-motion resta ferma
- * (banner.css).
+ * caricati, la finestra). Col mouse, il focus e il tocco rallenta fino a fermarsi, e poi riparte. Con
+ * prefers-reduced-motion resta ferma (banner.css).
  *
  * @param {HTMLElement} banner
- * @return {() => void} Toglie animazione, copie e bottone.
+ * @return {() => void} Toglie animazione e copie.
  */
 export function start( banner ) {
 	const track = banner.querySelector( '.barrio-banner__track' );
@@ -22,13 +21,12 @@ export function start( banner ) {
 		return () => {};
 	}
 	let animation;
-	let stopped = false;
 	// Mouse e focus, ognuno per conto suo: il focus resta anche quando il mouse esce.
 	const holds = new Set();
 	let rate = 1;
 	let frame;
 	const ease = () => {
-		const target = stopped || holds.size ? 0 : 1;
+		const target = holds.size ? 0 : 1;
 		rate += ( target - rate ) * 0.12;
 		if ( Math.abs( target - rate ) < 0.01 ) {
 			rate = target;
@@ -81,34 +79,15 @@ export function start( banner ) {
 		}
 		sync();
 	};
-	const pause = document.createElement( 'button' );
 	banner.addEventListener( 'pointerenter', hold( 'pointer', true ) );
 	banner.addEventListener( 'pointerleave', hold( 'pointer', false ) );
-	// Il focus sul bottone di pausa non conta: dopo "riprendi" la scritta resterebbe ferma finché non lo si lascia.
-	banner.addEventListener(
-		'focusin',
-		( event ) => event.target !== pause && hold( 'focus', true )()
-	);
+	banner.addEventListener( 'focusin', hold( 'focus', true ) );
 	banner.addEventListener( 'focusout', hold( 'focus', false ) );
-	pause.type = 'button';
-	pause.className = 'barrio-banner__pause';
-	pause.setAttribute( 'aria-label', banner.dataset.pause );
-	pause.setAttribute( 'aria-pressed', 'false' );
-	// Pausa e, da fermo, riprendi: banner.css mostra quello giusto.
-	pause.innerHTML =
-		'<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/><path d="M8 5v14l11-7z"/></svg>';
-	pause.addEventListener( 'click', () => {
-		stopped = ! stopped;
-		pause.setAttribute( 'aria-pressed', String( stopped ) );
-		sync();
-	} );
-	banner.append( pause );
 	return () => {
 		observer.disconnect();
 		window.cancelAnimationFrame( frame );
 		animation?.cancel();
 		track.replaceChildren( text );
-		pause.remove();
 	};
 }
 

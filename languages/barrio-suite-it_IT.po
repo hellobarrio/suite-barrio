@@ -4246,16 +4246,16 @@ msgid "The end must come after the start."
 msgstr "La fine deve venire dopo l'inizio."
 
 #: modules/banners/src/BannerRepository.php:126
-#: modules/banners/src/Module.php:232
-#: modules/banners/src/Module.php:258
+#: modules/banners/src/Module.php:230
+#: modules/banners/src/Module.php:256
 msgid "Banner not found."
 msgstr "Banner non trovato."
 
-#: modules/banners/src/Module.php:95
+#: modules/banners/src/Module.php:93
 msgid "Announcement"
 msgstr "Avviso"
 
-#: modules/banners/src/Module.php:101
+#: modules/banners/src/Module.php:99
 #: build/barrio-admin.js:15
 msgid "Banners"
 msgstr "Banner"
@@ -5034,10 +5034,6 @@ msgstr "Pulsante"
 #: build/barrio-admin.js:64
 msgid "Optional: with a link the popup has a button."
 msgstr "Facoltativo: con un link il popup ha un pulsante."
-
-#: modules/banners/src/Module.php:94
-msgid "Pause"
-msgstr "Pausa"
 
 #. translators: 1: field key, 2: what is wrong with the field.
 #: modules/forms/src/Api/RestForms.php:170

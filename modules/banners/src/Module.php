@@ -73,10 +73,9 @@ final class Module {
 	}
 
 	/**
-	 * Il testo una volta sola: le copie della scritta che scorre e il bottone di pausa (data-pause è il suo nome) li
-	 * aggiunge il JavaScript, perché senza la scritta è ferma. Senza link prende comunque il focus, che ferma la scritta
-	 * (WCAG 2.2.2). La fine in secondi, per il JavaScript: con la cache di pagina l'HTML può essere vecchio; l'inizio
-	 * no, si stampa solo ciò che è già iniziato.
+	 * Il testo una volta sola: le copie della scritta che scorre le aggiunge il JavaScript, perché senza la scritta è
+	 * ferma. Senza link prende comunque il focus, che ferma la scritta. La fine in secondi, per il JavaScript: con la
+	 * cache di pagina l'HTML può essere vecchio; l'inizio no, si stampa solo ciò che è già iniziato.
 	 *
 	 * @param Banner $banner
 	 */
@@ -88,10 +87,9 @@ final class Module {
 			: sprintf( '<a class="barrio-banner__body" href="%s"%s>%s</a>', esc_url( $text['link_url'] ), $banner['new_tab'] ? ' target="_blank" rel="noopener"' : '', $inner );
 		$end   = null === $banner['ends_at'] ? '' : sprintf( ' data-end="%d"', strtotime( "{$banner['ends_at']} UTC" ) );
 		return sprintf(
-			'<section id="barrio-banner" class="barrio-banner"%s%s data-pause="%s" aria-label="%s">%s</section>',
+			'<section id="barrio-banner" class="barrio-banner"%s%s aria-label="%s">%s</section>',
 			$end,
 			$late ? ' data-late' : '',
-			esc_attr__( 'Pause', 'barrio-suite' ),
 			esc_attr__( 'Announcement', 'barrio-suite' ),
 			$body
 		);

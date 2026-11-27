@@ -147,7 +147,7 @@ final class BannersTest extends WP_UnitTestCase {
 				]
 			)
 		);
-		$this->assertMatchesRegularExpression( '/<section id="barrio-banner" class="barrio-banner" data-end="\d+" data-pause="Pause"/', $this->page( $page ), 'The end for the script, with page caching: what is printed has already started.' );
+		$this->assertMatchesRegularExpression( '/<section id="barrio-banner" class="barrio-banner" data-end="\d+" aria-label="Announcement"/', $this->page( $page ), 'The end for the script, with page caching: what is printed has already started.' );
 		BannerRepository::set_enabled( false, $id );
 		$this->assertSame( '', $this->page( $page ), 'Off.' );
 	}
@@ -207,7 +207,7 @@ final class BannersTest extends WP_UnitTestCase {
 		);
 		$html = $this->page( home_url( '/' ) );
 
-		$this->assertStringContainsString( '<section id="barrio-banner" class="barrio-banner" data-pause="Pause" aria-label="Announcement">', $html );
+		$this->assertStringContainsString( '<section id="barrio-banner" class="barrio-banner" aria-label="Announcement">', $html );
 		$this->assertStringContainsString( 'href="https://example.org/saldi?a=1&#038;b=2" target="_blank" rel="noopener"', $html );
 		$this->assertSame( 1, substr_count( $html, 'Saldi estivi' ), 'The copies of the scrolling text are added by the script, hidden from screen readers.' );
 	}
