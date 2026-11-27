@@ -124,10 +124,6 @@ function Preview( { banner, lang } ) {
 			( { start } ) => {
 				if ( current ) {
 					stop = start( ref.current );
-					// Nell'anteprima la scritta si ferma solo sotto il mouse: il bottone di pausa serve nel sito.
-					ref.current
-						.querySelector( '.barrio-banner__pause' )
-						?.remove();
 				}
 			}
 		);
