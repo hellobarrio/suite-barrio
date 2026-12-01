@@ -114,8 +114,8 @@ final class Extensions {
 	}
 
 	/**
-	 * Per WordPress, quando controlla gli aggiornamenti: la versione nel catalogo di un nostro plugin.
-	 * Il confronto con quella installata lo fa WordPress.
+	 * Per WordPress, quando controlla gli aggiornamenti: la versione nel catalogo di un nostro plugin, con il logo
+	 * che Bacheca → Aggiornamenti gli mette accanto. Il confronto con quella installata lo fa WordPress.
 	 *
 	 * @param array<string, mixed>|false $update
 	 * @param array<string, string>      $plugin_data
@@ -131,6 +131,7 @@ final class Extensions {
 			'url'          => self::REPO,
 			'requires'     => $item['requires'],
 			'requires_php' => $item['requires_php'],
+			'icons'        => [ 'svg' => plugins_url( 'assets/icon.svg', __DIR__ ) ],
 		];
 	}
 

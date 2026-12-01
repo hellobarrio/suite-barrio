@@ -9,7 +9,8 @@ cherry-pick, e questi file non si toccano):
   delle release GitHub, con gli aggiornamenti; in `senza-updater` dalla directory di WordPress.org;
 - solo qui: `assets/src/extensions/Updates.js` (la card Aggiornamenti in Barrio → Impostazioni e il
   passaggio della messa online, che `Extensions.js` passa alle due pagine con `settingsSections` e
-  `launchSteps`), `dev/release.js` e lo script `release` di `package.json`, questo file;
+  `launchSteps`), `assets/icon.svg` (il logo accanto ai nostri plugin in Bacheca → Aggiornamenti), `dev/release.js`
+  e lo script `release` di `package.json`, questo file;
 - l'header `Update URI` di Barrio Suite e delle estensioni, e la sezione "External services" del readme;
 - `tests/Integration/ExtensionsTest.php`, che prova la pagina Estensioni di ognuno dei due branch;
 - `languages/`, del core e di `barrio-suite-migration` (il cui file principale ha una riga in più, `Update URI`):

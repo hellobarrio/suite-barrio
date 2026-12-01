@@ -8,6 +8,7 @@
 		"languages",
 		"src",
 		"assets/src",
+		"assets/icon.svg",
 		"build",
 		"modules/*/src",
 		"modules/*/functions.php",

@@ -104,9 +104,11 @@ final class ExtensionsTest extends WP_UnitTestCase {
 				'url'          => Extensions::REPO,
 				'requires'     => '6.6',
 				'requires_php' => '8.2',
+				'icons'        => [ 'svg' => plugins_url( 'barrio-suite/assets/icon.svg' ) ],
 			],
 			$update( Extensions::REPO, 'barrio-suite-example/barrio-suite-example.php' )
 		);
+		$this->assertFileExists( dirname( __DIR__, 2 ) . '/assets/icon.svg', 'The logo next to our plugins in Dashboard → Updates.' );
 		$this->assertSame( '0.1.0', $update( Extensions::REPO, 'barrio-suite/barrio-suite.php' )['version'] );
 		$this->assertFalse( $update( Extensions::REPO, 'barrio-suite-other/barrio-suite-other.php' ), 'Not in the catalog.' );
 		// Un solo download per richiesta, e poi la copia dell'ultima ora.
