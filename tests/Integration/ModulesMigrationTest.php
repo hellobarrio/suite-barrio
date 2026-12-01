@@ -7,6 +7,7 @@ use BarrioSuite\Crypto;
 use BarrioSuite\Modules;
 use BarrioSuite\Popups\PopupRepository;
 use DateTimeImmutable;
+use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_UnitTestCase;
@@ -545,9 +546,45 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 		$this->assertFalse( $page() );
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
 		$this->assertTrue( $page() );
-		// Ogni modulo del prototipo spento, nessuno trattenuto e nessun form.
+		// Ogni modulo del prototipo spento, come con Suite Barrio disattivato: i suoi dati restano da migrare.
 		update_option( 'suite_barrio_tools_modules', array_fill_keys( [ 'seo', ...array_values( BARRIO_MIGRATION_MODULES ) ], 0 ) );
+		$this->assertTrue( $page() );
+		// Tutto migrato e nessun form.
+		foreach ( array_keys( BARRIO_MIGRATION_MODULES ) as $module ) {
+			update_option( "barrio_migration_{$module}", 'migrated' );
+		}
 		$this->assertFalse( $page() );
+	}
+
+	// Con Suite Barrio disattivato (qui i suoi interruttori spenti) i dati restano nel database: un passaggio è da
+	// migrare finché la prova a vuoto li trova.
+	public function test_the_status_of_a_step_follows_its_data_in_the_database(): void {
+		add_filter( 'pre_http_request', [ $this, 'google' ], 10, 3 );
+		update_option( 'suite_barrio_tools_modules', array_fill_keys( [ 'seo', ...array_values( BARRIO_MIGRATION_MODULES ) ], 0 ) );
+		$post     = self::factory()->post->create();
+		$statuses = function (): array {
+			$steps = wp_list_filter( barrio_migration_steps(), [ 'id' => 'forms' ], 'NOT' );
+			foreach ( $steps as $step ) {
+				$run = 'seo' === $step['id'] ? barrio_migration_seo_run( true ) : barrio_migration_module_run( $step['id'], true );
+				$this->assertSame( 'empty' === $step['status'], $run instanceof WP_Error, $step['id'] );
+			}
+			return array_column( $steps, 'status', 'id' );
+		};
+
+		add_post_meta( $post, '_suite_barrio_seo_title', 'Saldi' );
+		update_term_meta( self::factory()->term->create(), 'suite_barrio_term_order', 1 );
+		$this->assertSame( [ 'pending' ], array_values( array_unique( $statuses() ) ) );
+
+		global $wpdb;
+		$wpdb->query( "DELETE FROM {$wpdb->prefix}wpb_popups" );
+		$wpdb->query( "DELETE FROM {$wpdb->prefix}wpb_banners" );
+		delete_post_meta( $post, '_suite_barrio_seo_title' );
+		delete_metadata( 'term', 0, 'suite_barrio_term_order', '', true );
+		foreach ( [ 'suite_barrio_company_info', 'suite_barrio_orari_settings', 'suite_barrio_orari_data', 'suite_barrio_blocks_settings', 'suite_barrio_orders_settings', 'suite_barrio_duplicate_settings', 'suite_barrio_stats_settings', 'suite_barrio_stats_tokens', ...array_map( static fn( string $name ): string => "suite_barrio_alt_ai_{$name}", BARRIO_MIGRATION_ALT_OPTIONS ) ] as $option ) {
+			delete_option( $option );
+		}
+		// Le tabelle di popup e banner restano, vuote.
+		$this->assertSame( [ 'empty' ], array_values( array_unique( $statuses() ) ) );
 	}
 
 	public function test_the_routes_give_the_reports_of_the_migration_only_to_administrators(): void {
@@ -572,6 +609,7 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 		$this->assertSame( 'pending', $steps[3]['status'] );
 		$this->assertSame( [ $dry['counts'], $dry['notes'], $dry['warnings'], 'pending' ], [ $tried['rows'], $tried['notes'], $tried['warnings'], $tried['step']['status'] ] );
 		$this->assertSame( [ $dry['counts'], 'migrated' ], [ $done['rows'], $done['step']['status'] ] );
+		$this->assertSame( [ 'Migratable', 'Migrated' ], [ $tried['step']['columns']['migrated'], $done['step']['columns']['migrated'] ] );
 		$this->assertCount( 2, PopupRepository::all() );
 		$this->assertSame( 400, $request( 'POST', '/barrio/v1/migration/nope', [ 'dry_run' => true ] )->get_status() );
 

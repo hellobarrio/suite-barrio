@@ -176,6 +176,23 @@ function barrio_migration_seo_ai( array &$report ): ?string {
 	return mb_substr( $instructions, 0, 2000 );
 }
 
+// Se barrio_migration_seo_meta() conterebbe almeno un meta: la stessa query, solo sui nomi.
+function barrio_migration_seo_meta_found(): bool {
+	global $wpdb;
+	$suite = $wpdb->esc_like( '_suite_barrio_seo_' ) . '%';
+	$wpb   = $wpdb->esc_like( '_wpb_seo_' ) . '%';
+	$names = [
+		...Db::col( $wpdb->prepare( 'SELECT DISTINCT m.meta_key FROM %i m JOIN %i o ON o.ID = m.post_id WHERE m.meta_key LIKE %s OR m.meta_key LIKE %s OR m.meta_key = %s', $wpdb->postmeta, $wpdb->posts, $suite, $wpb, '_suite_barrio_schema_collection' ) ),
+		...Db::col( $wpdb->prepare( 'SELECT DISTINCT m.meta_key FROM %i m JOIN %i o ON o.term_id = m.term_id WHERE m.meta_key LIKE %s OR m.meta_key LIKE %s OR m.meta_key = %s', $wpdb->termmeta, $wpdb->term_taxonomy, $suite, $wpb, '_suite_barrio_schema_collection' ) ),
+	];
+	foreach ( $names as $name ) {
+		if ( '_suite_barrio_schema_collection' === $name || isset( BARRIO_MIGRATION_SEO_META[ (string) preg_replace( '/^(_suite_barrio_seo_|_wpb_seo_)/', '', $name ) ] ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /**
  * I meta SEO del prototipo dei contenuti o dei termini, nel formato di Barrio Suite. Un index o follow uguale a
  * quello del tipo o della tassonomia diventa "predefinito": il prototipo li scriveva a ogni salvataggio.
