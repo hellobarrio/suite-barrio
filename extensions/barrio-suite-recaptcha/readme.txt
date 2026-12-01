@@ -4,7 +4,7 @@ Tags: recaptcha, spam, captcha, forms
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.1.0
+Stable tag: 0.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +21,9 @@ It needs Barrio Suite.
 This extension uses Google reCAPTCHA Enterprise. On every page that prints a Barrio Suite form (every page of the site, when the active popup contains one) the browser loads `https://www.google.com/recaptcha/enterprise.js`, which collects data about the visit for Google; on each submission the server sends the token, the site key and the action to `https://recaptchaenterprise.googleapis.com/` (not the visitor's IP address). In Barrio → Forms → Settings the server asks the same API for the keys of the project, and Google for an access token of the service account (`https://oauth2.googleapis.com/token`). Google terms: https://policies.google.com/terms — privacy: https://policies.google.com/privacy — reCAPTCHA Enterprise terms: https://cloud.google.com/terms
 
 == Changelog ==
+
+= 0.1.1 =
+* Its icon in the settings of the forms.
 
 = 0.1.0 =
 * First release.

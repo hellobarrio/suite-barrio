@@ -4,7 +4,7 @@ Tags: migration, import, forms, seo, popups
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.1.0
+Stable tag: 0.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +21,10 @@ Until a module of Suite Barrio is migrated, the extension keeps the same module 
 It needs Barrio Suite.
 
 == Changelog ==
+
+= 0.1.1 =
+* A step stays to be migrated as long as its data is in the database, also with Suite Barrio deactivated.
+* The dry run says Migratable instead of Migrated, and popups and banners without records have nothing to migrate.
 
 = 0.1.0 =
 * First release.

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite Mailchimp
  * Description:       Adds who fills in a Barrio Suite form to a Mailchimp audience.
- * Version:           0.1.0
+ * Version:           0.1.1
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio

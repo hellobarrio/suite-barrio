@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Barrio Suite WPGraphQL 0.1.0\n"
+"Project-Id-Version: Barrio Suite WPGraphQL 0.1.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/barrio-suite-wpgraphql\n"
 "Last-Translator: Hellobarrio\n"
 "Language-Team: Italian\n"

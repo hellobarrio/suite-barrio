@@ -4,7 +4,7 @@ Tags: seo, contact form, form builder, schema, multilingual
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.1.0
+Stable tag: 0.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -78,6 +78,14 @@ Emails are sent through the SMTP server you configure, if any.
 The AI features use Gemini on Vertex AI, a service of Google Cloud, with the service account you add in Barrio → Settings, and only from the admin: with the service account saved, Barrio → Settings reads the regions and the models of Google; "Generate with AI" sends the title, the address and up to 4,000 characters of the text of a page (never the text of a password-protected post), the site name and the description of the site from the settings, or, for llms.txt, the current llms.txt of the site. The Alt text module sends an image (its large size, at most 1024 pixels, or the uploaded file when it is smaller or has no large size, up to 5 MB), its file name, the title of the content it is attached to and the description of the site from the settings: when someone clicks Generate, or after each upload if "Generate after the upload" is on in Barrio → Alt text → Settings. The Opening hours module, only with Google as the source, reads the opening hours and the name of the business from the Places API of Google Maps, with its Place ID: every night at 3:00 (site time), when an administrator clicks Update now and when the source or the Place ID change. The Analytics module reads the reports of the Google Analytics 4 property you choose from the Google Analytics Data API, and the list of the properties from the Google Analytics Admin API: only when someone opens Barrio → Analytics, the Barrio dashboard or the WordPress dashboard (at most once an hour for each period), and when an administrator opens its settings. Nothing about the site or its visitors is sent. Each request first gets an access token from Google with the key of the service account. Google Cloud terms: https://cloud.google.com/terms — Google privacy policy: https://policies.google.com/privacy
 
 == Changelog ==
+
+= 0.1.1 =
+* Analytics: sources, new and returning visitors, a curved trend line, and a new try when Google Analytics is busy.
+* Popups and banners: the Visibility card, with the period as a separate switch.
+* Banners: the scrolling text has no pause button anymore.
+* Company details: four shortcodes ready to copy.
+* Contents is now Features, and the lists of switches have All and None.
+* An icon for each extension and each integration of the forms.
 
 = 0.1.0 =
 * First release.
