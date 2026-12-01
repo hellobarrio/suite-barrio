@@ -4,9 +4,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
+const BARRIO_MIGRATION_ALT_OPTIONS = [ 'auto_upload', 'provider', 'api_key', 'gemini_key', 'model', 'language', 'tone', 'style', 'context', 'keywords', 'log_enabled' ];
+
 /** @param BarrioMigrationReport $report */
 function barrio_migration_alt_run( bool $dry_run, array &$report ): ?WP_Error {
-	$names = [ 'auto_upload', 'provider', 'api_key', 'gemini_key', 'model', 'language', 'tone', 'style', 'context', 'keywords', 'log_enabled' ];
+	$names = BARRIO_MIGRATION_ALT_OPTIONS;
 	$saved = array_filter( array_combine( $names, array_map( static fn( string $name ): mixed => get_option( "suite_barrio_alt_ai_{$name}" ), $names ) ), static fn( mixed $value ): bool => false !== $value );
 	if ( ! $saved && ! barrio_migration_prototype( 'auto_alt' ) ) {
 		return new WP_Error( 'barrio_migration_no_prototype', 'There are no Auto Alt settings of Suite Barrio in this database.' );

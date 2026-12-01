@@ -354,14 +354,16 @@ notifica di un form, un dato di servizio in una registrazione (`_hutk`), una col
 vuota), un meta `_suite_barrio_seo_…`. L'avviso dice il nome, mai il valore, che può essere una chiave segreta; il dato
 non passa.
 
-Si migra da **Barrio → Migration**, che c'è solo con qualcosa da migrare (un modulo del prototipo acceso, uno
-trattenuto, un form non ancora passato) e solo per chi ha `manage_options`. I comandi WP-CLI non ci sono più: SSH manca
-su molti hosting. Un passaggio per modulo, nell'ordine in cui farli (Forms, SEO, Dati aziendali, Popup, Banner, Orari,
-Blocchi, Ordinamento, Duplicazione, Testi alternativi, Statistiche), ognuno con il suo stato (da migrare, migrato,
-niente da migrare) e due pulsanti: **Dry run**, la prova a vuoto, e **Migrate**, che si apre solo dopo una prova del
-passaggio nella pagina e chiede conferma. Sotto, il resoconto: conteggi, note e avvisi. Ogni passaggio si può
-rilanciare. La pagina e lo stato dei passaggi dipendono dagli interruttori del prototipo (Suite Barrio → Strumenti):
-il prototipo resta quindi attivo, con i suoi moduli accesi, finché l'ultimo passaggio non è migrato. La revalidation di
+Si migra da **Barrio → Migration**, che c'è solo con qualcosa da migrare (un modulo del prototipo acceso o con i
+suoi dati nel database, uno trattenuto, un form non ancora passato) e solo per chi ha `manage_options`. I comandi
+WP-CLI non ci sono più: SSH manca su molti hosting. Un passaggio per modulo, nell'ordine in cui farli (Forms, SEO,
+Dati aziendali, Popup, Banner, Orari, Blocchi, Ordinamento, Duplicazione, Testi alternativi, Statistiche), ognuno con
+il suo stato (da migrare, migrato, niente da migrare) e due pulsanti: **Dry run**, la prova a vuoto, e **Migrate**,
+che si apre solo dopo una prova del passaggio nella pagina e chiede conferma. Sotto, il resoconto: conteggi, note e
+avvisi. Ogni passaggio si può rilanciare. Lo stato di un passaggio segue ciò che la sua prova a vuoto trova: gli interruttori del prototipo (Suite
+Barrio → Strumenti) e i suoi dati, che restano nel database anche con il prototipo disattivato. Il prototipo resta
+comunque attivo, con i suoi moduli accesi, finché l'ultimo passaggio non è migrato: un modulo trattenuto ma mai
+configurato si scambia solo con il prototipo attivo, altrimenti quello di Barrio Suite resta spento. La revalidation di
 Next.js dei siti headless è di `barrio-suite-wpgraphql` (§ GraphQL): finita la migrazione, il prototipo e questa
 estensione si eliminano.
 

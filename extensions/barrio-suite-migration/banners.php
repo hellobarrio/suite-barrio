@@ -30,8 +30,8 @@ function barrio_migration_banners_boot(): void {
 function barrio_migration_banners_run( bool $dry_run, array &$report ): ?WP_Error {
 	global $wpdb;
 	$table = "{$wpdb->prefix}wpb_banners";
-	if ( ! barrio_migration_table_exists( $table ) ) {
-		return new WP_Error( 'barrio_migration_no_prototype', 'The banners of Suite Barrio are not in this database.' );
+	if ( ! barrio_migration_records( $table ) ) {
+		return new WP_Error( 'barrio_migration_no_prototype', 'There are no banners of Suite Barrio in this database.' );
 	}
 	$error = $dry_run ? null : barrio_migration_tables( 'banners' );
 	if ( $error ) {

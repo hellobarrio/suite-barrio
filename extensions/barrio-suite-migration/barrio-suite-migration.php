@@ -92,6 +92,26 @@ function barrio_migration_prototype( string $module ): bool {
 	return function_exists( 'suite_barrio_tools_module_enabled' ) && suite_barrio_tools_module_enabled( $module );
 }
 
+// I dati del prototipo che il run di un passaggio trova nel database, con gli stessi controlli: restano anche con Suite
+// Barrio disattivato, e la prova a vuoto li migra.
+function barrio_migration_found( string $id ): bool {
+	global $wpdb;
+	$saved = static fn( string ...$names ): bool => (bool) array_filter( $names, static fn( string $name ): bool => false !== get_option( $name ) );
+	return match ( $id ) {
+		'seo'       => $saved( 'suite_barrio_meta_settings', 'suite_barrio_meta_content', 'suite_barrio_schema_settings', 'suite_barrio_redirects' ) || barrio_migration_seo_meta_found(),
+		'company'   => [] !== array_filter( (array) get_option( 'suite_barrio_company_info', [] ) ),
+		'popups'    => barrio_migration_records( "{$wpdb->prefix}wpb_popups" ),
+		'banners'   => barrio_migration_records( "{$wpdb->prefix}wpb_banners" ),
+		'hours'     => [] !== (array) get_option( 'suite_barrio_orari_settings', [] ) || [] !== (array) get_option( 'suite_barrio_orari_data', [] ),
+		'blocks'    => $saved( 'suite_barrio_blocks_settings' ),
+		'ordering'  => $saved( 'suite_barrio_orders_settings' ) || null !== Db::var( $wpdb->prepare( 'SELECT 1 FROM %i WHERE meta_key = %s LIMIT 1', $wpdb->termmeta, 'suite_barrio_term_order' ) ),
+		'duplicate' => $saved( 'suite_barrio_duplicate_settings' ),
+		'alt'       => $saved( ...array_map( static fn( string $name ): string => "suite_barrio_alt_ai_{$name}", BARRIO_MIGRATION_ALT_OPTIONS ) ),
+		'analytics' => [] !== (array) get_option( 'suite_barrio_stats_settings', [] ) || $saved( 'suite_barrio_stats_tokens' ),
+		default     => false,
+	};
+}
+
 // I moduli trattenuti, con il link alla pagina che li migra.
 function barrio_migration_notice(): void {
 	if ( ! current_user_can( 'manage_options' ) ) {
@@ -170,7 +190,7 @@ function barrio_migration_steps(): array {
 			$state  = get_option( "barrio_migration_{$id}" );
 			$status = match ( true ) {
 				'migrated' === $state => 'migrated',
-				'held' === $state || barrio_migration_prototype( BARRIO_MIGRATION_MODULES[ $id ] ?? 'seo' ) => 'pending',
+				'held' === $state || barrio_migration_prototype( BARRIO_MIGRATION_MODULES[ $id ] ?? 'seo' ) || barrio_migration_found( $id ) => 'pending',
 				default => 'empty',
 			};
 			if ( 'seo' === $id ) {
@@ -196,7 +216,8 @@ function barrio_migration_ids(): array {
 	return [ ...( Modules::is_enabled( 'forms' ) ? [ 'forms' ] : [] ), 'seo', ...array_keys( BARRIO_MIGRATION_MODULES ) ];
 }
 
-// Solo con qualcosa da migrare: un modulo del prototipo acceso, uno trattenuto o un form non ancora passato.
+// Solo con qualcosa da migrare: un modulo del prototipo acceso o con i suoi dati, uno trattenuto o un form non ancora
+// passato.
 function barrio_migration_menu(): void {
 	if ( current_user_can( 'manage_options' ) && in_array( 'pending', array_column( barrio_migration_steps(), 'status' ), true ) ) {
 		Admin::add_page( 'barrio-migration', __( 'Migration', 'barrio-suite-migration' ), 'manage_options' );
@@ -277,11 +298,16 @@ function barrio_migration_rest_run( WP_REST_Request $request ): array|WP_Error {
 	if ( $report instanceof WP_Error ) {
 		return new WP_Error( $report->get_error_code(), $report->get_error_message(), [ 'status' => 400 ] );
 	}
+	$now = current( wp_list_filter( barrio_migration_steps(), [ 'id' => $step ] ) );
+	// La prova a vuoto non migra: le sue righe dicono cosa si migrerebbe.
+	if ( $dry_run && $now ) {
+		$now['columns']['migrated'] = __( 'Migratable', 'barrio-suite-migration' );
+	}
 	return [
 		'rows'     => $report['forms'] ?? $report['counts'],
 		'notes'    => $report['notes'],
 		'warnings' => $report['warnings'],
-		'step'     => current( wp_list_filter( barrio_migration_steps(), [ 'id' => $step ] ) ),
+		'step'     => $now,
 	];
 }
 
@@ -351,6 +377,12 @@ function barrio_migration_tables( string $module ): ?WP_Error {
 function barrio_migration_table_exists( string $table ): bool {
 	global $wpdb;
 	return Db::var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) === $table;
+}
+
+// La tabella c'è e ha almeno un record: il prototipo la crea all'accensione del modulo, anche se poi resta vuota.
+function barrio_migration_records( string $table ): bool {
+	global $wpdb;
+	return barrio_migration_table_exists( $table ) && null !== Db::var( $wpdb->prepare( 'SELECT 1 FROM %i LIMIT 1', $table ) );
 }
 
 /**
