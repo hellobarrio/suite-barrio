@@ -6,7 +6,6 @@ use BarrioSuite\Admin;
 use BarrioSuite\Ai;
 use BarrioSuite\I18n;
 use BarrioSuite\Roles;
-use Closure;
 use WP_Error;
 use WP_HTML_Tag_Processor;
 use WP_Post;
@@ -35,7 +34,7 @@ final class Module {
 		'title'     => false,
 	];
 
-	private const META = '_wp_attachment_image_alt';
+	public const META = '_wp_attachment_image_alt';
 
 	// L'evento singolo di WP-Cron dopo un caricamento: l'upload non aspetta Google.
 	private const CRON = 'barrio_alt_generate';
@@ -199,7 +198,7 @@ final class Module {
 		$ids   = 'ids' === $request['fields'];
 		$sort  = (string) $request['sort'];
 		$order = strtoupper( (string) $request['order'] );
-		$by    = self::order_by( $sort, $order );
+		$by    = AltRepository::sort( $sort, $order );
 		if ( $by ) {
 			add_filter( 'posts_clauses', $by );
 		}
@@ -462,25 +461,6 @@ final class Module {
 			];
 		}
 		return $args;
-	}
-
-	// Le colonne che WP_Query non sa ordinare: l'alt, il nome del file senza la cartella dell'anno e del mese, il titolo
-	// del contenuto a cui è allegata. In ordine crescente i vuoti vengono prima.
-	private static function order_by( string $sort, string $order ): ?Closure {
-		global $wpdb;
-		$by = [
-			'alt'    => [ $wpdb->prepare( ' LEFT JOIN %i AS barrio_sort ON barrio_sort.post_id = %i.ID AND barrio_sort.meta_key = %s', $wpdb->postmeta, $wpdb->posts, self::META ), 'barrio_sort.meta_value' ],
-			'file'   => [ $wpdb->prepare( ' LEFT JOIN %i AS barrio_sort ON barrio_sort.post_id = %i.ID AND barrio_sort.meta_key = %s', $wpdb->postmeta, $wpdb->posts, '_wp_attached_file' ), "SUBSTRING_INDEX(barrio_sort.meta_value, '/', -1)" ],
-			'parent' => [ $wpdb->prepare( ' LEFT JOIN %i AS barrio_sort ON barrio_sort.ID = %i.post_parent', $wpdb->posts, $wpdb->posts ), 'barrio_sort.post_title' ],
-		][ $sort ] ?? null;
-		if ( null === $by ) {
-			return null;
-		}
-		return static function ( array $clauses ) use ( $by, $order, $wpdb ): array {
-			$clauses['join']   .= $by[0];
-			$clauses['orderby'] = "{$by[1]} {$order}, {$wpdb->posts}.ID {$order}";
-			return $clauses;
-		};
 	}
 
 	private static function count( bool $missing ): int {

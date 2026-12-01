@@ -3,6 +3,7 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Modules;
+use BarrioSuite\Performance\Module;
 use BarrioSuite\Plugin;
 use WP_Hook;
 use WP_REST_Request;
@@ -11,6 +12,13 @@ use WP_UnitTestCase;
 
 // Il modulo Prestazioni: formato delle immagini, caricamento speculativo, head più leggero. Spento, il core com'è.
 final class PerformanceTest extends WP_UnitTestCase {
+
+	// Nella risposta della REST e non nelle impostazioni: i formati del server e, agli amministratori, i Permessi.
+	private const NOT_SETTINGS = [
+		'formats'    => true,
+		'roles'      => true,
+		'role_names' => true,
+	];
 
 	/** @var array<string, WP_Hook> */
 	private array $hooks;
@@ -34,6 +42,8 @@ final class PerformanceTest extends WP_UnitTestCase {
 		$GLOBALS['wp_filter']      = $this->hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- gli hook di prima del test.
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- il server REST di WordPress.
 		parent::tear_down();
+		self::flush_cache();
+		wp_roles()->for_site();
 	}
 
 	public function test_only_what_changes_no_files_or_behaviour_is_on_by_default(): void {
@@ -50,10 +60,10 @@ final class PerformanceTest extends WP_UnitTestCase {
 				'shortlink'             => true,
 				'dashicons'             => false,
 			],
-			array_diff_key( $data, [ 'formats' => true ] )
+			array_diff_key( $data, self::NOT_SETTINGS )
 		);
 		$this->assertContains( 'image/webp', $data['formats'], 'The image editor of the test server writes WebP.' );
-		$this->assertSame( array_diff_key( $data, [ 'formats' => true ] ), apply_filters( 'barrio_admin_data', [] )['performance'] ?? null, 'For the card of the Dashboard.' );
+		$this->assertSame( array_diff_key( $data, self::NOT_SETTINGS ), apply_filters( 'barrio_admin_data', [] )['performance'] ?? null, 'For the card of the Dashboard.' );
 	}
 
 	public function test_settings_are_validated_and_an_absent_one_stays(): void {
@@ -65,10 +75,28 @@ final class PerformanceTest extends WP_UnitTestCase {
 		$this->assertSame( 'prerender', $data['speculation_mode'] );
 		$this->assertFalse( $data['rsd'] );
 		$this->assertTrue( $data['generator'] );
+	}
 
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
-		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/performance' ) )->get_status() );
-		$this->assertSame( 403, $this->put( [ 'rsd' => true ] )->get_status() );
+	public function test_editors_change_them_only_with_the_permission_and_never_change_the_permissions(): void {
+		$admin = get_current_user_id();
+		$this->assertFalse( get_role( 'editor' )->has_cap( Module::CAP ), 'Only administrators at the start.' );
+		$this->assertArrayHasKey( 'editor', $this->get()->get_data()['roles'] );
+
+		$editor = self::factory()->user->create( [ 'role' => 'editor' ] );
+		wp_set_current_user( $editor );
+		$this->assertSame( 403, $this->get()->get_status() );
+		$this->assertSame( 403, $this->put( [ 'rsd' => false ] )->get_status() );
+		$this->assertArrayNotHasKey( 'performance', apply_filters( 'barrio_admin_data', [] ), 'No card in the Dashboard.' );
+
+		wp_set_current_user( $admin );
+		$this->assertSame( 200, $this->put( [ 'roles' => [ 'editor' => [ Module::CAP ] ] ] )->get_status() );
+
+		wp_set_current_user( $editor );
+		$this->assertArrayNotHasKey( 'roles', $this->get()->get_data() );
+		$this->assertSame( 200, $this->put( [ 'rsd' => false ] )->get_status() );
+		$this->assertSame( 403, $this->put( [ 'roles' => [ 'editor' => [] ] ] )->get_status() );
+		$this->assertTrue( get_role( 'editor' )->has_cap( Module::CAP ) );
+		$this->assertArrayHasKey( 'performance', apply_filters( 'barrio_admin_data', [] ) );
 	}
 
 	public function test_the_head_has_no_emoji_generator_rsd_or_shortlink(): void {
@@ -179,6 +207,10 @@ final class PerformanceTest extends WP_UnitTestCase {
 		$meta = wp_get_attachment_metadata( self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg' ) );
 		$this->assertIsArray( $meta );
 		$this->assertStringEndsWith( '.jpg', $meta['file'] );
+	}
+
+	private function get(): WP_REST_Response {
+		return rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/performance' ) );
 	}
 
 	/** @param array<string, mixed> $body */
