@@ -26,7 +26,7 @@ import {
 	Toggle,
 	errorMessage,
 } from '../../../../assets/src/admin/ui.js';
-import { scale } from './scale.js';
+import { curve, scale } from './scale.js';
 
 // Anche nella card Moduli di Barrio → Impostazioni.
 export const ANALYTICS = {
@@ -122,6 +122,19 @@ const CHANNELS = {
 	Unassigned: _x( 'Unassigned', 'traffic channel', 'barrio-suite' ),
 };
 
+// newVsReturning di GA.
+const VISITORS = {
+	new: _x( 'New', 'visitors', 'barrio-suite' ),
+	returning: _x( 'Returning', 'visitors', 'barrio-suite' ),
+};
+
+// sessionSource di GA: un dominio o un nome (google, instagram.com), più due valori suoi.
+const source = ( name ) =>
+	( {
+		'(direct)': _x( 'Direct', 'traffic channel', 'barrio-suite' ),
+		'(not set)': __( 'Unknown', 'barrio-suite' ),
+	} )[ name ] ?? name;
+
 const DEVICES = {
 	desktop: _x( 'Desktop', 'device', 'barrio-suite' ),
 	mobile: _x( 'Mobile', 'device', 'barrio-suite' ),
@@ -180,7 +193,7 @@ const daysBefore = ( date, days ) => {
  * @param {Object|null} query period, e from e to con custom.
  * @param {string}      parts Le parti, separate da spazi.
  */
-function useReport( query, parts = 'numbers trend lists' ) {
+function useReport( query, parts = 'numbers trend lists people' ) {
 	const [ state, setState ] = useState( {} );
 	const path =
 		query &&
@@ -307,7 +320,7 @@ const TOP = 8;
 const BOTTOM = 24;
 
 /**
- * L'andamento: due linee in un SVG scritto a mano, con la legenda. Il punto si sceglie col mouse o, dopo il Tab, con le
+ * L'andamento: due curve in un SVG scritto a mano, con la legenda. Il punto si sceglie col mouse o, dopo il Tab, con le
  * frecce, Home e Fine: è uno slider, e dice data e valori. La tabella nascosta ha tutti i punti per gli screen reader.
  * ponytail: grafico a mano; una libreria se servono altri tipi di grafico.
  *
@@ -426,15 +439,15 @@ function Chart( { trend, height = 240 } ) {
 							)
 					) }
 					{ SERIES.map( ( [ key ] ) => (
-						<polyline
+						<path
 							key={ key }
 							className={ `barrio-chart__line is-${ key }` }
-							points={ points
-								.map(
-									( point, index ) =>
-										`${ x( index ) },${ y( point[ key ] ) }`
-								)
-								.join( ' ' ) }
+							d={ curve(
+								points.map( ( point, index ) => [
+									x( index ),
+									y( point[ key ] ),
+								] )
+							) }
 						/>
 					) ) }
 					{ null !== active && (
@@ -515,7 +528,8 @@ function Chart( { trend, height = 240 } ) {
 }
 
 /**
- * Uno degli elenchi dei primi 10, con una barra in proporzione al primo. Un elenco, non una tabella.
+ * Uno degli elenchi dei primi 10, con una barra in proporzione al primo, più scura quanto più è lunga. Un elenco, non
+ * una tabella.
  *
  * @param {Object}                  props
  * @param {string}                  props.icon
@@ -553,6 +567,7 @@ function List( { icon, title, metric, rows, name } ) {
 								className="barrio-bars__bar"
 								style={ {
 									width: `${ ( row.value / max ) * 100 }%`,
+									'--barrio-share': row.value / max,
 								} }
 							/>
 						</li>
@@ -650,11 +665,11 @@ function Report( { report } ) {
 					name={ ( row ) => CHANNELS[ row.name ] ?? row.name }
 				/>
 				<List
-					icon="smartphone"
-					title={ __( 'Devices', 'barrio-suite' ) }
-					metric={ __( 'Users', 'barrio-suite' ) }
-					rows={ report?.devices }
-					name={ ( row ) => DEVICES[ row.name ] ?? row.name }
+					icon="admin-links"
+					title={ __( 'Sources', 'barrio-suite' ) }
+					metric={ __( 'Sessions', 'barrio-suite' ) }
+					rows={ report?.sources }
+					name={ ( row ) => source( row.name ) }
 				/>
 				<List
 					icon="admin-site-alt3"
@@ -662,6 +677,22 @@ function Report( { report } ) {
 					metric={ __( 'Users', 'barrio-suite' ) }
 					rows={ report?.countries }
 					name={ ( row ) => country( row.name ) }
+				/>
+				<List
+					icon="groups"
+					title={ __( 'New and returning', 'barrio-suite' ) }
+					metric={ __( 'Users', 'barrio-suite' ) }
+					rows={ report?.visitors }
+					name={ ( row ) =>
+						VISITORS[ row.name ] ?? __( 'Unknown', 'barrio-suite' )
+					}
+				/>
+				<List
+					icon="smartphone"
+					title={ __( 'Devices', 'barrio-suite' ) }
+					metric={ __( 'Users', 'barrio-suite' ) }
+					rows={ report?.devices }
+					name={ ( row ) => DEVICES[ row.name ] ?? row.name }
 				/>
 			</div>
 			{ report && (

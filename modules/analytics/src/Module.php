@@ -48,17 +48,24 @@ final class Module {
 		'bounce'   => 'bounceRate',
 	];
 
-	// Gli elenchi dei primi 10: le dimensioni e la metrica con cui si ordinano.
+	// Gli elenchi dei primi 10, per parte: le dimensioni e la metrica con cui si ordinano. Al massimo 5 per parte, il
+	// limite di report di batchRunReports.
 	private const LISTS = [
-		'pages'     => [ [ 'hostName', 'pagePath' ], 'screenPageViews' ],
-		'channels'  => [ [ 'sessionDefaultChannelGroup' ], 'sessions' ],
-		'devices'   => [ [ 'deviceCategory' ], 'activeUsers' ],
-		'countries' => [ [ 'countryId' ], 'activeUsers' ],
+		'lists'  => [
+			'pages'    => [ [ 'hostName', 'pagePath' ], 'screenPageViews' ],
+			'channels' => [ [ 'sessionDefaultChannelGroup' ], 'sessions' ],
+			'sources'  => [ [ 'sessionSource' ], 'sessions' ],
+		],
+		'people' => [
+			'visitors'  => [ [ 'newVsReturning' ], 'activeUsers' ],
+			'devices'   => [ [ 'deviceCategory' ], 'activeUsers' ],
+			'countries' => [ [ 'countryId' ], 'activeUsers' ],
+		],
 	];
 
 	// Le parti del report, una chiamata a Google ciascuna: GA esegue i report di una chiamata uno dopo l'altro, e a freddo
 	// su 12 mesi uno solo può metterci 15 secondi, quindi il JavaScript le chiede insieme.
-	private const PARTS = [ 'numbers', 'trend', 'lists' ];
+	private const PARTS = [ 'numbers', 'trend', 'lists', 'people' ];
 
 	// Le dimensioni dell'andamento, con il nome per il JavaScript e il passo tra due punti.
 	private const UNITS = [
@@ -254,8 +261,9 @@ final class Module {
 		}
 		$property = self::settings()['property'];
 		$part     = (string) $request['part'];
-		$key      = 'barrio_analytics_' . md5( (string) wp_json_encode( [ $property, $period['ranges'], $part ] ) );
-		$report   = get_transient( $key );
+		// Con le metriche e gli elenchi: un aggiornamento che li cambia non riceve dalla cache le risposte di prima.
+		$key    = 'barrio_analytics_' . md5( (string) wp_json_encode( [ $property, $period['ranges'], $part, self::METRICS, self::LISTS[ $part ] ?? [] ] ) );
+		$report = get_transient( $key );
 		if ( ! is_array( $report ) ) {
 			$report = self::fetch( $property, $period, $part );
 			if ( is_wp_error( $report ) ) {
@@ -387,7 +395,7 @@ final class Module {
 			];
 		} else {
 			$requests = [];
-			foreach ( self::LISTS as [ $dimensions, $metric ] ) {
+			foreach ( self::LISTS[ $part ] as [ $dimensions, $metric ] ) {
 				$requests[] = [
 					'dateRanges' => $current,
 					'dimensions' => $names( $dimensions ),
@@ -430,7 +438,7 @@ final class Module {
 			];
 		} else {
 			// Le pagine con titolo e link; negli altri il valore di GA (Organic Search, mobile, IT), che il JavaScript traduce.
-			foreach ( array_keys( self::LISTS ) as $index => $list ) {
+			foreach ( array_keys( self::LISTS[ $part ] ) as $index => $list ) {
 				$data[ $list ] = array_map(
 					static fn( array $row ): array => 'pages' === $list ? self::page( $row ) : [
 						'name'  => (string) reset( $row[0] ),
@@ -560,19 +568,28 @@ final class Module {
 		if ( is_wp_error( $token ) ) {
 			return $token;
 		}
-		$response = wp_remote_request(
-			$url,
-			[
-				'method'  => null === $body ? 'GET' : 'POST',
-				// GA a freddo può metterci 15 secondi su un report di 12 mesi.
-				'timeout' => 30,
-				'headers' => [
-					'Authorization' => "Bearer {$token}",
-					'Content-Type'  => 'application/json',
-				],
-				'body'    => null === $body ? '' : (string) wp_json_encode( $body ),
-			]
-		);
+		// GA tiene 10 report insieme per proprietà, e ognuno di un batch conta da solo: due pagine aperte insieme, o un
+		// cambio di periodo mentre il primo lavora, lo superano. Al 429 si riprova dopo 1 e 2 secondi, come chiede Google.
+		// Su 500 e 503 no: hanno una quota di 10 errori l'ora, finita la quale GA blocca la proprietà per un'ora.
+		for ( $attempt = 0; ; ++$attempt ) {
+			$response = wp_remote_request(
+				$url,
+				[
+					'method'  => null === $body ? 'GET' : 'POST',
+					// GA a freddo può metterci 15 secondi su un report di 12 mesi.
+					'timeout' => 30,
+					'headers' => [
+						'Authorization' => "Bearer {$token}",
+						'Content-Type'  => 'application/json',
+					],
+					'body'    => null === $body ? '' : (string) wp_json_encode( $body ),
+				]
+			);
+			if ( 429 !== (int) wp_remote_retrieve_response_code( $response ) || $attempt >= 2 ) {
+				break;
+			}
+			usleep( ( 1000 << $attempt ) * 1000 + wp_rand( 0, 250000 ) );
+		}
 		if ( is_wp_error( $response ) ) {
 			return new WP_Error( 'barrio_analytics_http', $response->get_error_message(), [ 'status' => 502 ] );
 		}

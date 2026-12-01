@@ -22,6 +22,9 @@ final class AnalyticsTest extends WP_UnitTestCase {
 	/** @var array{0: int, 1: array<string, mixed>}|null Una risposta di errore di Google, al posto dei report. */
 	private ?array $error = null;
 
+	// L'errore solo alla prima richiesta.
+	private bool $once = false;
+
 	public static function set_up_before_class(): void {
 		parent::set_up_before_class();
 		openssl_pkey_export( openssl_pkey_new( [ 'private_key_bits' => 2048 ] ), self::$private_key );
@@ -60,6 +63,7 @@ final class AnalyticsTest extends WP_UnitTestCase {
 				'body' => json_decode( (string) $args['body'], true ),
 			];
 			[ $code, $body ]  = $this->error ?? [ 200, str_contains( $url, 'accountSummaries' ) ? $this->summaries() : $this->reports( (array) json_decode( (string) $args['body'], true ) ) ];
+			$this->error      = $this->once ? null : $this->error;
 		}
 		return [
 			'headers'  => [],
@@ -81,10 +85,13 @@ final class AnalyticsTest extends WP_UnitTestCase {
 			]
 		);
 
-		$this->assertCount( 12, $this->requests, 'One batchRunReports for each part: GA runs the reports of a call one after the other.' );
+		$this->assertCount( 16, $this->requests, 'One batchRunReports for each part: GA runs the reports of a call one after the other.' );
+		foreach ( $this->requests as $request ) {
+			$this->assertLessThanOrEqual( 5, count( $request['body']['requests'] ), 'GA takes at most 5 reports in a batchRunReports.' );
+		}
 		$this->assertSame( 'https://analyticsdata.googleapis.com/v1beta/properties/123456:batchRunReports', $this->requests[0]['url'] );
 		$requests = array_merge( ...array_map( static fn( array $request ): array => $request['body']['requests'], $this->requests ) );
-		$this->assertCount( 24, $requests, 'Six reports for each page: the numbers, the trend and four lists.' );
+		$this->assertCount( 32, $requests, 'Eight reports for each page: the numbers, the trend and six lists.' );
 		[ $numbers, $trend ] = $requests;
 
 		$this->assertSame(
@@ -104,20 +111,20 @@ final class AnalyticsTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( [ 'activeUsers', 'screenPageViews', 'sessions', 'averageSessionDuration', 'bounceRate' ], array_column( $numbers['metrics'], 'name' ) );
 		$this->assertCount( 1, $trend['dateRanges'], 'The trend and the lists only for the period.' );
-		$this->assertSame( [ 'date', 'date', 'isoYearIsoWeek', 'isoYearIsoWeek' ], array_map( static fn( int $page ): string => $requests[ $page * 6 + 1 ]['dimensions'][0]['name'], [ 0, 1, 2, 3 ] ), 'Up to 90 days by day, 365 days and a custom year by ISO week.' );
-		$this->assertSame( '90daysAgo', $requests[6]['dateRanges'][0]['startDate'] );
-		$this->assertSame( [ '730daysAgo', '366daysAgo' ], [ $requests[12]['dateRanges'][1]['startDate'], $requests[12]['dateRanges'][1]['endDate'] ] );
+		$this->assertSame( [ 'date', 'date', 'isoYearIsoWeek', 'isoYearIsoWeek' ], array_map( static fn( int $page ): string => $requests[ $page * 8 + 1 ]['dimensions'][0]['name'], [ 0, 1, 2, 3 ] ), 'Up to 90 days by day, 365 days and a custom year by ISO week.' );
+		$this->assertSame( '90daysAgo', $requests[8]['dateRanges'][0]['startDate'] );
+		$this->assertSame( [ '730daysAgo', '366daysAgo' ], [ $requests[16]['dateRanges'][1]['startDate'], $requests[16]['dateRanges'][1]['endDate'] ] );
 		$this->assertSame(
 			[ '2025-01-01', '2025-12-31', '2024-01-02', '2024-12-31' ],
-			[ $requests[18]['dateRanges'][0]['startDate'], $requests[18]['dateRanges'][0]['endDate'], $requests[18]['dateRanges'][1]['startDate'], $requests[18]['dateRanges'][1]['endDate'] ],
+			[ $requests[24]['dateRanges'][0]['startDate'], $requests[24]['dateRanges'][0]['endDate'], $requests[24]['dateRanges'][1]['startDate'], $requests[24]['dateRanges'][1]['endDate'] ],
 			'The custom period is compared with the 365 days just before it.'
 		);
 		$this->assertSame(
-			[ [ 'hostName', 'pagePath' ], [ 'sessionDefaultChannelGroup' ], [ 'deviceCategory' ], [ 'countryId' ] ],
-			array_map( static fn( array $report ): array => array_column( $report['dimensions'], 'name' ), array_slice( $requests, 2, 4 ) )
+			[ [ 'hostName', 'pagePath' ], [ 'sessionDefaultChannelGroup' ], [ 'sessionSource' ], [ 'newVsReturning' ], [ 'deviceCategory' ], [ 'countryId' ] ],
+			array_map( static fn( array $report ): array => array_column( $report['dimensions'], 'name' ), array_slice( $requests, 2, 6 ) )
 		);
-		$this->assertSame( 10, $requests[5]['limit'] );
-		$this->assertTrue( $requests[5]['orderBys'][0]['desc'] );
+		$this->assertSame( 10, $requests[7]['limit'] );
+		$this->assertTrue( $requests[7]['orderBys'][0]['desc'] );
 	}
 
 	public function test_custom_dates_must_exist_be_in_order_and_go_from_2019_to_yesterday(): void {
@@ -192,6 +199,8 @@ final class AnalyticsTest extends WP_UnitTestCase {
 			'The title from WordPress, or the path; the link to the host recorded by GA, none without a host.'
 		);
 		$this->assertSame( [ 'Organic Search', 'Direct' ], array_column( $report['channels'], 'name' ) );
+		$this->assertSame( [ 'google', '(direct)' ], array_column( $report['sources'], 'name' ) );
+		$this->assertSame( [ 'new', 'returning' ], array_column( $report['visitors'], 'name' ) );
 		$this->assertSame( [ 'IT' ], array_column( $report['countries'], 'name' ) );
 		$this->assertTrue( $report['thresholded'] );
 		$this->assertNotSame( 0, $page );
@@ -220,15 +229,15 @@ final class AnalyticsTest extends WP_UnitTestCase {
 	public function test_a_second_opening_reads_the_cache_and_another_property_does_not(): void {
 		$this->page( '28' );
 		$this->page( '28' );
-		$this->assertCount( 3, $this->requests, 'The card and the widget ask the same parts as the page: no more calls.' );
+		$this->assertCount( 4, $this->requests, 'The card and the widget ask the same parts as the page: no more calls.' );
 
 		$this->page( '7' );
-		$this->assertCount( 6, $this->requests );
+		$this->assertCount( 8, $this->requests );
 
 		$this->request( 'PUT', '/barrio/v1/analytics', [ 'property' => 'properties/999' ] );
 		$this->page( '28' );
-		$this->assertCount( 9, $this->requests );
-		$this->assertStringContainsString( 'properties/999:', $this->requests[8]['url'] );
+		$this->assertCount( 12, $this->requests );
+		$this->assertStringContainsString( 'properties/999:', $this->requests[11]['url'] );
 	}
 
 	public function test_an_error_is_not_cached_and_the_missing_access_names_the_service_account(): void {
@@ -262,6 +271,28 @@ final class AnalyticsTest extends WP_UnitTestCase {
 		$this->error = null;
 		$this->assertSame( 200, $this->report( '28' )->get_status() );
 		$this->assertCount( 3, $this->requests, 'The errors were not cached: the third opening asks Google again.' );
+	}
+
+	public function test_a_busy_property_is_asked_again_twice(): void {
+		$busy        = [
+			429,
+			[
+				'error' => [
+					'code'    => 429,
+					'message' => 'Exhausted concurrent requests quota.',
+					'status'  => 'RESOURCE_EXHAUSTED',
+				],
+			],
+		];
+		$this->error = $busy;
+		$this->once  = true;
+		$this->assertSame( 200, $this->report( '28' )->get_status() );
+		$this->assertCount( 2, $this->requests, 'The 429 of a busy property, then the answer.' );
+
+		$this->error = $busy;
+		$this->once  = false;
+		$this->assertStringContainsString( 'Exhausted concurrent requests quota.', $this->report( '7' )->as_error()->get_error_message() );
+		$this->assertCount( 5, $this->requests, 'Three tries, then the error of Google.' );
 	}
 
 	public function test_without_service_account_or_property_nothing_calls_google_and_there_is_no_widget(): void {
@@ -384,14 +415,14 @@ final class AnalyticsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Le tre parti, come le chiede la pagina.
+	 * Le quattro parti, come le chiede la pagina.
 	 *
 	 * @param array<string, string> $params
 	 * @return array<string, mixed>
 	 */
 	private function page( string $period, array $params = [] ): array {
 		$data = [];
-		foreach ( [ 'numbers', 'trend', 'lists' ] as $part ) {
+		foreach ( [ 'numbers', 'trend', 'lists', 'people' ] as $part ) {
 			$data = $this->report( $period, $params, $part )->get_data() + $data;
 		}
 		return $data;
@@ -469,6 +500,8 @@ final class AnalyticsTest extends WP_UnitTestCase {
 				],
 				[ 'hostName', 'pagePath' ] => [ $row( [ 'www.hotel-lago.it', '/camere/' ], [ '80' ] ), $row( [ '(not set)', '/vecchia-pagina/' ], [ '20' ] ), $row( [ 'www.hotel-lago.it', '/' ], [ '10' ] ) ],
 				[ 'sessionDefaultChannelGroup' ] => [ $row( [ 'Organic Search' ], [ '90' ] ), $row( [ 'Direct' ], [ '40' ] ) ],
+				[ 'sessionSource' ] => [ $row( [ 'google' ], [ '85' ] ), $row( [ '(direct)' ], [ '40' ] ) ],
+				[ 'newVsReturning' ] => [ $row( [ 'new' ], [ '90' ] ), $row( [ 'returning' ], [ '30' ] ) ],
 				[ 'countryId' ] => [ $row( [ 'IT' ], [ '100' ] ) ],
 				default => [],
 			};
