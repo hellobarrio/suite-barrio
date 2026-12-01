@@ -460,7 +460,7 @@ final class DuplicateTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- il server REST di WordPress.
 		Plugin::boot();
 
-		$this->assertArrayNotHasKey( 'duplicate', apply_filters( 'barrio_admin_data', [] ), 'No tab in Barrio → Contents.' );
+		$this->assertArrayNotHasKey( 'duplicate', apply_filters( 'barrio_admin_data', [] ), 'No tab in Barrio → Features.' );
 		$this->assertFalse( has_filter( 'post_row_actions', [ Module::class, 'post_row_actions' ] ) );
 		$this->assertFalse( has_action( 'admin_post_barrio_duplicate' ) );
 		$this->assertFalse( has_action( 'admin_menu', [ Module::class, 'menu' ] ) );

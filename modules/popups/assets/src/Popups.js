@@ -81,7 +81,7 @@ const TEXTS = {
 	edit: __( 'Edit popup', 'barrio-suite' ),
 	saved: __( 'Popup saved.', 'barrio-suite' ),
 	period: __(
-		'Times in the time zone of the site. Without a start it shows up as soon as it is saved, without an end it stays until it is turned off. With more popups on, the most recent one opens.',
+		'With more popups on, the most recent one opens.',
 		'barrio-suite'
 	),
 	duplicated: __( 'Popup duplicated: the copy is off.', 'barrio-suite' ),

@@ -13,7 +13,7 @@ use WP_Term;
 /**
  * Duplica contenuti e termini: tra le azioni di riga delle liste, tra le azioni di massa dei
  * contenuti e nel pannello dello stato dell'editor. La copia è una bozza di chi duplica, con i meta e i termini
- * dell'originale. Si accende e si spegne per tipo e per tassonomia in Barrio → Contenuti → Duplicazione: di default
+ * dell'originale. Si accende e si spegne per tipo e per tassonomia in Barrio → Funzionalità → Duplicazione: di default
  * c'è dove il tipo ha pagine nel sito; gli altri (pattern, menu, tipi interni di altri plugin) spesso tengono dati
  * altrove, e la copia sarebbe a metà.
  *
@@ -68,7 +68,7 @@ final class Module {
 	}
 
 	/**
-	 * In window.barrioAdmin.duplicate, per la scheda di Barrio → Contenuti e la card della Bacheca, con i tipi di
+	 * In window.barrioAdmin.duplicate, per la scheda di Barrio → Funzionalità e la card della Bacheca, con i tipi di
 	 * window.barrioAdmin.contentTypes. Senza, il JavaScript sa che il modulo è spento.
 	 *
 	 * @param array<string, mixed> $data

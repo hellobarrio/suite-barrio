@@ -23,7 +23,7 @@ final class Modules {
 		'banners'     => Banners\Module::class,
 		'hours'       => Hours\Module::class,
 		'company'     => Company\Module::class,
-		// Prima di Prestazioni: l'ordine dei moduli è quello del menu, con la pagina Contenuti e le sue schede.
+		// Prima di Prestazioni: l'ordine dei moduli è quello del menu, con la pagina Funzionalità e le sue schede.
 		'blocks'      => Blocks\Module::class,
 		'ordering'    => Ordering\Module::class,
 		'duplicate'   => Duplicate\Module::class,

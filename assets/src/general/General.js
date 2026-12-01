@@ -19,6 +19,7 @@ import { PERFORMANCE } from '../../../modules/performance/assets/src/Performance
 import { POPUPS } from '../../../modules/popups/assets/src/Popups.js';
 import { SEO } from '../../../modules/seo/assets/src/seo/SeoCard.js';
 import {
+	AllNone,
 	Bar,
 	Card,
 	Loading,
@@ -79,6 +80,21 @@ const modulesSection = {
 				'A module that is turned off disappears from the menu and from the site, but its data is kept: turn it on again to find everything as it was.',
 				'barrio-suite'
 			) }
+			actions={
+				<AllNone
+					label={ __( 'Modules', 'barrio-suite' ) }
+					onChange={ ( on ) =>
+						set(
+							Object.fromEntries(
+								Object.keys( draft ).map( ( module ) => [
+									module,
+									on,
+								] )
+							)
+						)
+					}
+				/>
+			}
 		>
 			{ Object.entries( draft ).map( ( [ module, on ] ) => (
 				<Toggle

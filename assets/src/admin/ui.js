@@ -16,7 +16,7 @@ import {
 	useRef,
 	useState,
 } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _x, sprintf } from '@wordpress/i18n';
 
 import { PER_PAGE, nextSort, pages } from './query.js';
 
@@ -49,6 +49,23 @@ export function restLink( path, args = {} ) {
 export const Icon = ( { name } ) => (
 	<span className={ `dashicons dashicons-${ name }` } aria-hidden="true" />
 );
+
+// Un'icona come la danno i dati: il nome di una dashicon, o il path SVG di un logo 24×24 a un colore (Simple Icons),
+// con intorno il margine che hanno le dashicons; senza, admin-plugins. Per Card e per le voci di Menu.
+export const iconOf = ( icon ) =>
+	! icon || /^[a-z0-9-]+$/.test( icon ) ? (
+		icon || 'admin-plugins'
+	) : (
+		<svg
+			viewBox="-3 -3 30 30"
+			width="16"
+			height="16"
+			fill="currentColor"
+			aria-hidden="true"
+		>
+			<path d={ icon } />
+		</svg>
+	);
 
 // Icone di Lucide (licenza ISC), dove le dashicons non bastano.
 const LUCIDE = {
@@ -366,15 +383,15 @@ export function Toggle( { label, help, checked, onChange, disabled } ) {
  * Una card con intestazione (icona, titolo, azioni) e corpo. collapsible: il titolo apre e chiude il
  * corpo, per gli elenchi di card lunghe (notifiche, integrazioni).
  *
- * @param {Object}  props
- * @param {string}  props.icon
- * @param {string}  props.title
- * @param {string}  props.description
- * @param {Object}  props.actions
- * @param {Object}  props.children
- * @param {string}  props.className
- * @param {boolean} props.collapsible
- * @param {boolean} props.defaultOpen Se collapsible, aperta all'inizio.
+ * @param {Object}         props
+ * @param {string|Element} props.icon        Il nome di una dashicon, o un'icona già fatta (un SVG).
+ * @param {string}         props.title
+ * @param {string}         props.description
+ * @param {Object}         props.actions
+ * @param {Object}         props.children
+ * @param {string}         props.className
+ * @param {boolean}        props.collapsible
+ * @param {boolean}        props.defaultOpen Se collapsible, aperta all'inizio.
  */
 export function Card( {
 	icon,
@@ -392,7 +409,7 @@ export function Card( {
 		<>
 			{ icon && (
 				<span className="barrio-card__icon">
-					<Icon name={ icon } />
+					{ 'string' === typeof icon ? <Icon name={ icon } /> : icon }
 				</span>
 			) }
 			{ title }
@@ -572,17 +589,69 @@ export function TextList( {
 }
 
 /**
- * Le card dei tipi di contenuto e delle tassonomie degli strumenti di Contenuti (Admin::content_types()), con un
+ * Tutti e Nessuno nell'intestazione di una card o di una sezione con un elenco di interruttori.
+ *
+ * @param {Object}                props
+ * @param {string}                props.label    Il nome dell'elenco, nel nome dei bottoni per gli screen reader.
+ * @param {(on: boolean) => void} props.onChange
+ */
+export const AllNone = ( { label, onChange } ) => (
+	<Buttons>
+		{ [
+			[ true, __( 'All', 'barrio-suite' ), 'yes' ],
+			[ false, _x( 'None', 'switches', 'barrio-suite' ), 'minus' ],
+		].map( ( [ on, text, icon ] ) => (
+			<button
+				key={ icon }
+				type="button"
+				className="barrio-button"
+				aria-label={ sprintf(
+					/* translators: 1: All or None; 2: a list of switches, like Content types. */
+					__( '%1$s: %2$s', 'barrio-suite' ),
+					text,
+					label
+				) }
+				onClick={ () => onChange( on ) }
+			>
+				<Icon name={ icon } />
+				<span className="barrio-button__text">{ text }</span>
+			</button>
+		) ) }
+	</Buttons>
+);
+
+/**
+ * Le card dei tipi di contenuto e delle tassonomie degli strumenti di Funzionalità (Admin::content_types()), con un
  * interruttore per tipo. Sotto ogni tassonomia i tipi che la usano: due possono chiamarsi entrambe "Categorie".
  *
- * @param {Object}                                             props
- * @param {Object}                                             props.cards    { post_types, taxonomies }: icon, title e description di ogni card.
- * @param {(group: string, name: string) => boolean}           props.checked
- * @param {(group: string, name: string, on: boolean) => void} props.onChange
+ * @param {Object}                                                props
+ * @param {Object}                                                props.cards    { post_types, taxonomies }: icon, title e description di ogni card.
+ * @param {(group: string, name: string) => boolean}              props.checked
+ * @param {(group: string, names: string[], on: boolean) => void} props.onChange Uno, o tutti con Tutti e Nessuno.
  */
 export const TypeCards = ( { cards, checked, onChange } ) =>
 	Object.entries( cards ).map( ( [ group, card ] ) => (
-		<Card key={ group } className="barrio-wide" { ...card }>
+		<Card
+			key={ group }
+			className="barrio-wide"
+			{ ...card }
+			actions={
+				window.barrioAdmin.contentTypes[ group ].length > 1 && (
+					<AllNone
+						label={ card.title }
+						onChange={ ( on ) =>
+							onChange(
+								group,
+								window.barrioAdmin.contentTypes[ group ].map(
+									( { name } ) => name
+								),
+								on
+							)
+						}
+					/>
+				)
+			}
+		>
 			{ window.barrioAdmin.contentTypes[ group ].map( ( type ) => (
 				<Toggle
 					key={ type.name }
@@ -596,7 +665,7 @@ export const TypeCards = ( { cards, checked, onChange } ) =>
 						)
 					}
 					checked={ checked( group, type.name ) }
-					onChange={ ( on ) => onChange( group, type.name, on ) }
+					onChange={ ( on ) => onChange( group, [ type.name ], on ) }
 				/>
 			) ) }
 		</Card>
@@ -639,6 +708,23 @@ export function Permissions( { description, caps, names, roles, onChange } ) {
 			icon="groups"
 			title={ __( 'Permissions', 'barrio-suite' ) }
 			description={ description }
+			actions={
+				Object.keys( roles ).length * keys.length > 1 && (
+					<AllNone
+						label={ __( 'Permissions', 'barrio-suite' ) }
+						onChange={ ( on ) =>
+							onChange(
+								Object.fromEntries(
+									Object.keys( roles ).map( ( role ) => [
+										role,
+										on ? keys : [],
+									] )
+								)
+							)
+						}
+					/>
+				)
+			}
 		>
 			{ Object.entries( names ).map( ( [ role, name ] ) =>
 				1 === keys.length ? (

@@ -20,6 +20,7 @@ import {
 	Text,
 	Toggle,
 	errorMessage,
+	iconOf,
 	useScrollIntoView,
 } from '../../../../../assets/src/admin/ui.js';
 import { formsData } from '../ui.js';
@@ -102,6 +103,7 @@ export function IntegrationsTab( { form, lang, update } ) {
 							items={ available.map(
 								( [ slug, definition ] ) => ( {
 									label: definition.label,
+									icon: iconOf( definition?.icon ),
 									onClick: () => add( slug ),
 								} )
 							) }
@@ -168,7 +170,7 @@ function IntegrationCard( {
 				className="barrio-wide"
 				collapsible
 				defaultOpen={ open }
-				icon="admin-plugins"
+				icon={ iconOf( definition?.icon ) }
 				title={ definition?.label ?? integration.slug }
 				description={
 					definition

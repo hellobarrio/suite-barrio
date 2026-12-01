@@ -60,7 +60,7 @@ const TEXTS = {
 	edit: __( 'Edit banner', 'barrio-suite' ),
 	saved: __( 'Banner saved.', 'barrio-suite' ),
 	period: __(
-		'Times in the time zone of the site. Without a start it shows up as soon as it is saved, without an end it stays until it is turned off. With more banners on, the most recent one shows up.',
+		'With more banners on, the most recent one shows up.',
 		'barrio-suite'
 	),
 	duplicated: __( 'Banner duplicated: the copy is off.', 'barrio-suite' ),

@@ -29,7 +29,7 @@ function barrio_migration_duplicate_run( bool $dry_run, array &$report ): ?WP_Er
 		$settings[ $group ] = array_combine( $all, array_map( static fn( string $name ): bool => in_array( $name, $names, true ), $all ) );
 	}
 	$on                = array_intersect( [ ...array_column( $types['post_types'], 'name' ), ...array_column( $types['taxonomies'], 'name' ) ], [ ...$enabled['post_types'], ...$enabled['taxonomies'] ] );
-	$report['notes'][] = 'Duplicate: only on ' . ( implode( ', ', $on ) ?: 'nothing' ) . ', as in Suite Barrio. The others can be turned on in Barrio → Contents → Duplicate.';
+	$report['notes'][] = 'Duplicate: only on ' . ( implode( ', ', $on ) ?: 'nothing' ) . ', as in Suite Barrio. The others can be turned on in Barrio → Features → Duplicate.';
 	if ( ! $dry_run ) {
 		update_option( 'barrio_duplicate', $settings, false );
 	}

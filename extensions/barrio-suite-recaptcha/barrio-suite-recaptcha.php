@@ -32,6 +32,7 @@ add_action(
 			'recaptcha',
 			[
 				'label'           => 'reCAPTCHA',
+				'icon'            => 'shield',
 				'description'     => __( 'An invisible check by Google reCAPTCHA Enterprise on every form, with the Google service account of Barrio → Settings. It is off until a site key is chosen.', 'barrio-suite-recaptcha' ),
 				'global_settings' => [
 					'site_key' => [

@@ -118,14 +118,16 @@ function Account( { google, value, onChange, onRemove } ) {
 	);
 }
 
-// Regioni e modelli si leggono da Google appena c'è un service account: prima resta solo la scelta salvata.
-function useChoices( connected, onNotice ) {
+// Regioni e modelli si leggono da Google appena c'è un service account, e di nuovo solo quando è un altro (email o
+// progetto): con Sostituisci chiave il nuovo è subito quello usato. Prima resta solo la scelta salvata.
+function useChoices( google, onNotice ) {
 	const [ choices, setChoices ] = useState( null );
 	useEffect( () => {
-		if ( ! connected ) {
+		if ( 'saved' !== google.status ) {
 			return;
 		}
 		let current = true;
+		setChoices( null );
 		Promise.all( [
 			apiFetch( { path: '/barrio/v1/ai/locations' } ),
 			apiFetch( { path: '/barrio/v1/ai/models' } ),
@@ -144,7 +146,7 @@ function useChoices( connected, onNotice ) {
 		return () => {
 			current = false;
 		};
-	}, [ connected ] ); // eslint-disable-line react-hooks/exhaustive-deps -- onNotice cambia a ogni render della pagina.
+	}, [ google.status, google.email, google.project ] ); // eslint-disable-line react-hooks/exhaustive-deps -- onNotice cambia a ogni render della pagina.
 	return choices;
 }
 
@@ -154,8 +156,9 @@ const withSaved = ( options = [], value, label ) =>
 		? [ { value, label }, ...options ]
 		: options;
 
-function AiFields( { connected, ai, setAi, onNotice } ) {
-	const choices = useChoices( connected, onNotice );
+function AiFields( { google, ai, setAi, onNotice } ) {
+	const connected = 'saved' === google.status;
+	const choices = useChoices( google, onNotice );
 	const loading =
 		connected && ! choices
 			? __( 'Loading from Google…', 'barrio-suite' )
@@ -325,7 +328,7 @@ export const googleSection = {
 					}
 				>
 					<AiFields
-						connected={ connected }
+						google={ data.google }
 						ai={ draft.ai }
 						setAi={ setAi }
 						onNotice={ onNotice }

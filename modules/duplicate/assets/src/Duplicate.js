@@ -1,5 +1,5 @@
-// La scheda Duplicazione di Barrio → Contenuti (modules/duplicate/src/Module.php): su quali tipi di contenuto e
-// tassonomie compare Duplica, e quali ruoli possono duplicare. E i suoi numeri nella card Contenuti della Bacheca.
+// La scheda Duplicazione di Barrio → Funzionalità (modules/duplicate/src/Module.php): su quali tipi di contenuto e
+// tassonomie compare Duplica, e quali ruoli possono duplicare. E i suoi numeri nella card Funzionalità della Bacheca.
 import apiFetch from '@wordpress/api-fetch';
 import { __ } from '@wordpress/i18n';
 
@@ -50,7 +50,7 @@ const CARDS = {
 // La capability del modulo, nei Permessi (Module::CAP).
 const CAPS = { barrio_duplicate: __( 'Duplicate', 'barrio-suite' ) };
 
-// Per la card Contenuti della Bacheca, dalle impostazioni salvate: un numero per strumento.
+// Per la card Funzionalità della Bacheca, dalle impostazioni salvate: un numero per strumento.
 export const duplicateStats = () => [
 	[
 		__( 'Lists with Duplicate', 'barrio-suite' ),
@@ -82,18 +82,21 @@ export const duplicateSection = {
 			<TypeCards
 				cards={ CARDS }
 				checked={ ( group, name ) => isOn( draft, group, name ) }
-				onChange={ ( group, name, on ) => {
+				onChange={ ( group, names, on ) => {
 					// Tornare al default dove non c'è una scelta salvata la toglie: spegnere e riaccendere non è
 					// una modifica.
-					const { [ name ]: old, ...rest } = draft[ group ];
-					set( {
-						...draft,
-						[ group ]:
+					const chosen = { ...draft[ group ] };
+					names.forEach( ( name ) => {
+						if (
 							name in data[ group ] ||
 							on !== byDefault( group, name )
-								? { ...draft[ group ], [ name ]: on }
-								: rest,
+						) {
+							chosen[ name ] = on;
+						} else {
+							delete chosen[ name ];
+						}
 					} );
+					set( { ...draft, [ group ]: chosen } );
 				} }
 			/>
 			<Permissions
