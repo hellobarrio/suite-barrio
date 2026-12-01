@@ -33,6 +33,7 @@ import {
 import {
 	PERFORMANCE,
 	performanceSection,
+	performanceSettingsSection,
 } from '../../../modules/performance/assets/src/Performance.js';
 import {
 	POPUPS,
@@ -54,6 +55,7 @@ const params = new URLSearchParams( window.location.search );
 // Costante: General ricarica le sezioni quando cambia l'array.
 const HOURS_SECTIONS = [ hoursSection ];
 const COMPANY_SECTIONS = [ companySection ];
+const PERFORMANCE_SECTIONS = [ performanceSection ];
 
 // La scheda Impostazioni di un modulo. Si chiama una volta per pagina, qui sotto: le sezioni restano lo stesso array.
 const settingsTab = ( ...sections ) =>
@@ -99,9 +101,21 @@ const PAGES = {
 			'barrio-suite'
 		),
 		page: (
-			<General
-				title={ PERFORMANCE.title }
-				sections={ [ performanceSection ] }
+			<Tabs
+				page="barrio-performance"
+				tabs={ [
+					[
+						'',
+						PERFORMANCE.title,
+						() => (
+							<General
+								title={ PERFORMANCE.title }
+								sections={ PERFORMANCE_SECTIONS }
+							/>
+						),
+					],
+					settingsTab( performanceSettingsSection ),
+				].filter( Boolean ) }
 			/>
 		),
 	},

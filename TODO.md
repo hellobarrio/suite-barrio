@@ -14,7 +14,7 @@ o un servizio vero, una scelta, o un lavoro nuovo. Le regole del progetto sono i
 | Estensioni su WordPress.org | Plugin Check segnala gli slug `barrio-suite-wpml` e `barrio-suite-wpgraphql` (il termine "wp") e `$barrio_module` nell'estensione WPGraphQL | Prima di mandarle, dopo l'approvazione del core |
 | Token di revalidation | È salvato in chiaro e la card lo mostra, perché va copiato nel frontend ([hooks.md](docs/hooks.md#graphql)) | Cifrarlo come gli altri segreti, in sola scrittura: cambiano rotta, card e test |
 | Chiamata al frontend | `wp_remote_get()` verso l'indirizzo scritto da un amministratore: raggiunge anche host privati (conta su un multisite) | `wp_safe_remote_get()`, che però blocca `localhost:3000` in sviluppo senza i filtri `http_allowed_safe_ports` e `http_request_host_is_external` |
-| Card della Bacheca | L'azione principale di Funzionalità e Prestazioni è "Settings", quella di Testi alternativi e SEO ha il nome della scheda, non della pagina | Rinominarle con il titolo del modulo, o precisare la regola Bottoni di [development.md](docs/development.md) |
+| Card della Bacheca | L'azione principale di Funzionalità è "Settings", quella di Testi alternativi e SEO ha il nome della scheda, non della pagina | Rinominarle con il titolo del modulo, o precisare la regola Bottoni di [development.md](docs/development.md) |
 | Moduli del prototipo non portati | Accessibilità, generatore di campi ACF (`auto-fields`), colonne, generatore di Privacy e Cookie Policy. Il cookie banner no: si fa con Google Tag Manager e CookieScript | Quali portare. Accessibilità usa rotte in `barrio/v1` come Barrio Suite: andrebbero scelte rotte diverse |
 
 ## Da provare su un sito o un servizio vero
@@ -70,6 +70,8 @@ Safari e gli screen reader veri.
 - **Browser e accessibilità**: il `<dialog>` del popup su Safari e con VoiceOver; Firefox; il builder dei form dal
   telefono (sotto i 1100 px ogni tocco su un campo porta al pannello delle proprietà); a 360px, con una chiave Google
   collegata, "Sostituisci chiave" e "Rimuovi chiave" uno sotto l'altro dentro la card.
+- **Database**: il ripristino di un dump con il prefisso cambiato, nello stesso database, con tutte le tabelle (59
+  vincoli): era stato provato con i soli form ([database.md](docs/database.md#operazioni)).
 - **Altro**: PageSpeed Insights su un sito pubblico con Prestazioni acceso; il CSV delle registrazioni con l'Excel dei
   clienti; `legalName` e `taxID` al validatore di schema.org e al Rich Results Test; le tre proprietà sperimentali di
   `FormTokenField` nel blocco Dati aziendali, a ogni versione di WordPress.

@@ -2,6 +2,9 @@
 
 namespace BarrioSuite\Performance;
 
+use BarrioSuite\Admin;
+use BarrioSuite\Roles;
+use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -14,6 +17,9 @@ use WP_REST_Response;
  * @phpstan-type Settings array{image_format: ''|'image/webp'|'image/avif', speculation_mode: 'auto'|'prefetch'|'prerender', speculation_eagerness: 'auto'|'conservative'|'moderate'|'eager', emoji: bool, generator: bool, rsd: bool, shortlink: bool, dashicons: bool}
  */
 final class Module {
+
+	// Chi cambia le impostazioni (Permessi). Dalla migrazione 0002.
+	public const CAP = 'barrio_manage_performance';
 
 	// In autoload: si legge a ogni pagina.
 	private const OPTION = 'barrio_performance';
@@ -86,24 +92,30 @@ final class Module {
 	public static function deactivate(): void {}
 
 	// L'opzione la elimina il core (src/Uninstall.php).
-	public static function uninstall(): void {}
+	public static function uninstall(): void {
+		Roles::remove( [ self::CAP ] );
+	}
+
+	public static function can(): bool {
+		return current_user_can( self::CAP );
+	}
 
 	public static function menu(): void {
-		\BarrioSuite\Admin::add_page( 'barrio-performance', __( 'Performance', 'barrio-suite' ), 'manage_options' );
+		Admin::add_page( 'barrio-performance', __( 'Performance', 'barrio-suite' ), self::CAP );
 	}
 
 	/**
-	 * In window.barrioAdmin.performance, per la card della Bacheca. Senza, il JavaScript sa che il modulo è spento.
+	 * In window.barrioAdmin.performance, per la card della Bacheca, a chi può cambiarle. Senza, il JavaScript sa che il
+	 * modulo è spento o che chi guarda non ha il permesso.
 	 *
 	 * @param array<string, mixed> $data
 	 * @return array<string, mixed>
 	 */
 	public static function admin_data( array $data ): array {
-		return $data + [ 'performance' => self::settings() ];
+		return self::can() ? $data + [ 'performance' => self::settings() ] : $data;
 	}
 
 	public static function register(): void {
-		$admin = static fn(): bool => current_user_can( 'manage_options' );
 		register_rest_route(
 			'barrio/v1',
 			'/performance',
@@ -111,13 +123,13 @@ final class Module {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ self::class, 'get' ],
-					'permission_callback' => $admin,
+					'permission_callback' => [ self::class, 'can' ],
 				],
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'put' ],
-					'permission_callback' => $admin,
-					'args'                => self::SCHEMA,
+					'permission_callback' => [ self::class, 'can' ],
+					'args'                => self::SCHEMA + [ 'roles' => Roles::schema( [ self::CAP ] ) ],
 				],
 			]
 		);
@@ -129,24 +141,29 @@ final class Module {
 		return array_intersect_key( (array) get_option( self::OPTION, [] ), self::DEFAULTS ) + self::DEFAULTS;
 	}
 
-	// formats: quelli che l'editor di immagini del server sa scrivere, tra WebP e AVIF.
+	// formats: quelli che l'editor di immagini del server sa scrivere, tra WebP e AVIF. I Permessi agli amministratori.
 	public static function get(): WP_REST_Response {
-		return new WP_REST_Response(
-			self::settings() + [
-				'formats' => array_values(
-					array_filter(
-						[ 'image/webp', 'image/avif' ],
-						static fn( string $mime ): bool => wp_image_editor_supports( [ 'mime_type' => $mime ] )
-					)
-				),
-			]
-		);
+		$data = self::settings() + [
+			'formats' => array_values(
+				array_filter(
+					[ 'image/webp', 'image/avif' ],
+					static fn( string $mime ): bool => wp_image_editor_supports( [ 'mime_type' => $mime ] )
+				)
+			),
+		];
+		return new WP_REST_Response( current_user_can( 'manage_options' ) ? $data + Roles::get( [ self::CAP ] ) : $data );
 	}
 
 	// Un'impostazione assente resta com'è. Vale dalla richiesta successiva: gli hook si scelgono al boot.
-	public static function put( WP_REST_Request $request ): WP_REST_Response {
+	public static function put( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		if ( $request->has_param( 'roles' ) && ! current_user_can( 'manage_options' ) ) {
+			return new WP_Error( 'rest_forbidden', __( 'Only administrators can change the permissions.', 'barrio-suite' ), [ 'status' => 403 ] );
+		}
 		$values = array_intersect_key( $request->get_params(), self::DEFAULTS );
 		update_option( self::OPTION, $values + self::settings(), true );
+		if ( is_array( $request['roles'] ) ) {
+			Roles::save( [ self::CAP ], $request['roles'] );
+		}
 		return self::get();
 	}
 

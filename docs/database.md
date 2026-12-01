@@ -1,6 +1,9 @@
-# Database del modulo Forms
+# Database di Barrio Suite
 
-Lo schema è in [`modules/forms/migrations/0001_initial.php`](../modules/forms/migrations/0001_initial.php), più le
+Le regole valgono per il core, ogni modulo e le estensioni. Prima il modulo Forms, che ha lo schema più grande, poi un
+capitolo per ogni altro modulo e, in fondo, le opzioni del core e delle estensioni.
+
+Lo schema dei form è in [`modules/forms/migrations/0001_initial.php`](../modules/forms/migrations/0001_initial.php), più le
 impostazioni per form delle integrazioni in [`0003_integrations.php`](../modules/forms/migrations/0003_integrations.php)
 (la `0004` toglie `form_versions.created_by` ed `entries.user_id`, che nessuno leggeva)
 (la `0002` assegna le capability): quella è la fonte di verità, qui ci sono le ragioni e le regole per usarlo.
@@ -50,12 +53,16 @@ erDiagram
 - **Foreign key sempre**: `CASCADE` verso i figli puri, `RESTRICT` dove c'è un file su disco o un dato storico.
   Nessuna FK verso le tabelle di WordPress, che sui siti vecchi possono essere MyISAM e non conoscono i nostri
   vincoli: `entry_notes.user_id` si azzera sull'hook `deleted_user`.
-- **Insiemi chiusi due volte**: CHECK nel database ed `enum` PHP (`FormStatus`, `NoteLevel`); un test verifica che coincidano.
+- **Insiemi chiusi due volte**: CHECK nel database ed `enum` PHP (`FormStatus`, `NoteLevel`, `RedirectCode`); un test verifica che coincidano.
 - **Nomi dei vincoli con il prefisso delle tabelle** (`wp_bf_status_chk`), perché in MySQL sono unici per database.
   MySQL accetta nomi fino a 64 caratteri, e il più lungo è quello della tabella `{prefisso}barrio_form_notifications_i18n`:
   il prefisso può avere al massimo 34 caratteri.
 - **Solo i Repository scrivono SQL**, sempre con `$wpdb->prepare()` (`%i` per i nomi), e passano da `Db`, che
-  trasforma ogni errore del database in un'eccezione.
+  trasforma ogni errore del database in un'eccezione. Anche le clausole che un modulo aggiunge alle query di WordPress
+  (`posts_clauses`, `terms_clauses`) sono SQL: stanno nel suo Repository (`OrderRepository::term_clauses()`,
+  `AltRepository::sort()`). Fuori dai Repository solo il sistema del core, che non tocca i dati dei moduli: il lock del
+  `Migrator` (`GET_LOCK`), i controlli di `Requirements` (versione del database, InnoDB) e la disinstallazione
+  (`Uninstall`, l'elenco e il `DROP` delle tabelle `barrio_*`), sempre con `prepare()`.
 - **Ogni scrittura su più tabelle è in `Db::transaction()`**. Dentro un'altra transazione, o con autocommit spento
   come nei test di WordPress, usa un savepoint: `START TRANSACTION` confermerebbe la transazione già aperta.
 - **Registrazioni immutabili**: dopo l'invio cambiano solo `is_read` e le note.
@@ -169,7 +176,9 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
 - **Backup e ripristino**: `mysqldump` (e `wp db export`) salva FK e CHECK; nel ripristino i controlli FK sono
   disattivati, quindi l'ordine delle tabelle non conta. Provato ripristinando il dump con il prefisso cambiato
   (`wp_` → `nx_`) nello stesso database: 12 FK e 18 CHECK per prefisso, senza conflitti di nomi e funzionanti. Era
-  prima della migrazione `0003`, che aggiunge 2 FK e 6 CHECK con gli stessi nomi a prefisso (14 FK e 24 CHECK).
+  prima della migrazione `0003` dei form e delle tabelle di SEO, Popup e Banner, che seguono le stesse regole sui nomi:
+  oggi i vincoli sono 59 (16 FK e 43 CHECK; form 14 e 24, popup 1 e 8, banner 1 e 6, redirect 5 CHECK), e la prova
+  con tutte le tabelle è da rifare ([TODO.md](../TODO.md)).
 - **Cambio di prefisso con `RENAME TABLE`** (lo fanno alcuni plugin): InnoDB aggiorna da solo i riferimenti delle FK,
   ma i nomi dei vincoli restano con il prefisso vecchio. Funziona; crea problemi solo se nello stesso database si
   installa un altro WordPress con il prefisso vecchio, perché i nomi dei vincoli andrebbero in conflitto.
@@ -181,6 +190,16 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
   volta sola su ogni sito, anche sui siti di un multisite con il plugin attivato in rete, dove l'hook di
   attivazione parte una volta sola.
 - **Utenti cancellati**: `deleted_user` azzera `entry_notes.user_id`.
+
+## Opzioni del modulo Forms
+
+Le impostazioni di Form → Impostazioni sono tre opzioni, non in autoload (si leggono nell'admin, all'invio e nel
+cron giornaliero), scritte solo da `PUT /settings` (`Api/RestAdmin.php`) con lo schema di ognuna:
+
+- `barrio_forms_email` (`Notifications`): logo, colore d'accento, sfondo e piè di pagina delle email;
+- `barrio_forms_privacy` (`Privacy`): `retention_days`, i giorni dopo cui il cron elimina le registrazioni (0: mai);
+- `barrio_forms_integrations` (`Integrations`): le impostazioni globali delle integrazioni, `[slug => [nome => valore]]`,
+  con i segreti (formato `password`) cifrati da `Crypto` e mai restituiti dalla REST ([hooks.md](hooks.md)).
 
 ## Modulo SEO
 
@@ -235,7 +254,8 @@ non la cercano a ogni richiesta.
 ## Modulo Testi alternativi
 
 Nessuna tabella e nessun dato nuovo: l'alt è il meta del core `_wp_attachment_image_alt`, il titolo è `post_title`
-dell'allegato. "Senza testo alternativo" è il meta assente o vuoto, una `meta_query` sull'indice `meta_key` del core.
+dell'allegato. "Senza testo alternativo" è il meta assente o vuoto, una `meta_query` sull'indice `meta_key` del core. Ordinare per
+alt, nome del file o contenuto a cui l'immagine è allegata è un `LEFT JOIN` aggiunto alla query (`AltRepository::sort()`).
 L'opzione `barrio_alt` (non in autoload: si legge nell'admin e dopo un caricamento) ha `on_upload` e `title`, spenti
 di default, validati dallo schema della rotta `PUT /alt/settings`. Dopo un caricamento resta, fino alla sua
 esecuzione, un evento singolo di WP-Cron (`barrio_alt_generate`), che spegnere il modulo elimina. L'unica migrazione,
@@ -338,3 +358,29 @@ assegna `barrio_view_analytics` agli amministratori e agli editor.
 Nessuna tabella: la copia passa dalle funzioni del core. L'opzione `barrio_duplicate` (non in autoload) tiene solo le
 scelte, `{ post_types: { nome: acceso }, taxonomies: { … } }`: un tipo senza scelta ha Duplica se ha pagine nel sito.
 L'unica migrazione, la `0001`, assegna `barrio_duplicate` ai ruoli con `edit_posts`.
+
+## Modulo Prestazioni
+
+Nessuna tabella e nessun dato nei contenuti: un solo record, l'opzione `barrio_performance` (in autoload: la legge ogni
+pagina del sito), validata dallo schema di `Performance\Module` sulla rotta `PUT /performance`. Ha il formato delle
+dimensioni delle immagini (`image_format`, vuoto: quello caricato), il caricamento speculativo (`speculation_mode` e
+`speculation_eagerness`, `auto`: la scelta del core) e gli interruttori dell'head (`emoji`, `generator`, `rsd`,
+`shortlink` accesi, `dashicons` spento). La migrazione `0001` crea l'opzione vuota; la `0002` assegna
+`barrio_manage_performance` ai soli amministratori.
+
+## Core ed estensioni
+
+Nessuna tabella. Le opzioni hanno tutte il prefisso `barrio_`, così la disinstallazione con i dati le trova insieme
+alle tabelle; i segreti sono cifrati con `Crypto` e la REST non li restituisce.
+
+| Opzione | Autoload | Cosa contiene |
+|---|---|---|
+| `barrio_disabled_modules` | Sì | I moduli spenti (`Modules`), letti a ogni richiesta. La crea vuota `Plugin::boot()`, non l'attivazione, che in una rete gira su un sito solo |
+| `barrio_{modulo}_db_version` | Sì | La versione del database di ogni modulo, scritta dal `Migrator` dopo ogni migrazione |
+| `barrio_google` | No | Il service account, cifrato. Il token d'accesso è un transient cifrato (`barrio_google_token_{md5}`) |
+| `barrio_ai` | No | Modello, regione e istruzioni dell'AI |
+| `barrio_smtp`, `barrio_smtp_password` | No | L'SMTP di tutte le email del sito; la password in un'opzione a parte, cifrata |
+| `barrio_launch_skipped` | No | I passaggi saltati della messa online |
+| `barrio_delete_data` | No | Se la disinstallazione elimina i dati: la legge solo `uninstall.php` |
+| `barrio_frontend` | Sì | Estensione WPGraphQL: indirizzo e token del frontend headless, letti dalle richieste GraphQL e dalla revalidation. La crea vuota l'estensione, come `barrio_disabled_modules` |
+| `barrio_migration_*` | Gli stati sì, le mappe no | Estensione di migrazione: lo stato di ogni modulo trattenuto (`held`, `migrated`) e le mappe degli ID di popup e banner ([hooks.md](hooks.md#migrazione-dal-prototipo)) |

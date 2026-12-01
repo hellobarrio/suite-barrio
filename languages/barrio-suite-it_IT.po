@@ -665,25 +665,25 @@ msgstr "Impostazioni"
 msgid "This page has not been built: run npm run build."
 msgstr "Questa pagina non è stata compilata: esegui npm run build."
 
-#: src/Extensions.php:265
+#: src/Extensions.php:266
 msgid "This is a development copy with git: update it with git."
 msgstr "Questa è una copia di sviluppo con git: aggiornala con git."
 
-#: src/Extensions.php:276
+#: src/Extensions.php:277
 msgid "This extension cannot do that now: reload the page."
 msgstr "Questa estensione non può farlo ora: ricarica la pagina."
 
 #. translators: %s: error, for example "HTTP 404".
-#: src/Extensions.php:330
+#: src/Extensions.php:331
 #, php-format
 msgid "The list of extensions could not be loaded from GitHub (%s). Try again later, or upload the zip of an extension."
 msgstr "Non è stato possibile caricare l'elenco delle estensioni da GitHub (%s). Riprova più tardi o carica lo zip di un'estensione."
 
-#: src/Extensions.php:370
+#: src/Extensions.php:371
 msgid "WordPress cannot delete plugin files on this server: delete the extension from Plugins."
 msgstr "WordPress non può eliminare i file dei plugin su questo server: elimina l'estensione da Plugin."
 
-#: src/Extensions.php:430
+#: src/Extensions.php:431
 msgid "WordPress cannot write plugin files on this server. Download the zip of the extension and upload it from Plugins → Add New Plugin → Upload Plugin."
 msgstr "WordPress non può scrivere i file dei plugin su questo server. Scarica lo zip dell'estensione e caricalo da Plugin → Aggiungi nuovo plugin → Carica plugin."
 
@@ -1758,6 +1758,7 @@ msgstr "Elimina definitivamente"
 #: build/barrio-admin.js:23
 #: build/barrio-admin.js:52
 #: build/barrio-admin.js:58
+#: build/barrio-admin.js:59
 #: build/barrio-admin.js:83
 #: build/barrio-admin.js:87
 #: build/barrio-admin.js:114
@@ -3259,7 +3260,7 @@ msgstr "WordPress non la pubblica finché il sito chiede ai motori di ricerca di
 msgid "The folder of the site has a robots.txt file: the server sends it instead of the one of WordPress, which lists the sitemap. Add the line \"%s\" to it, or delete it."
 msgstr "Nella cartella del sito c'è un file robots.txt: il server manda quello al posto di quello di WordPress, che indica la sitemap. Aggiungigli la riga \"%s\" oppure eliminalo."
 
-#: modules/alt/src/Module.php:343
+#: modules/alt/src/Module.php:342
 #: build/barrio-admin.js:10
 #: build/barrio-admin.js:67
 #: build/barrio-admin.js:77
@@ -3276,7 +3277,7 @@ msgstr "Generazione in corso…"
 msgid "Generating %1$d of %2$d…"
 msgstr "Generazione %1$d di %2$d…"
 
-#: modules/alt/src/Module.php:381
+#: modules/alt/src/Module.php:380
 #: modules/seo/src/Api/RestGenerate.php:84
 msgid "The answer of Google is not valid. Try again, or choose another model."
 msgstr "La risposta di Google non è valida. Riprova o scegli un altro modello."
@@ -3325,7 +3326,7 @@ msgstr "Google non ha accettato il service account. %s"
 msgid "Generate with AI"
 msgstr "Genera con AI"
 
-#: modules/alt/src/Module.php:334
+#: modules/alt/src/Module.php:333
 #: build/barrio-admin.js:9
 #: build/barrio-admin.js:67
 #: build/seo-form.js:2
@@ -3441,7 +3442,7 @@ msgstr "Nel service account, apri Chiavi → Aggiungi chiave → Crea nuova chia
 msgid "To use the AI, connect the Google service account first."
 msgstr "Per usare l'AI, prima collega il service account di Google."
 
-#: modules/performance/src/Module.php:92
+#: modules/performance/src/Module.php:104
 #: build/barrio-admin.js:59
 msgid "Performance"
 msgstr "Prestazioni"
@@ -3807,19 +3808,19 @@ msgstr "Cosa offre l'inseritore dell'editor da altri servizi, per chiunque scriv
 msgid "What the users with the role chosen at the top find in the editor. Administrators always have everything, and nothing changes on the site."
 msgstr "Cosa trovano nell'editor gli utenti con il ruolo scelto in alto. Gli amministratori hanno sempre tutto, e nel sito non cambia niente."
 
-#: modules/alt/src/Module.php:333
+#: modules/alt/src/Module.php:332
 msgid "Generate alt text with AI"
 msgstr "Genera il testo alternativo con AI"
 
-#: modules/alt/src/Module.php:355
+#: modules/alt/src/Module.php:354
 msgid "This is not an image."
 msgstr "Questo non è un'immagine."
 
-#: modules/alt/src/Module.php:544
+#: modules/alt/src/Module.php:524
 msgid "The image file is missing."
 msgstr "Manca il file dell'immagine."
 
-#: modules/alt/src/Module.php:562
+#: modules/alt/src/Module.php:542
 msgid "This image format cannot be sent to Google."
 msgstr "Questo formato di immagine non si può mandare a Google."
 
@@ -3903,7 +3904,7 @@ msgstr "Senza testo alternativo"
 msgid "Generate all missing"
 msgstr "Genera tutti quelli mancanti"
 
-#: modules/alt/src/Module.php:75
+#: modules/alt/src/Module.php:74
 #: build/barrio-admin.js:9
 msgctxt "module name"
 msgid "Alt text"
@@ -4964,7 +4965,7 @@ msgstr "Sostituisci la Bacheca di WordPress"
 msgid "For who can see the analytics, the WordPress dashboard shows the overview of this page, without the settings and without the widgets, those of the other plugins too. The other roles keep the dashboard as it is."
 msgstr "Per chi può vedere le statistiche, la Bacheca di WordPress mostra la panoramica di questa pagina, senza le impostazioni e senza i widget, anche quelli degli altri plugin. Gli altri ruoli tengono la Bacheca com'è."
 
-#: modules/alt/src/Module.php:541
+#: modules/alt/src/Module.php:521
 msgid "The image is too large to send to Google."
 msgstr "L'immagine è troppo pesante per mandarla a Google."
 
@@ -5357,6 +5358,7 @@ msgid "legal"
 msgstr "legale"
 
 #: modules/company/src/Module.php:280
+#: modules/performance/src/Module.php:160
 msgid "Only administrators can change the permissions."
 msgstr "Solo gli amministratori possono cambiare i permessi."
 
@@ -5709,3 +5711,7 @@ msgstr "Nuovi e di ritorno"
 #: build/barrio-admin.js:14
 msgid "Show for a period"
 msgstr "Mostra per un periodo"
+
+#: build/barrio-admin.js:59
+msgid "Who can change the performance settings. Administrators can always do everything; only administrators change these settings."
+msgstr "Chi può cambiare le impostazioni delle prestazioni. Gli amministratori possono sempre fare tutto; solo gli amministratori cambiano queste impostazioni."

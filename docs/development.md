@@ -59,8 +59,8 @@ traduttori in inglese, quelli del codice in italiano e solo dove spiegano qualco
 
 Si lavora su `con-updater`, e ogni commit si porta su `senza-updater` con un cherry-pick. Tra i due branch cambiano solo
 l'updater da GitHub (i file elencati in [release.md](release.md)) e, dalla revisione di WordPress.org, le traduzioni
-incluse: `senza-updater` non ha `languages/`, `Domain Path` e `load_plugin_textdomain()` nel core e nelle quattro
-estensioni che vanno su WordPress.org; `barrio-suite-migration` le tiene in tutti e due. Dopo ogni cherry-pick
+incluse: `senza-updater` non ha `languages/`, `Domain Path` e `load_plugin_textdomain()` nel core e nelle estensioni
+che vanno su WordPress.org; `barrio-suite-migration` le tiene in tutti e due. Dopo ogni cherry-pick
 `git diff con-updater senza-updater --stat -- . ':!languages'` deve mostrare solo quelle differenze. Un commit già
 portato non si modifica senza portare anche la modifica.
 

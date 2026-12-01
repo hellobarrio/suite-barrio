@@ -10,6 +10,12 @@ use BarrioSuite\Popups\PopupRepository;
 defined( 'ABSPATH' ) || exit;
 
 function barrio_wpgraphql_frontend_boot(): void {
+	// Con l'opzione che esiste, anche vuota, le richieste GraphQL non la cercano nel database finché il frontend non è
+	// configurato. Qui e non all'attivazione, come barrio_disabled_modules nel core: in una rete l'attivazione gira solo
+	// sul sito da cui parte.
+	if ( false === get_option( 'barrio_frontend' ) ) {
+		add_option( 'barrio_frontend', [], '', true );
+	}
 	add_action( 'rest_api_init', 'barrio_wpgraphql_frontend_rest' );
 	add_filter( 'barrio_admin_data', static fn( array $data ): array => $data + [ 'frontend' => current_user_can( 'manage_options' ) ] );
 	// Per ultima: con PHP-FPM chiude la risposta, e dopo gli altri callback di shutdown non potrebbero più stampare.
