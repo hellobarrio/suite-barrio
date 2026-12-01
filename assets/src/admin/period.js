@@ -74,44 +74,78 @@ function periodText( start, end ) {
 }
 
 /**
- * Acceso, inizio e fine, nell'ora del sito; vuoti, da subito e per sempre.
+ * Acceso e, solo se serve, il periodo: inizio e fine nell'ora del sito, vuoti da subito e per sempre. Le date si
+ * vedono sempre, spente finché il periodo è spento, come i campi dell'AI senza service account; spegnerlo le svuota.
  *
  * @param {Object}                    props
  * @param {Object}                    props.item        Il popup o il banner.
  * @param {string}                    props.description
- * @param {(changes: Object) => void} props.onChange    { is_enabled }, { starts_at } o { ends_at }.
+ * @param {(changes: Object) => void} props.onChange    { is_enabled } o { starts_at, ends_at }.
  */
-const PeriodCard = ( { item, description, onChange } ) => (
-	<Card
-		className="barrio-wide"
-		icon="calendar-alt"
-		title={ __( 'Period', 'barrio-suite' ) }
-		description={ description }
-	>
-		<Toggle
-			label={ __( 'On', 'barrio-suite' ) }
-			help={
-				! item.is_enabled &&
-				__( 'Turned off, it never shows up.', 'barrio-suite' )
-			}
-			checked={ item.is_enabled }
-			onChange={ ( on ) => onChange( { is_enabled: on } ) }
-		/>
-		<Text
-			type="datetime-local"
-			label={ __( 'Start', 'barrio-suite' ) }
-			value={ item.starts_at }
-			onChange={ ( value ) => onChange( { starts_at: value || null } ) }
-		/>
-		<Text
-			type="datetime-local"
-			label={ __( 'End', 'barrio-suite' ) }
-			min={ item.starts_at ?? undefined }
-			value={ item.ends_at }
-			onChange={ ( value ) => onChange( { ends_at: value || null } ) }
-		/>
-	</Card>
-);
+function PeriodCard( { item, description, onChange } ) {
+	// Acceso senza date resta acceso finché si sceglie: con le date vuote vale "sempre", come spento.
+	const [ scheduled, setScheduled ] = useState(
+		!! ( item.starts_at || item.ends_at )
+	);
+	return (
+		<Card
+			className="barrio-wide"
+			icon="visibility"
+			title={ __( 'Visibility', 'barrio-suite' ) }
+			description={ description }
+		>
+			<Toggle
+				label={ __( 'On', 'barrio-suite' ) }
+				help={
+					! item.is_enabled &&
+					__( 'Turned off, it never shows up.', 'barrio-suite' )
+				}
+				checked={ item.is_enabled }
+				onChange={ ( on ) => onChange( { is_enabled: on } ) }
+			/>
+			<Toggle
+				label={ __( 'Show for a period', 'barrio-suite' ) }
+				help={
+					scheduled
+						? __(
+								'In the time zone of the site. Without a start it shows up at once, without an end until it is turned off.',
+								'barrio-suite'
+							)
+						: __(
+								'It shows up from when it is saved until it is turned off.',
+								'barrio-suite'
+							)
+				}
+				checked={ scheduled }
+				onChange={ ( on ) => {
+					setScheduled( on );
+					if ( ! on ) {
+						onChange( { starts_at: null, ends_at: null } );
+					}
+				} }
+			/>
+			<Fixed disabled={ ! scheduled }>
+				<Text
+					type="datetime-local"
+					label={ __( 'Start', 'barrio-suite' ) }
+					value={ item.starts_at }
+					onChange={ ( value ) =>
+						onChange( { starts_at: value || null } )
+					}
+				/>
+				<Text
+					type="datetime-local"
+					label={ __( 'End', 'barrio-suite' ) }
+					min={ item.starts_at ?? undefined }
+					value={ item.ends_at }
+					onChange={ ( value ) =>
+						onChange( { ends_at: value || null } )
+					}
+				/>
+			</Fixed>
+		</Card>
+	);
+}
 
 /**
  * Il link di una CTA, come il campo Link di ACF: nella card il testo, l'indirizzo e la nuova scheda, con Modifica e

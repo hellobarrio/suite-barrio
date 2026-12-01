@@ -1,4 +1,4 @@
-// La pagina Barrio → Contenuti (Admin::contents_tab() in src/Admin.php), con una scheda per ogni strumento acceso
+// La pagina Barrio → Funzionalità (Admin::contents_tab() in src/Admin.php), con una scheda per ogni strumento acceso
 // che chi guarda può aprire, e la sua card nella Bacheca.
 import { __ } from '@wordpress/i18n';
 
@@ -27,7 +27,7 @@ const { canManageOptions } = window.barrioAdmin;
 
 const CONTENTS = {
 	icon: 'edit-page',
-	title: __( 'Contents', 'barrio-suite' ),
+	title: __( 'Features', 'barrio-suite' ),
 	description: __(
 		'Tools for writing and managing the contents',
 		'barrio-suite'

@@ -1,5 +1,5 @@
-// Ordinamento (modules/ordering/src/Module.php): la scheda di Barrio → Contenuti che sceglie i tipi di contenuto e le
-// tassonomie in ordine manuale, e i suoi numeri nella card Contenuti della Bacheca. Si riordina nella lista di ogni
+// Ordinamento (modules/ordering/src/Module.php): la scheda di Barrio → Funzionalità che sceglie i tipi di contenuto e le
+// tassonomie in ordine manuale, e i suoi numeri nella card Funzionalità della Bacheca. Si riordina nella lista di ogni
 // elenco (reorder.js).
 import apiFetch from '@wordpress/api-fetch';
 import { __ } from '@wordpress/i18n';
@@ -40,7 +40,7 @@ const CARDS = {
 // La capability del modulo, nei Permessi (Module::CAP).
 const CAPS = { barrio_reorder: __( 'Reorder', 'barrio-suite' ) };
 
-// Per la card Contenuti della Bacheca, dalle impostazioni salvate.
+// Per la card Funzionalità della Bacheca, dalle impostazioni salvate.
 export const orderingStats = () => [
 	[
 		__( 'Lists in manual order', 'barrio-suite' ),
@@ -78,13 +78,18 @@ export const orderingSection = {
 			<TypeCards
 				cards={ CARDS }
 				checked={ ( group, name ) => draft[ group ].includes( name ) }
-				onChange={ ( group, name, on ) =>
+				onChange={ ( group, names, on ) =>
 					set( {
 						...draft,
 						[ group ]: on
-							? sorted( [ ...draft[ group ], name ] )
+							? sorted( [
+									...new Set( [
+										...draft[ group ],
+										...names,
+									] ),
+								] )
 							: draft[ group ].filter(
-									( item ) => item !== name
+									( item ) => ! names.includes( item )
 								),
 					} )
 				}

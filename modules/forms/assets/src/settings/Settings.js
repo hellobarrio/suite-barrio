@@ -17,6 +17,7 @@ import {
 	Permissions,
 	SaveButton,
 	errorMessage,
+	iconOf,
 	useUnsavedWarning,
 } from '../../../../../assets/src/admin/ui.js';
 import { formsData } from '../ui.js';
@@ -245,7 +246,7 @@ export function Settings() {
 				<Card
 					key={ slug }
 					className="barrio-wide"
-					icon="admin-plugins"
+					icon={ iconOf( definition?.icon ) }
 					title={ definition.label }
 					description={ definition.description }
 				>

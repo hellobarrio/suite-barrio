@@ -26,7 +26,7 @@ function barrio_migration_blocks_run( bool $dry_run, array &$report ): ?WP_Error
 	);
 	$allowed  = array_filter( (array) $settings['allowed'], 'is_string' );
 
-	// Come la pagina Contenuti → Blocchi: i blocchi figli (voce di elenco, colonna) seguono il loro blocco, quindi
+	// Come la pagina Funzionalità → Blocchi: i blocchi figli (voce di elenco, colonna) seguono il loro blocco, quindi
 	// tornano disponibili anche dove il prototipo li toglieva. Quelli di Barrio Suite il prototipo non li conosceva:
 	// come ogni blocco nuovo restano disponibili, anche se il loro modulo si accende prima di questa migrazione.
 	$blocks = [];

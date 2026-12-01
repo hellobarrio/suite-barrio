@@ -13,7 +13,7 @@ use WP_Theme_JSON_Data;
 /**
  * Cosa trova nell'editor chi scrive: i blocchi e le restrizioni per ruolo, l'editor per tipo di
  * contenuto, i contenuti esterni. Ognuna è un filtro del core, tranne l'H1 (assets/editor/no-h1.js). Nel sito e nei
- * contenuti già salvati non cambia niente. Si sceglie in Barrio → Contenuti → Blocchi.
+ * contenuti già salvati non cambia niente. Si sceglie in Barrio → Funzionalità → Blocchi.
  *
  * @phpstan-type Role array{disabled: list<string>, h1: bool, styles: bool, code: bool, lock: bool, panels: bool}
  * @phpstan-type Settings array{roles: array<string, Role>, editors: array<string, 'blocks'|'classic'|'none'>, remote_patterns: bool, openverse: bool}
@@ -104,7 +104,7 @@ final class Module {
 	}
 
 	/**
-	 * In window.barrioAdmin.blocks, per la card Contenuti della Bacheca. Senza, il JavaScript sa che il modulo è spento.
+	 * In window.barrioAdmin.blocks, per la card Funzionalità della Bacheca. Senza, il JavaScript sa che il modulo è spento.
 	 *
 	 * @param array<string, mixed> $data
 	 * @return array<string, mixed>

@@ -74,6 +74,7 @@ barrio_forms_register_integration( 'mailchimp', [
 |---|---|
 | slug (primo argomento) | `^[a-z][a-z0-9_-]*$`, al massimo 64 caratteri. Identifica le impostazioni salvate e la fonte delle note |
 | `label`, `description` | Il nome e una frase, già tradotti: titolo e descrizione delle card |
+| `icon` | Facoltativa: il nome di una dashicon (`shield`) o il path SVG di un logo 24×24 a un colore, come quelli di Simple Icons (CC0). Nel menu "Add integration" e nelle card; senza, `admin-plugins` |
 | `global_settings` | Proprietà JSON Schema delle impostazioni globali. Facoltative: senza, nessuna card nelle Impostazioni |
 | `form_settings` | Proprietà JSON Schema delle impostazioni per form. Con queste l'integrazione si aggiunge ai form e serve `process` |
 | `process` | `callable( Entry $entry, Form $form, array $settings, array $global, array $input ): true\|WP_Error` |

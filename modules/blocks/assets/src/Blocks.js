@@ -1,14 +1,14 @@
-// La scheda Blocchi di Barrio → Contenuti (modules/blocks/src/Module.php): blocchi e restrizioni per ruolo, l'editor
-// per tipo di contenuto e i contenuti esterni. E i suoi numeri nella card Contenuti della Bacheca.
+// La scheda Blocchi di Barrio → Funzionalità (modules/blocks/src/Module.php): blocchi e restrizioni per ruolo, l'editor
+// per tipo di contenuto e i contenuti esterni. E i suoi numeri nella card Funzionalità della Bacheca.
 import apiFetch from '@wordpress/api-fetch';
 import { useState } from '@wordpress/element';
-import { __, _x, sprintf } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import {
+	AllNone,
 	Card,
 	Fixed,
 	Group,
-	Icon,
 	Notice,
 	Picker,
 	Search,
@@ -75,7 +75,7 @@ const restricted = ( role ) =>
 	role.disabled.length > 0 ||
 	Object.keys( RESTRICTIONS ).some( ( key ) => role[ key ] );
 
-// Per la card Contenuti della Bacheca, dalle impostazioni salvate: un numero per strumento.
+// Per la card Funzionalità della Bacheca, dalle impostazioni salvate: un numero per strumento.
 export const blocksStats = () => [
 	[
 		__( 'Roles with restrictions', 'barrio-suite' ),
@@ -115,32 +115,18 @@ function BlockList( { blocks, categories, disabled, onChange } ) {
 					value={ search }
 					onChange={ setSearch }
 				/>
-				<button
-					type="button"
-					className="barrio-button"
-					onClick={ () =>
+				<AllNone
+					label={ __( 'Available blocks', 'barrio-suite' ) }
+					onChange={ ( on ) =>
 						change(
-							disabled.filter(
-								( name ) => ! names.includes( name )
-							)
+							on
+								? disabled.filter(
+										( name ) => ! names.includes( name )
+									)
+								: [ ...disabled, ...names ]
 						)
 					}
-				>
-					<Icon name="yes" />
-					<span className="barrio-button__text">
-						{ __( 'All', 'barrio-suite' ) }
-					</span>
-				</button>
-				<button
-					type="button"
-					className="barrio-button"
-					onClick={ () => change( [ ...disabled, ...names ] ) }
-				>
-					<Icon name="minus" />
-					<span className="barrio-button__text">
-						{ _x( 'None', 'blocks', 'barrio-suite' ) }
-					</span>
-				</button>
+				/>
 			</SectionHead>
 			{ groups.map( ( [ title, list ] ) => (
 				<Group key={ title } label={ title }>

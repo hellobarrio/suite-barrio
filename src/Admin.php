@@ -42,18 +42,18 @@ final class Admin {
 	}
 
 	/**
-	 * Barrio → Contenuti: gli strumenti per i contenuti (Blocchi, Ordinamento, Duplicazione) in una pagina sola, con
+	 * Barrio → Funzionalità: gli strumenti per i contenuti (Blocchi, Ordinamento, Duplicazione) in una pagina sola, con
 	 * una scheda per modulo acceso, per gli amministratori. Ogni modulo la chiede su admin_menu: la pagina si aggiunge
 	 * una volta. Con tutti e tre spenti non c'è.
 	 */
 	public static function contents_tab(): void {
 		if ( current_user_can( 'manage_options' ) && ! get_plugin_page_hook( 'barrio-contents', self::PAGE ) ) {
-			self::add_page( 'barrio-contents', __( 'Contents', 'barrio-suite' ), 'manage_options' );
+			self::add_page( 'barrio-contents', __( 'Features', 'barrio-suite' ), 'manage_options' );
 		}
 	}
 
 	/**
-	 * I tipi di contenuto e le tassonomie degli strumenti di Contenuti: quelli con l'interfaccia di WordPress, senza
+	 * I tipi di contenuto e le tassonomie degli strumenti di Funzionalità: quelli con l'interfaccia di WordPress, senza
 	 * gli allegati. Le tassonomie solo di quei tipi (non le categorie dei link), con i nomi dei tipi che le usano:
 	 * due possono chiamarsi entrambe "Categorie". viewable: ha pagine nel sito.
 	 *
