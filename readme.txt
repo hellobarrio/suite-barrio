@@ -4,7 +4,7 @@ Tags: seo, contact form, form builder, schema, multilingual
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.1.1
+Stable tag: 0.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -94,6 +94,15 @@ The Analytics module (analyticsdata.googleapis.com, analyticsadmin.googleapis.co
 This plugin installs and updates itself and its extensions from GitHub. When WordPress checks for plugin updates, when an administrator opens Barrio → Extensions or Barrio → Settings, and at night if automatic updates are on, the site downloads `catalog.json` from the latest release of https://github.com/hellobarrio/suite-barrio (at most once an hour); installing or updating downloads the zip files of that release. No data about the site or its users is sent, apart from what any HTTP request carries (the site's IP address and the WordPress user agent). GitHub terms: https://docs.github.com/site-policy/github-terms/github-terms-of-service — privacy: https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
 
 == Changelog ==
+
+= 0.1.2 =
+* Columns: a new module for the columns of the lists of contents, with sorting and filters; with the Barrio Suite ACF extension, the fields of Advanced Custom Fields too.
+* Analytics: the widget of the WordPress dashboard with the numbers in cards, compared with the 28 days before; the dashboard replacement is a page of its own.
+* Forms: file fields no longer accept archives and code files, and uploaded files move to `uploads/barrio-suite/forms`.
+* Performance: its own Permissions, like the other modules.
+* On a database without the requirements, SQLite included, the plugin activates and keeps its modules off, with a notice.
+* The notices of the plugin show only on the Dashboard, on Plugins and on the Barrio pages.
+* The logo of Barrio Suite in Dashboard → Updates.
 
 = 0.1.1 =
 * Analytics: sources, new and returning visitors, a curved trend line, and a new try when Google Analytics is busy.
