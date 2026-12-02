@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite ACF
  * Description:       The fields of Advanced Custom Fields in the columns of the admin lists of Barrio Suite, to sort and filter.
- * Version:           0.1.1
+ * Version:           0.1.2
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio

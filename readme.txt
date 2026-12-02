@@ -4,7 +4,7 @@ Tags: seo, contact form, form builder, schema, multilingual
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.1.1
+Stable tag: 0.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,14 @@ The Opening hours module, only with Google as the source (places.googleapis.com)
 The Analytics module (analyticsdata.googleapis.com, analyticsadmin.googleapis.com). It sends the ID of the GA4 property you choose and the dates of the report, and reads the report; the Admin API lists the properties the service account can read. Only when someone opens Barrio → Analytics, the Barrio dashboard or the WordPress dashboard (at most once an hour for each period), and when an administrator opens its settings. Terms: https://developers.google.com/terms and https://marketingplatform.google.com/about/analytics/terms/us/
 
 == Changelog ==
+
+= 0.1.2 =
+* Columns: a new module for the columns of the lists of contents, with sorting and filters.
+* Analytics: the widget of the WordPress dashboard with the numbers in cards, compared with the 28 days before; the dashboard replacement is a page of its own.
+* Forms: file fields no longer accept archives and code files, and uploaded files move to `uploads/barrio-suite/forms`.
+* Performance: its own Permissions, like the other modules.
+* On a database without the requirements, SQLite included, the plugin activates and keeps its modules off, with a notice.
+* The notices of the plugin show only on the Dashboard, on Plugins and on the Barrio pages.
 
 = 0.1.1 =
 * Analytics: sources, new and returning visitors, a curved trend line, and a new try when Google Analytics is busy.

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite HubSpot
  * Description:       Sends who fills in a Barrio Suite form to a HubSpot form, with the privacy consent and the subscription.
- * Version:           0.1.1
+ * Version:           0.1.2
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio
