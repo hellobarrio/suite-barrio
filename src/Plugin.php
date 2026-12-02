@@ -7,14 +7,6 @@ use BarrioSuite\Mail\Smtp;
 final class Plugin {
 
 	public static function activate(): void {
-		$errors = Requirements::errors();
-		if ( $errors ) {
-			wp_die(
-				esc_html( implode( ' ', $errors ) ),
-				esc_html__( 'Barrio Suite cannot be activated', 'barrio-suite' ),
-				[ 'back_link' => true ]
-			);
-		}
 		self::boot();
 	}
 
@@ -44,35 +36,28 @@ final class Plugin {
 		Extensions::boot();
 		Launch::boot();
 		Uninstall::boot();
+		$requirements = null;
 		foreach ( Modules::ALL as $module => $module_class ) {
 			if ( ! Modules::is_enabled( $module ) ) {
 				continue;
 			}
 			$migrator = Modules::migrator( $module );
-			$error    = $migrator->run();
+			// Lo schema chiede MySQL o MariaDB recenti: i requisiti si controllano solo prima di migrare.
+			if ( ! $migrator->is_current() ) {
+				$requirements ??= Requirements::errors();
+				$error          = $requirements ? null : $migrator->run();
+				if ( $error ) {
+					/* translators: %s: database error message. */
+					self::notice( sprintf( __( 'Barrio Suite could not update its database tables: %s. It will try again in a minute.', 'barrio-suite' ), $error->get_error_message() ) );
+				}
+			}
 			// Finché lo schema non è aggiornato il modulo resta spento: per esempio non accetta invii.
 			if ( $migrator->is_current() ) {
 				$module_class::boot();
 			}
-			if ( $error ) {
-				add_action(
-					'admin_notices',
-					static function () use ( $error ): void {
-						if ( current_user_can( 'manage_options' ) ) {
-							printf(
-								'<div class="notice notice-error"><p>%s</p></div>',
-								esc_html(
-									sprintf(
-										/* translators: %s: database error message. */
-										__( 'Barrio Suite could not update its database tables: %s. It will try again in a minute.', 'barrio-suite' ),
-										$error->get_error_message()
-									)
-								)
-							);
-						}
-					}
-				);
-			}
+		}
+		if ( $requirements ) {
+			self::notice( implode( ' ', $requirements ) );
 		}
 		// Senza il suo modulo (spento, o con lo schema non aggiornato) uno shortcode non resta come testo nella
 		// pagina. Dopo i moduli, che registrano il loro su init.
@@ -86,6 +71,17 @@ final class Plugin {
 				}
 			},
 			11
+		);
+	}
+
+	private static function notice( string $message ): void {
+		add_action(
+			'admin_notices',
+			static function () use ( $message ): void {
+				if ( current_user_can( 'manage_options' ) && Admin::notices_here() ) {
+					printf( '<div class="notice notice-error"><p>%s</p></div>', esc_html( $message ) );
+				}
+			}
 		);
 	}
 }

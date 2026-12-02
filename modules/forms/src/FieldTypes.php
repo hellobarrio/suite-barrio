@@ -197,7 +197,7 @@ final class FieldTypes {
 		$refused = 'file' === $field->type ? array_diff( (array) $field->config['extensions'], FileStore::extensions( $field ) ) : [];
 		if ( $refused ) {
 			/* translators: %s: file extensions, for example "DWG, EXE". */
-			return sprintf( __( 'WordPress does not allow these file types: %s.', 'barrio-suite' ), strtoupper( implode( ', ', $refused ) ) );
+			return sprintf( __( 'These file types cannot be uploaded: %s.', 'barrio-suite' ), strtoupper( implode( ', ', $refused ) ) );
 		}
 		return Conditions::check( $field->conditions );
 	}

@@ -26,7 +26,8 @@ final class Llms {
 			return;
 		}
 		header( 'Content-Type: text/plain; charset=utf-8' );
-		echo self::get( self::FILES[ $wp->request ] )['text']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- testo semplice, non HTML.
+		send_nosniff_header();
+		echo self::get( self::FILES[ $wp->request ] )['text']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- testo semplice, non HTML: esc_html() cambierebbe le &.
 		exit;
 	}
 

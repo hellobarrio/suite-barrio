@@ -33,7 +33,7 @@ return static function ( string $heading, string $content, string $lang, array $
 				<tr>
 					<td style="padding:24px 32px 32px;">
 						<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;"><?php echo esc_html( $heading ); ?></h1>
-						<?php echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- testo della notifica filtrato con wp_kses_post(), valori con l'escape (MergeTags::html()). ?>
+						<?php echo wp_kses_post( $content ); ?>
 					</td>
 				</tr>
 			</table>

@@ -208,7 +208,7 @@ final class BannersTest extends WP_UnitTestCase {
 		$html = $this->page( home_url( '/' ) );
 
 		$this->assertStringContainsString( '<section id="barrio-banner" class="barrio-banner" aria-label="Announcement">', $html );
-		$this->assertStringContainsString( 'href="https://example.org/saldi?a=1&#038;b=2" target="_blank" rel="noopener"', $html );
+		$this->assertStringContainsString( 'href="https://example.org/saldi?a=1&amp;b=2" target="_blank" rel="noopener"', $html );
 		$this->assertSame( 1, substr_count( $html, 'Saldi estivi' ), 'The copies of the scrolling text are added by the script, hidden from screen readers.' );
 	}
 

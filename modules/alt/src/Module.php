@@ -312,7 +312,14 @@ final class Module {
 	// Nella schermata di modifica di un'immagine, sotto la descrizione e largo come i campi di WordPress.
 	public static function edit_screen( WP_Post $post ): void {
 		if ( 'attachment' === $post->post_type ) {
-			echo self::button( $post ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escape in button().
+			echo wp_kses(
+				self::button( $post ),
+				[
+					'div'    => [ 'class' => true ],
+					'button' => array_fill_keys( [ 'type', 'class', 'style', 'data-id', 'disabled' ], true ),
+					'p'      => array_fill_keys( [ 'class', 'aria-live' ], true ),
+				]
+			);
 		}
 	}
 

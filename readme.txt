@@ -19,7 +19,7 @@ Barrio Suite starts with a Forms module:
 * Every saved form is a new version: each entry keeps the labels and the consent text the visitor read.
 * Entries with search, filters, bulk actions, notes and CSV export.
 * Email notifications with merge tags, conditions, attachments and your own SMTP server.
-* Privacy by default: no IP address, user agent or referrer is stored, uploaded files go to a protected folder, entries can be deleted automatically after a number of days, and the WordPress personal data tools find them by email address.
+* Privacy by default: no IP address, user agent or referrer is stored, uploaded files go to a protected folder (archives and code files are refused), entries can be deleted automatically after a number of days, and the WordPress personal data tools find them by email address.
 * A block and the `[barrio_form id="…"]` shortcode, both cache friendly (no nonce in the page).
 * Translations of every text when an extension provides the languages (for example WPML).
 
@@ -45,19 +45,19 @@ And an Analytics module: the visits of the site from Google Analytics 4, in Barr
 
 And a Duplication module: a Duplicate link in the lists of contents and terms, in the bulk actions and in the block and classic editors. The copy is a draft of whoever duplicates it, with the content, the custom fields (ACF included) and the terms of the original, and only those who can edit the original can duplicate it. Choose the content types, the taxonomies and the roles that can duplicate in Barrio → Features.
 
-And a Columns module: the columns of the lists of contents, chosen in each list with the Columns button next to Add. Move, rename and remove them, those of WordPress and of other plugins too, and add others, such as the ID, the slug, the featured image, the last modification, the template and the taxonomies without a column, or a custom field of your choice shown as text, number, date, link, image and more. Most of them sort with a click on their title, with the rows without a value at the end, and filter from the Filters button next to those of WordPress: a text, a range of numbers or dates, yes or no, a choice, with or without a value, an author or a term. The filters stay in the address, so a filtered list can be bookmarked or sent. The columns are the same for everyone who opens the list, each person can still hide some from Screen Options, and a list never saved has the columns of WordPress. Its Permissions choose which roles can change them. The fields of Advanced Custom Fields are columns too, with the Barrio Suite ACF extension.
+And a Columns module: the columns of the lists of contents, chosen in each list with the Columns button next to Add. Move, rename and remove them, those of WordPress and of other plugins too, and add others, such as the ID, the slug, the featured image, the last modification, the template and the taxonomies without a column, or a custom field of your choice shown as text, number, date, link, image and more. Most of them sort with a click on their title, with the rows without a value at the end, and filter from the Filters button next to those of WordPress: a text, a range of numbers or dates, yes or no, a choice, with or without a value, an author or a term. The filters stay in the address, so a filtered list can be bookmarked or sent. The columns are the same for everyone who opens the list, each person can still hide some from Screen Options, and a list never saved has the columns of WordPress. Its Permissions choose which roles can change them.
 
 Every module can be turned off in Barrio → Settings: it disappears from the menu and from the site, and its data is kept.
 
-Integrations with other plugins and services are separate extensions, so the core contains no code for third parties. Barrio → Extensions installs them with one click.
+Integrations with other plugins and services are separate extensions, so the core contains no code for third parties. Those published on WordPress.org appear in Barrio → Extensions.
 
 = Source code =
 
-The admin pages are built from the sources in `assets/src` and `modules/*/assets/src` with `@wordpress/scripts` (`npm install && npm run build`). The full repository is at https://github.com/hellobarrio/suite-barrio (branch `stable`).
+The admin pages are built from the sources in `assets/src` and `modules/*/assets/src` with `@wordpress/scripts` (`npm install && npm run build`).
 
 == Installation ==
 
-1. Upload the plugin and activate it. It needs MySQL 8.0.16+ or MariaDB 10.5+ with InnoDB, and refuses to activate with a clear message otherwise.
+1. Upload the plugin and activate it. It needs MySQL 8.0.16+ or MariaDB 10.5+ with InnoDB: on other databases, SQLite included, the modules stay off and an admin notice explains why.
 2. Open Barrio → Dashboard and follow the site launch steps (SMTP, email template, privacy…).
 3. Create a form in Barrio → Forms and add the Barrio Form block to a page.
 
@@ -73,9 +73,21 @@ The form is shown, but it is sent only with JavaScript enabled: part of the spam
 
 == External services ==
 
-Emails are sent through the SMTP server you configure, if any.
+Emails are sent through the SMTP server you configure in Barrio → Settings, if any.
 
-The AI features use Gemini on Vertex AI, a service of Google Cloud, with the service account you add in Barrio → Settings, and only from the admin: with the service account saved, Barrio → Settings reads the regions and the models of Google; "Generate with AI" sends the title, the address and up to 4,000 characters of the text of a page (never the text of a password-protected post), the site name and the description of the site from the settings, or, for llms.txt, the current llms.txt of the site. The Alt text module sends an image (its large size, at most 1024 pixels, or the uploaded file when it is smaller or has no large size, up to 5 MB), its file name, the title of the content it is attached to and the description of the site from the settings: when someone clicks Generate, or after each upload if "Generate after the upload" is on in Barrio → Alt text → Settings. The Opening hours module, only with Google as the source, reads the opening hours and the name of the business from the Places API of Google Maps, with its Place ID: every night at 3:00 (site time), when an administrator clicks Update now and when the source or the Place ID change. The Analytics module reads the reports of the Google Analytics 4 property you choose from the Google Analytics Data API, and the list of the properties from the Google Analytics Admin API: only when someone opens Barrio → Analytics, the Barrio dashboard or the WordPress dashboard (at most once an hour for each period), and when an administrator opens its settings. Nothing about the site or its visitors is sent. Each request first gets an access token from Google with the key of the service account. Google Cloud terms: https://cloud.google.com/terms — Google privacy policy: https://policies.google.com/privacy
+The Google services below are contacted only after you add a Google Cloud service account in Barrio → Settings, and they use that account. Before each request the site gets an access token from Google OAuth (oauth2.googleapis.com) with the key of the service account. Nothing about the visitors of the site is sent. Google privacy policy: https://policies.google.com/privacy
+
+= Gemini on Vertex AI (Google Cloud) =
+
+The AI features, only from the admin (aiplatform.googleapis.com). With the service account saved, Barrio → Settings reads the regions and the models available. "Generate with AI" sends the title, the address and up to 4,000 characters of the text of a page (never the text of a password-protected post), the site name and the description of the site from the settings, or, for llms.txt, the current llms.txt of the site. The Alt text module sends an image (its large size, at most 1024 pixels, or the uploaded file when it is smaller or has no large size, up to 5 MB), its file name, the title of the content it is attached to and the description of the site from the settings: when someone clicks Generate, or after each upload if "Generate after the upload" is on in Barrio → Alt text → Settings. Terms: https://cloud.google.com/terms
+
+= Places API (Google Maps Platform) =
+
+The Opening hours module, only with Google as the source (places.googleapis.com). It sends the Place ID and reads the opening hours and the name of the business: every night at 3:00 (site time), when an administrator clicks Update now and when the source or the Place ID change. Terms: https://cloud.google.com/maps-platform/terms
+
+= Google Analytics Data API and Admin API =
+
+The Analytics module (analyticsdata.googleapis.com, analyticsadmin.googleapis.com). It sends the ID of the GA4 property you choose and the dates of the report, and reads the report; the Admin API lists the properties the service account can read. Only when someone opens Barrio → Analytics, the Barrio dashboard or the WordPress dashboard (at most once an hour for each period), and when an administrator opens its settings. Terms: https://developers.google.com/terms and https://marketingplatform.google.com/about/analytics/terms/us/
 
 == Changelog ==
 

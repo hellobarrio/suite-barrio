@@ -1,8 +1,6 @@
 // Pagina Estensioni (Barrio → Extensions): le estensioni della directory di WordPress.org e quelle
 // installate (src/Extensions.php), ognuna un plugin separato. Le azioni sono quelle della REST di
-// WordPress (/wp/v2/plugins); l'aggiornamento è la schermata di WordPress. Questo file dipende dal
-// branch, come src/Extensions.php: in con-updater porta anche gli aggiornamenti da GitHub nella messa
-// online e nelle Impostazioni, qui nessuno.
+// WordPress (/wp/v2/plugins); l'aggiornamento è la schermata di WordPress.
 import apiFetch from '@wordpress/api-fetch';
 import {
 	createInterpolateElement,

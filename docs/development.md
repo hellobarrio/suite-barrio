@@ -27,7 +27,7 @@ ripetere, admin, da verificare, fasi), che si toglie quando è finito, portando 
 | Tema | Regola |
 |---|---|
 | Nomi | `barrio-suite`, namespace `BarrioSuite\`, prefisso `barrio_`, tabelle `{prefix}barrio_*`. Un modulo in `modules/<slug>/` con il namespace `BarrioSuite\<Modulo>\`. Solo GraphQL usa `hb*` e `Hb*` ([hooks.md](hooks.md#graphql)) |
-| Requisiti | PHP 8.2+, WordPress 6.9+, MySQL 8.0.16+ o MariaDB 10.5+, InnoDB, controllati all'attivazione |
+| Requisiti | PHP 8.2+, WordPress 6.9+, MySQL 8.0.16+ o MariaDB 10.5+, InnoDB, controllati prima delle migrazioni (senza, i moduli restano spenti con un avviso) |
 | Versione | 0.1.1. Sale solo quando si decide una release |
 | Moduli | Accesi di default, anche quelli che arrivano con un aggiornamento (`barrio_disabled_modules` salva solo gli spenti). Un modulo acceso non cambia niente finché non lo si configura. Spento non registra hook, menu, rotte REST, blocchi o cron, le sue migrazioni non girano e le sue estensioni restano ferme (`barrio_<modulo>_loaded` non parte); i dati restano |
 | Dati | Le raccolte di record sono tabelle, con i testi per lingua in una tabella `_i18n`. Un record unico è un'opzione con JSON Schema, scritta solo dalla sua rotta REST, in autoload solo se il sito la legge, e creata vuota da una migrazione (un'opzione che non esiste costa una query a ogni richiesta). I dati di un contenuto di WordPress sono suoi meta |

@@ -48,9 +48,9 @@ final class ListScreen {
 	}
 
 	public static function quick_edit(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- il nonce lo controlla wp_ajax_inline_save().
-		if ( wp_doing_ajax() && 'inline-save' === ( $_POST['action'] ?? '' ) ) {
-			self::load( (string) get_post_type( absint( $_POST['post_ID'] ?? 0 ) ), false ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		// Il nonce della modifica rapida, che wp_ajax_inline_save() controlla di nuovo.
+		if ( wp_doing_ajax() && check_ajax_referer( 'inlineeditnonce', '_inline_edit', false ) && 'inline-save' === sanitize_key( wp_unslash( $_POST['action'] ?? '' ) ) ) {
+			self::load( (string) get_post_type( absint( $_POST['post_ID'] ?? 0 ) ), false );
 		}
 	}
 
@@ -199,7 +199,7 @@ final class ListScreen {
 			self::$sources = array_intersect_key( self::$sources, array_column( self::$config['shown'], null, 'key' ) );
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- una vista, come i filtri di WordPress.
-		self::$filters = $page ? Filters::values( self::$list, self::$sources, wp_unslash( $_GET[ Filters::PARAM ] ?? null ) ) : [];
+		self::$filters = $page ? Filters::values( self::$list, self::$sources, map_deep( wp_unslash( $_GET[ Filters::PARAM ] ?? [] ), 'sanitize_text_field' ) ) : [];
 		add_filter( "manage_edit-{$type}_columns", [ self::class, 'columns' ], PHP_INT_MAX );
 		add_action( "manage_{$type}_posts_custom_column", [ self::class, 'cell' ], 10, 2 );
 		add_filter( "manage_edit-{$type}_sortable_columns", [ self::class, 'sortable' ] );

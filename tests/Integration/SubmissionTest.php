@@ -266,6 +266,22 @@ final class SubmissionTest extends WP_UnitTestCase {
 		$this->assertSame( $files, self::stored_files() );
 	}
 
+	// La migrazione 0005: la cartella di prima passa sotto quella con lo slug del plugin.
+	public function test_the_old_files_folder_moves_to_the_one_named_after_the_plugin(): void {
+		$base = get_temp_dir() . 'barrio-uploads-' . wp_generate_password( 8, false );
+		add_filter( 'upload_dir', static fn( array $dirs ): array => [ 'basedir' => $base ] + $dirs );
+		wp_mkdir_p( "{$base}/barrio-forms-private/2026/11" );
+		file_put_contents( "{$base}/barrio-forms-private/2026/11/abc", 'pdf' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+
+		( require dirname( __DIR__, 2 ) . '/modules/forms/migrations/0005_files_folder.php' )();
+
+		$this->assertSame( "{$base}/barrio-suite/forms", FileStore::dir() );
+		$this->assertStringEqualsFile( FileStore::dir() . '/2026/11/abc', 'pdf' );
+		$this->assertDirectoryDoesNotExist( "{$base}/barrio-forms-private" );
+		$this->rmdir( $base );
+		$this->delete_folders( $base );
+	}
+
 	public function test_stored_files_are_removed_when_the_entry_cannot_be_saved(): void {
 		$files = self::stored_files();
 		add_filter( 'barrio_forms_entry_data', static fn( Entry $e ): Entry => new Entry( $e->form_id, 999999, $e->lang, $e->values, $e->files ) );

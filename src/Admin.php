@@ -90,6 +90,12 @@ final class Admin {
 		];
 	}
 
+	// Gli avvisi del plugin solo qui, non in tutto l'admin: la Bacheca, Plugin e le pagine Barrio.
+	public static function notices_here(): bool {
+		$screen = (string) get_current_screen()?->id;
+		return in_array( $screen, [ 'dashboard', 'plugins' ], true ) || str_contains( $screen, 'barrio' );
+	}
+
 	// L'hook della pagina, per caricare altro con load-{$hook}; false se chi guarda non può aprirla.
 	public static function add_page( string $slug, string $title, string $capability ): string|false {
 		$hook = add_submenu_page( self::PAGE, $title, $title, $capability, $slug, [ self::class, 'page' ] );

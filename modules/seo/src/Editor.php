@@ -43,7 +43,7 @@ final class Editor {
 	}
 
 	public static function save_post( int $post_id, WP_Post $post ): void {
-		$meta = self::submitted( "post-{$post_id}" );
+		$meta = self::can_post( $post ) ? self::submitted( "post-{$post_id}" ) : null;
 		if ( null !== $meta ) {
 			( new WP_REST_Post_Meta_Fields( $post->post_type ) )->update_value( Module::changes( 'post', $post_id, $meta ), $post_id );
 		}
@@ -63,7 +63,8 @@ final class Editor {
 	}
 
 	public static function save_term( int $term_id, int $tt_id, string $taxonomy ): void {
-		$meta = self::submitted( "term-{$term_id}" );
+		$can  = isset( Module::taxonomies()[ $taxonomy ] ) && current_user_can( 'barrio_edit_seo' ) && current_user_can( 'edit_term', $term_id );
+		$meta = $can ? self::submitted( "term-{$term_id}" ) : null;
 		if ( null !== $meta ) {
 			( new WP_REST_Term_Meta_Fields( $taxonomy ) )->update_value( Module::changes( 'term', $term_id, $meta ), $term_id );
 		}
@@ -87,8 +88,8 @@ final class Editor {
 		if ( ! wp_verify_nonce( $nonce, self::FIELD . "-{$key}" ) ) {
 			return null;
 		}
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON, validato con lo schema dei meta.
-		$meta = json_decode( wp_unslash( (string) ( $_POST[ self::FIELD ] ?? '' ) ), true );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON: map_deep() ne pulisce i testi, poi lo schema dei meta valida tutto.
+		$meta = map_deep( json_decode( wp_unslash( (string) ( $_POST[ self::FIELD ] ?? '' ) ), true ), static fn( mixed $value ): mixed => is_string( $value ) ? sanitize_text_field( $value ) : $value );
 		return is_array( $meta ) ? array_intersect_key( $meta, array_flip( array_map( static fn( string $name ): string => "_barrio_seo_{$name}", Module::META ) ) ) : null;
 	}
 

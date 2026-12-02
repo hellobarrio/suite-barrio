@@ -82,7 +82,7 @@ final class ColumnsListTest extends WP_UnitTestCase {
 	public function tear_down(): void {
 		$GLOBALS['wp_filter']      = $this->hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- gli hook di prima del test.
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- il server REST di WordPress.
-		unset( $_POST['action'], $_POST['post_ID'], $_GET['barrio_filter'] );
+		unset( $_POST['action'], $_POST['post_ID'], $_REQUEST['_inline_edit'], $_GET['barrio_filter'] );
 		wp_deregister_script( 'barrio-columns' );
 		set_current_screen( 'front' );
 		parent::tear_down();
@@ -420,6 +420,10 @@ final class ColumnsListTest extends WP_UnitTestCase {
 
 		$_POST['action']  = 'inline-save';
 		$_POST['post_ID'] = (string) $book;
+		ListScreen::quick_edit();
+		$this->assertFalse( has_filter( 'manage_edit-book_columns' ), 'Not without the nonce of the quick edit.' );
+
+		$_REQUEST['_inline_edit'] = wp_create_nonce( 'inlineeditnonce' );
 		ListScreen::quick_edit();
 		$this->assertSame( PHP_INT_MAX, has_filter( 'manage_edit-book_columns', [ ListScreen::class, 'columns' ] ) );
 		$this->assertSame( 10, has_action( 'manage_book_posts_custom_column', [ ListScreen::class, 'cell' ] ) );
