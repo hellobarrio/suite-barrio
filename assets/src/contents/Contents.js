@@ -92,11 +92,7 @@ export function ContentsCard() {
 			module={ CONTENTS }
 			stats={ TOOLS.flatMap( ( { stats } ) => stats() ) }
 			actions={ [
-				[
-					__( 'Settings', 'barrio-suite' ),
-					'?page=barrio-contents',
-					'admin-generic',
-				],
+				[ CONTENTS.title, '?page=barrio-contents', CONTENTS.icon ],
 			] }
 		/>
 	);

@@ -3233,7 +3233,6 @@ msgstr "Nome dell'azienda"
 
 #: modules/columns/src/Format.php:33
 #: build/barrio-admin.js:80
-#: build/barrio-admin.js:90
 msgid "Contents"
 msgstr "Contenuti"
 

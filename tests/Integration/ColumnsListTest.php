@@ -244,6 +244,24 @@ final class ColumnsListTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_the_order_column_sorts_also_a_type_in_manual_order(): void {
+		$this->request( 'PUT', '/ordering/settings', [ 'post_types' => [ 'book' ] ] );
+		$books = array_map(
+			static fn( int $order ): int => self::factory()->post->create(
+				[
+					'post_type'  => 'book',
+					'menu_order' => $order,
+				]
+			),
+			[ 2, 0, 1 ]
+		);
+		$this->load( 'book' );
+
+		$this->assertSame( [ $books[1], $books[2], $books[0] ], $this->sorted( '', 'desc' ), 'The manual order of Ordering.' );
+		$this->assertSame( [ $books[0], $books[2], $books[1] ], $this->sorted( 'menu_order', 'desc' ), 'A click on the Order column wins.' );
+		$this->assertSame( '2', $this->cell( 'barrio_order', $books[0] ) );
+	}
+
 	public function test_the_list_is_saved_and_restored_by_who_can_change_its_columns(): void {
 		$columns = [
 			[

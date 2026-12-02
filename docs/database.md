@@ -174,11 +174,11 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
 ## Operazioni
 
 - **Backup e ripristino**: `mysqldump` (e `wp db export`) salva FK e CHECK; nel ripristino i controlli FK sono
-  disattivati, quindi l'ordine delle tabelle non conta. Provato ripristinando il dump con il prefisso cambiato
-  (`wp_` → `nx_`) nello stesso database: 12 FK e 18 CHECK per prefisso, senza conflitti di nomi e funzionanti. Era
-  prima della migrazione `0003` dei form e delle tabelle di SEO, Popup e Banner, che seguono le stesse regole sui nomi:
-  oggi i vincoli sono 68 (16 FK e 52 CHECK; form 14 e 24, popup 1 e 8, banner 1 e 6, redirect 5 CHECK, colonne 9 CHECK), e la prova
-  con tutte le tabelle è da rifare ([TODO.md](../TODO.md)).
+  disattivati, quindi l'ordine delle tabelle non conta. Provato su MySQL 8.0 e MariaDB 10.5 ripristinando il dump di
+  tutte le 19 tabelle, con i dati, con il prefisso cambiato (`wp_` → `nx_`) nello stesso database: 16 FK e 52 CHECK per
+  prefisso (form 14 e 24, popup 1 e 8, banner 1 e 6, redirect 5 CHECK, colonne 9 CHECK), senza conflitti di nomi e
+  funzionanti, con le FK ripristinate che puntano alle tabelle ripristinate. MariaDB conta 8 CHECK in più per prefisso:
+  i `JSON_VALID` che aggiunge da sola alle colonne JSON, con il nome della colonna, che lì è unico per tabella.
 - **Cambio di prefisso con `RENAME TABLE`** (lo fanno alcuni plugin): InnoDB aggiorna da solo i riferimenti delle FK,
   ma i nomi dei vincoli restano con il prefisso vecchio. Funziona; crea problemi solo se nello stesso database si
   installa un altro WordPress con il prefisso vecchio, perché i nomi dei vincoli andrebbero in conflitto.
