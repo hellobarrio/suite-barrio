@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:       Barrio Suite Migration
- * Description:       Moves the data of Suite Barrio, the previous plugin, to Barrio Suite from Barrio → Migration, one module at a time: forms, SEO, company details, popups, banners, opening hours, blocks, ordering, duplication, alt text and analytics. Once done, it can be removed.
+ * Description:       Moves the data of Suite Barrio, the previous plugin, to Barrio Suite from Barrio → Migration, one module at a time: forms, SEO, company details, popups, banners, opening hours, blocks, ordering, duplication, columns, alt text and analytics. Once done, it can be removed.
  * Version:           0.1.1
  * Requires at least: 6.9
  * Requires PHP:      8.2
@@ -35,6 +35,7 @@ require __DIR__ . '/company.php';
 require __DIR__ . '/blocks.php';
 require __DIR__ . '/ordering.php';
 require __DIR__ . '/duplicate.php';
+require __DIR__ . '/columns.php';
 require __DIR__ . '/alt.php';
 require __DIR__ . '/analytics.php';
 
@@ -49,6 +50,7 @@ const BARRIO_MIGRATION_MODULES = [
 	'blocks'    => 'blocks',
 	'ordering'  => 'orders',
 	'duplicate' => 'duplicate',
+	'columns'   => 'columns',
 	'alt'       => 'auto_alt',
 	'analytics' => 'stats',
 ];
@@ -75,8 +77,8 @@ add_action(
 
 function barrio_migration_modules_boot(): void {
 	foreach ( BARRIO_MIGRATION_MODULES as $module => $prototype ) {
-		// Altrimenti il sito avrebbe due popup, due link Duplica, due sincronizzazioni degli orari, e in GraphQL i tipi
-		// del prototipo. Una volta sola: chi riaccende il modulo prima della migrazione lo sceglie.
+		// Altrimenti il sito avrebbe due popup, due link Duplica, due pulsanti Colonne, due sincronizzazioni degli orari,
+		// e in GraphQL i tipi del prototipo. Una volta sola: chi riaccende il modulo prima della migrazione lo sceglie.
 		if ( barrio_migration_prototype( $prototype ) && false === get_option( "barrio_migration_{$module}" ) ) {
 			Modules::set( $module, false );
 			update_option( "barrio_migration_{$module}", 'held' );
@@ -105,6 +107,7 @@ function barrio_migration_found( string $id ): bool {
 		'blocks'    => $saved( 'suite_barrio_blocks_settings' ),
 		'ordering'  => $saved( 'suite_barrio_orders_settings' ) || null !== Db::var( $wpdb->prepare( 'SELECT 1 FROM %i WHERE meta_key = %s LIMIT 1', $wpdb->termmeta, 'suite_barrio_term_order' ) ),
 		'duplicate' => $saved( 'suite_barrio_duplicate_settings' ),
+		'columns'   => [] !== array_filter( (array) get_option( 'suite_barrio_columns_settings', [] ) ),
 		'alt'       => $saved( ...array_map( static fn( string $name ): string => "suite_barrio_alt_ai_{$name}", BARRIO_MIGRATION_ALT_OPTIONS ) ),
 		'analytics' => [] !== (array) get_option( 'suite_barrio_stats_settings', [] ) || $saved( 'suite_barrio_stats_tokens' ),
 		default     => false,
@@ -150,6 +153,7 @@ function barrio_migration_titles(): array {
 		'blocks'    => [ __( 'Blocks', 'barrio-suite-migration' ), __( 'The blocks allowed to each role and the editor of each content type.', 'barrio-suite-migration' ) ],
 		'ordering'  => [ __( 'Ordering', 'barrio-suite-migration' ), __( 'The sortable types and taxonomies, with the order of the terms.', 'barrio-suite-migration' ) ],
 		'duplicate' => [ __( 'Duplication', 'barrio-suite-migration' ), __( 'The content types with the Duplicate link.', 'barrio-suite-migration' ) ],
+		'columns'   => [ __( 'Columns', 'barrio-suite-migration' ), __( 'The columns chosen in each list of contents, with their names.', 'barrio-suite-migration' ) ],
 		'alt'       => [ __( 'Alt text', 'barrio-suite-migration' ), __( 'The alt text written on upload.', 'barrio-suite-migration' ) ],
 		'analytics' => [ __( 'Analytics', 'barrio-suite-migration' ), __( 'The Google Analytics property, checked with the service account.', 'barrio-suite-migration' ) ],
 	];
@@ -342,6 +346,7 @@ function barrio_migration_module_run( string $module, bool $dry_run ): array|WP_
 		'blocks'    => barrio_migration_blocks_run( $dry_run, $report ),
 		'ordering'  => barrio_migration_ordering_run( $dry_run, $report ),
 		'duplicate' => barrio_migration_duplicate_run( $dry_run, $report ),
+		'columns'   => barrio_migration_columns_run( $dry_run, $report ),
 		'alt'       => barrio_migration_alt_run( $dry_run, $report ),
 		'analytics' => barrio_migration_analytics_run( $dry_run, $report ),
 	};

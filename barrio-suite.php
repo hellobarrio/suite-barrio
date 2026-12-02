@@ -23,6 +23,7 @@ spl_autoload_register(
 			'BarrioSuite\\Performance\\' => '/modules/performance/src/',
 			'BarrioSuite\\Duplicate\\'   => '/modules/duplicate/src/',
 			'BarrioSuite\\Ordering\\'    => '/modules/ordering/src/',
+			'BarrioSuite\\Columns\\'     => '/modules/columns/src/',
 			'BarrioSuite\\Blocks\\'      => '/modules/blocks/src/',
 			'BarrioSuite\\Alt\\'         => '/modules/alt/src/',
 			'BarrioSuite\\Hours\\'       => '/modules/hours/src/',

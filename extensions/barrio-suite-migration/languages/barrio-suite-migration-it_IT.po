@@ -28,158 +28,166 @@ msgstr "Hellobarrio"
 msgid "Next"
 msgstr "Avanti"
 
-#. Description of the plugin
-#: barrio-suite-migration.php
-msgid "Moves the data of Suite Barrio, the previous plugin, to Barrio Suite from Barrio → Migration, one module at a time: forms, SEO, company details, popups, banners, opening hours, blocks, ordering, duplication, alt text and analytics. Once done, it can be removed."
-msgstr "Porta i dati di Suite Barrio, il plugin precedente, in Barrio Suite da Barrio → Migrazione, un modulo alla volta: form, SEO, dati aziendali, popup, banner, orari, blocchi, ordinamento, duplicazione, testi alternativi e statistiche. Finita la migrazione si può eliminare."
-
 #. translators: %s: list of module names.
-#: barrio-suite-migration.php:127
+#: barrio-suite-migration.php:130
 #, php-format
 msgid "These modules of Barrio Suite stay off until the same modules of Suite Barrio are migrated, so the site does not get them twice: %s."
 msgstr "Questi moduli di Barrio Suite restano spenti finché gli stessi moduli di Suite Barrio non sono migrati, così il sito non li ha due volte: %s."
 
-#: barrio-suite-migration.php:132
+#: barrio-suite-migration.php:135
 msgid "Migrate them"
 msgstr "Migrali"
 
-#: barrio-suite-migration.php:144
+#: barrio-suite-migration.php:147
 msgid "Forms"
 msgstr "Form"
 
-#: barrio-suite-migration.php:144
+#: barrio-suite-migration.php:147
 msgid "Forms with the same ID, their entries and uploaded files, notifications and settings. Last, the old shortcodes in contents, meta and widgets become [barrio_form]."
 msgstr "I form con lo stesso ID, le loro registrazioni e i file caricati, notifiche e impostazioni. Alla fine i vecchi shortcode in contenuti, meta e widget diventano [barrio_form]."
 
-#: barrio-suite-migration.php:145
+#: barrio-suite-migration.php:148
 msgid "SEO"
 msgstr "SEO"
 
-#: barrio-suite-migration.php:145
+#: barrio-suite-migration.php:148
 msgid "Settings, schema of the organization, meta of contents and terms, redirects."
 msgstr "Impostazioni, schema dell'organizzazione, meta di contenuti e termini, redirect."
 
-#: barrio-suite-migration.php:146
+#: barrio-suite-migration.php:149
 msgid "Company details"
 msgstr "Dati aziendali"
 
-#: barrio-suite-migration.php:147
+#: barrio-suite-migration.php:150
 msgid "Popups"
 msgstr "Popup"
 
-#: barrio-suite-migration.php:147
+#: barrio-suite-migration.php:150
 msgid "Popups with their translations: the active one stays on."
 msgstr "I popup con le loro traduzioni: quello attivo resta acceso."
 
-#: barrio-suite-migration.php:148
+#: barrio-suite-migration.php:151
 msgid "Banners"
 msgstr "Banner"
 
-#: barrio-suite-migration.php:148
+#: barrio-suite-migration.php:151
 msgid "Banners with their translations: the active one stays on."
 msgstr "I banner con le loro traduzioni: quello attivo resta acceso."
 
-#: barrio-suite-migration.php:149
+#: barrio-suite-migration.php:152
 msgid "Opening hours"
 msgstr "Orari"
 
-#: barrio-suite-migration.php:149
+#: barrio-suite-migration.php:152
 msgid "The Google Place ID and the last week read from Google."
 msgstr "Il Place ID di Google e l'ultima settimana letta da Google."
 
-#: barrio-suite-migration.php:150
+#: barrio-suite-migration.php:153
 msgid "Blocks"
 msgstr "Blocchi"
 
-#: barrio-suite-migration.php:150
+#: barrio-suite-migration.php:153
 msgid "The blocks allowed to each role and the editor of each content type."
 msgstr "I blocchi ammessi a ogni ruolo e l'editor di ogni tipo di contenuto."
 
-#: barrio-suite-migration.php:151
+#: barrio-suite-migration.php:154
 msgid "Ordering"
 msgstr "Ordinamento"
 
-#: barrio-suite-migration.php:151
+#: barrio-suite-migration.php:154
 msgid "The sortable types and taxonomies, with the order of the terms."
 msgstr "I tipi e le tassonomie ordinabili, con l'ordine dei termini."
 
-#: barrio-suite-migration.php:152
+#: barrio-suite-migration.php:155
 msgid "Duplication"
 msgstr "Duplicazione"
 
-#: barrio-suite-migration.php:152
+#: barrio-suite-migration.php:155
 msgid "The content types with the Duplicate link."
 msgstr "I tipi di contenuto con il link Duplica."
 
-#: barrio-suite-migration.php:153
+#: barrio-suite-migration.php:157
 msgid "Alt text"
 msgstr "Testi alternativi"
 
-#: barrio-suite-migration.php:153
+#: barrio-suite-migration.php:157
 msgid "The alt text written on upload."
 msgstr "Il testo alternativo scritto al caricamento."
 
-#: barrio-suite-migration.php:154
+#: barrio-suite-migration.php:158
 msgid "Analytics"
 msgstr "Statistiche"
 
-#: barrio-suite-migration.php:154
+#: barrio-suite-migration.php:158
 msgid "The Google Analytics property, checked with the service account."
 msgstr "La proprietà di Google Analytics, controllata con il service account."
 
-#: barrio-suite-migration.php:167
+#: barrio-suite-migration.php:171
 msgid "Data"
 msgstr "Dato"
 
-#: barrio-suite-migration.php:168
+#: barrio-suite-migration.php:172
 msgid "Found"
 msgstr "Trovati"
 
-#: barrio-suite-migration.php:169
-#: barrio-suite-migration.php:183
+#: barrio-suite-migration.php:173
+#: barrio-suite-migration.php:187
 msgid "Migrated"
 msgstr "Migrati"
 
-#: barrio-suite-migration.php:170
+#: barrio-suite-migration.php:174
 msgid "Skipped"
 msgstr "Saltati"
 
-#: barrio-suite-migration.php:180
+#: barrio-suite-migration.php:184
 msgid "ID"
 msgstr "ID"
 
-#: barrio-suite-migration.php:181
+#: barrio-suite-migration.php:185
 msgid "Form"
 msgstr "Form"
 
-#: barrio-suite-migration.php:182
+#: barrio-suite-migration.php:186
 msgid "Entries"
 msgstr "Registrazioni"
 
-#: barrio-suite-migration.php:184
+#: barrio-suite-migration.php:188
 msgid "Files"
 msgstr "File"
 
-#: barrio-suite-migration.php:185
+#: barrio-suite-migration.php:189
 msgid "Missing files"
 msgstr "File mancanti"
 
-#: barrio-suite-migration.php:186
+#: barrio-suite-migration.php:190
 msgid "Result"
 msgstr "Esito"
 
-#: barrio-suite-migration.php:196
+#: barrio-suite-migration.php:200
 msgid "Default"
 msgstr "Predefiniti"
 
-#: barrio-suite-migration.php:222
+#: barrio-suite-migration.php:226
 msgid "Migration"
 msgstr "Migrazione"
 
-#: barrio-suite-migration.php:146
+#: barrio-suite-migration.php:149
 msgid "The company details of Suite Barrio (Info Azienda) first, then the SEO schema where Info Azienda has nothing. Only in the empty fields."
 msgstr "Prima i dati aziendali di Suite Barrio (Info Azienda), poi lo schema del SEO dove Info Azienda non ha niente. Solo nei campi vuoti."
 
-#: barrio-suite-migration.php:303
+#: barrio-suite-migration.php:307
 msgid "Migratable"
 msgstr "Migrabili"
+
+#. Description of the plugin
+#: barrio-suite-migration.php
+msgid "Moves the data of Suite Barrio, the previous plugin, to Barrio Suite from Barrio → Migration, one module at a time: forms, SEO, company details, popups, banners, opening hours, blocks, ordering, duplication, columns, alt text and analytics. Once done, it can be removed."
+msgstr "Porta i dati di Suite Barrio, il plugin precedente, in Barrio Suite da Barrio → Migrazione, un modulo alla volta: form, SEO, dati aziendali, popup, banner, orari, blocchi, ordinamento, duplicazione, colonne, testi alternativi e statistiche. Finita la migrazione si può eliminare."
+
+#: barrio-suite-migration.php:156
+msgid "Columns"
+msgstr "Colonne"
+
+#: barrio-suite-migration.php:156
+msgid "The columns chosen in each list of contents, with their names."
+msgstr "Le colonne scelte in ogni lista dei contenuti, con i loro nomi."

@@ -414,7 +414,7 @@ html:has(.barrio-bar) {
  * Più specifico degli stili di WordPress per input e select. Solo
  * background-color: la freccia delle select di WordPress è nello sfondo.
  */
-.barrio-admin .barrio-input {
+:is(.barrio-admin, .barrio-filters) .barrio-input {
 	box-sizing: border-box;
 	width: 100%;
 	max-width: none;
@@ -444,7 +444,7 @@ html:has(.barrio-bar) {
 	padding: 4px;
 }
 
-.barrio-admin .barrio-input:focus {
+:is(.barrio-admin, .barrio-filters) .barrio-input:focus {
 	border-color: var(--barrio-ink);
 
 	/* Trasparente e non none: con i colori forzati è lui a mostrare il fuoco. */
@@ -1197,13 +1197,33 @@ html:has(.barrio-bar) {
 	overscroll-behavior: none;
 }
 
+/*
+ * Un avviso resta in vista mentre il contenuto scorre: sopra lo spazio in
+ * alto, da cui si vedrebbe passare il contenuto.
+ */
+.barrio-modal__body > .barrio-notice {
+	position: sticky;
+	z-index: 2;
+	top: calc(-1 * var(--barrio-gap));
+}
+
 .barrio-modal__footer {
 	display: flex;
 	flex: none;
+	flex-wrap: wrap;
+	gap: 8px;
 	justify-content: flex-end;
 	padding: 16px var(--barrio-modal-padding);
 	border-top: 1px solid var(--barrio-modal-line);
 	background: #fff;
+}
+
+/*
+ * Un'azione a parte (footerStart di Dialog) sta a sinistra; se non c'è posto,
+ * sopra.
+ */
+.barrio-modal__footer > :not(.barrio-buttons) {
+	margin-inline-end: auto;
 }
 
 /* Dentro una card le sezioni sono separate da una linea a metà spazio. */
@@ -1884,6 +1904,44 @@ button.barrio-table__title {
 	overflow-wrap: anywhere;
 }
 
+/* Colonne: la colonna con il suo gruppo, il nome scelto e il cestino. */
+.barrio-columns__row {
+	display: grid;
+	grid-template-columns:
+		auto minmax(0, 1fr) minmax(0, 1fr)
+		var(--barrio-control);
+	padding-inline-end: 4px;
+}
+
+.barrio-columns__row .barrio-input {
+	flex: 1;
+	min-width: 0;
+}
+
+.barrio-columns__group {
+	display: block;
+	color: var(--barrio-muted);
+	font-size: 12px;
+}
+
+/* Meta e formato sotto nome e campo; sui telefoni uno sotto l'altro. */
+.barrio-columns__field {
+	display: grid;
+	grid-column: 2 / 4;
+	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	gap: 8px;
+}
+
+.barrio-columns__meta {
+	display: flex;
+	gap: 8px;
+}
+
+.barrio-columns-list__name {
+	color: var(--barrio-ink);
+	font-weight: 500;
+}
+
 /* Campo e rimozione sulla prima riga, operatore e valore sulla seconda. */
 .barrio-rule {
 	display: grid;
@@ -2183,6 +2241,62 @@ a.barrio-badge {
 .barrio-filters__clear {
 	margin-top: 4px;
 	border-color: transparent;
+}
+
+/*
+ * WordPress limita il popover allo spazio libero sotto o sopra il pulsante,
+ * che sui telefoni è meno del pannello: scorre il pannello, non il popover.
+ */
+.components-popover__content:has(> .barrio-filters) {
+	display: flex;
+	flex-direction: column;
+}
+
+.barrio-filters {
+	min-height: 0;
+}
+
+/* Clear filters e Apply restano in fondo mentre le sezioni scorrono. */
+.barrio-filters > .barrio-buttons {
+	position: sticky;
+	bottom: -4px;
+	margin: 4px -4px -4px;
+	padding: 4px;
+	border-top: 1px solid var(--barrio-line);
+	background: #fff;
+}
+
+.barrio-filters > .barrio-buttons .barrio-filters__clear {
+	margin-top: 0;
+}
+
+/*
+ * Filters nelle liste di WordPress: come il pulsante Filtra accanto, con
+ * l'icona e il numero.
+ */
+.barrio-list-filters .button {
+	display: inline-flex;
+	gap: 4px;
+	align-items: center;
+}
+
+/*
+ * Più forte di .wp-core-ui .button.button-compact .dashicons, che con
+ * line-height 1.5 abbassa le icone.
+ */
+.wp-core-ui .barrio-list-filters .button.button-compact .dashicons {
+	width: 16px;
+	height: 16px;
+	font-size: 16px;
+	line-height: 1;
+}
+
+/* Un testo o un intervallo: l'etichetta a sinistra, il campo a destra. */
+.barrio-filters .barrio-filters__fields {
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 8px;
+	align-items: center;
+	padding: 4px 8px 8px;
 }
 
 .barrio-button__count {

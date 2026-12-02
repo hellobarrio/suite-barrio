@@ -42,9 +42,9 @@ final class Admin {
 	}
 
 	/**
-	 * Barrio → Funzionalità: gli strumenti per i contenuti (Blocchi, Ordinamento, Duplicazione) in una pagina sola, con
-	 * una scheda per modulo acceso, per gli amministratori. Ogni modulo la chiede su admin_menu: la pagina si aggiunge
-	 * una volta. Con tutti e tre spenti non c'è.
+	 * Barrio → Funzionalità: gli strumenti per i contenuti (Blocchi, Ordinamento, Duplicazione, Colonne) in una pagina
+	 * sola, con una scheda per modulo acceso, per gli amministratori. Ogni modulo la chiede su admin_menu: la pagina si
+	 * aggiunge una volta. Con tutti spenti non c'è.
 	 */
 	public static function contents_tab(): void {
 		if ( current_user_can( 'manage_options' ) && ! get_plugin_page_hook( 'barrio-contents', self::PAGE ) ) {

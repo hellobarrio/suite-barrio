@@ -9,6 +9,12 @@ import {
 	blocksStats,
 } from '../../../modules/blocks/assets/src/Blocks.js';
 import {
+	COLUMNS,
+	columnsData,
+	columnsSection,
+	columnsStats,
+} from '../../../modules/columns/assets/src/Columns.js';
+import {
 	DUPLICATE,
 	duplicateData,
 	duplicateSection,
@@ -62,6 +68,7 @@ const TOOLS = [
 		duplicateSection,
 		duplicateStats
 	),
+	tool( columnsData, 'columns', COLUMNS, columnsSection, columnsStats ),
 ].filter( Boolean );
 
 export const contentsPage = {

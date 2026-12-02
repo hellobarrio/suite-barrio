@@ -1,6 +1,7 @@
 <?php
 
-// Carica WordPress con Barrio Suite e le sue estensioni (e WPGraphQL se WP_GRAPHQL è impostata).
+// Carica WordPress con Barrio Suite e le sue estensioni (e WPGraphQL se WP_GRAPHQL è impostata, ACF se WP_ACF ne dà il
+// file, come advanced-custom-fields/acf.php).
 
 require dirname( __DIR__ ) . '/vendor/autoload.php'; // wp-phpunit imposta qui WP_PHPUNIT__DIR.
 
@@ -13,6 +14,9 @@ tests_add_filter(
 		if ( getenv( 'WP_GRAPHQL' ) ) {
 			require WP_PLUGIN_DIR . '/wp-graphql/wp-graphql.php';
 		}
+		if ( getenv( 'WP_ACF' ) ) {
+			require WP_PLUGIN_DIR . '/' . getenv( 'WP_ACF' );
+		}
 		require dirname( __DIR__ ) . '/barrio-suite.php';
 		// Inerti finché un test non simula i filtri di WPML (WpmlTest) o non le configura.
 		require dirname( __DIR__ ) . '/extensions/barrio-suite-wpml/barrio-suite-wpml.php';
@@ -21,6 +25,7 @@ tests_add_filter(
 		require dirname( __DIR__ ) . '/extensions/barrio-suite-recaptcha/barrio-suite-recaptcha.php';
 		require dirname( __DIR__ ) . '/extensions/barrio-suite-wpgraphql/barrio-suite-wpgraphql.php';
 		require dirname( __DIR__ ) . '/extensions/barrio-suite-migration/barrio-suite-migration.php';
+		require dirname( __DIR__ ) . '/extensions/barrio-suite-acf/barrio-suite-acf.php';
 	}
 );
 
