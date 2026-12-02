@@ -56,7 +56,7 @@ final class ColumnRepository {
 				'column_key'   => null === $meta ? ( $column['key'] ?? '' ) : self::key( $meta ),
 				'position'     => $position,
 				'label'        => '' === $label ? null : $label,
-				'meta_key'     => $meta,
+				'meta_key'     => $meta, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- una colonna della tabella di Colonne, non una query di WordPress.
 				'format'       => ( $column['format'] ?? null )?->value,
 				'date_storage' => ( $column['storage'] ?? null )?->value,
 			];

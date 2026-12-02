@@ -1,7 +1,6 @@
 // Pagina Impostazioni (Barrio → Settings, manage_options): le impostazioni di tutta la suite. Ogni
 // sezione legge e salva con la sua rotta (load, save) e mostra le sue card; un solo Salva nella barra
-// salva le sezioni cambiate. Le sezioni di extensions/Extensions.js dipendono dal branch: in
-// con-updater gli aggiornamenti da GitHub, in senza-updater nessuna.
+// salva le sezioni cambiate, comprese quelle di extensions/Extensions.js.
 import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';

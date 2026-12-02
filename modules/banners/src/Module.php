@@ -67,7 +67,15 @@ final class Module {
 	// Una volta sola per pagina: wp_footer lo stampa solo se wp_body_open non c'è stato.
 	public static function render( bool $late = false ): void {
 		if ( self::$shown ) {
-			echo self::html( self::$shown, $late ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- html() codifica ogni valore.
+			echo wp_kses(
+				self::html( self::$shown, $late ),
+				[
+					'section' => array_fill_keys( [ 'id', 'class', 'data-end', 'data-late', 'aria-label' ], true ),
+					'div'     => array_fill_keys( [ 'class', 'tabindex' ], true ),
+					'a'       => array_fill_keys( [ 'class', 'href', 'target', 'rel' ], true ),
+					'span'    => [ 'class' => true ],
+				]
+			);
 			self::$shown = null;
 		}
 	}

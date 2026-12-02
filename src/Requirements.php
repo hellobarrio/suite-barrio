@@ -9,7 +9,11 @@ final class Requirements {
 	/** @return list<string> */
 	public static function errors(): array {
 		global $wpdb;
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- la versione del server, una volta all'attivazione.
+		// SQLite (WordPress Playground, SQLite Database Integration): niente query di MySQL, che lì non ci sono.
+		if ( defined( 'DB_ENGINE' ) && 'sqlite' === DB_ENGINE ) {
+			return self::database_errors( 'SQLite', null );
+		}
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- la versione del server, solo prima di una migrazione.
 		return self::database_errors(
 			(string) $wpdb->get_var( 'SELECT VERSION()' ),
 			$wpdb->get_var( "SELECT SUPPORT FROM information_schema.ENGINES WHERE ENGINE = 'InnoDB'" )

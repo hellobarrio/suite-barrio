@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-02T10:13:02+00:00\n"
+"POT-Creation-Date: 2026-12-02T10:44:51+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite\n"
@@ -78,44 +78,45 @@ msgstr ""
 msgid "This image format cannot be sent to Google."
 msgstr ""
 
-#: modules/analytics/src/Module.php:97
-#: modules/analytics/src/Module.php:323
+#: modules/analytics/src/Module.php:99
+#: modules/analytics/src/Module.php:331
 #: build/barrio-admin.js:10
 #: build/barrio-analytics.js:1
 msgid "Analytics"
 msgstr ""
 
-#: modules/analytics/src/Module.php:254
-#: src/Google.php:128
-msgid "Add the Google service account in Barrio → Settings."
-msgstr ""
-
-#: modules/analytics/src/Module.php:254
-msgid "Choose the Google Analytics property in Barrio → Analytics → Settings."
-msgstr ""
-
-#: modules/analytics/src/Module.php:297
-msgid "Choose a start and an end date from 2019 to yesterday, the end not before the start."
-msgstr ""
-
-#: modules/analytics/src/Module.php:352
+#: modules/analytics/src/Module.php:101
+#: modules/analytics/src/Module.php:364
 #: src/Admin.php:29
 #: build/barrio-admin.js:106
 msgid "Dashboard"
 msgstr ""
 
-#: modules/analytics/src/Module.php:526
+#: modules/analytics/src/Module.php:262
+#: src/Google.php:128
+msgid "Add the Google service account in Barrio → Settings."
+msgstr ""
+
+#: modules/analytics/src/Module.php:262
+msgid "Choose the Google Analytics property in Barrio → Analytics → Settings."
+msgstr ""
+
+#: modules/analytics/src/Module.php:305
+msgid "Choose a start and an end date from 2019 to yesterday, the end not before the start."
+msgstr ""
+
+#: modules/analytics/src/Module.php:533
 msgid "Home page"
 msgstr ""
 
 #. translators: %s: email of the Google service account.
-#: modules/analytics/src/Module.php:607
+#: modules/analytics/src/Module.php:614
 #, php-format
 msgid "The service account has no access to this property: add %s as a Viewer in Google Analytics → Admin → Property access management."
 msgstr ""
 
 #. translators: 1: HTTP status code, 2: error message from Google.
-#: modules/analytics/src/Module.php:612
+#: modules/analytics/src/Module.php:619
 #: src/Ai.php:263
 #, php-format
 msgid "Google answered with error %1$d. %2$s"
@@ -904,7 +905,7 @@ msgstr ""
 #. translators: %s: file extensions, for example "DWG, EXE".
 #: modules/forms/src/FieldTypes.php:200
 #, php-format
-msgid "WordPress does not allow these file types: %s."
+msgid "These file types cannot be uploaded: %s."
 msgstr ""
 
 #: modules/forms/src/FieldTypes.php:239
@@ -1095,7 +1096,7 @@ msgid "This file type is not allowed. Accepted formats: %s."
 msgstr ""
 
 #. translators: %s: maximum size, for example "5 MB".
-#: modules/forms/src/Submission/FileStore.php:95
+#: modules/forms/src/Submission/FileStore.php:101
 #, php-format
 msgid "The file is too large. Maximum size: %s."
 msgstr ""
@@ -1441,23 +1442,19 @@ msgstr ""
 msgid "The email could not be sent."
 msgstr ""
 
-#: src/Plugin.php:14
-msgid "Barrio Suite cannot be activated"
-msgstr ""
-
 #. translators: %s: database error message.
-#: src/Plugin.php:67
+#: src/Plugin.php:51
 #, php-format
 msgid "Barrio Suite could not update its database tables: %s. It will try again in a minute."
 msgstr ""
 
 #. translators: %s: database server version, for example "5.7.44".
-#: src/Requirements.php:31
+#: src/Requirements.php:35
 #, php-format
 msgid "Barrio Suite requires MySQL 8.0.16 or later, or MariaDB 10.5 or later. This site uses %s."
 msgstr ""
 
-#: src/Requirements.php:36
+#: src/Requirements.php:40
 msgid "Barrio Suite requires the InnoDB storage engine, which is not available on this database server."
 msgstr ""
 

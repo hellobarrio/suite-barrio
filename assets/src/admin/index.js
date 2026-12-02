@@ -255,13 +255,12 @@ if ( params.has( 'launch' ) ) {
 }
 // La Bacheca di WordPress, se le Statistiche la sostituiscono (Module::replace_dashboard() in modules/analytics):
 // solo la Panoramica, senza le Impostazioni.
-PAGES.dashboard = {
+PAGES[ 'barrio-overview' ] = {
 	title: ANALYTICS.title,
 	description: PAGES[ 'barrio-analytics' ].description,
 	page: <Overview />,
 };
-const { title, description, page } =
-	PAGES[ params.get( 'page' ) ?? window.pagenow ];
+const { title, description, page } = PAGES[ params.get( 'page' ) ];
 
 createRoot( document.getElementById( 'barrio-admin' ) ).render(
 	<div className="barrio-admin">

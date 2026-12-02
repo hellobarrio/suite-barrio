@@ -2,6 +2,7 @@
 
 namespace BarrioSuite\Mail;
 
+use BarrioSuite\Admin;
 use BarrioSuite\Crypto;
 use PHPMailer\PHPMailer\PHPMailer;
 use WP_Error;
@@ -141,7 +142,7 @@ final class Smtp {
 
 	public static function notice(): void {
 		// Prima il permesso: il transient di norma non esiste, e leggerlo costa una query a ogni pagina.
-		$error = current_user_can( 'manage_options' ) ? get_transient( self::ERROR ) : false;
+		$error = current_user_can( 'manage_options' ) && Admin::notices_here() ? get_transient( self::ERROR ) : false;
 		if ( false === $error ) {
 			return;
 		}

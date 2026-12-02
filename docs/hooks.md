@@ -381,7 +381,7 @@ database arriva con il suo motivo (500), non come errore critico di WordPress. O
 a 300 secondi dove è più basso, ma il limite dell'hosting resta: un form che lo supera si annulla da solo, perché è
 una transazione, le copie dei suoi file nella cartella protetta si eliminano alla chiusura della richiesta
 (`shutdown`), e si rilancia; se succede sempre, va migrato a lotti di registrazioni. Se è l'hosting a uccidere il
-processo, le copie restano in `uploads/barrio-forms-private/AAAA/MM` senza una registrazione che le nomini.
+processo, le copie restano in `uploads/barrio-suite/forms/AAAA/MM` senza una registrazione che le nomini.
 
 ### Form
 

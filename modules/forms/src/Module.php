@@ -48,6 +48,7 @@ final class Module {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		if ( WP_Filesystem() ) {
 			$GLOBALS['wp_filesystem']->delete( FileStore::dir(), true );
+			$GLOBALS['wp_filesystem']->rmdir( dirname( FileStore::dir() ) );
 		}
 	}
 

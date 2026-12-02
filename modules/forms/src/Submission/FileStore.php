@@ -13,7 +13,7 @@ use RuntimeException;
 final class FileStore {
 
 	public static function dir(): string {
-		return wp_upload_dir( null, false )['basedir'] . '/barrio-forms-private';
+		return wp_upload_dir( null, false )['basedir'] . '/barrio-suite/forms';
 	}
 
 	/**
@@ -78,10 +78,16 @@ final class FileStore {
 		}
 	}
 
-	/** @return list<string> Le estensioni ammesse dal campo e da WordPress. */
+	/** @return list<string> Le estensioni ammesse dal campo e da allowed(). */
 	public static function extensions( Field $field ): array {
-		$allowed = explode( '|', implode( '|', array_keys( get_allowed_mime_types() ) ) );
-		return array_values( array_intersect( (array) ( $field->config['extensions'] ?? [] ), $allowed ) );
+		return array_values( array_intersect( (array) ( $field->config['extensions'] ?? [] ), self::allowed() ) );
+	}
+
+	/** @return list<string> Quelle che WordPress ammette, senza archivi e codice: un archivio può contenere script. */
+	public static function allowed(): array {
+		$refused = array_merge( wp_get_ext_types()['archive'], wp_get_ext_types()['code'] );
+		$types   = array_filter( array_keys( get_allowed_mime_types() ), static fn( string $exts ): bool => ! array_intersect( explode( '|', $exts ), $refused ) );
+		return explode( '|', implode( '|', $types ) );
 	}
 
 	// In byte: il limite del campo, se c'è, entro quello del server.

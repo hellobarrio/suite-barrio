@@ -29,6 +29,8 @@ final class Module {
 	// Non in autoload: si legge solo nell'admin.
 	private const OPTION = 'barrio_analytics';
 
+	private const OVERVIEW = 'barrio-overview';
+
 	private const SCOPE = 'https://www.googleapis.com/auth/analytics.readonly';
 	private const DATA  = 'https://analyticsdata.googleapis.com/v1beta/';
 	private const ADMIN = 'https://analyticsadmin.googleapis.com/v1beta/';
@@ -95,6 +97,12 @@ final class Module {
 
 	public static function menu(): void {
 		Admin::add_page( 'barrio-analytics', __( 'Analytics', 'barrio-suite' ), self::CAP );
+		// La Bacheca quando la Panoramica la sostituisce (replace_dashboard()): una sua pagina, senza voce di menu.
+		$hook = add_dashboard_page( __( 'Dashboard', 'barrio-suite' ), '', self::CAP, self::OVERVIEW, [ Admin::class, 'page' ] );
+		if ( $hook ) {
+			remove_submenu_page( 'index.php', self::OVERVIEW );
+			add_action( "load-{$hook}", [ self::class, 'overview' ] );
+		}
 	}
 
 	/**
@@ -342,22 +350,21 @@ final class Module {
 		return self::settings()['replace_dashboard'] && self::can() && '' === self::missing() && 'dashboard' === get_current_screen()?->id;
 	}
 
-	// Su load-index.php, prima che WordPress prepari i widget: l'intestazione dell'admin, l'app delle pagine Barrio con la
-	// sola Panoramica (assets/src/admin/index.js) e il piede.
+	// Su load-index.php, prima che WordPress prepari i widget.
 	public static function replace_dashboard(): void {
-		if ( ! self::replaces() ) {
-			return;
+		if ( self::replaces() ) {
+			wp_safe_redirect( admin_url( 'index.php?page=' . self::OVERVIEW ) );
+			exit;
 		}
-		// phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited -- il titolo e la voce di menu della Bacheca, che index.php imposterebbe dopo.
+	}
+
+	// L'app delle pagine Barrio con la sola Panoramica (assets/src/admin/index.js).
+	public static function overview(): void {
+		// phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited -- senza voce di menu WordPress non trova il titolo, e la Bacheca resta evidenziata.
 		$GLOBALS['title']        = __( 'Dashboard', 'barrio-suite' );
-		$GLOBALS['parent_file']  = 'index.php';
 		$GLOBALS['submenu_file'] = 'index.php';
 		// phpcs:enable
 		Admin::enqueue();
-		require_once ABSPATH . 'wp-admin/admin-header.php';
-		Admin::page();
-		require_once ABSPATH . 'wp-admin/admin-footer.php';
-		exit;
 	}
 
 	// I dati li chiede lo script alla REST: la Bacheca non aspetta Google.

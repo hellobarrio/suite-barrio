@@ -47,13 +47,13 @@ const BARRIO_MIGRATION_FORMS_OPTIONS = [
 ];
 
 /**
- * Solo le estensioni che WordPress ammette su questo sito: con le altre il form non si salverebbe.
+ * Solo le estensioni che i form ammettono su questo sito: con le altre il form non si salverebbe.
  *
  * @param list<string> $extensions
  * @return list<string>
  */
 function barrio_migration_extensions( array $extensions = BARRIO_MIGRATION_EXTENSIONS ): array {
-	$allowed = explode( '|', implode( '|', array_keys( get_allowed_mime_types() ) ) );
+	$allowed = FileStore::allowed();
 	return array_values( array_intersect( $extensions, $allowed ) ) ?: array_values( array_intersect( BARRIO_MIGRATION_EXTENSIONS, $allowed ) );
 }
 

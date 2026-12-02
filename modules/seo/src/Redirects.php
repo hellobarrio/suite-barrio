@@ -23,8 +23,7 @@ final class Redirects {
 	// template_redirect, priorità 0: prima di redirect_canonical e del redirect dei vecchi slug del core.
 	public static function run(): void {
 		global $wp_query;
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- si normalizza in path() e serve solo a una query preparata.
-		$redirect = self::match( wp_unslash( $_SERVER['REQUEST_URI'] ?? '/' ) );
+		$redirect = self::match( sanitize_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '/' ) ) );
 		if ( null === $redirect ) {
 			return;
 		}

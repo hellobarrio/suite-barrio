@@ -183,7 +183,25 @@ final class RestFormsTest extends WP_UnitTestCase {
 		add_filter( 'upload_mimes', static fn( array $mimes ): array => array_diff_key( $mimes, [ 'csv' => true ] ) );
 
 		$copy = $this->request( 'POST', "/forms/{$id}/duplicate" );
-		$this->assertSame( [ 400, "Field 'cv': WordPress does not allow these file types: CSV." ], [ $copy->get_status(), $copy->get_data()['message'] ] );
+		$this->assertSame( [ 400, "Field 'cv': These file types cannot be uploaded: CSV." ], [ $copy->get_status(), $copy->get_data()['message'] ] );
+	}
+
+	// Anche se WordPress li ammette: un archivio può contenere script.
+	public function test_file_fields_do_not_accept_archives_and_code(): void {
+		$file     = [
+			'key'    => 'cv',
+			'type'   => 'file',
+			'config' => [ 'extensions' => [ 'pdf', 'zip', 'gzip', 'js' ] ],
+		] + self::FORM['fields'][0];
+		$response = $this->request(
+			'POST',
+			'/forms',
+			[
+				'fields'        => [ $file ],
+				'notifications' => [],
+			] + self::FORM
+		);
+		$this->assertSame( [ 400, "Field 'cv': These file types cannot be uploaded: ZIP, GZIP, JS." ], [ $response->get_status(), $response->get_data()['message'] ] );
 	}
 
 	public function test_status_duplicate_and_delete(): void {

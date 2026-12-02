@@ -31,4 +31,9 @@ final class RequirementsTest extends TestCase {
 		$this->assertCount( 1, Requirements::database_errors( '8.0.36', 'DISABLED' ) );
 		$this->assertCount( 1, Requirements::database_errors( '8.0.36', null ) );
 	}
+
+	// errors() su SQLite: nessuna versione di MySQL, niente InnoDB.
+	public function test_sqlite(): void {
+		$this->assertCount( 2, Requirements::database_errors( 'SQLite', null ) );
+	}
 }

@@ -68,7 +68,7 @@ final class Head {
 		if ( $meta['index'] ) {
 			$queried = get_queried_object();
 			wp_print_inline_script_tag(
-				(string) wp_json_encode( Schema::graph( $meta, $queried instanceof WP_Post || $queried instanceof WP_Term ? $queried : null ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG ),
+				(string) wp_json_encode( Schema::graph( $meta, $queried instanceof WP_Post || $queried instanceof WP_Term ? $queried : null ), JSON_HEX_TAG ),
 				[ 'type' => 'application/ld+json' ]
 			);
 		}

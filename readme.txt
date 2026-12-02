@@ -19,7 +19,7 @@ Barrio Suite starts with a Forms module:
 * Every saved form is a new version: each entry keeps the labels and the consent text the visitor read.
 * Entries with search, filters, bulk actions, notes and CSV export.
 * Email notifications with merge tags, conditions, attachments and your own SMTP server.
-* Privacy by default: no IP address, user agent or referrer is stored, uploaded files go to a protected folder, entries can be deleted automatically after a number of days, and the WordPress personal data tools find them by email address.
+* Privacy by default: no IP address, user agent or referrer is stored, uploaded files go to a protected folder (archives and code files are refused), entries can be deleted automatically after a number of days, and the WordPress personal data tools find them by email address.
 * A block and the `[barrio_form id="…"]` shortcode, both cache friendly (no nonce in the page).
 * Translations of every text when an extension provides the languages (for example WPML).
 
@@ -57,7 +57,7 @@ The admin pages are built from the sources in `assets/src` and `modules/*/assets
 
 == Installation ==
 
-1. Upload the plugin and activate it. It needs MySQL 8.0.16+ or MariaDB 10.5+ with InnoDB, and refuses to activate with a clear message otherwise.
+1. Upload the plugin and activate it. It needs MySQL 8.0.16+ or MariaDB 10.5+ with InnoDB: on other databases, SQLite included, the modules stay off and an admin notice explains why.
 2. Open Barrio → Dashboard and follow the site launch steps (SMTP, email template, privacy…).
 3. Create a form in Barrio → Forms and add the Barrio Form block to a page.
 
@@ -73,11 +73,25 @@ The form is shown, but it is sent only with JavaScript enabled: part of the spam
 
 == External services ==
 
+Emails are sent through the SMTP server you configure in Barrio → Settings, if any.
+
+The Google services below are contacted only after you add a Google Cloud service account in Barrio → Settings, and they use that account. Before each request the site gets an access token from Google OAuth (oauth2.googleapis.com) with the key of the service account. Nothing about the visitors of the site is sent. Google privacy policy: https://policies.google.com/privacy
+
+= Gemini on Vertex AI (Google Cloud) =
+
+The AI features, only from the admin (aiplatform.googleapis.com). With the service account saved, Barrio → Settings reads the regions and the models available. "Generate with AI" sends the title, the address and up to 4,000 characters of the text of a page (never the text of a password-protected post), the site name and the description of the site from the settings, or, for llms.txt, the current llms.txt of the site. The Alt text module sends an image (its large size, at most 1024 pixels, or the uploaded file when it is smaller or has no large size, up to 5 MB), its file name, the title of the content it is attached to and the description of the site from the settings: when someone clicks Generate, or after each upload if "Generate after the upload" is on in Barrio → Alt text → Settings. Terms: https://cloud.google.com/terms
+
+= Places API (Google Maps Platform) =
+
+The Opening hours module, only with Google as the source (places.googleapis.com). It sends the Place ID and reads the opening hours and the name of the business: every night at 3:00 (site time), when an administrator clicks Update now and when the source or the Place ID change. Terms: https://cloud.google.com/maps-platform/terms
+
+= Google Analytics Data API and Admin API =
+
+The Analytics module (analyticsdata.googleapis.com, analyticsadmin.googleapis.com). It sends the ID of the GA4 property you choose and the dates of the report, and reads the report; the Admin API lists the properties the service account can read. Only when someone opens Barrio → Analytics, the Barrio dashboard or the WordPress dashboard (at most once an hour for each period), and when an administrator opens its settings. Terms: https://developers.google.com/terms and https://marketingplatform.google.com/about/analytics/terms/us/
+
+= GitHub =
+
 This plugin installs and updates itself and its extensions from GitHub. When WordPress checks for plugin updates, when an administrator opens Barrio → Extensions or Barrio → Settings, and at night if automatic updates are on, the site downloads `catalog.json` from the latest release of https://github.com/hellobarrio/suite-barrio (at most once an hour); installing or updating downloads the zip files of that release. No data about the site or its users is sent, apart from what any HTTP request carries (the site's IP address and the WordPress user agent). GitHub terms: https://docs.github.com/site-policy/github-terms/github-terms-of-service — privacy: https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
-
-Emails are sent through the SMTP server you configure, if any.
-
-The AI features use Gemini on Vertex AI, a service of Google Cloud, with the service account you add in Barrio → Settings, and only from the admin: with the service account saved, Barrio → Settings reads the regions and the models of Google; "Generate with AI" sends the title, the address and up to 4,000 characters of the text of a page (never the text of a password-protected post), the site name and the description of the site from the settings, or, for llms.txt, the current llms.txt of the site. The Alt text module sends an image (its large size, at most 1024 pixels, or the uploaded file when it is smaller or has no large size, up to 5 MB), its file name, the title of the content it is attached to and the description of the site from the settings: when someone clicks Generate, or after each upload if "Generate after the upload" is on in Barrio → Alt text → Settings. The Opening hours module, only with Google as the source, reads the opening hours and the name of the business from the Places API of Google Maps, with its Place ID: every night at 3:00 (site time), when an administrator clicks Update now and when the source or the Place ID change. The Analytics module reads the reports of the Google Analytics 4 property you choose from the Google Analytics Data API, and the list of the properties from the Google Analytics Admin API: only when someone opens Barrio → Analytics, the Barrio dashboard or the WordPress dashboard (at most once an hour for each period), and when an administrator opens its settings. Nothing about the site or its visitors is sent. Each request first gets an access token from Google with the key of the service account. Google Cloud terms: https://cloud.google.com/terms — Google privacy policy: https://policies.google.com/privacy
 
 == Changelog ==
 
