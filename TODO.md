@@ -1,8 +1,8 @@
 # Barrio Suite: cosa resta aperto
 
-Aggiornato il 25 novembre 2026. Tutte le fasi dei piani (Forms, SEO, gli otto moduli, lo schema GraphQL e Dati
-aziendali, le aggiunte dal primo sito) sono nel codice, e gli audit sono chiusi. Qui resta solo ciò che chiede un sito
-o un servizio vero, una scelta, o un lavoro nuovo. Le regole del progetto sono in
+Aggiornato il 2 dicembre 2026. Tutte le fasi dei piani (Forms, SEO, gli otto moduli, lo schema GraphQL e Dati aziendali,
+le aggiunte dal primo sito, il modulo Colonne) sono nel codice, e gli audit sono chiusi. Qui resta solo ciò che chiede
+un sito o un servizio vero, una scelta, o un lavoro nuovo. Le regole del progetto sono in
 [docs/development.md](docs/development.md).
 
 ## Da decidere
@@ -11,11 +11,12 @@ o un servizio vero, una scelta, o un lavoro nuovo. Le regole del progetto sono i
 |---|---|---|
 | Pacchetto | Lo zip contiene i sorgenti JavaScript (`assets/src` e `modules/*/assets/src`): circa 0,6 MB che WordPress non usa | Toglierli se per WordPress.org basta il link al repository nel readme. Dopo la revisione in corso |
 | reCAPTCHA | Con un form dentro il popup, lo script di Google è in tutte le pagine | Caricarlo al primo `focusin` su un form. Può abbassare i punteggi: si prova con una chiave vera |
-| Estensioni su WordPress.org | Plugin Check segnala gli slug `barrio-suite-wpml` e `barrio-suite-wpgraphql` (il termine "wp") e `$barrio_module` nell'estensione WPGraphQL | Prima di mandarle, dopo l'approvazione del core |
+| Estensioni su WordPress.org | Plugin Check segnala gli slug `barrio-suite-wpml` e `barrio-suite-wpgraphql` (il termine "wp") e `$barrio_module` nell'estensione WPGraphQL. Lo slug di `barrio-suite-acf` passa Plugin Check, ma la revisione umana può fermarsi sul marchio ACF | Prima di mandarle, dopo l'approvazione del core |
 | Token di revalidation | È salvato in chiaro e la card lo mostra, perché va copiato nel frontend ([hooks.md](docs/hooks.md#graphql)) | Cifrarlo come gli altri segreti, in sola scrittura: cambiano rotta, card e test |
 | Chiamata al frontend | `wp_remote_get()` verso l'indirizzo scritto da un amministratore: raggiunge anche host privati (conta su un multisite) | `wp_safe_remote_get()`, che però blocca `localhost:3000` in sviluppo senza i filtri `http_allowed_safe_ports` e `http_request_host_is_external` |
 | Card della Bacheca | L'azione principale di Funzionalità è "Settings", quella di Testi alternativi e SEO ha il nome della scheda, non della pagina | Rinominarle con il titolo del modulo, o precisare la regola Bottoni di [development.md](docs/development.md) |
-| Moduli del prototipo non portati | Accessibilità, generatore di campi ACF (`auto-fields`), colonne, generatore di Privacy e Cookie Policy. Il cookie banner no: si fa con Google Tag Manager e CookieScript | Quali portare. Accessibilità usa rotte in `barrio/v1` come Barrio Suite: andrebbero scelte rotte diverse |
+| Numeri della card Funzionalità | `ModuleCard` ne mostra al massimo tre: con Blocchi, Ordinamento e Duplicazione accesi, "Lists with custom columns" di Colonne è il quarto e non compare | Un numero per modulo scelto, o una card che ne mostra di più |
+| Moduli del prototipo non portati | Accessibilità, generatore di campi ACF (`auto-fields`), generatore di Privacy e Cookie Policy. Il cookie banner no: si fa con Google Tag Manager e CookieScript | Quali portare. Accessibilità usa rotte in `barrio/v1` come Barrio Suite: andrebbero scelte rotte diverse |
 
 ## Da provare su un sito o un servizio vero
 
@@ -67,10 +68,16 @@ Safari e gli screen reader veri.
   colorato da un amministratore dovrebbe essere "contenuto inatteso" per un editor.
 - **Ordinamento**: nel Query Loop, negli ordini diversi da quello manuale resta la scelta del blocco; WPGraphQL chiede
   `name` di default per i termini; la lista gerarchica di `edit-tags.php` resta giusta.
+- **Colonne**: le chiavi delle colonne di WooCommerce, WPML e dei plugin più comuni contro il pattern di `column_key`
+  (lettere, cifre e `_.:-`, [database.md](docs/database.md#modulo-colonne)): una chiave diversa fa rifiutare il
+  salvataggio della lista; la colonna Ordine e il suo ordinamento con Ordinamento acceso sullo stesso tipo; i tempi
+  dell'elenco dei meta su un sito con molti contenuti, e di una lista da 100 righe con colonne ACF di relazioni e
+  gallerie; la migrazione dal prototipo di una lista con un'altra colonna principale (i prodotti di WooCommerce hanno
+  `name`: il `title` migrato lì non c'è, e `name` finirebbe in fondo).
 - **Browser e accessibilità**: il `<dialog>` del popup su Safari e con VoiceOver; Firefox; il builder dei form dal
   telefono (sotto i 1100 px ogni tocco su un campo porta al pannello delle proprietà); a 360px, con una chiave Google
   collegata, "Sostituisci chiave" e "Rimuovi chiave" uno sotto l'altro dentro la card.
-- **Database**: il ripristino di un dump con il prefisso cambiato, nello stesso database, con tutte le tabelle (59
+- **Database**: il ripristino di un dump con il prefisso cambiato, nello stesso database, con tutte le tabelle (68
   vincoli): era stato provato con i soli form ([database.md](docs/database.md#operazioni)).
 - **Altro**: PageSpeed Insights su un sito pubblico con Prestazioni acceso; il CSV delle registrazioni con l'Excel dei
   clienti; `legalName` e `taxID` al validatore di schema.org e al Rich Results Test; le tre proprietà sperimentali di
@@ -103,7 +110,16 @@ e quanto costano.
 | GF-5 | "Genera" accanto al token di revalidation | FaustWP (la Secret Key si genera e si rigenera) | Evita token deboli scritti a mano | `crypto.getRandomValues` in `Frontend.js`: circa 8 righe |
 | GF-6 | Numero massimo di scelte per checkbox e select multipla | WPForms ("Choice Limit") | "Scegli al massimo 3" è una richiesta comune nei form di iscrizione | Un intero `max_choices` nello schema, un controllo in `FieldTypes::validate()` e in `form.js`: circa 15 righe e una stringa |
 | GF-7 | `contactPoint` nello schema dell'organizzazione, dai contatti per sede | Rank Math (Local SEO, "Phone Numbers" con il tipo) | Oggi i contatti per sede non arrivano al JSON-LD: `Schema::organization()` usa solo il telefono dell'azienda | Circa 8 righe in `Schema::organization()` e un test; da provare al Rich Results Test |
+| CF-1 | Colonne nella lista dei commenti | Admin Columns Pro | Chi modera molti commenti vuole vedere e filtrare il contenuto, l'autore o un meta | Una lista `comments`: il CHECK di `list_key` (una migrazione), gli hook dei commenti (`manage_edit-comments_columns`, `manage_comments_custom_column`, `comments_clauses`) e le colonne nostre; formati, filtri ed estensioni restano quelli |
+| CF-2 | Filtri salvati | Admin Columns Pro ("Segments") | Le stesse viste filtrate di una lista grande, ogni giorno | I filtri sono già nell'indirizzo: oggi si salva il link. Una tabella di filtri con nome per lista e un menu nel pannello Filters |
+| CF-3 | Larghezza delle colonne | Admin Columns Pro | In una lista con molte colonne le più strette si leggono male (una lista salvata ha `table-layout: auto`) | Una colonna `width` in `barrio_columns` (migrazione e CHECK), un campo nella riga della modale, una regola CSS per colonna nella lista |
+| CF-4 | Esportare la lista in CSV | Admin Columns Pro | Un elenco filtrato da mandare o da aprire in Excel | Una rotta che rifà la query della lista con le colonne scelte e i filtri, e le celle in testo con i formati di `Cells` |
+| CF-5 | Altre colonne di WordPress (parole, tempo di lettura, permalink…) | Admin Columns Pro | Su richiesta di un sito | Una sorgente in `Sources` ciascuna: poche righe l'una |
 
 Valutate e non proposte: i merge tag nel messaggio di conferma (i frontend headless li mostrerebbero grezzi), le
 sorgenti del traffico nelle Statistiche, precedente e successivo nell'ordine manuale, "una volta per visita" per i
-popup, `fullHead` in GraphQL, i block bindings per i dati aziendali.
+popup, `fullHead` in GraphQL, i block bindings per i dati aziendali. Da Admin Columns Pro: la modifica in linea e di
+massa (WordPress ha Modifica rapida e Modifica di massa), le viste per ruolo o per utente (ognuno nasconde ciò che
+non vuole da Impostazioni schermata), l'ordine predefinito della lista (si scontrerebbe con Ordinamento), lo
+scorrimento orizzontale, importare ed esportare le impostazioni, le integrazioni oltre ACF (i meta di WooCommerce
+sono campi personalizzati, le sue colonne colonne della lista).

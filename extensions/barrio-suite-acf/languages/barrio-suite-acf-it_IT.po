@@ -1,0 +1,36 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Barrio Suite ACF 0.1.1\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/barrio-suite-acf\n"
+"Last-Translator: Hellobarrio\n"
+"Language-Team: Italian\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-01T16:00:03+00:00\n"
+"PO-Revision-Date: 2026-12-01 16:05+0000\n"
+"Language: it_IT\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: barrio-suite-acf\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+#. Plugin Name of the plugin
+#: barrio-suite-acf.php
+msgid "Barrio Suite ACF"
+msgstr "Barrio Suite ACF"
+
+#. Description of the plugin
+#: barrio-suite-acf.php
+msgid "The fields of Advanced Custom Fields in the columns of the admin lists of Barrio Suite, to sort and filter."
+msgstr "I campi di Advanced Custom Fields nelle colonne delle liste dell'admin di Barrio Suite, da ordinare e filtrare."
+
+#. Author of the plugin
+#: barrio-suite-acf.php
+msgid "Hellobarrio"
+msgstr "Hellobarrio"
+
+#. translators: %s: name of an ACF field group.
+#: columns.php:35
+#, php-format
+msgid "ACF — %s"
+msgstr "ACF — %s"

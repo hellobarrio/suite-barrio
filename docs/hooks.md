@@ -1,7 +1,7 @@
 # API per le estensioni
 
 Le estensioni sono plugin separati che usano solo l'API qui sotto: il core non contiene codice per
-plugin o servizi di terzi. Sei esempi completi, in `extensions/`:
+plugin o servizi di terzi. Sette esempi completi, in `extensions/`:
 
 | Estensione | Cosa mostra |
 |---|---|
@@ -10,12 +10,14 @@ plugin o servizi di terzi. Sei esempi completi, in `extensions/`:
 | [`barrio-suite-recaptcha`](../extensions/barrio-suite-recaptcha/barrio-suite-recaptcha.php) | Un captcha: solo impostazioni globali (la chiave del sito, da una tendina con `options`), il service account del core, `barrio_forms_render`, `beforeSubmit` nel browser e `barrio_forms_spam_check`; il filtro `barrio_recaptcha_threshold` cambia il punteggio minimo (0.5) |
 | [`barrio-suite-wpml`](../extensions/barrio-suite-wpml/barrio-suite-wpml.php) | Le lingue da un plugin multilingua, con i filtri `barrio_languages` e seguenti |
 | [`barrio-suite-wpgraphql`](../extensions/barrio-suite-wpgraphql/barrio-suite-wpgraphql.php) | Un'altra porta per i moduli: lo schema GraphQL `hb*` sopra `FormRepository`, `Submission::process()`, `Seo\Meta` e i dati degli altri moduli, un file per modulo, e la card Frontend headless di Barrio → Impostazioni, con le sue rotte e la revalidation (vedi [GraphQL](#graphql)) |
-| [`barrio-suite-migration`](../extensions/barrio-suite-migration/barrio-suite-migration.php) | Un'importazione: legge le tabelle e le opzioni di un altro plugin e scrive con `FormRepository::create()` (con l'ID), `EntryRepository::create()` (con data e stato di lettura), `Seo\Settings::save()`, `RedirectRepository::create()`, `PopupRepository::save()` e `BannerRepository::save()` e le opzioni dei moduli, da Barrio → Migration (rotte `barrio/v1/migration`); tiene spento un modulo finché i dati non sono migrati (vedi [Migrazione dal prototipo](#migrazione-dal-prototipo)) |
+| [`barrio-suite-acf`](../extensions/barrio-suite-acf/barrio-suite-acf.php) | Le colonne di un altro plugin: i campi di ACF nelle liste del modulo Colonne con `barrio_columns_sources`, un formato per tipo di campo |
+| [`barrio-suite-migration`](../extensions/barrio-suite-migration/barrio-suite-migration.php) | Un'importazione: legge le tabelle e le opzioni di un altro plugin e scrive con `FormRepository::create()` (con l'ID), `EntryRepository::create()` (con data e stato di lettura), `Seo\Settings::save()`, `RedirectRepository::create()`, `PopupRepository::save()`, `BannerRepository::save()`, `ColumnRepository::save()` e le opzioni dei moduli, da Barrio → Migration (rotte `barrio/v1/migration`); tiene spento un modulo finché i dati non sono migrati (vedi [Migrazione dal prototipo](#migrazione-dal-prototipo)) |
 
 I test delle estensioni sono in `tests/Integration/` (`MailchimpTest`, `HubspotTest`, `RecaptchaTest`, `WpmlTest`,
-`WpGraphqlTest`, `SeoGraphqlTest`, `ModulesGraphqlTest`, `MigrationTest`, `SeoMigrationTest`, `ModulesMigrationTest`): le risposte dei servizi si simulano con `pre_http_request`. I test GraphQL girano solo con
-WPGraphQL, come nella riga WPGraphQL della CI: in locale si installa una volta nell'ambiente dei test
-(`npx wp-env run tests-cli wp plugin install wp-graphql`) e si lancia `npm run test:php:graphql`.
+`WpGraphqlTest`, `SeoGraphqlTest`, `ModulesGraphqlTest`, `AcfTest`, `MigrationTest`, `SeoMigrationTest`, `ModulesMigrationTest`): le risposte dei servizi si simulano con `pre_http_request`. I test GraphQL e ACF girano
+solo con il loro plugin, come nelle righe della CI con i plugin di terzi: in locale si installano una volta
+nell'ambiente dei test (`npx wp-env run tests-cli wp plugin install wp-graphql advanced-custom-fields`) e si lanciano
+`npm run test:php:graphql` e `npm run test:php:acf`.
 
 ## Pubblicazione e installazione
 
@@ -165,6 +167,8 @@ le aspetta.
 | `barrio_banners_changed` | azione | — | È cambiato un banner: creato, modificato, acceso, spento, duplicato o eliminato. Per svuotare la cache di un frontend |
 | `barrio_ordering_changed` | azione | `string $kind`, `string $name` | È cambiato l'ordine manuale di un tipo di contenuto (`'post'`, `'page'`) o di una tassonomia (`'term'`, `'category'`): un nuovo ordine salvato, o l'ordine manuale acceso o spento. Per svuotare la cache di un frontend |
 | `barrio_ordering_items` | filtro | `list<array{id, title, status, parent}> $items`, `string $kind`, `string $name` | Le voci della modale Riordina di un elenco, che si leggono senza i filtri delle query di WordPress: un plugin multilingua tiene quelle di una lingua (lo fa `barrio-suite-wpml` con la lingua dell'admin), e solo quelle si possono salvare |
+| `barrio_columns_loaded` | azione | — | Su `init` (priorità 5), solo con il modulo Colonne acceso: il momento per aggiungere colonne alle liste dell'admin, come `barrio_forms_loaded` |
+| `barrio_columns_sources` | filtro | `array $sources`, `string $list_key` | Le colonne da aggiungere a una lista (`post/{tipo}`), oltre a quelle di WordPress e dei plugin, per chiave della colonna (lettere, cifre e `_.:-`; `barrio_*` sono del modulo): `label`, `group` (il gruppo nella modale Columns, come "ACF — Libro"), `format` (un caso di `BarrioSuite\Columns\Format`, che decide cella, ordinamento e filtro) e `value` (`callable( int $id ): mixed`, il valore grezzo di una riga). Facoltativi: `meta` (la chiave del meta: abilita l'ordinamento dei formati che si ordinano e il filtro del pannello Filters), `orderby` (un ordinamento della query di WordPress, come `menu_order`), `choices` (`[ valore => etichetta ]`), `multiple` (scelte multiple, che non si ordinano e si filtrano nel valore serializzato), `storage` (il `DateStorage` di una data) e `taxonomy` (la tassonomia dei termini del formato `terms`, che allora si filtrano per un termine invece che con un valore o vuoto). Una sorgente senza `label`, `group`, `format` o `value` si salta |
 
 ## Nel browser
 
@@ -453,13 +457,14 @@ processo, le copie restano in `uploads/barrio-forms-private/AAAA/MM` senza una r
   tutto al frontend headless. Gli archivi degli autori sono noindex, come nel prototipo che non
   li aveva. Le opzioni e i meta `_suite_barrio_seo_*` del prototipo restano: si eliminano a mano dopo la verifica.
 
-### Popup, Banner, Orari, Dati aziendali, Blocchi, Ordinamento, Duplicazione, Testi alternativi e Statistiche
+### Popup, Banner, Orari, Dati aziendali, Blocchi, Ordinamento, Duplicazione, Colonne, Testi alternativi e Statistiche
 
-- **Prima**: con l'estensione attiva, ogni modulo di Barrio Suite il cui modulo del prototipo è acceso (Suite
-  Barrio → Strumenti; Statistiche nel prototipo è sempre acceso) si spegne da solo, una volta, con lo stato in
-  `barrio_migration_<modulo>` (`held`), e gli amministratori vedono un solo avviso con il link a Barrio → Migration. Altrimenti il sito
-  avrebbe due popup e due banner, due link Duplica, due sincronizzazioni degli orari, e in GraphQL i tipi `hb*` del
-  prototipo al posto di quelli dell'estensione. Riacceso a mano prima della migrazione, resta acceso.
+- **Prima**: con l'estensione attiva, ogni modulo di Barrio Suite il cui modulo del prototipo è acceso (Suite Barrio →
+  Strumenti; Statistiche nel prototipo è sempre acceso) si spegne da solo, una volta, con lo stato in
+  `barrio_migration_<modulo>` (`held`), e gli amministratori vedono un solo avviso con il link a Barrio → Migration.
+  Altrimenti il sito avrebbe due popup e due banner, due link Duplica, due pulsanti Colonne, due sincronizzazioni degli
+  orari, e in GraphQL i tipi `hb*` del prototipo al posto di quelli dell'estensione. Riacceso a mano prima della
+  migrazione, resta acceso.
 - **Popup e banner**: ogni riga di `wpb_popups` e `wpb_banners` diventa un record con `PopupRepository::save()` o
   `BannerRepository::save()`, nella sua transazione, con un ID nuovo; la mappa degli ID è in
   `barrio_migration_popups_ids` e `barrio_migration_banners_ids`, e al giro dopo quelli migrati si saltano. Quello
@@ -494,6 +499,18 @@ processo, le copie restano in `uploads/barrio-forms-private/AAAA/MM` senza una r
 - **Ordinamento**: i tipi e le tassonomie abilitati; il meta `suite_barrio_term_order` diventa `_barrio_order` con una
   sola istruzione, tranne dove c'è già.
 - **Duplicazione**: il prototipo salvava i tipi abilitati, Barrio Suite quelli spenti: tutti gli altri si spengono.
+- **Colonne**: la configurazione di ogni tipo in `suite_barrio_columns_settings` diventa le righe della lista
+  `post/{tipo}` con `ColumnRepository::save()`, nella sua transazione. Conta solo l'id di ogni colonna: `core:id`,
+  `core:image`, `core:status`, `core:slug`, `core:modified` diventano `barrio_id`, `barrio_image`, `barrio_status`,
+  `barrio_slug`, `barrio_modified`; `core:title`, `core:author`, `core:date`, `core:comments` le colonne di WordPress;
+  `tax:{nome}` la colonna della tassonomia (`categories`, `tags`, `taxonomy-{nome}`); `acf:{chiave}` la colonna
+  `acf_{chiave}` di `barrio-suite-acf`, anche senza l'estensione (la colonna si salta finché non c'è). I campi password
+  di ACF, che il prototipo mostrava in chiaro, non passano, con una nota. Un'etichetta vuota diventa il nome della
+  sorgente; il titolo, se manca, va in testa, come lo aggiungeva il prototipo; oltre le 30 colonne le ultime non
+  passano, con un avviso. Le colonne di WordPress che il prototipo gestiva (autore, data, commenti, le tassonomie del
+  tipo) e la configurazione non mostrava diventano tolte; quelle degli altri plugin, che il prototipo accodava sempre,
+  non hanno righe e restano in fondo. Una lista che Barrio Suite ha già resta com'è. Impostazioni schermata torna a
+  valere: chi aveva nascosto una colonna che il prototipo mostrava a forza non la vede più.
 - **Testi alternativi**: `suite_barrio_alt_ai_auto_upload` diventa `on_upload`; provider, chiavi, modello, lingua,
   tono, stile, contesto e parole chiave restano, con un avviso.
 - **Statistiche**: `property_id` diventa `properties/{id}`, `replace_dashboard` passa com'è. La migrazione chiede a

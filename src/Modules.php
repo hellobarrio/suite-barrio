@@ -27,6 +27,7 @@ final class Modules {
 		'blocks'      => Blocks\Module::class,
 		'ordering'    => Ordering\Module::class,
 		'duplicate'   => Duplicate\Module::class,
+		'columns'     => Columns\Module::class,
 		'performance' => Performance\Module::class,
 	];
 

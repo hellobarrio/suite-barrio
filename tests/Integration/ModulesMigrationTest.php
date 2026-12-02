@@ -3,6 +3,7 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Banners\BannerRepository;
+use BarrioSuite\Columns\ColumnRepository;
 use BarrioSuite\Crypto;
 use BarrioSuite\Modules;
 use BarrioSuite\Popups\PopupRepository;
@@ -17,8 +18,8 @@ use wpdb;
 require_once dirname( __DIR__ ) . '/prototype.php';
 
 // Il passaggio dei moduli del prototipo (extensions/barrio-suite-migration, un file per modulo): popup, banner, orari,
-// dati aziendali, blocchi, ordinamento, duplicazione, testi alternativi e statistiche, e lo scambio tra i moduli dei due
-// plugin.
+// dati aziendali, blocchi, ordinamento, duplicazione, colonne, testi alternativi e statistiche, e lo scambio tra i moduli
+// dei due plugin.
 final class ModulesMigrationTest extends WP_UnitTestCase {
 
 	private static string $private_key = '';
@@ -244,6 +245,62 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 		$duplicate = get_option( 'barrio_duplicate' );
 
 		$this->assertSame( [ false, true, false ], [ $duplicate['post_types']['post'], $duplicate['post_types']['page'], $duplicate['taxonomies']['category'] ] );
+	}
+
+	public function test_columns_become_the_rows_of_each_list(): void {
+		$dry = $this->migrate( 'columns', true );
+		$this->assertSame( [], array_filter( ColumnRepository::get( 'post/post' ) ) );
+		$report = $this->migrate( 'columns' );
+		$post   = ColumnRepository::get( 'post/post' );
+		$page   = ColumnRepository::get( 'post/page' );
+
+		$this->assertSame( $dry, $report );
+		$this->assertSame( [ [ 2, 2, 0 ], [ 7, 6, 1 ] ], array_map( static fn( array $row ): array => [ $row['found'], $row['migrated'], $row['skipped'] ], $report['counts'] ) );
+		$this->assertContains( 'Columns, post: the password fields are not columns anymore, Suite Barrio showed them in clear (PIN).', $report['notes'] );
+		$this->assertSame(
+			[
+				'barrio_id'       => null,
+				'title'           => 'Articolo',
+				'categories'      => null,
+				'acf_field_6650a' => 'Prezzo',
+				'barrio_modified' => null,
+			],
+			array_column( $post['shown'], 'label', 'key' )
+		);
+		// Le colonne di WordPress che il prototipo gestiva e non mostrava; quelle degli altri plugin restano senza righe.
+		$this->assertEqualsCanonicalizing( [ 'author', 'date', 'comments', 'tags', 'taxonomy-post_format' ], $post['removed'] );
+		// Il titolo che il prototipo aggiungeva in testa.
+		$this->assertSame( [ 'title', 'barrio_slug' ], array_column( $page['shown'], 'key' ) );
+
+		$again = $this->migrate( 'columns' );
+		$this->assertSame( [ 2, 0, 2 ], [ $again['counts'][0]['found'], $again['counts'][0]['migrated'], $again['counts'][0]['skipped'] ] );
+		$this->assertContains( 'Columns: Barrio Suite already has the columns of post, page, they stay as they are.', $again['notes'] );
+	}
+
+	public function test_columns_warn_about_what_suite_barrio_never_had_and_stay_within_30(): void {
+		$columns = array_map( static fn( int $n ): array => [ 'id' => "acf:field_{$n}" ], range( 1, 31 ) );
+		update_option(
+			'suite_barrio_columns_settings',
+			[
+				'post' => [ 'columns' => [ [ 'id' => 'core:words' ], ...$columns, [ 'id' => 'core:title' ] ] ],
+				'Bad'  => [ 'columns' => [ [ 'id' => 'core:title' ] ] ],
+			]
+		);
+
+		$report = $this->migrate( 'columns' );
+
+		$this->assertSame(
+			[
+				'Columns, post: Suite Barrio never had "core:words" (a version changed for this site?), it was not migrated.',
+				'Columns, post: more than 30 columns, the last ones were not migrated.',
+				'Columns, Bad: "Bad" is not a content type name, the list was not migrated.',
+			],
+			$report['warnings']
+		);
+		$this->assertSame( [ [ 2, 1, 1 ], [ 34, 30, 4 ] ], array_map( static fn( array $row ): array => [ $row['found'], $row['migrated'], $row['skipped'] ], $report['counts'] ) );
+		$shown = array_column( ColumnRepository::get( 'post/post' )['shown'], 'key' );
+		$this->assertCount( 30, $shown );
+		$this->assertContains( 'title', $shown, 'Also when Suite Barrio had it after the 30th.' );
 	}
 
 	public function test_alt_text_keeps_the_generation_on_upload_and_not_the_keys(): void {
@@ -502,6 +559,7 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 			[ 'blocks', 'Blocks', 'suite_barrio_blocks_roles', 'suite_barrio_blocks_settings', 'Blocks, suite_barrio_blocks_settings' ],
 			[ 'ordering', 'Ordering', 'suite_barrio_orders_mode', 'suite_barrio_orders_settings', 'Ordering, suite_barrio_orders_settings' ],
 			[ 'duplicate', 'Duplicate', 'suite_barrio_duplicate_mode', 'suite_barrio_duplicate_settings', 'Duplicate, suite_barrio_duplicate_settings' ],
+			[ 'columns', 'Columns', 'suite_barrio_columns_mode', null, '' ],
 			[ 'alt', 'Alt text', 'suite_barrio_alt_ai_prompt', null, '' ],
 			[ 'analytics', 'Analytics', 'suite_barrio_stats_view', 'suite_barrio_stats_settings', 'Analytics, suite_barrio_stats_settings' ],
 		];
@@ -580,7 +638,7 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 		$wpdb->query( "DELETE FROM {$wpdb->prefix}wpb_banners" );
 		delete_post_meta( $post, '_suite_barrio_seo_title' );
 		delete_metadata( 'term', 0, 'suite_barrio_term_order', '', true );
-		foreach ( [ 'suite_barrio_company_info', 'suite_barrio_orari_settings', 'suite_barrio_orari_data', 'suite_barrio_blocks_settings', 'suite_barrio_orders_settings', 'suite_barrio_duplicate_settings', 'suite_barrio_stats_settings', 'suite_barrio_stats_tokens', ...array_map( static fn( string $name ): string => "suite_barrio_alt_ai_{$name}", BARRIO_MIGRATION_ALT_OPTIONS ) ] as $option ) {
+		foreach ( [ 'suite_barrio_company_info', 'suite_barrio_orari_settings', 'suite_barrio_orari_data', 'suite_barrio_blocks_settings', 'suite_barrio_orders_settings', 'suite_barrio_duplicate_settings', 'suite_barrio_columns_settings', 'suite_barrio_stats_settings', 'suite_barrio_stats_tokens', ...array_map( static fn( string $name ): string => "suite_barrio_alt_ai_{$name}", BARRIO_MIGRATION_ALT_OPTIONS ) ] as $option ) {
 			delete_option( $option );
 		}
 		// Le tabelle di popup e banner restano, vuote.
@@ -605,7 +663,7 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 		$tried = $request( 'POST', '/barrio/v1/migration/popups', [ 'dry_run' => true ] )->get_data();
 		$done  = $request( 'POST', '/barrio/v1/migration/popups', [ 'dry_run' => false ] )->get_data();
 
-		$this->assertSame( [ 'forms', 'seo', 'company', 'popups', 'banners', 'hours', 'blocks', 'ordering', 'duplicate', 'alt', 'analytics' ], array_column( $steps, 'id' ) );
+		$this->assertSame( [ 'forms', 'seo', 'company', 'popups', 'banners', 'hours', 'blocks', 'ordering', 'duplicate', 'columns', 'alt', 'analytics' ], array_column( $steps, 'id' ) );
 		$this->assertSame( 'pending', $steps[3]['status'] );
 		$this->assertSame( [ $dry['counts'], $dry['notes'], $dry['warnings'], 'pending' ], [ $tried['rows'], $tried['notes'], $tried['warnings'], $tried['step']['status'] ] );
 		$this->assertSame( [ $dry['counts'], 'migrated' ], [ $done['rows'], $done['step']['status'] ] );
@@ -702,6 +760,7 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 		$this->assertFalse( Modules::is_enabled( 'popups' ) );
 		$this->assertSame( 'held', get_option( 'barrio_migration_popups' ) );
 		$this->assertFalse( Modules::is_enabled( 'company' ), 'Info Azienda is always on in Suite Barrio.' );
+		$this->assertFalse( Modules::is_enabled( 'columns' ), 'Columns is on by default in Suite Barrio.' );
 
 		// Riacceso prima della migrazione: è una scelta, e resta.
 		Modules::set( 'popups', true );
@@ -850,6 +909,75 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 			[
 				'enabled_post_types' => [ 'page' ],
 				'enabled_taxonomies' => [],
+			]
+		);
+		update_option(
+			'suite_barrio_columns_settings',
+			[
+				'post' => [
+					'columns' => [
+						[
+							'id'            => 'core:id',
+							'type'          => 'core',
+							'key'           => 'sbc_id',
+							'label'         => '',
+							'default_label' => 'ID',
+						],
+						[
+							'id'            => 'core:title',
+							'type'          => 'core',
+							'key'           => 'title',
+							'label'         => 'Articolo',
+							'default_label' => 'Titolo',
+						],
+						[
+							'id'            => 'tax:category',
+							'type'          => 'taxonomy',
+							'key'           => 'categories',
+							'taxonomy'      => 'category',
+							'label'         => '',
+							'default_label' => 'Categorie',
+						],
+						[
+							'id'            => 'acf:field_6650a',
+							'type'          => 'acf',
+							'key'           => 'sbc_acf_field_6650a',
+							'field_key'     => 'field_6650a',
+							'name'          => 'prezzo',
+							'field_type'    => 'number',
+							'label'         => 'Prezzo',
+							'default_label' => 'Prezzo',
+						],
+						[
+							'id'            => 'core:modified',
+							'type'          => 'core',
+							'key'           => 'sbc_modified',
+							'label'         => ' ',
+							'default_label' => 'Ultima modifica',
+						],
+						[
+							'id'            => 'acf:field_6650b',
+							'type'          => 'acf',
+							'key'           => 'sbc_acf_field_6650b',
+							'field_key'     => 'field_6650b',
+							'name'          => 'pin',
+							'field_type'    => 'password',
+							'label'         => '',
+							'default_label' => 'PIN',
+						],
+					],
+				],
+				'page' => [
+					'columns' => [
+						[
+							'id'            => 'core:slug',
+							'type'          => 'core',
+							'key'           => 'sbc_slug',
+							'label'         => '',
+							'default_label' => 'Slug',
+						],
+					],
+				],
 			]
 		);
 		update_option( 'suite_barrio_alt_ai_auto_upload', 1 );

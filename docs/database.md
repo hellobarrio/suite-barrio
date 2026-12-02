@@ -53,16 +53,16 @@ erDiagram
 - **Foreign key sempre**: `CASCADE` verso i figli puri, `RESTRICT` dove c'è un file su disco o un dato storico.
   Nessuna FK verso le tabelle di WordPress, che sui siti vecchi possono essere MyISAM e non conoscono i nostri
   vincoli: `entry_notes.user_id` si azzera sull'hook `deleted_user`.
-- **Insiemi chiusi due volte**: CHECK nel database ed `enum` PHP (`FormStatus`, `NoteLevel`, `RedirectCode`); un test verifica che coincidano.
+- **Insiemi chiusi due volte**: CHECK nel database ed `enum` PHP (`FormStatus`, `NoteLevel`, `RedirectCode`, `Format`, `DateStorage`); un test verifica che coincidano.
 - **Nomi dei vincoli con il prefisso delle tabelle** (`wp_bf_status_chk`), perché in MySQL sono unici per database.
   MySQL accetta nomi fino a 64 caratteri, e il più lungo è quello della tabella `{prefisso}barrio_form_notifications_i18n`:
   il prefisso può avere al massimo 34 caratteri.
-- **Solo i Repository scrivono SQL**, sempre con `$wpdb->prepare()` (`%i` per i nomi), e passano da `Db`, che
-  trasforma ogni errore del database in un'eccezione. Anche le clausole che un modulo aggiunge alle query di WordPress
+- **Solo i Repository scrivono SQL**, sempre con `$wpdb->prepare()` (`%i` per i nomi), e passano da `Db`, che trasforma
+  ogni errore del database in un'eccezione. Anche le clausole che un modulo aggiunge alle query di WordPress
   (`posts_clauses`, `terms_clauses`) sono SQL: stanno nel suo Repository (`OrderRepository::term_clauses()`,
-  `AltRepository::sort()`). Fuori dai Repository solo il sistema del core, che non tocca i dati dei moduli: il lock del
-  `Migrator` (`GET_LOCK`), i controlli di `Requirements` (versione del database, InnoDB) e la disinstallazione
-  (`Uninstall`, l'elenco e il `DROP` delle tabelle `barrio_*`), sempre con `prepare()`.
+  `AltRepository::sort()`, `ListRepository` di Colonne). Fuori dai Repository solo il sistema del core, che non tocca i
+  dati dei moduli: il lock del `Migrator` (`GET_LOCK`), i controlli di `Requirements` (versione del database, InnoDB) e
+  la disinstallazione (`Uninstall`, l'elenco e il `DROP` delle tabelle `barrio_*`), sempre con `prepare()`.
 - **Ogni scrittura su più tabelle è in `Db::transaction()`**. Dentro un'altra transazione, o con autocommit spento
   come nei test di WordPress, usa un savepoint: `START TRANSACTION` confermerebbe la transazione già aperta.
 - **Registrazioni immutabili**: dopo l'invio cambiano solo `is_read` e le note.
@@ -177,7 +177,7 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
   disattivati, quindi l'ordine delle tabelle non conta. Provato ripristinando il dump con il prefisso cambiato
   (`wp_` → `nx_`) nello stesso database: 12 FK e 18 CHECK per prefisso, senza conflitti di nomi e funzionanti. Era
   prima della migrazione `0003` dei form e delle tabelle di SEO, Popup e Banner, che seguono le stesse regole sui nomi:
-  oggi i vincoli sono 59 (16 FK e 43 CHECK; form 14 e 24, popup 1 e 8, banner 1 e 6, redirect 5 CHECK), e la prova
+  oggi i vincoli sono 68 (16 FK e 52 CHECK; form 14 e 24, popup 1 e 8, banner 1 e 6, redirect 5 CHECK, colonne 9 CHECK), e la prova
   con tutte le tabelle è da rifare ([TODO.md](../TODO.md)).
 - **Cambio di prefisso con `RENAME TABLE`** (lo fanno alcuni plugin): InnoDB aggiorna da solo i riferimenti delle FK,
   ma i nomi dei vincoli restano con il prefisso vecchio. Funziona; crea problemi solo se nello stesso database si
@@ -358,6 +358,101 @@ assegna `barrio_view_analytics` agli amministratori e agli editor.
 Nessuna tabella: la copia passa dalle funzioni del core. L'opzione `barrio_duplicate` (non in autoload) tiene solo le
 scelte, `{ post_types: { nome: acceso }, taxonomies: { … } }`: un tipo senza scelta ha Duplica se ha pagine nel sito.
 L'unica migrazione, la `0001`, assegna `barrio_duplicate` ai ruoli con `edit_posts`.
+
+## Modulo Colonne
+
+Una tabella, `columns` ([`modules/columns/migrations/0001_columns.php`](../modules/columns/migrations/0001_columns.php);
+la `0002` assegna `barrio_manage_columns` ai ruoli con `edit_others_posts`), con le regole sopra. I vincoli sono in
+`SchemaTest`. Una riga per colonna di una lista dei contenuti: una tabella e non un'opzione, perché le liste crescono
+con i tipi di contenuto del sito e ognuna si salva da sola, senza riscrivere quelle salvate da altri nello stesso
+momento.
+
+- **`list_key`**: `post/{tipo}`, la lista dei contenuti di un tipo (al più 20 caratteri, come i tipi di WordPress;
+  `bcol_list_chk`). Il prefisso lascia posto ad altre liste, che arriverebbero con una migrazione del vincolo.
+- **`column_key`**: la chiave della colonna nella lista di WordPress (`title`, `taxonomy-genere`, `wpseo-score`,
+  `language_pt-br`), con lettere, cifre e `_.:-` (`bcol_key_chk`). La PRIMARY KEY `(list_key, column_key)` fa comparire
+  una colonna una volta per lista, e la lista legge le sue righe in un intervallo della chiave.
+- **`position`**: da 0 a 29 (`bcol_position_chk`), unica nella lista (`list_position`): è il database a limitare una
+  lista a 30 colonne. NULL è una colonna della lista tolta; una colonna che non ha righe (di un plugin installato dopo il
+  salvataggio) compare in fondo.
+- **`label`**: NULL vale il nome della sorgente; mai vuota (`bcol_label_chk`) e solo su una colonna mostrata
+  (`bcol_label_shown_chk`). Una colonna e non una tabella `_i18n`: è un testo dell'admin, non del visitatore.
+- **`meta_key`, `format`, `date_storage`**: solo per un campo personalizzato, sempre mostrato, con la chiave
+  `barrio_meta_` più l'MD5 del meta (`bcol_meta_chk`): anche la PRIMARY KEY dà una colonna per meta. Il formato è uno
+  dell'enum `Format` tranne `choices` (`bcol_format_chk`); `date_storage`, il formato di `date()` in cui è salvata la data
+  (enum `DateStorage`, `bcol_storage_chk`), c'è con e solo con il formato `date` (`bcol_date_chk`): lo legge la REST,
+  salvando, da un valore del meta nella lista (`CustomFields::storage()`).
+- **Nessuna FK**: non c'è un genitore nostro, e verso le tabelle di WordPress mai. Un tipo che sparisce lascia le righe:
+  se torna, tornano le colonne.
+- Solo `ColumnRepository` legge e scrive. Salvare una lista è un `DELETE` delle sue righe e un `INSERT` di tutte in una
+  transazione: due salvataggi della stessa lista nello stesso momento danno l'ultimo intero, mai un misto. Niente blocco
+  ottimistico: è una vista, non un dato. "Restore WordPress columns" è il `DELETE`. Garantisce ciò che il database non
+  sa dire (test in `ColumnsTest`): la colonna principale (il titolo, o quella che dice la lista) c'è sempre e le
+  posizioni sono consecutive da 0.
+- Letture: la lista, una query sulla chiave primaria a ogni apertura; la scheda di Funzionalità, un `GROUP BY list_key`
+  (`counts()`). Nessuna cache.
+- La disinstallazione con i dati elimina la tabella (il core) e la capability (`uninstall()` del modulo).
+
+### Ordinamento e filtri sulle tabelle di WordPress
+
+Il modulo non scrive nelle tabelle di WordPress: aggiunge alla query della lista dei contenuti l'ordinamento e i filtri
+per meta (l'SQL è in `ListRepository`), senza indici nuovi sulle tabelle del core. `meta_value` è un `LONGTEXT` senza
+indice: si restringe con l'indice `meta_key` e si leggono le righe di quella chiave. Misure con 50.000 articoli, 5.000
+utenti e 2.000 categorie generati da `wp --require=dev/cli.php barrio columns seed` su un sito vuoto (un meta per
+formato salvato come lo salva ACF, con il riferimento `_nome`, il 10% svuotati e il 20% mai salvati: 480.000 righe in
+`postmeta`), la prima pagina da 20 righe con il totale per la paginazione (`SQL_CALC_FOUND_ROWS`), mediana di 5
+esecuzioni, Docker su un Mac (MariaDB 12.3 è quello di wp-env):
+
+| Uso | Forma | MariaDB 10.5 | MySQL 8.0 | MariaDB 12.3 |
+|---|---|---|---|---|
+| Lista senza ordinamento né filtri | WordPress, per data | 25 ms | 38 ms | 17 ms |
+| Ordinare per meta, righe senza valore in fondo | `meta_query` di WordPress, `EXISTS` e `NOT EXISTS` in OR, ordinata per la clausola | 6,2-6,4 s | 5,0 s | 5,1 s |
+| | `LEFT JOIN` con la chiave nella condizione di join | 0,68-0,70 s | 0,73-1,06 s | 0,56-0,67 s |
+| | **`LEFT JOIN` su una tabella derivata** | 0,13 s il numero, 0,77-0,80 s testo, data e scelta | 0,18-0,28 s | 0,10-0,23 s |
+| Filtrare per meta: numero (`CAST … BETWEEN`), testo (`LIKE`), scelte multiple (`LIKE '%"valore"%'`), data `Ymd` | `meta_query` di WordPress | 0,66-0,69 s | 0,08-0,11 s | 0,06-0,09 s |
+| | **`ID IN (SELECT post_id …)`** | 0,10-0,11 s | 0,08-0,12 s | 0,07-0,09 s |
+| Filtrare per meta vuoto o assente | `meta_query`, `NOT EXISTS` o `= ''` | 1,23 s | 1,18 s | 1,01 s |
+| | **`ID NOT IN (SELECT post_id … AND meta_value <> '')`** | 0,11 s | 0,12 s | 0,08 s |
+| Un filtro e l'ordinamento | `meta_query` per tutti e due | 1,98 s | 1,16 s | 1,61 s |
+| | **Sottoquery e tabella derivata** | 0,20 s | 0,21 s | 0,21 s |
+| Due filtri e l'ordinamento | **Sottoquery e tabella derivata** | 0,53 s | 0,27 s | 0,75 s |
+
+- **Ordinamento**: un `LEFT JOIN` su `(SELECT post_id, MIN(valore) AS v FROM postmeta WHERE meta_key = ? AND meta_value
+  <> '' GROUP BY post_id)`, ordinato per `v IS NULL, v`. Legge solo le righe della chiave e una per contenuto (anche con
+  un meta ripetuto), con il valore già convertito: `CAST(… AS DECIMAL(…))` per i numeri, i primi 100 caratteri per il
+  testo; con il `LONGTEXT` intero la tabella temporanea va su disco (1,1 s su MariaDB). Un campo svuotato vale come uno
+  mancante, e le righe senza valore restano in fondo in tutti e due i versi. La `meta_query` di WordPress unisce tutti i
+  meta di ogni contenuto e poi raggruppa. Su MariaDB 10.5, per testo e date, l'ottimizzatore legge la tabella derivata
+  contenuto per contenuto ("split materialization", sull'indice `post_id`): è lento come il `LEFT JOIN` semplice, e 0,16
+  s con `split_materialized=off`, che però è un'impostazione del server; MariaDB 12.3 non lo fa.
+- **Filtri**: una sottoquery `IN` per filtro (`NOT IN` per "vuoto"), in AND con gli altri filtri della query, compresi
+  quelli di WPML. Niente `GROUP BY` sui contenuti, e su MariaDB 10.5 un piano che parte dai meta della chiave: con la
+  `meta_query` parte dai contenuti e legge i meta di ognuno.
+- **Cosa vuol dire un filtro** (`Filters`): "vuoto" e "No" sono anche i contenuti senza il meta, quindi ogni riga sta in
+  uno dei due; vuoto è come nella cella, anche `0` (nessuna immagine, un ripetitore senza righe) e l'elenco serializzato
+  vuoto. I campi della tabella (ultima modifica, riassunto, genitore, ordine) si confrontano direttamente, l'autore e le
+  tassonomie con le variabili della query di WordPress (`author`, `tax_query`). Le date nel formato in cui il meta le
+  salva, dall'inizio del giorno "da" alla fine del giorno "a" nel fuso del sito.
+
+Con gli stessi dati, le misure del pannello Filters, sul termine più usato (60 articoli) e sull'autore con più
+articoli (130), con il totale; le scelte del pannello e le celle con le chiamate PHP del modulo:
+
+| Uso | Forma | MariaDB 10.5 | MySQL 8.0 | MariaDB 12.3 |
+|---|---|---|---|---|
+| Filtrare per termine | `tax_query`: `term_relationships` sull'indice `term_taxonomy_id`, poi i contenuti per `PRIMARY` | 1 ms | 1 ms | 1 ms |
+| Filtrare per autore | `post_author` sul suo indice | 1 ms | 1 ms | 1 ms |
+| Autore e un meta vuoto | `NOT IN` | 2 ms | 2 ms | 2 ms |
+| Termine o autore, un filtro per meta e l'ordinamento per meta | Sottoquery e tabella derivata | 2-3 ms | 0,11 s | 2-4 ms |
+| Le scelte: gli autori del tipo (500) | `DISTINCT post_author` sui contenuti del tipo e `get_users()` | 23 ms | 19 ms | 19 ms |
+| Le scelte: i termini (2.000) | `get_terms()` | 21 ms | 23 ms | 19 ms |
+| L'elenco dei meta di una lista | `DISTINCT meta_key` sui meta degli ultimi 1.000 contenuti | 34 ms | 31 ms | 13 ms |
+| Le celle di una relazione, 20 e 100 righe | Una query per colonna e per pagina (`_prime_post_caches()`) | 2 e 7 ms | 2 e 7 ms | 1 e 8 ms |
+
+- Con il termine o l'autore le righe sono poche: MariaDB legge la tabella derivata solo per quei contenuti ("lateral
+  derived"), MySQL 8.0 la costruisce per tutta la chiave (67.000 righe) e resta comunque a 0,1 s.
+- Le celle di testo, numero e data non fanno query: i meta delle righe li carica già la lista. `WP_Query` intera, con le
+  cache dei meta e dei termini delle 20 righe, aggiunge circa 40 ms a ogni riga della tabella, filtri o no.
+- Tutte le forme scelte stanno sotto la soglia di 1 s a 50.000 contenuti, con il totale per la paginazione.
 
 ## Modulo Prestazioni
 

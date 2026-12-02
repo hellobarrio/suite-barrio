@@ -1,0 +1,26 @@
+<?php
+// Per PHPStan: le funzioni e le classi di ACF che usa extensions/barrio-suite-acf.
+
+/** @return list<array{key: string, title: string, active: bool, location: list<list<array{param: string, operator: string, value: string}>>}> */
+function acf_get_field_groups(): array {}
+
+/**
+ * @param array<string, mixed> $parent
+ * @return list<array{key: string, name: string, label: string, type: string}&array<string, mixed>>
+ */
+function acf_get_fields( array $parent ): array {}
+
+function acf_get_location_type( string $name ): ?ACF_Location {}
+
+function get_field( string $selector, int|string $post_id = false, bool $format_value = true ): mixed {}
+
+abstract class ACF_Location {
+	/** @param array{param: string, operator: string, value: string} $rule */
+	public function get_object_type( array $rule ): string {}
+
+	/**
+	 * @param array{param: string, operator: string, value: string} $rule
+	 * @return string|list<string>
+	 */
+	public function get_object_subtype( array $rule ): string|array {}
+}

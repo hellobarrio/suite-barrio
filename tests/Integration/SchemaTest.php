@@ -2,6 +2,8 @@
 
 namespace BarrioSuite\Tests\Integration;
 
+use BarrioSuite\Columns\DateStorage;
+use BarrioSuite\Columns\Format;
 use BarrioSuite\Database\Db;
 use BarrioSuite\Forms\Model\FormStatus;
 use BarrioSuite\Forms\Model\NoteLevel;
@@ -13,7 +15,7 @@ use WP_UnitTestCase;
 // Nel SQL {tabella} diventa il nome completo, {nome} l'id creato in set_up, {p} il prefisso.
 final class SchemaTest extends WP_UnitTestCase {
 
-	private const TABLES = [ 'forms', 'form_i18n', 'form_notifications', 'form_notifications_i18n', 'form_integrations', 'form_integrations_i18n', 'form_versions', 'form_fields', 'form_fields_i18n', 'entries', 'entry_values', 'entry_files', 'entry_notes', 'redirects', 'banners', 'banners_i18n', 'popups', 'popups_i18n' ];
+	private const TABLES = [ 'forms', 'form_i18n', 'form_notifications', 'form_notifications_i18n', 'form_integrations', 'form_integrations_i18n', 'form_versions', 'form_fields', 'form_fields_i18n', 'entries', 'entry_values', 'entry_files', 'entry_notes', 'redirects', 'banners', 'banners_i18n', 'popups', 'popups_i18n', 'columns' ];
 
 	/** @var array<string, int> */
 	private array $id = [];
@@ -79,6 +81,24 @@ final class SchemaTest extends WP_UnitTestCase {
 				'popup_id' => $this->id['popup'],
 				'lang'     => 'it',
 				'title'    => 'Newsletter',
+			]
+		);
+		$this->insert(
+			'columns',
+			[
+				'list_key'   => 'post/post',
+				'column_key' => 'title',
+				'position'   => 0,
+			]
+		);
+		$this->insert(
+			'columns',
+			[
+				'list_key'   => 'post/post',
+				'column_key' => 'barrio_meta_' . md5( '_price' ),
+				'position'   => 1,
+				'meta_key'   => '_price',
+				'format'     => 'number',
 			]
 		);
 	}
@@ -156,6 +176,27 @@ final class SchemaTest extends WP_UnitTestCase {
 			'popup link without a scheme'            => [ "UPDATE {popups_i18n} SET link_url = 'example.com/news' WHERE popup_id = {popup}", '{p}bpi_url_chk' ],
 			'popup link with javascript'             => [ "UPDATE {popups_i18n} SET link_url = 'javascript:alert(1)' WHERE popup_id = {popup}", '{p}bpi_url_chk' ],
 			'popup button without a link'            => [ "UPDATE {popups_i18n} SET button_label = 'Iscriviti', link_url = NULL WHERE popup_id = {popup}", '{p}bpi_button_chk' ],
+			'list of comments'                       => [ "UPDATE {columns} SET list_key = 'comments' WHERE column_key = 'title'", '{p}bcol_list_chk' ],
+			'post type with uppercase'               => [ "UPDATE {columns} SET list_key = 'post/Page' WHERE column_key = 'title'", '{p}bcol_list_chk' ],
+			'list without its type'                  => [ "UPDATE {columns} SET list_key = 'post/' WHERE column_key = 'title'", '{p}bcol_list_chk' ],
+			'list of terms'                          => [ "UPDATE {columns} SET list_key = 'term/category' WHERE column_key = 'title'", '{p}bcol_list_chk' ],
+			'column key with a space'                => [ "UPDATE {columns} SET column_key = 'my column' WHERE column_key = 'title'", '{p}bcol_key_chk' ],
+			'column key with markup'                 => [ "UPDATE {columns} SET column_key = '<b>' WHERE column_key = 'title'", '{p}bcol_key_chk' ],
+			'empty column key'                       => [ "UPDATE {columns} SET column_key = '' WHERE column_key = 'title'", '{p}bcol_key_chk' ],
+			'column in position 30'                  => [ "UPDATE {columns} SET position = 30 WHERE column_key = 'title'", '{p}bcol_position_chk' ],
+			'empty label'                            => [ "UPDATE {columns} SET label = '' WHERE column_key = 'title'", '{p}bcol_label_chk' ],
+			'label of spaces'                        => [ "UPDATE {columns} SET label = '   ' WHERE column_key = 'title'", '{p}bcol_label_chk' ],
+			'label of a removed column'              => [ "INSERT INTO {columns} (list_key, column_key, label) VALUES ('post/post', 'author', 'By')", '{p}bcol_label_shown_chk' ],
+			'custom field removed'                   => [ "UPDATE {columns} SET position = NULL WHERE meta_key = '_price'", '{p}bcol_meta_chk' ],
+			'custom field without a format'          => [ "UPDATE {columns} SET format = NULL WHERE meta_key = '_price'", '{p}bcol_meta_chk' ],
+			'custom field with the key of another'   => [ "UPDATE {columns} SET meta_key = '_sku' WHERE meta_key = '_price'", '{p}bcol_meta_chk' ],
+			'custom field key without a meta'        => [ "UPDATE {columns} SET meta_key = NULL, format = NULL WHERE meta_key = '_price'", '{p}bcol_meta_chk' ],
+			'format of a list column'                => [ "UPDATE {columns} SET format = 'text' WHERE column_key = 'title'", '{p}bcol_meta_chk' ],
+			'custom field with choices'              => [ "UPDATE {columns} SET format = 'choices' WHERE meta_key = '_price'", '{p}bcol_format_chk' ],
+			'format with uppercase'                  => [ "UPDATE {columns} SET format = 'Number' WHERE meta_key = '_price'", '{p}bcol_format_chk' ],
+			'date storage outside the enum'          => [ "UPDATE {columns} SET format = 'date', date_storage = 'd/m/Y' WHERE meta_key = '_price'", '{p}bcol_storage_chk' ],
+			'date without its storage'               => [ "UPDATE {columns} SET format = 'date' WHERE meta_key = '_price'", '{p}bcol_date_chk' ],
+			'storage of a number'                    => [ "UPDATE {columns} SET date_storage = 'Ymd' WHERE meta_key = '_price'", '{p}bcol_date_chk' ],
 
 			// FOREIGN KEY: righe figlie senza padre.
 			'texts of a missing form'                => [ "INSERT INTO {form_i18n} (form_id, lang, submit_label) VALUES (999999, 'it', 'Invia')", '{p}bfi_form_fk' ],
@@ -197,6 +238,9 @@ final class SchemaTest extends WP_UnitTestCase {
 			'two banner texts, same lang'            => [ "INSERT INTO {banners_i18n} (banner_id, lang, text) VALUES ({banner}, 'it', 'Saldi')", 'PRIMARY' ],
 			'two popup texts, same lang'             => [ "INSERT INTO {popups_i18n} (popup_id, lang, title) VALUES ({popup}, 'it', 'Newsletter')", 'PRIMARY' ],
 			'two redirects from the same source'     => [ "INSERT INTO {redirects} (source, target, code, created_at, updated_at) VALUES ('/old', '/other', 302, '2026-01-01', '2026-01-01')", "source'" ],
+			'the same column twice in a list'        => [ "INSERT INTO {columns} (list_key, column_key) VALUES ('post/post', 'title')", 'PRIMARY' ],
+			'the same custom field twice in a list'  => [ "INSERT INTO {columns} (list_key, column_key, position, meta_key, format) VALUES ('post/post', CONCAT('barrio_meta_', MD5('_price')), 2, '_price', 'text')", 'PRIMARY' ],
+			'two columns in the same position'       => [ "INSERT INTO {columns} (list_key, column_key, position) VALUES ('post/post', 'date', 0)", 'list_position' ],
 		];
 	}
 
@@ -215,31 +259,39 @@ final class SchemaTest extends WP_UnitTestCase {
 	/** @return array<string, array{string}> */
 	public static function accepted_writes(): array {
 		return [
-			'closed form'                => [ "UPDATE {forms} SET status = 'closed' WHERE id = {form}" ],
-			'relative success url'       => [ "UPDATE {form_i18n} SET success_url = '/grazie/' WHERE form_id = {form}" ],
-			'success url with a query'   => [ "UPDATE {form_i18n} SET success_url = 'https://example.com/grazie?ok=1' WHERE form_id = {form}" ],
-			'standard success'           => [ 'UPDATE {form_i18n} SET success_message = NULL, success_url = NULL WHERE form_id = {form}' ],
-			'conditional notification'   => [ "UPDATE {form_notifications} SET conditions = '{\"all\": []}' WHERE id = {notification}" ],
-			'integration slug with dash' => [ "UPDATE {form_integrations} SET slug = 'mail-up_2' WHERE id = {integration}" ],
-			'field key with digits'      => [ "UPDATE {form_fields} SET field_key = 'email_2' WHERE id = {email}" ],
-			'always visible field'       => [ 'UPDATE {form_fields} SET conditions = NULL WHERE id = {email}' ],
-			'options as value: label'    => [ "UPDATE {form_fields_i18n} SET options = '{\"to\": \"Torino\"}' WHERE field_id = {email}" ],
-			'lang with script subtag'    => [ "UPDATE {form_fields_i18n} SET lang = 'zh-hans' WHERE field_id = {email}" ],
-			'three-letter lang'          => [ "UPDATE {entries} SET lang = 'fur' WHERE id = {entry}" ],
-			'source url without a query' => [ "UPDATE {entries} SET source_url = 'https://example.com/contatti/' WHERE id = {entry}" ],
-			'redirect from the home'     => [ "UPDATE {redirects} SET source = '/' WHERE id = {redirect}" ],
-			'source with a query string' => [ "UPDATE {redirects} SET source = '/old?next=/a/' WHERE id = {redirect}" ],
-			'sources differ by case'     => [ "INSERT INTO {redirects} (source, target, code, created_at, updated_at) VALUES ('/Old', '/new', 301, '2026-01-01', '2026-01-01')" ],
-			'410 without a target'       => [ 'UPDATE {redirects} SET code = 410, target = NULL WHERE id = {redirect}' ],
-			'absolute redirect target'   => [ "UPDATE {redirects} SET code = 308, target = 'https://example.com/new?a=1' WHERE id = {redirect}" ],
-			'banner with only an end'    => [ "UPDATE {banners} SET starts_at = NULL, ends_at = '2030-01-01' WHERE id = {banner}" ],
-			'banner with a period'       => [ "UPDATE {banners} SET starts_at = '2030-01-01', ends_at = '2030-01-01 00:00:01' WHERE id = {banner}" ],
-			'relative banner link'       => [ "UPDATE {banners_i18n} SET link_url = '/saldi/' WHERE banner_id = {banner}" ],
-			'banner text in emoji'       => [ "UPDATE {banners_i18n} SET text = '🎉' WHERE banner_id = {banner}" ],
-			'popup without an image'     => [ 'UPDATE {popups} SET image_id = NULL WHERE id = {popup}' ],
-			'popup with a period'        => [ "UPDATE {popups} SET starts_at = '2030-01-01', ends_at = '2030-01-01 00:00:01' WHERE id = {popup}" ],
-			'popup link without button'  => [ "UPDATE {popups_i18n} SET link_url = '/news/', button_label = NULL WHERE popup_id = {popup}" ],
-			'popup button with a link'   => [ "UPDATE {popups_i18n} SET link_url = 'https://example.com/', button_label = 'Vai' WHERE popup_id = {popup}" ],
+			'closed form'                 => [ "UPDATE {forms} SET status = 'closed' WHERE id = {form}" ],
+			'relative success url'        => [ "UPDATE {form_i18n} SET success_url = '/grazie/' WHERE form_id = {form}" ],
+			'success url with a query'    => [ "UPDATE {form_i18n} SET success_url = 'https://example.com/grazie?ok=1' WHERE form_id = {form}" ],
+			'standard success'            => [ 'UPDATE {form_i18n} SET success_message = NULL, success_url = NULL WHERE form_id = {form}' ],
+			'conditional notification'    => [ "UPDATE {form_notifications} SET conditions = '{\"all\": []}' WHERE id = {notification}" ],
+			'integration slug with dash'  => [ "UPDATE {form_integrations} SET slug = 'mail-up_2' WHERE id = {integration}" ],
+			'field key with digits'       => [ "UPDATE {form_fields} SET field_key = 'email_2' WHERE id = {email}" ],
+			'always visible field'        => [ 'UPDATE {form_fields} SET conditions = NULL WHERE id = {email}' ],
+			'options as value: label'     => [ "UPDATE {form_fields_i18n} SET options = '{\"to\": \"Torino\"}' WHERE field_id = {email}" ],
+			'lang with script subtag'     => [ "UPDATE {form_fields_i18n} SET lang = 'zh-hans' WHERE field_id = {email}" ],
+			'three-letter lang'           => [ "UPDATE {entries} SET lang = 'fur' WHERE id = {entry}" ],
+			'source url without a query'  => [ "UPDATE {entries} SET source_url = 'https://example.com/contatti/' WHERE id = {entry}" ],
+			'redirect from the home'      => [ "UPDATE {redirects} SET source = '/' WHERE id = {redirect}" ],
+			'source with a query string'  => [ "UPDATE {redirects} SET source = '/old?next=/a/' WHERE id = {redirect}" ],
+			'sources differ by case'      => [ "INSERT INTO {redirects} (source, target, code, created_at, updated_at) VALUES ('/Old', '/new', 301, '2026-01-01', '2026-01-01')" ],
+			'410 without a target'        => [ 'UPDATE {redirects} SET code = 410, target = NULL WHERE id = {redirect}' ],
+			'absolute redirect target'    => [ "UPDATE {redirects} SET code = 308, target = 'https://example.com/new?a=1' WHERE id = {redirect}" ],
+			'banner with only an end'     => [ "UPDATE {banners} SET starts_at = NULL, ends_at = '2030-01-01' WHERE id = {banner}" ],
+			'banner with a period'        => [ "UPDATE {banners} SET starts_at = '2030-01-01', ends_at = '2030-01-01 00:00:01' WHERE id = {banner}" ],
+			'relative banner link'        => [ "UPDATE {banners_i18n} SET link_url = '/saldi/' WHERE banner_id = {banner}" ],
+			'banner text in emoji'        => [ "UPDATE {banners_i18n} SET text = '🎉' WHERE banner_id = {banner}" ],
+			'popup without an image'      => [ 'UPDATE {popups} SET image_id = NULL WHERE id = {popup}' ],
+			'popup with a period'         => [ "UPDATE {popups} SET starts_at = '2030-01-01', ends_at = '2030-01-01 00:00:01' WHERE id = {popup}" ],
+			'popup link without button'   => [ "UPDATE {popups_i18n} SET link_url = '/news/', button_label = NULL WHERE popup_id = {popup}" ],
+			'popup button with a link'    => [ "UPDATE {popups_i18n} SET link_url = 'https://example.com/', button_label = 'Vai' WHERE popup_id = {popup}" ],
+			'column in another list'      => [ "INSERT INTO {columns} (list_key, column_key, position) VALUES ('post/page', 'title', 0)" ],
+			'columns removed from a list' => [ "INSERT INTO {columns} (list_key, column_key) VALUES ('post/post', 'author'), ('post/post', 'comments')" ],
+			'columns of other plugins'    => [ "INSERT INTO {columns} (list_key, column_key, position) VALUES ('post/product', 'wpseo-score-readability', 0), ('post/product', 'language_pt-br', 1), ('post/product', 'acf_field_6650a1b2c3d4e', 2)" ],
+			'post type of 20 characters'  => [ "UPDATE {columns} SET list_key = 'post/abcdefghijklmnopqrst' WHERE column_key = 'title'" ],
+			'column in position 29'       => [ "UPDATE {columns} SET position = 29 WHERE column_key = 'title'" ],
+			'renamed column'              => [ "UPDATE {columns} SET label = 'Titolo 🎬' WHERE column_key = 'title'" ],
+			'date saved as a timestamp'   => [ "UPDATE {columns} SET format = 'date', date_storage = 'U' WHERE meta_key = '_price'" ],
+			'custom field not in ASCII'   => [ "INSERT INTO {columns} (list_key, column_key, position, meta_key, format) VALUES ('post/page', CONCAT('barrio_meta_', MD5('città')), 1, 'città', 'text')" ],
 		];
 	}
 
@@ -292,6 +344,8 @@ final class SchemaTest extends WP_UnitTestCase {
 			'FormStatus'   => [ 'bf_status_chk', array_column( FormStatus::cases(), 'value' ) ],
 			'NoteLevel'    => [ 'ben_level_chk', array_column( NoteLevel::cases(), 'value' ) ],
 			'RedirectCode' => [ 'br_code_chk', array_map( 'strval', array_column( RedirectCode::cases(), 'value' ) ) ],
+			'Format'       => [ 'bcol_format_chk', array_values( array_diff( array_column( Format::cases(), 'value' ), [ Format::Choices->value ] ) ) ],
+			'DateStorage'  => [ 'bcol_storage_chk', array_column( DateStorage::cases(), 'value' ) ],
 		];
 	}
 

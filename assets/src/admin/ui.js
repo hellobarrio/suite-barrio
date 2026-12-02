@@ -9,6 +9,7 @@ import {
 	Spinner,
 } from '@wordpress/components';
 import {
+	Fragment,
 	cloneElement,
 	useEffect,
 	useId,
@@ -751,10 +752,17 @@ export function Permissions( { description, caps, names, roles, onChange } ) {
  *
  * @param {Object} props
  * @param {string} props.className
- * @param {Object} props.footer    I bottoni, la principale per ultima.
+ * @param {Object} props.footer        I bottoni, la principale per ultima.
+ * @param {Object} [props.footerStart] Un'azione a parte, a sinistra dei bottoni (Restore di Colonne).
  * @param {Object} props.children
  */
-export const Dialog = ( { className = '', footer, children, ...props } ) => (
+export const Dialog = ( {
+	className = '',
+	footer,
+	footerStart,
+	children,
+	...props
+} ) => (
 	<Modal
 		className={ `barrio-admin barrio-modal ${ className }` }
 		{ ...props }
@@ -762,6 +770,7 @@ export const Dialog = ( { className = '', footer, children, ...props } ) => (
 		<div className="barrio-modal__body">{ children }</div>
 		{ footer && (
 			<div className="barrio-modal__footer">
+				{ footerStart }
 				<Buttons>{ footer }</Buttons>
 			</div>
 		) }
@@ -928,10 +937,11 @@ function useSearch( items ) {
  * @param {string}  props.text      Il testo del bottone; senza, solo l'icona.
  * @param {string}  props.icon
  * @param {string}  props.className Del bottone con il testo.
- * @param {boolean} props.inBar     Aperto dalla barra sticky. Gli altri, scorrendo, passano sotto
- *                                  la barra e sotto quella di WordPress (i popover sono nel body).
- * @param {Array}   props.items     { label, icon?, onClick?, href?, danger?, disabled? }; i falsy si saltano. Niente
- *                                  descrizioni: il motivo di una voce spenta lo dice la pagina.
+ * @param {boolean} props.inBar     Aperto dalla barra sticky o da una modale. Gli altri, scorrendo, passano
+ *                                  sotto la barra e sotto quella di WordPress (i popover sono nel body).
+ * @param {Array}   props.items     { label, icon?, onClick?, href?, danger?, disabled?, group? }; i falsy si saltano.
+ *                                  Niente descrizioni: il motivo di una voce spenta lo dice la pagina. Le voci di
+ *                                  seguito con lo stesso group stanno sotto il suo nome.
  */
 export function Menu( {
 	label,
@@ -979,26 +989,52 @@ export function Menu( {
 
 function MenuItems( { label, items, onClose } ) {
 	const [ found, search ] = useSearch( items );
+	const groups = found.reduce( ( all, item ) => {
+		if ( ! all.length || all.at( -1 ).label !== item.group ) {
+			all.push( { label: item.group, items: [] } );
+		}
+		all.at( -1 ).items.push( item );
+		return all;
+	}, [] );
+	const menuItem = ( item, index ) => (
+		<MenuItem
+			key={ index }
+			icon={ item.icon }
+			iconPosition="left"
+			href={ item.href }
+			isDestructive={ item.danger }
+			disabled={ item.disabled }
+			onClick={ () => {
+				onClose();
+				item.onClick?.();
+			} }
+		>
+			{ item.label }
+		</MenuItem>
+	);
 	return (
 		<div className="barrio-menu">
 			{ search }
 			<NavigableMenu role="menu" aria-label={ label }>
-				{ found.map( ( item ) => (
-					<MenuItem
-						key={ item.label }
-						icon={ item.icon }
-						iconPosition="left"
-						href={ item.href }
-						isDestructive={ item.danger }
-						disabled={ item.disabled }
-						onClick={ () => {
-							onClose();
-							item.onClick?.();
-						} }
-					>
-						{ item.label }
-					</MenuItem>
-				) ) }
+				{ groups.map( ( group, index ) =>
+					group.label ? (
+						<div
+							key={ index }
+							role="group"
+							aria-label={ group.label }
+						>
+							<div
+								className="barrio-picker__heading"
+								aria-hidden="true"
+							>
+								{ group.label }
+							</div>
+							{ group.items.map( menuItem ) }
+						</div>
+					) : (
+						group.items.map( menuItem )
+					)
+				) }
 			</NavigableMenu>
 			{ ! found.length && (
 				<p className="barrio-picker__empty">
@@ -1308,22 +1344,177 @@ function Choices( { label, heading, options, value, multiple, onChange } ) {
 	);
 }
 
-// I filtri di una tabella e le colonne da mostrare in un solo pannello. Sul pulsante il numero
-// dei filtri diversi da quelli iniziali; onClear riporta tutta la vista all'inizio (changed: se
-// qualcosa è cambiato, anche solo colonne, ordinamento o ricerca).
-function Filters( {
+// Un filtro da scrivere: il testo che la colonna contiene, o un intervallo di numeri o date (da, a).
+function Typed( { filter, value, onChange } ) {
+	const id = useId();
+	const ends =
+		'text' === filter.type
+			? [ [ '', __( 'Contains', 'barrio-suite' ) ] ]
+			: [
+					[ 'from', __( 'From', 'barrio-suite' ) ],
+					[ 'to', __( 'To', 'barrio-suite' ) ],
+				];
+	return (
+		<div className="barrio-picker">
+			<div className="barrio-picker__heading" aria-hidden="true">
+				{ filter.label }
+			</div>
+			<fieldset className="barrio-picker__list barrio-filters__fields">
+				<legend className="screen-reader-text">{ filter.label }</legend>
+				{ ends.map( ( [ end, label ] ) => (
+					<Fragment key={ end }>
+						<label htmlFor={ id + end }>{ label }</label>
+						<input
+							id={ id + end }
+							className="barrio-input"
+							type={ filter.type }
+							step={
+								'number' === filter.type ? 'any' : undefined
+							}
+							value={ end ? value[ end ] : value }
+							onChange={ ( event ) =>
+								onChange(
+									end
+										? {
+												...value,
+												[ end ]: event.target.value,
+											}
+										: event.target.value
+								)
+							}
+						/>
+					</Fragment>
+				) ) }
+			</fieldset>
+		</div>
+	);
+}
+
+// Il contenuto del pannello, montato solo mentre è aperto. Con onApply (una lista che si ricarica)
+// i filtri restano nel pannello fino ad Apply, o Invio, e chiuderlo li scarta.
+function FiltersPanel( {
 	filters,
 	query,
-	initial,
 	onQuery,
+	onApply,
 	columns,
 	shown,
 	onColumn,
 	changed,
 	onClear,
 } ) {
+	const [ draft, setDraft ] = useState( query );
+	const current = onApply ? draft : query;
+	const set = ( key, value ) =>
+		onApply
+			? setDraft( { ...draft, [ key ]: value } )
+			: onQuery( { ...query, [ key ]: value, page: 1 } );
+	// Sempre presente: se sparisse al clic, il focus uscirebbe dal pannello e non si potrebbe più
+	// chiuderlo con Esc o cliccando fuori.
+	const clear = (
+		<button
+			type="button"
+			className="barrio-button barrio-filters__clear"
+			aria-disabled={ ! changed }
+			onClick={ () => changed && onClear() }
+		>
+			<Icon name="undo" />
+			<span className="barrio-button__text">
+				{ __( 'Clear filters', 'barrio-suite' ) }
+			</span>
+		</button>
+	);
+	const sections = (
+		<>
+			{ filters.map( ( filter ) =>
+				filter.options ? (
+					<Choices
+						key={ filter.key }
+						heading
+						label={ filter.label }
+						options={ filter.options }
+						value={ current[ filter.key ] }
+						onChange={ ( value ) => set( filter.key, value ) }
+					/>
+				) : (
+					<Typed
+						key={ filter.key }
+						filter={ filter }
+						value={ current[ filter.key ] }
+						onChange={ ( value ) => set( filter.key, value ) }
+					/>
+				)
+			) }
+			{ columns.length > 0 && (
+				<Choices
+					heading
+					multiple
+					label={ __( 'Columns', 'barrio-suite' ) }
+					options={ columns }
+					value={ shown }
+					onChange={ onColumn }
+				/>
+			) }
+		</>
+	);
+	return onApply ? (
+		<form
+			className="barrio-filters"
+			onSubmit={ ( event ) => {
+				event.preventDefault();
+				onApply( draft );
+			} }
+		>
+			{ sections }
+			<Buttons>
+				{ clear }
+				<ApplyButton type="submit" />
+			</Buttons>
+		</form>
+	) : (
+		<div className="barrio-filters">
+			{ sections }
+			{ clear }
+		</div>
+	);
+}
+
+/**
+ * I filtri di una tabella e le colonne da mostrare in un solo pannello. Sul pulsante il numero dei
+ * filtri diversi da quelli iniziali; onClear riporta tutta la vista all'inizio (changed: se qualcosa
+ * è cambiato, anche solo colonne, ordinamento o ricerca).
+ *
+ * @param {Object}                             props
+ * @param {Array}                              props.filters     { key, label, options: [ { value, label, count?, image? } ] }, o senza options un type: text, number o date (da, a: { from, to }).
+ * @param {Object}                             props.query       I valori dei filtri.
+ * @param {Object}                             props.initial     I valori senza filtri.
+ * @param {(query: Object) => void}            props.onQuery     A ogni scelta.
+ * @param {(query: Object) => void}            [props.onApply]   Al posto di onQuery: tutti insieme, con Apply.
+ * @param {Array}                              [props.columns]
+ * @param {Array}                              [props.shown]
+ * @param {(key: string, on: boolean) => void} [props.onColumn]
+ * @param {boolean}                            props.changed
+ * @param {() => void}                         props.onClear
+ * @param {string}                             [props.className] Del pulsante: nelle liste di WordPress, quelle dei suoi.
+ */
+export function Filters( {
+	className = 'barrio-button',
+	filters,
+	query,
+	initial,
+	onQuery,
+	onApply,
+	columns = [],
+	shown,
+	onColumn,
+	changed,
+	onClear,
+} ) {
+	// Gli intervalli sono oggetti.
 	const active = filters.filter(
-		( filter ) => query[ filter.key ] !== initial[ filter.key ]
+		( filter ) =>
+			JSON.stringify( query[ filter.key ] ) !==
+			JSON.stringify( initial[ filter.key ] )
 	);
 	const label = __( 'Filters', 'barrio-suite' );
 	return (
@@ -1332,7 +1523,7 @@ function Filters( {
 			renderToggle={ ( { isOpen, onToggle } ) => (
 				<button
 					type="button"
-					className={ `barrio-button${ active.length ? ' is-active' : '' }` }
+					className={ `${ className }${ active.length ? ' is-active' : '' }` }
 					aria-expanded={ isOpen }
 					onClick={ onToggle }
 				>
@@ -1353,47 +1544,17 @@ function Filters( {
 				</button>
 			) }
 			renderContent={ () => (
-				<div className="barrio-filters">
-					{ filters.map( ( filter ) => (
-						<Choices
-							key={ filter.key }
-							heading
-							label={ filter.label }
-							options={ filter.options }
-							value={ query[ filter.key ] }
-							onChange={ ( value ) =>
-								onQuery( {
-									...query,
-									[ filter.key ]: value,
-									page: 1,
-								} )
-							}
-						/>
-					) ) }
-					{ columns.length > 0 && (
-						<Choices
-							heading
-							multiple
-							label={ __( 'Columns', 'barrio-suite' ) }
-							options={ columns }
-							value={ shown }
-							onChange={ onColumn }
-						/>
-					) }
-					{ /* Sempre presente: se sparisse al clic, il focus uscirebbe dal pannello e
-					non si potrebbe più chiuderlo con Esc o cliccando fuori. */ }
-					<button
-						type="button"
-						className="barrio-button barrio-filters__clear"
-						aria-disabled={ ! changed }
-						onClick={ () => changed && onClear() }
-					>
-						<Icon name="undo" />
-						<span className="barrio-button__text">
-							{ __( 'Clear filters', 'barrio-suite' ) }
-						</span>
-					</button>
-				</div>
+				<FiltersPanel
+					filters={ filters }
+					query={ query }
+					onQuery={ onQuery }
+					onApply={ onApply }
+					columns={ columns }
+					shown={ shown }
+					onColumn={ onColumn }
+					changed={ changed }
+					onClear={ onClear }
+				/>
 			) }
 		/>
 	);
