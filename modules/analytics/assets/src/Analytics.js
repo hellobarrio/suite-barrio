@@ -781,7 +781,7 @@ export function Overview() {
 	);
 }
 
-// Il widget della Bacheca di WordPress (widget.js): numeri e andamento degli ultimi 28 giorni, senza confronto.
+// Il widget della Bacheca di WordPress (widget.js): numeri, con il confronto, e andamento degli ultimi 28 giorni.
 export function Widget() {
 	const { report, notice } = useReport( { period: '28' }, 'numbers trend' );
 	return (
@@ -792,12 +792,14 @@ export function Widget() {
 			<Notice notice={ notice } />
 			{ ! notice && (
 				<>
-					<Numbers numbers={ report?.numbers } />
-					{ report?.trend ? (
-						<Chart trend={ report.trend } height={ 160 } />
-					) : (
-						<Loading />
-					) }
+					<Numbers numbers={ report?.numbers } compare />
+					<div className="barrio-widget__chart">
+						{ report?.trend ? (
+							<Chart trend={ report.trend } height={ 160 } />
+						) : (
+							<Loading />
+						) }
+					</div>
 				</>
 			) }
 			<a className="barrio-button" href="admin.php?page=barrio-analytics">
