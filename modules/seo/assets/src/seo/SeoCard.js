@@ -60,7 +60,7 @@ export function SeoCard() {
 				]
 			}
 			actions={ [
-				[ __( 'Contents', 'barrio-suite' ), pageUrl(), SEO.icon ],
+				[ SEO.title, pageUrl(), SEO.icon ],
 				canManageOptions && [
 					__( 'Settings', 'barrio-suite' ),
 					pageUrl( { tab: 'settings' } ),
