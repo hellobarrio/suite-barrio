@@ -18,3 +18,16 @@ export const links = ( text, origin ) =>
 			? [ { href }, ...( after ? [ after ] : [] ) ]
 			: [ part ];
 	} );
+
+// Il comando per Claude Code, senza la password. Il nome del server viene dall'indirizzo del sito: con lo stesso nome
+// per tutti, claude mcp add rifiuta il secondo sito. tr: su Linux base64 va a capo ogni 76 caratteri, e con un nome
+// utente lungo l'header si spezzerebbe.
+export const claudeCode = ( url ) => {
+	const { host, pathname } = new URL( url );
+	const site = ( host + pathname.replace( /\/wp-json\/.*$/, '' ) )
+		.replace( /^www\./, '' )
+		.replace( /[^a-z0-9]+/gi, '-' )
+		.replace( /^-|-$/g, '' )
+		.toLowerCase();
+	return `claude mcp add --transport http barrio-${ site } ${ url } --header "Authorization: Basic $(printf '%s' 'USERNAME:APPLICATION_PASSWORD' | base64 | tr -d '\\n')"`;
+};

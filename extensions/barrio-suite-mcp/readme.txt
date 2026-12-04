@@ -21,9 +21,9 @@ Adds a server at `/wp-json/barrio/mcp` to the MCP Adapter plugin. Its tools are 
 
 To connect Claude Code, with an application password of the user:
 
-`claude mcp add --transport http barrio https://example.com/wp-json/barrio/mcp --header "Authorization: Basic <base64 of user:application-password>"`
+`claude mcp add --transport http barrio-example-com https://example.com/wp-json/barrio/mcp --header "Authorization: Basic <base64 of user:application-password>"`
 
-Barrio → AI agents shows the address of the server and this command, and installs MCP Adapter with one click.
+The name of the server comes from the address of the site, so Claude Code can connect to more sites. Barrio → AI agents shows the address of the server and this command, and installs MCP Adapter with one click.
 
 It needs Barrio Suite and the MCP Adapter plugin. Without MCP Adapter it does nothing.
 
