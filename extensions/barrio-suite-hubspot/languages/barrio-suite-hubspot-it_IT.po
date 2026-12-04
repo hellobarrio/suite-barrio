@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Barrio Suite HubSpot 0.1.2\n"
+"Project-Id-Version: Barrio Suite HubSpot 0.1.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/barrio-suite-hubspot\n"
 "Last-Translator: Hellobarrio\n"
 "Language-Team: Italian\n"

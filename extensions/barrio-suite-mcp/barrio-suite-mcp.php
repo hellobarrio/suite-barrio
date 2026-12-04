@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite MCP
  * Description:       The MCP server of the Barrio Suite AI agents: Claude and other AI clients read and change the site with the permissions of who connects. Needs the MCP Adapter plugin.
- * Version:           0.1.2
+ * Version:           0.1.3
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio
