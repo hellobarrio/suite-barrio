@@ -9,6 +9,6 @@ enum Channel: string {
 	case Chat = 'chat';
 
 	public function cap(): string {
-		return self::Mcp === $this ? Module::USE_CAP : Module::CHAT_CAP;
+		return self::Mcp === $this ? 'read' : Module::CHAT_CAP;
 	}
 }

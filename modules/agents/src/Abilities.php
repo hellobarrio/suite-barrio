@@ -1002,6 +1002,9 @@ final class Abilities {
 	 * @param array<string, mixed> $input
 	 */
 	public static function upload( array $input ): mixed {
+		if ( ! current_user_can( 'upload_files' ) ) {
+			return new WP_Error( 'rest_cannot_create', __( 'You cannot upload files.', 'barrio-suite' ), [ 'status' => rest_authorization_required_code() ] );
+		}
 		$file = self::download( (string) $input['url'] );
 		if ( is_wp_error( $file ) ) {
 			return $file;

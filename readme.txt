@@ -77,7 +77,7 @@ The form is shown, but it is sent only with JavaScript enabled: part of the spam
 
 Emails are sent through the SMTP server you configure in Barrio → Settings, if any.
 
-With Claude Code the AI agents module calls no AI service, except Google AI when the client asks for the alternative text of an image (the Alt text module, below): the AI client that connects to the site reads what its tools return and sends it to its provider, under the terms of that client. What it can read depends on the groups turned on for MCP in Barrio → AI agents and on the permissions of the user it connects with. Its chat uses Gemini on Vertex AI, below.
+Through MCP the AI agents module calls no AI service, except Google AI when the client asks for the alternative text of an image (the Alt text module, below): the AI client that connects to the site reads what its tools return and sends it to its provider, under the terms of that client. What it can read depends on the groups turned on for MCP in Barrio → AI agents and on the permissions of the user it connects with. Its chat uses Gemini on Vertex AI, below.
 
 When an AI agent uploads or replaces a media file, from MCP or the chat, the site downloads the file from the public address the agent gives, as WordPress does when it imports a file from a link: the server at that address receives the request of the site, and nothing else.
 
@@ -102,7 +102,7 @@ This plugin installs and updates itself and its extensions from GitHub. When Wor
 == Changelog ==
 
 = 0.1.3 =
-* AI agents: a new module for Claude Code and a chat with Gemini, which takes attached files, with tools turned on group by group and a log with undo; the MCP server is the Barrio Suite MCP extension, and with the Barrio Suite ACF extension they read and fill in the fields of Advanced Custom Fields and build its content types, taxonomies and field groups.
+* AI agents: a new module for AI clients through MCP, such as Claude Code, and a chat with Gemini, which takes attached files, with tools turned on group by group and a log with undo; the MCP server is the Barrio Suite MCP extension, and with the Barrio Suite ACF extension they read and fill in the fields of Advanced Custom Fields and build its content types, taxonomies and field groups.
 
 = 0.1.2 =
 * Columns: a new module for the columns of the lists of contents, with sorting and filters; with the Barrio Suite ACF extension, the fields of Advanced Custom Fields too.

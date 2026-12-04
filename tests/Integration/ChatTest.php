@@ -103,7 +103,7 @@ final class ChatTest extends WP_UnitTestCase {
 
 		$response = $this->ask( 'Come si chiama il sito?' )->get_data();
 
-		$this->assertSame( [ 'ok', null ], [ $response['messages'][0]['calls'][0]['status'], $response['messages'][0]['calls'][0]['undo'] ], 'The chat runs the abilities without barrio_use_agents; a read has nothing to undo.' );
+		$this->assertSame( [ 'ok', null ], [ $response['messages'][0]['calls'][0]['status'], $response['messages'][0]['calls'][0]['undo'] ], 'A read has nothing to undo.' );
 		$this->assertSame( [ [ (string) $editor, 'chat', 'barrio-suite/site-get' ] ], $this->log( 'user_id', 'channel', 'ability' ) );
 	}
 
@@ -186,7 +186,7 @@ final class ChatTest extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 'content-create', $tools );
 		$this->assertArrayHasKey( 'seo-get-meta', $tools, 'An editor reads the SEO of a content.' );
 		$this->assertArrayNotHasKey( 'content-publish', $tools, 'Its switch is off.' );
-		$this->assertArrayNotHasKey( 'media-list', $tools, 'Its group is on for Claude Code only.' );
+		$this->assertArrayNotHasKey( 'media-list', $tools, 'Its group is on for MCP only.' );
 		$this->assertArrayNotHasKey( 'menus-list', $tools, 'An editor cannot manage menus.' );
 		$this->assertArrayNotHasKey( 'seo-list-redirects', $tools, 'Without barrio_manage_seo.' );
 		$this->assertSame( Abilities::rows()['content-get']['description'], $tools['content-get']['description'] );

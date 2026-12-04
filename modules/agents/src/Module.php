@@ -19,13 +19,10 @@ final class Module {
 	// Chi apre la pagina del modulo (Permessi). Dalla migrazione 0002.
 	public const CAP = 'barrio_manage_agents';
 
-	// Chi si collega con un client MCP. Dalla migrazione 0002.
-	public const USE_CAP = 'barrio_use_agents';
-
 	// Chi usa la chat. Dalla migrazione 0002.
 	public const CHAT_CAP = 'barrio_use_chat';
 
-	private const CAPS = [ self::CAP, self::USE_CAP, self::CHAT_CAP ];
+	private const CAPS = [ self::CAP, self::CHAT_CAP ];
 
 	// Non in autoload: la leggono solo l'admin, il server MCP e la chat. Per canale, per gruppo, gli interruttori.
 	private const OPTION = 'barrio_agents';

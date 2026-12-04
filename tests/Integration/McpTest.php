@@ -32,12 +32,12 @@ final class McpTest extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
-	public function test_only_who_can_use_the_agents_connects(): void {
+	public function test_every_user_connects(): void {
 		$this->switch( 'site' );
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
-		$this->assertSame( 403, $this->post( $this->initialize() )->get_status() );
+		wp_set_current_user( 0 );
+		$this->assertSame( 401, $this->post( $this->initialize() )->get_status() );
 
-		wp_get_current_user()->add_cap( Module::USE_CAP );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'subscriber' ] ) );
 		$response = $this->post( $this->initialize() );
 		$this->assertSame( 200, $response->get_status() );
 		$result = $this->data( $response )['result'];
@@ -81,6 +81,24 @@ final class McpTest extends WP_UnitTestCase {
 		$names = array_column( $this->tools(), 'name' );
 		$this->assertContains( 'barrio-suite-content-create', $names );
 		$this->assertNotContains( 'barrio-suite-content-publish', $names, 'Publishing has its own switch.' );
+	}
+
+	public function test_a_user_sees_only_the_tools_their_role_can_use(): void {
+		update_option(
+			'barrio_agents',
+			[
+				'mcp' => [
+					'seo'     => [ 'read' => true ],
+					'content' => [ 'read' => true ],
+				],
+			]
+		);
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		$names = array_column( $this->tools(), 'name' );
+
+		$this->assertContains( 'barrio-suite-content-list', $names );
+		$this->assertNotContains( 'barrio-suite-seo-get-settings', $names, 'An editor does not manage the SEO.' );
+		$this->assertStringContainsString( 'an administrator can give the permission', $this->data( $this->post( $this->initialize() ) )['result']['instructions'] );
 	}
 
 	public function test_every_tool_has_the_schema_of_its_route(): void {

@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-04T08:30:24+00:00\n"
+"POT-Creation-Date: 2026-12-11T12:11:47+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite\n"
@@ -528,22 +528,27 @@ msgstr ""
 msgid "Replacement %1$d: its old text appears %2$d times in the content, not once. Copy it exactly from content.raw of Get a content, with enough text around it. Nothing was changed."
 msgstr ""
 
-#: modules/agents/src/Abilities.php:1037
+#: modules/agents/src/Abilities.php:1006
+#: modules/agents/src/Library.php:84
+msgid "You cannot upload files."
+msgstr ""
+
+#: modules/agents/src/Abilities.php:1040
 msgid "The file could not be downloaded from this address."
 msgstr ""
 
 #. translators: %s: the largest file size allowed, like 64 MB.
-#: modules/agents/src/Abilities.php:1041
+#: modules/agents/src/Abilities.php:1044
 #, php-format
 msgid "The file is larger than %s."
 msgstr ""
 
-#: modules/agents/src/Abilities.php:1091
+#: modules/agents/src/Abilities.php:1094
 msgid "In the time zone of the site, like 2026-12-24T09:00. Null: no limit."
 msgstr ""
 
 #. translators: 1: a content type or a taxonomy, like page or tags, 2: the names of the fields.
-#: modules/agents/src/Abilities.php:1118
+#: modules/agents/src/Abilities.php:1121
 #, php-format
 msgid "%1$s does not have these fields: %2$s. Leave them out: nothing was done."
 msgstr ""
@@ -574,10 +579,6 @@ msgstr ""
 
 #: modules/agents/src/Conversations.php:81
 msgid "Conversation not found."
-msgstr ""
-
-#: modules/agents/src/Library.php:84
-msgid "You cannot upload files."
 msgstr ""
 
 #: modules/agents/src/Library.php:132
@@ -612,12 +613,12 @@ msgstr ""
 msgid "This change is already undone."
 msgstr ""
 
-#: modules/agents/src/Module.php:93
+#: modules/agents/src/Module.php:90
 #: build/barrio-admin.js:9
 msgid "AI agents"
 msgstr ""
 
-#: modules/agents/src/Module.php:278
+#: modules/agents/src/Module.php:275
 #: modules/company/src/Module.php:280
 #: modules/performance/src/Module.php:160
 msgid "Only administrators can change the permissions."
@@ -2287,17 +2288,13 @@ msgid "Next page"
 msgstr ""
 
 #: build/barrio-admin.js:9
-msgid "Claude Code, or Gemini in a chat, reads and changes the site"
+msgid "An AI client through MCP, such as Claude Code, or Gemini in a chat, reads and changes the site"
 msgstr ""
 
 #: build/barrio-admin.js:9
 #: build/barrio-admin.js:21
 #: build/barrio-admin.js:64
 msgid "Manage"
-msgstr ""
-
-#: build/barrio-admin.js:9
-msgid "Connect"
 msgstr ""
 
 #: build/barrio-admin.js:9
@@ -2376,7 +2373,7 @@ msgid "Connection"
 msgstr ""
 
 #: build/barrio-admin.js:9
-msgid "An AI client connects with the username of a user and one of their application passwords, and acts with the permissions of that user. Better a user only for the AI, such as \"Claude\", with the Editor role and the Connect permission: the log tells its changes apart, and its passwords are revoked without touching anyone else."
+msgid "An AI client connects with the username of a user and one of their application passwords, and acts with the permissions of that user. Better a user only for the AI, such as \"AI\", with the Editor role: the log tells its changes apart, and its passwords are revoked without touching anyone else."
 msgstr ""
 
 #: build/barrio-admin.js:9
@@ -2404,7 +2401,11 @@ msgid "Server address"
 msgstr ""
 
 #: build/barrio-admin.js:9
-msgid "In a terminal, with the username of the user who connects and one of their application passwords in place of USERNAME and APPLICATION_PASSWORD."
+msgid "Any MCP client with the HTTP transport that sends a header connects: Authorization, with Basic and the base64 of USERNAME:APPLICATION_PASSWORD. Clients that sign in only with OAuth cannot."
+msgstr ""
+
+#: build/barrio-admin.js:9
+msgid "For example Claude Code, in a terminal, with the username of the user who connects and one of their application passwords in place of USERNAME and APPLICATION_PASSWORD."
 msgstr ""
 
 #: build/barrio-admin.js:9
@@ -2429,7 +2430,7 @@ msgid "What the AI can do, group by group, through MCP and in the chat: each has
 msgstr ""
 
 #: build/barrio-admin.js:9
-msgid "Who can open this page, who can connect an AI client and who can use the chat, which opens this page with the chat only. The AI acts with the permissions of its user: an editor who cannot manage the SEO cannot change it through the AI either. Administrators can always do everything."
+msgid "Who can open this page and who can use the chat, which opens this page with the chat only. The AI acts with the permissions of its user: an editor who cannot manage the SEO cannot change it through the AI either. Administrators can always do everything."
 msgstr ""
 
 #: build/barrio-admin.js:9
@@ -6719,7 +6720,7 @@ msgid "Name, contacts, legal details, offices and profiles of the company, for t
 msgstr ""
 
 #: build/barrio-admin.js:120
-msgid "Claude Code, or Gemini in the chat, reads and changes the site with the permissions of its user and only with the tools turned on."
+msgid "An AI client through MCP, such as Claude Code, or Gemini in the chat, reads and changes the site with the permissions of its user and only with the tools turned on."
 msgstr ""
 
 #: build/barrio-admin.js:120

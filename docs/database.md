@@ -467,7 +467,7 @@ dimensioni delle immagini (`image_format`, vuoto: quello caricato), il caricamen
 ## Modulo Agenti AI
 
 Due tabelle, `agents_log` ([`modules/agents/migrations/0001_log.php`](../modules/agents/migrations/0001_log.php), più
-`channel` dalla `0004`; la `0002` assegna `barrio_manage_agents`, `barrio_use_agents` e `barrio_use_chat` ai soli
+`channel` dalla `0004`; la `0002` assegna `barrio_manage_agents` e `barrio_use_chat` ai soli
 amministratori) e `agents_chats` (`0003`), con le regole sopra. I vincoli sono in `SchemaTest`. Il registro ha una riga per chiamata di un agente AI,
 cancellata dopo 90 giorni da WP-Cron (`barrio_agents_purge`, una volta al giorno).
 

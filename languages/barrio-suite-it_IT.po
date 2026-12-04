@@ -5423,7 +5423,7 @@ msgctxt "block keyword"
 msgid "legal"
 msgstr "legale"
 
-#: modules/agents/src/Module.php:278
+#: modules/agents/src/Module.php:275
 #: modules/company/src/Module.php:280
 #: modules/performance/src/Module.php:160
 msgid "Only administrators can change the permissions."
@@ -6350,21 +6350,21 @@ msgstr "Questo contenuto non è più una bozza: cambia solo con l'interruttore P
 msgid "The result is too long: ask for fewer items or for one at a time."
 msgstr "Il risultato è troppo lungo: chiedi meno elementi, o uno alla volta."
 
-#: modules/agents/src/Abilities.php:1037
+#: modules/agents/src/Abilities.php:1040
 msgid "The file could not be downloaded from this address."
 msgstr "Non è stato possibile scaricare il file da questo indirizzo."
 
 #. translators: %s: the largest file size allowed, like 64 MB.
-#: modules/agents/src/Abilities.php:1041
+#: modules/agents/src/Abilities.php:1044
 #, php-format
 msgid "The file is larger than %s."
 msgstr "Il file è più grande di %s."
 
-#: modules/agents/src/Abilities.php:1091
+#: modules/agents/src/Abilities.php:1094
 msgid "In the time zone of the site, like 2026-12-24T09:00. Null: no limit."
 msgstr "Nel fuso orario del sito, come 2026-12-24T09:00. Null: nessun limite."
 
-#: modules/agents/src/Module.php:93
+#: modules/agents/src/Module.php:90
 #: build/barrio-admin.js:9
 msgid "AI agents"
 msgstr "Agenti AI"
@@ -6380,10 +6380,6 @@ msgstr "Popup"
 #: modules/agents/src/ObjectType.php:20
 msgid "Banner"
 msgstr "Banner"
-
-#: build/barrio-admin.js:9
-msgid "Connect"
-msgstr "Connetti"
 
 #: build/barrio-admin.js:9
 msgid "Media"
@@ -6437,10 +6433,6 @@ msgid "Connection"
 msgstr "Collegamento"
 
 #: build/barrio-admin.js:9
-msgid "An AI client connects with the username of a user and one of their application passwords, and acts with the permissions of that user. Better a user only for the AI, such as \"Claude\", with the Editor role and the Connect permission: the log tells its changes apart, and its passwords are revoked without touching anyone else."
-msgstr "Un client AI si collega con il nome utente di un utente e una delle sue password delle applicazioni, e agisce con i permessi di quell'utente. Meglio un utente solo per l'AI, come \"Claude\", con il ruolo Editore e il permesso Connetti: il registro distingue le sue modifiche, e le sue password si revocano senza toccare nessun altro."
-
-#: build/barrio-admin.js:9
 msgid "Application passwords are not available on this site: WordPress turns them on only with https, and a plugin can turn them off. Without them no AI client can connect."
 msgstr "Le password delle applicazioni non sono disponibili su questo sito: WordPress le attiva solo con https, e un plugin può spegnerle. Senza, nessun client AI può collegarsi."
 
@@ -6463,10 +6455,6 @@ msgstr "Le tue password delle applicazioni"
 #: build/barrio-admin.js:9
 msgid "Server address"
 msgstr "Indirizzo del server"
-
-#: build/barrio-admin.js:9
-msgid "In a terminal, with the username of the user who connects and one of their application passwords in place of USERNAME and APPLICATION_PASSWORD."
-msgstr "In un terminale, con il nome utente di chi si collega e una delle sue password delle applicazioni al posto di USERNAME e APPLICATION_PASSWORD."
 
 #: build/barrio-admin.js:9
 msgid "Publish contents, and change or trash the ones that are already online."
@@ -6552,10 +6540,6 @@ msgid "The user cancelled this call."
 msgstr "L'utente ha annullato questa chiamata."
 
 #: build/barrio-admin.js:9
-msgid "Claude Code, or Gemini in a chat, reads and changes the site"
-msgstr "Claude Code, o Gemini in una chat, legge e modifica il sito"
-
-#: build/barrio-admin.js:9
 #: build/barrio-admin.js:10
 #: build/barrio-admin.js:13
 #: build/barrio-admin.js:120
@@ -6565,10 +6549,6 @@ msgstr "Chat"
 #: build/barrio-admin.js:9
 msgid "Cancelled"
 msgstr "Non eseguita"
-
-#: build/barrio-admin.js:9
-msgid "Who can open this page, who can connect an AI client and who can use the chat, which opens this page with the chat only. The AI acts with the permissions of its user: an editor who cannot manage the SEO cannot change it through the AI either. Administrators can always do everything."
-msgstr "Chi può aprire questa pagina, chi può collegare un client AI e chi può usare la chat, che apre questa pagina con la sola chat. L'AI agisce con i permessi del suo utente: un editore che non può gestire la SEO non la cambia neanche con l'AI. Gli amministratori possono sempre fare tutto."
 
 #: build/barrio-admin.js:10
 msgid "The AI has not answered yet."
@@ -6605,10 +6585,6 @@ msgstr "Invia"
 #: build/barrio-admin.js:13
 msgid "To set up"
 msgstr "Da configurare"
-
-#: build/barrio-admin.js:120
-msgid "Claude Code, or Gemini in the chat, reads and changes the site with the permissions of its user and only with the tools turned on."
-msgstr "Claude Code, o Gemini nella chat, legge e modifica il sito con i permessi del suo utente e solo con gli strumenti accesi."
 
 #: modules/agents/src/Abilities.php:382
 msgid "Changes the sections given of the SEO settings, the others stay as they are. A section is written whole: read it first."
@@ -6737,6 +6713,7 @@ msgstr "Elenca i contenuti che usano un file della libreria media, con dove: fea
 msgid "Delete a media file"
 msgstr "Elimina un file dei media"
 
+#: modules/agents/src/Abilities.php:1006
 #: modules/agents/src/Library.php:84
 msgid "You cannot upload files."
 msgstr "Non puoi caricare file."
@@ -6852,7 +6829,7 @@ msgid "The user lacks the permission this tool asks for: an administrator can gi
 msgstr "All'utente manca il permesso che questo strumento chiede: può darlo un amministratore."
 
 #. translators: 1: a content type or a taxonomy, like page or tags, 2: the names of the fields.
-#: modules/agents/src/Abilities.php:1118
+#: modules/agents/src/Abilities.php:1121
 #, php-format
 msgid "%1$s does not have these fields: %2$s. Leave them out: nothing was done."
 msgstr "%1$s non ha questi campi: %2$s. Lasciali fuori: non è stato fatto niente."
@@ -6952,3 +6929,27 @@ msgstr "Gemini, su Vertex AI, legge e modifica il sito con i tuoi permessi e con
 #: build/barrio-admin.js:9
 msgid "The AI asks to change or remove something on the site, or to put it online:"
 msgstr "L'AI chiede di modificare, togliere o mettere online qualcosa nel sito:"
+
+#: build/barrio-admin.js:9
+msgid "Who can open this page and who can use the chat, which opens this page with the chat only. The AI acts with the permissions of its user: an editor who cannot manage the SEO cannot change it through the AI either. Administrators can always do everything."
+msgstr "Chi può aprire questa pagina e chi può usare la chat, che apre questa pagina con la sola chat. L'AI agisce con i permessi del suo utente: un editore che non può gestire la SEO non la cambia neanche con l'AI. Gli amministratori possono sempre fare tutto."
+
+#: build/barrio-admin.js:9
+msgid "An AI client through MCP, such as Claude Code, or Gemini in a chat, reads and changes the site"
+msgstr "Un client AI tramite MCP, come Claude Code, o Gemini in una chat, legge e modifica il sito"
+
+#: build/barrio-admin.js:9
+msgid "An AI client connects with the username of a user and one of their application passwords, and acts with the permissions of that user. Better a user only for the AI, such as \"AI\", with the Editor role: the log tells its changes apart, and its passwords are revoked without touching anyone else."
+msgstr "Un client AI si collega con il nome utente di un utente e una delle sue password delle applicazioni, e agisce con i permessi di quell'utente. Meglio un utente solo per l'AI, come \"AI\", con il ruolo Editore: il registro distingue le sue modifiche, e le sue password si revocano senza toccare nessun altro."
+
+#: build/barrio-admin.js:9
+msgid "Any MCP client with the HTTP transport that sends a header connects: Authorization, with Basic and the base64 of USERNAME:APPLICATION_PASSWORD. Clients that sign in only with OAuth cannot."
+msgstr "Si collega ogni client MCP con il trasporto HTTP che manda un header: Authorization, con Basic e il base64 di USERNAME:APPLICATION_PASSWORD. I client che accedono solo con OAuth no."
+
+#: build/barrio-admin.js:9
+msgid "For example Claude Code, in a terminal, with the username of the user who connects and one of their application passwords in place of USERNAME and APPLICATION_PASSWORD."
+msgstr "Per esempio Claude Code, in un terminale, con il nome utente di chi si collega e una delle sue password delle applicazioni al posto di USERNAME e APPLICATION_PASSWORD."
+
+#: build/barrio-admin.js:120
+msgid "An AI client through MCP, such as Claude Code, or Gemini in the chat, reads and changes the site with the permissions of its user and only with the tools turned on."
+msgstr "Un client AI tramite MCP, come Claude Code, o Gemini nella chat, legge e modifica il sito con i permessi del suo utente e solo con gli strumenti accesi."
