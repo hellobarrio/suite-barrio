@@ -110,15 +110,23 @@ function barrio_wpgraphql_register_seo(): void {
 		]
 	);
 
+	register_graphql_object_type(
+		'HbSeoSchema',
+		[
+			'description' => 'The structured data of a page.',
+			'fields'      => [
+				'jsonLd' => barrio_wpgraphql_required( 'String', 'The JSON-LD for <script type="application/ld+json">: the organization and the site, plus the page and its breadcrumb when uri is an indexable content or term.' ),
+			],
+		]
+	);
 	register_graphql_field(
 		'RootQuery',
 		'hbSeoSchema',
 		[
-			'type'        => 'String',
-			'description' => 'The JSON-LD for <script type="application/ld+json">: the organization and the site, plus the page and its breadcrumb when uri is an indexable content or term.',
-			'args'        => [ 'uri' => barrio_wpgraphql_string( 'The URI of the page, like /about-us/.' ) ],
+			'type'    => 'HbSeoSchema',
+			'args'    => [ 'uri' => barrio_wpgraphql_string( 'The URI of the page, like /about-us/.' ) ],
 			// Il nodo di WPGraphQL arriva dopo, in un Deferred: la stessa risoluzione di nodeByUri.
-			'resolve'     => static function ( mixed $root, array $args, AppContext $context ): mixed {
+			'resolve' => static function ( mixed $root, array $args, AppContext $context ): mixed {
 				$uri  = trim( (string) ( $args['uri'] ?? '' ) );
 				$node = '' === $uri ? null : $context->node_resolver->resolve_uri( $uri );
 				return $node instanceof Deferred ? $node->then( 'barrio_wpgraphql_schema' ) : barrio_wpgraphql_schema( $node );
@@ -276,8 +284,9 @@ function barrio_wpgraphql_seo_settings(): array {
  * Il grafo di Seo\Schema. Come nell'head, la pagina c'è solo se è indicizzabile; restano organizzazione e sito.
  *
  * @param mixed $node Il nodo dell'URI secondo WPGraphQL: un contenuto, un termine, un archivio o null.
+ * @return array{jsonLd: string}
  */
-function barrio_wpgraphql_schema( mixed $node ): string {
+function barrio_wpgraphql_schema( mixed $node ): array {
 	$object = match ( true ) {
 		$node instanceof Post => barrio_wpgraphql_seo_post( $node ),
 		$node instanceof Term => get_term( $node->term_id ),
@@ -289,7 +298,7 @@ function barrio_wpgraphql_schema( mixed $node ): string {
 		default                    => null,
 	};
 	$graph = null !== $meta && $meta['index'] ? Schema::graph( $meta, $object ) : Schema::graph( null );
-	return (string) wp_json_encode( $graph, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG );
+	return [ 'jsonLd' => (string) wp_json_encode( $graph, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG ) ];
 }
 
 /**

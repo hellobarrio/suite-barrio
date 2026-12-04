@@ -69,10 +69,6 @@ function barrio_wpgraphql_register_hours(): void {
 			'description' => 'The opening hours of the business.',
 			'fields'      => [
 				'source'      => barrio_wpgraphql_required( 'HbOpeningHoursSourceEnum' ),
-				'displayName' => [
-					'type'        => 'String',
-					'description' => 'The name of the place on Google.',
-				],
 				'syncedAt'    => [
 					'type'        => 'String',
 					'description' => 'The last update from Google, ISO 8601 in UTC. Null when the hours are written by hand.',
@@ -140,7 +136,6 @@ function barrio_wpgraphql_hours( mixed $lang ): array {
 	[ $next, $week ] = array_filter( $settings['week'] ) || $settings['exceptions'] ? I18n::in( $lang, $weeks ) : [ [], [] ];
 	return [
 		'source'      => $settings['source'],
-		'displayName' => $settings['google']['name'] ?: null,
 		'syncedAt'    => 'google' === $settings['source'] && $synced ? gmdate( 'c', $synced ) : null,
 		'currentWeek' => $next,
 		'regularWeek' => $week,

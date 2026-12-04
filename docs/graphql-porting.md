@@ -213,13 +213,16 @@ dell'organizzazione è nel JSON-LD di `hbSeoSchema`.
 
 ```graphql
 query getSchema($uri: String) {
-  hbSeoSchema(uri: $uri)
+  hbSeoSchema(uri: $uri) {
+    jsonLd
+  }
 }
 ```
 
-`hbSchemaRaw` → `hbSeoSchema`, anche nella lettura: `response.hbSchemaRaw` → `response.hbSeoSchema`. Il valore è lo
-stesso: il JSON-LD come stringa, da mettere in `<script type="application/ld+json">`. Senza `uri`, o con un archivio o
-una pagina noindex, ci sono solo organizzazione e sito.
+`hbSchemaRaw` → `hbSeoSchema { jsonLd }`, un oggetto come gli altri campi `hb*`; nella lettura `response.hbSchemaRaw`
+→ `response.hbSeoSchema.jsonLd`. Il valore è lo stesso: il JSON-LD come stringa, da mettere in
+`<script type="application/ld+json">`. Senza `uri`, o con un archivio o una pagina noindex, ci sono solo
+organizzazione e sito.
 
 ### 4.4 Sitemap (`lib/data/queries/getSitemap.ts`, `app/sitemap.ts`)
 
@@ -320,7 +323,6 @@ query hbBanner($language: String = "it") {
 query getOpeningHours($language: String) {
   hbOpeningHours(language: $language) {
     syncedAt
-    displayName
     currentWeek {
       day
       slots
@@ -341,9 +343,9 @@ query getOpeningHours($language: String) {
 | `giorniSpeciali { dal al nota }` | `specialDays { startDate endDate note }` | Date `Y-m-d` come prima |
 | `fasce { apertura chiusura }` | `periods { opens closes }` | `HH:MM` come prima |
 | `fonte`: `manual`, `google` | `source`: `MANUAL`, `GOOGLE` | I confronti in maiuscolo |
+| `displayName` | Tolto: nessun frontend lo mostrava | Via dalla query; il nome del luogo su Google resta nell'admin |
 
-`slots` (`09:00 - 13:00`, o `9:00 AM - 1:00 PM` in inglese) e `displayName` restano. Senza orari le settimane sono
-vuote.
+`slots` (`09:00 - 13:00`, o `9:00 AM - 1:00 PM` in inglese) restano. Senza orari le settimane sono vuote.
 
 ## 7. Dati aziendali (`lib/data/queries/getInfoAzienda.ts`)
 

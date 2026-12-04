@@ -25,7 +25,7 @@ final class ModulesGraphqlTest extends WP_UnitTestCase {
 	}';
 
 	private const GET_HOURS = 'query getOpeningHours($language: String) {
-		hbOpeningHours(language: $language) { syncedAt displayName currentWeek { day slots isClosed } }
+		hbOpeningHours(language: $language) { syncedAt currentWeek { day slots isClosed } }
 	}';
 
 	// Tutti i campi di getInfoAzienda tranne sitoWeb, nello stesso ordine; la sede operativa è la prima di offices.
@@ -216,7 +216,6 @@ final class ModulesGraphqlTest extends WP_UnitTestCase {
 	public function test_the_week_starts_on_monday_with_the_special_days_of_the_next_7_days(): void {
 		$empty = [
 			'syncedAt'    => null,
-			'displayName' => null,
 			'currentWeek' => [],
 		];
 		$this->assertSame( $empty, $this->query( self::GET_HOURS )['hbOpeningHours'], 'Without hours, no week of closed days.' );
@@ -266,7 +265,6 @@ final class ModulesGraphqlTest extends WP_UnitTestCase {
 
 		$hours = $this->query( self::GET_HOURS, [ 'language' => 'it' ] )['hbOpeningHours'];
 		$this->assertSame( '2026-03-02T02:05:00+00:00', $hours['syncedAt'] );
-		$this->assertSame( 'Trattoria Mario', $hours['displayName'] );
 		$this->assertSame( [ 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday' ], array_column( $hours['currentWeek'], 'day' ) );
 		$expected                                   = [
 			1 => [ '09:00 - 13:00', '15:30 - 19:00' ],

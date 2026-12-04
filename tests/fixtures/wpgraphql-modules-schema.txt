@@ -58,7 +58,6 @@ type HbCompanyProfile {
 
 type HbOpeningHours {
   currentWeek: [HbOpeningHoursDay!]!
-  displayName: String
   regularWeek: [HbOpeningHoursDay!]!
   source: HbOpeningHoursSourceEnum!
   specialDays: [HbOpeningHoursSpecialDay!]!

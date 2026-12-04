@@ -288,9 +288,9 @@ query si provano in `WpGraphqlTest`.
   non ne dà la pagina: WPGraphQL ne mostra solo il titolo.
 - **`hbSeoSettings`**: nome del sito, separatore, ordine (`PAGE_SITE` o `SITE_PAGE`), descrizione e immagine
   predefinite, icona del sito. L'organizzazione non c'è: l'anagrafica è in `hbCompanyInfo`, il resto nel JSON-LD.
-- **`hbSeoSchema(uri)`**: il JSON-LD di `Seo\Schema`, con `JSON_HEX_TAG` perché finisce in un `<script>`. L'URI si
-  risolve come `nodeByUri`; con un contenuto o un termine indicizzabile ci sono anche la pagina e il breadcrumb,
-  altrimenti (senza `uri`, archivi, noindex, 404) solo organizzazione e sito.
+- **`hbSeoSchema(uri)`**: in `jsonLd` il JSON-LD di `Seo\Schema`, con `JSON_HEX_TAG` perché finisce in un
+  `<script>`. L'URI si risolve come `nodeByUri`; con un contenuto o un termine indicizzabile ci sono anche la pagina e
+  il breadcrumb, altrimenti (senza `uri`, archivi, noindex, 404) solo organizzazione e sito.
 - **`hbSitemap`**: gli URL di `wp-sitemap.xml` in tutte le lingue (`Seo\Sitemaps::each()`, gli stessi che conta
   SEO → Impostazioni), anche con "Scoraggia i motori di ricerca", perché il WordPress di un sito headless spesso
   non va indicizzato. `loc` è relativo; `type` è `post`, `term` o `user` (gli archivi degli autori, se
@@ -334,8 +334,8 @@ query si provano in `WpGraphqlTest`.
   sono `09:00 - 13:00`, o `9:00 AM - 1:00 PM` in inglese; `periods` sono le stesse ore come `opens` e `closes` in
   `HH:MM`, nel fuso del sito (`generalSettings.timezone`). Una chiusura non dopo l'apertura è il giorno dopo:
   `00:00 - 00:00` è aperto tutto il giorno. I nomi dei giorni sono di `WP_Locale` nella lingua chiesta, con la
-  maiuscola (servono i pacchetti di lingua). `source` è `MANUAL` o `GOOGLE`; `syncedAt` c'è solo con la fonte Google,
-  `displayName` è il nome del luogo su Google. L'ultimo errore di Google resta nell'admin.
+  maiuscola (servono i pacchetti di lingua). `source` è `MANUAL` o `GOOGLE`; `syncedAt` c'è solo con la fonte Google.
+  Il nome del luogo su Google e l'ultimo errore di Google restano nell'admin.
 
 ### Dati aziendali
 

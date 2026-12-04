@@ -1,7 +1,7 @@
 RootQuery.hbLlms: HbLlms
 RootQuery.hbLlmsFull: HbLlms
 RootQuery.hbRedirects: [HbRedirect!]
-RootQuery.hbSeoSchema(uri: String): String
+RootQuery.hbSeoSchema(uri: String): HbSeoSchema
 RootQuery.hbSeoSettings: HbSeoSettings
 RootQuery.hbSitemap: [HbSitemapEntry!]
 Page.seo: HbSeo
@@ -38,6 +38,10 @@ type HbSeo {
   twitterCard: String
   twitterImage: String
   twitterTitle: String
+}
+
+type HbSeoSchema {
+  jsonLd: String!
 }
 
 type HbSeoSettings {
