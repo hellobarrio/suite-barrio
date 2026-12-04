@@ -208,7 +208,8 @@ final class BannersTest extends WP_UnitTestCase {
 		$html = $this->page( home_url( '/' ) );
 
 		$this->assertStringContainsString( '<section id="barrio-banner" class="barrio-banner" aria-label="Announcement">', $html );
-		$this->assertStringContainsString( 'href="https://example.org/saldi?a=1&amp;b=2" target="_blank" rel="noopener"', $html );
+		// wp_kses() riscrive in &amp; il &#038; di esc_url(), ma non in WordPress 6.9.
+		$this->assertMatchesRegularExpression( '~href="https://example\.org/saldi\?a=1&(amp|#038);b=2" target="_blank" rel="noopener"~', $html );
 		$this->assertSame( 1, substr_count( $html, 'Saldi estivi' ), 'The copies of the scrolling text are added by the script, hidden from screen readers.' );
 	}
 

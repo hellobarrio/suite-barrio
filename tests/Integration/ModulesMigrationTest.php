@@ -686,8 +686,11 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 		};
 
 		$other = new wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
-		$other->query( "SELECT GET_LOCK('barrio_migration_" . md5( DB_NAME . '.' . $wpdb->prefix ) . "', 0)" );
+		$lock  = 'barrio_migration_' . md5( DB_NAME . '.' . $wpdb->prefix );
+		$other->query( "SELECT GET_LOCK('{$lock}', 0)" );
 		$this->assertSame( [ 409, [] ], [ $post()->get_status(), PopupRepository::all() ] );
+		// Chiudere la connessione non basta: il server libera il lock un attimo dopo.
+		$other->query( "SELECT RELEASE_LOCK('{$lock}')" );
 		$other->close();
 
 		$wpdb->suppress_errors();

@@ -102,7 +102,7 @@ jobs:
         if: matrix.plugins
         run: |
           for plugin in wp-graphql mcp-adapter advanced-custom-fields; do
-            curl -sSfL -o "/tmp/$plugin.zip" "https://downloads.wordpress.org/plugin/$plugin.latest-stable.zip"
+            curl -sSfL -o "/tmp/$plugin.zip" "$(curl -sSf "https://api.wordpress.org/plugins/info/1.0/$plugin.json" | jq -r .download_link)"
             unzip -q "/tmp/$plugin.zip" -d "$WP_CORE_DIR/wp-content/plugins"
           done
       # Nella cartella dei plugin, come in un sito: ExtensionsTest cerca Barrio Suite tra i plugin installati.
