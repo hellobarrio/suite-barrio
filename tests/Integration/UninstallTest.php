@@ -2,6 +2,7 @@
 
 namespace BarrioSuite\Tests\Integration;
 
+use BarrioSuite\Agents\Library;
 use BarrioSuite\Forms\Submission\FileStore;
 use BarrioSuite\Plugin;
 use WP_REST_Request;
@@ -26,12 +27,18 @@ final class UninstallTest extends WP_UnitTestCase {
 				return $query;
 			}
 		);
+		// uploads è la stessa cartella del sito di prova: qui la disinstallazione svuota una cartella a parte, una per sito.
+		add_filter( 'upload_dir', static fn( array $dir ): array => [ 'basedir' => get_temp_dir() . 'barrio-suite-uninstall/' . get_current_blog_id() ] + $dir );
 		wp_mkdir_p( FileStore::dir() . '/2026/11' );
 		file_put_contents( FileStore::dir() . '/2026/11/abc', 'data' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		wp_mkdir_p( Library::dir() . '/abc' );
+		file_put_contents( Library::dir() . '/abc/data.json', '{}' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		update_option( 'barrio_smtp', [ 'host' => 'smtp.example.com' ] );
 	}
 
 	public function tear_down(): void {
+		$this->rmdir( get_temp_dir() . 'barrio-suite-uninstall' );
+		$this->delete_folders( get_temp_dir() . 'barrio-suite-uninstall' );
 		parent::tear_down();
 		// I ruoli restano in memoria anche dopo il rollback: si rileggono dal database.
 		wp_roles()->for_site();
@@ -80,6 +87,9 @@ final class UninstallTest extends WP_UnitTestCase {
 		$this->assertFalse( get_role( 'editor' )->has_cap( 'barrio_manage_hours' ) );
 		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_manage_company' ) );
 		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_manage_performance' ) );
+		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_manage_agents' ) );
+		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_use_agents' ) );
+		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_use_chat' ) );
 		$this->assertFalse( get_role( 'editor' )->has_cap( 'barrio_manage_banners' ) );
 		$this->assertContains( $wpdb->prefix . 'barrio_banners_i18n', $this->dropped );
 		$this->assertFalse( get_transient( 'barrio_banners_live' ) );
@@ -89,7 +99,7 @@ final class UninstallTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( 'barrio_ordering_db_version' ) );
 		$this->assertFalse( metadata_exists( 'post', $post, '_barrio_seo_title' ) );
 		$this->assertFalse( metadata_exists( 'term', $term, '_barrio_seo_index' ) );
-		$this->assertDirectoryDoesNotExist( FileStore::dir() );
+		$this->assertDirectoryDoesNotExist( dirname( FileStore::dir() ), 'Also the copies of the AI agents.' );
 		$this->assertSame( '1', $wpdb->get_var( 'SELECT @@FOREIGN_KEY_CHECKS' ) );
 	}
 

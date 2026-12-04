@@ -39,13 +39,7 @@ final class Module {
 	// L'evento singolo di WP-Cron dopo un caricamento: l'upload non aspetta Google.
 	private const CRON = 'barrio_alt_generate';
 
-	// Le immagini che Gemini legge; le altre (AVIF, GIF, HEIC) si convertono in JPEG.
-	private const MIME = [ 'image/jpeg', 'image/png', 'image/webp' ];
-
 	private const PER_PAGE = 20;
-
-	// Il file più pesante che si manda a Google: la dimensione large ne pesa una frazione.
-	private const MAX_BYTES = 5 * MB_IN_BYTES;
 
 	public static function boot(): void {
 		add_action( 'rest_api_init', [ self::class, 'register' ] );
@@ -136,7 +130,8 @@ final class Module {
 			[
 				'methods'             => 'POST',
 				'callback'            => [ self::class, 'generate_route' ],
-				'permission_callback' => static fn( WP_REST_Request $request ): bool => self::can() && current_user_can( 'edit_post', (int) $request['id'] ),
+				// Un id che non c'è è il 404 di generate(), non un divieto: gli Agenti AI chiedono senza id chi può generare.
+				'permission_callback' => static fn( WP_REST_Request $request ): bool => self::can() && ( ! get_post( (int) $request['id'] ) || current_user_can( 'edit_post', (int) $request['id'] ) ),
 				'args'                => [
 					// Scrive i testi generati, solo dove mancano.
 					'save' => [
@@ -219,7 +214,7 @@ final class Module {
 		if ( $ids ) {
 			// Il tipo MIME e edit_post leggono l'allegato: una query per tutti invece di una per immagine.
 			_prime_post_caches( wp_parse_id_list( (array) $query->posts ), false, false );
-			$can = static fn( int|WP_Post $id ): bool => is_int( $id ) && self::supported( (string) get_post_mime_type( $id ) ) && current_user_can( 'edit_post', $id );
+			$can = static fn( int|WP_Post $id ): bool => is_int( $id ) && Ai::supported( (string) get_post_mime_type( $id ) ) && current_user_can( 'edit_post', $id );
 			return new WP_REST_Response( [ 'ids' => array_values( array_filter( (array) $query->posts, $can ) ) ] );
 		}
 		$rows = [];
@@ -238,7 +233,7 @@ final class Module {
 				'parent'    => $post->post_parent && current_user_can( 'read_post', $post->post_parent ) ? get_the_title( $post->post_parent ) : '',
 				'date'      => get_the_date( '', $post ),
 				'can'       => $can,
-				'supported' => self::supported( $post->post_mime_type ),
+				'supported' => Ai::supported( $post->post_mime_type ),
 				'edit'      => $can ? (string) get_edit_post_link( $post->ID, 'raw' ) : '',
 			];
 		}
@@ -326,7 +321,7 @@ final class Module {
 	// Il pulsante, largo quanto i campi sopra, a chi può generare per questa immagine; '' agli altri. Lo script
 	// riempie i campi dell'alt e del titolo.
 	private static function button( WP_Post $post ): string {
-		if ( ! wp_attachment_is_image( $post ) || ! self::supported( $post->post_mime_type ) || ! self::can() || ! current_user_can( 'edit_post', $post->ID ) ) {
+		if ( ! wp_attachment_is_image( $post ) || ! Ai::supported( $post->post_mime_type ) || ! self::can() || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return '';
 		}
 		// La schermata di modifica non carica la finestra dei media: lo script si aggiunge qui.
@@ -351,7 +346,7 @@ final class Module {
 
 	/**
 	 * Alt e, se scelto nelle impostazioni, titolo di un'immagine, nella lingua principale del sito. A Google vanno
-	 * l'immagine (image()), il nome del file e il titolo del contenuto a cui è allegata.
+	 * l'immagine (Ai::image()), il nome del file e il titolo del contenuto a cui è allegata.
 	 *
 	 * @return Text|WP_Error
 	 */
@@ -360,7 +355,7 @@ final class Module {
 		if ( ! $post || ! wp_attachment_is_image( $post ) ) {
 			return new WP_Error( 'barrio_alt_not_image', __( 'This is not an image.', 'barrio-suite' ), [ 'status' => 404 ] );
 		}
-		$image = self::image( $post );
+		$image = Ai::image( $post );
 		if ( is_wp_error( $image ) ) {
 			return $image;
 		}
@@ -480,72 +475,11 @@ final class Module {
 		return $query->found_posts;
 	}
 
-	// I formati che Gemini legge, e quelli che l'editor di immagini del server converte. Non SVG: è un testo.
-	private static function supported( string $mime ): bool {
-		return in_array( $mime, self::MIME, true ) || ( str_starts_with( $mime, 'image/' ) && 'image/svg+xml' !== $mime && wp_image_editor_supports( [ 'mime_type' => $mime ] ) );
-	}
-
-	/**
-	 * L'immagine per Google, come inlineData: la dimensione large, o il file caricato se è più piccolo; mai un file oltre
-	 * MAX_BYTES. In AVIF (il modulo Prestazioni), GIF o HEIC si converte in JPEG.
-	 *
-	 * @return array{mimeType: string, data: string}|WP_Error
-	 */
-	private static function image( WP_Post $post ): array|WP_Error {
-		$file  = (string) get_attached_file( $post->ID );
-		$large = image_get_intermediate_size( $post->ID, 'large' );
-		if ( $large ) {
-			$file = path_join( dirname( $file ), $large['file'] );
-		}
-		$mime = (string) wp_check_filetype( $file )['type'];
-		$temp = '';
-		if ( ! in_array( $mime, self::MIME, true ) ) {
-			$editor = self::supported( $mime ) && is_file( $file ) ? wp_get_image_editor( $file ) : null;
-			if ( null === $editor || is_wp_error( $editor ) ) {
-				return self::unsupported();
-			}
-			// wp_tempnam() non c'è nella REST e in WP-Cron.
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-			$temp = wp_tempnam( 'barrio-alt' );
-			// Prestazioni trasformerebbe il JPEG in WebP o AVIF: questa copia resta JPEG.
-			$jpeg  = static fn( array $formats ): array => array_diff_key( $formats, [ 'image/jpeg' => true ] );
-			add_filter( 'image_editor_output_format', $jpeg, PHP_INT_MAX );
-			$saved = $editor->save( $temp, 'image/jpeg' );
-			remove_filter( 'image_editor_output_format', $jpeg, PHP_INT_MAX );
-			wp_delete_file( $temp );
-			if ( is_wp_error( $saved ) ) {
-				return self::unsupported();
-			}
-			[ $file, $temp, $mime ] = [ $saved['path'], $saved['path'], 'image/jpeg' ];
-		}
-		// Senza la dimensione large (spenta dal tema, o non generata) il file caricato può essere di qualunque peso.
-		$size = is_file( $file ) ? (int) filesize( $file ) : 0;
-		$data = $size && $size <= self::MAX_BYTES ? file_get_contents( $file ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- un file dei media di questo sito.
-		if ( '' !== $temp ) {
-			wp_delete_file( $temp );
-		}
-		if ( $size > self::MAX_BYTES ) {
-			return new WP_Error( 'barrio_alt_size', __( 'The image is too large to send to Google.', 'barrio-suite' ), [ 'status' => 413 ] );
-		}
-		if ( false === $data ) {
-			return new WP_Error( 'barrio_alt_file', __( 'The image file is missing.', 'barrio-suite' ), [ 'status' => 404 ] );
-		}
-		return [
-			'mimeType' => $mime,
-			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- il formato di inlineData di Gemini.
-			'data'     => base64_encode( $data ),
-		];
-	}
-
 	// Il titolo che WordPress dà a un'immagine caricata è il nome del file, senza il -2 di un nome già usato: quello si
 	// sostituisce, uno scritto no.
 	private static function default_title( int $id ): bool {
 		$file = wp_get_original_image_path( $id );
 		$name = $file ? pathinfo( $file, PATHINFO_FILENAME ) : '';
 		return '' !== $name && in_array( sanitize_title( get_post_field( 'post_title', $id ) ), [ sanitize_title( $name ), sanitize_title( (string) preg_replace( '/-\d+$/', '', $name ) ) ], true );
-	}
-
-	private static function unsupported(): WP_Error {
-		return new WP_Error( 'barrio_alt_format', __( 'This image format cannot be sent to Google.', 'barrio-suite' ), [ 'status' => 415 ] );
 	}
 }

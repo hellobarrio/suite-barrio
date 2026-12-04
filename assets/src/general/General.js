@@ -5,6 +5,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
+import { AGENTS } from '../../../modules/agents/assets/src/Agents.js';
 import { ALT } from '../../../modules/alt/assets/src/Alt.js';
 import { ANALYTICS } from '../../../modules/analytics/assets/src/Analytics.js';
 import { BANNERS } from '../../../modules/banners/assets/src/Banners.js';
@@ -61,6 +62,7 @@ const MODULES = {
 			'barrio-suite'
 		),
 	},
+	agents: AGENTS,
 };
 
 // GET e PUT /barrio/v1/modules: per modulo, acceso o no. Cambiano il menu: dopo il salvataggio la

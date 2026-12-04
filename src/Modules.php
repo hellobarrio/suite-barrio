@@ -29,6 +29,7 @@ final class Modules {
 		'duplicate'   => Duplicate\Module::class,
 		'columns'     => Columns\Module::class,
 		'performance' => Performance\Module::class,
+		'agents'      => Agents\Module::class,
 	];
 
 	public const OPTION = 'barrio_disabled_modules';

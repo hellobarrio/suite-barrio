@@ -93,10 +93,22 @@ final class RestRedirects {
 			'barrio/v1',
 			'/seo/redirects/(?P<id>\d+)',
 			[
-				'methods'             => 'PUT',
-				'callback'            => [ self::class, 'update' ],
-				'permission_callback' => $manage,
-				'args'                => $redirect,
+				[
+					'methods'             => 'GET',
+					'callback'            => [ self::class, 'get' ],
+					'permission_callback' => $manage,
+				],
+				[
+					'methods'             => 'PUT',
+					'callback'            => [ self::class, 'update' ],
+					'permission_callback' => $manage,
+					'args'                => $redirect,
+				],
+				[
+					'methods'             => 'DELETE',
+					'callback'            => [ self::class, 'delete' ],
+					'permission_callback' => $manage,
+				],
 			]
 		);
 		register_rest_route(
@@ -147,12 +159,22 @@ final class RestRedirects {
 		return self::write( $request, null );
 	}
 
+	public static function get( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$redirect = RedirectRepository::get( (int) $request['id'] );
+		return null === $redirect ? self::not_found() : new WP_REST_Response( self::format( $redirect ) );
+	}
+
 	public static function update( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$id = (int) $request['id'];
-		if ( null === RedirectRepository::get( $id ) ) {
-			return new WP_Error( 'barrio_redirect_not_found', __( 'Redirect not found.', 'barrio-suite' ), [ 'status' => 404 ] );
+		return null === RedirectRepository::get( $id ) ? self::not_found() : self::write( $request, $id );
+	}
+
+	public static function delete( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		if ( ! RedirectRepository::delete( (int) $request['id'] ) ) {
+			return self::not_found();
 		}
-		return self::write( $request, $id );
+		do_action( 'barrio_seo_changed', 'redirects' );
+		return new WP_REST_Response( [ 'deleted' => true ] );
 	}
 
 	public static function bulk( WP_REST_Request $request ): WP_REST_Response {
@@ -207,6 +229,10 @@ final class RestRedirects {
 		do_action( 'barrio_seo_changed', 'redirects' );
 		/** @var Redirect $saved */
 		return new WP_REST_Response( self::format( $saved ), null === $id ? 201 : 200 );
+	}
+
+	private static function not_found(): WP_Error {
+		return new WP_Error( 'barrio_redirect_not_found', __( 'Redirect not found.', 'barrio-suite' ), [ 'status' => 404 ] );
 	}
 
 	/**

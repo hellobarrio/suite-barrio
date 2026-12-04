@@ -18,6 +18,12 @@ final class Period {
 		'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$',
 	];
 
+	// Ciò che legge input().
+	public const LOCAL = [
+		'type'    => [ 'string', 'null' ],
+		'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$',
+	];
+
 	/**
 	 * Calcolato dal periodo, non salvato.
 	 *

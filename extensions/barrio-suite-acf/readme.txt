@@ -1,6 +1,6 @@
 === Barrio Suite ACF ===
 Contributors: hellobarrio
-Tags: acf, custom fields, admin columns, filters, columns
+Tags: acf, custom fields, admin columns, filters, ai
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.2
@@ -8,7 +8,7 @@ Stable tag: 0.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-The fields of Advanced Custom Fields in the columns of the admin lists of Barrio Suite, to sort and filter.
+The fields of Advanced Custom Fields in the columns of the admin lists of Barrio Suite, to sort and filter, and in its AI agents, to read and fill in, with the content types, taxonomies and field groups of ACF.
 
 == Description ==
 
@@ -16,7 +16,11 @@ Adds the fields of Advanced Custom Fields to the columns of the Barrio Suite Col
 
 Each field is shown as its type: text, numbers and dates in the site format, yes or no, the labels of the choices, links, colors, image thumbnails, files, the titles of related contents, terms, users, the number of rows of a repeater, the address of a map. Text, numbers, dates, yes or no and single choices sort with a click on their title, and most fields filter from the Filters button: a text, a range of numbers or dates, yes or no, a choice, a term of the taxonomy of the field, with or without a value. Password fields and layout fields (tab, message, accordion, group, clone) are not offered.
 
-It works with Advanced Custom Fields, ACF PRO and Secure Custom Fields. Without one of them, or with the Columns module off, it does nothing.
+It also gives the fields to the Barrio Suite AI agents, Claude Code and the chat, with the tools of the Contents group. Get the fields of a type tells them the fields of a content type, of a content (by its rules, such as a template or a category) or of an ACF block: label, type, whether required, instructions, choices and the format of the value. Create a content and Update a content then write the values, with the permissions of the user and the checks of ACF for the REST API (a choice that is not there, an image that is not an image), and every change is undone from the log of the agents. Before creating a content of a type with fields, the AI asks for the required ones one at a time, then whether to fill in the others too, and creates a draft, which can stay incomplete: publishing it, or changing it once online, needs the required fields filled in and the other rules of ACF, as in its editor. The values are only for who can edit the content, never in the public REST API, without the "Show in REST API" setting of ACF; password fields stay out.
+
+With a group of tools of its own, ACF, the AI agents also read and change what is made with ACF: the content types, taxonomies and field groups saved in the database, not the ones in code or only in local JSON files. They list them, read them, create them, update them and move them to the trash of ACF, in the format of its export, with the capability of ACF (administrators, unless changed), and read the settings of the field types before writing fields. A new content type or taxonomy needs a free name, as in the editor of ACF. Every change is undone from the log: an update goes back to the export of before, with the same keys, so the values saved in contents are read again; a creation goes to the trash of ACF, and a trashed one comes back. Turn the group on only for who builds the site, usually Claude Code.
+
+It works with Advanced Custom Fields, ACF PRO and Secure Custom Fields (repeaters, flexible contents and blocks need ACF PRO). Without one of them, or with the Columns and AI agents modules off, it does nothing.
 
 It needs Barrio Suite.
 

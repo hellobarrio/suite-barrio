@@ -1,7 +1,7 @@
 # API per le estensioni
 
 Le estensioni sono plugin separati che usano solo l'API qui sotto: il core non contiene codice per
-plugin o servizi di terzi. Sette esempi completi, in `extensions/`:
+plugin o servizi di terzi. Otto esempi completi, in `extensions/`:
 
 | Estensione | Cosa mostra |
 |---|---|
@@ -10,14 +10,15 @@ plugin o servizi di terzi. Sette esempi completi, in `extensions/`:
 | [`barrio-suite-recaptcha`](../extensions/barrio-suite-recaptcha/barrio-suite-recaptcha.php) | Un captcha: solo impostazioni globali (la chiave del sito, da una tendina con `options`), il service account del core, `barrio_forms_render`, `beforeSubmit` nel browser e `barrio_forms_spam_check`; il filtro `barrio_recaptcha_threshold` cambia il punteggio minimo (0.5) |
 | [`barrio-suite-wpml`](../extensions/barrio-suite-wpml/barrio-suite-wpml.php) | Le lingue da un plugin multilingua, con i filtri `barrio_languages` e seguenti |
 | [`barrio-suite-wpgraphql`](../extensions/barrio-suite-wpgraphql/barrio-suite-wpgraphql.php) | Un'altra porta per i moduli: lo schema GraphQL `hb*` sopra `FormRepository`, `Submission::process()`, `Seo\Meta` e i dati degli altri moduli, un file per modulo, e la card Frontend headless di Barrio → Impostazioni, con le sue rotte e la revalidation (vedi [GraphQL](#graphql)) |
-| [`barrio-suite-acf`](../extensions/barrio-suite-acf/barrio-suite-acf.php) | Le colonne di un altro plugin: i campi di ACF nelle liste del modulo Colonne con `barrio_columns_sources`, un formato per tipo di campo |
+| [`barrio-suite-mcp`](../extensions/barrio-suite-mcp/barrio-suite-mcp.php) | Un server di un altro plugin: il server MCP degli Agenti AI su MCP Adapter, a `/wp-json/barrio/mcp`, con gli strumenti di `Agents\Abilities::enabled()` e il permesso `Agents\Module::USE_CAP`; lo schema di input si rilegge a ogni elenco (`mcp_adapter_tools_list`), perché il server nasce prima delle rotte di `wp/v2`. Alla pagina Barrio → Agenti AI dà `mcp` in `barrio_admin_data`: l'indirizzo del server e se c'è l'adapter |
+| [`barrio-suite-acf`](../extensions/barrio-suite-acf/barrio-suite-acf.php) | Le colonne di un altro plugin: i campi di ACF nelle liste del modulo Colonne con `barrio_columns_sources`, un formato per tipo di campo. Negli Agenti AI, con `barrio_agents_rows`: "Leggi i campi di un tipo", il campo REST `barrio_acf` dei contenuti (solo nel contesto `edit` e per chi può modificarli) in Crea e Modifica un contenuto, e il `check` che rifiuta di pubblicare con un obbligatorio vuoto; con `barrio_agents_groups` il gruppo ACF (tipi di contenuto, tassonomie e gruppi di campi salvati nel database, nel formato dell'esportazione di ACF), con le rotte `barrio/v1/acf` per la capability di ACF |
 | [`barrio-suite-migration`](../extensions/barrio-suite-migration/barrio-suite-migration.php) | Un'importazione: legge le tabelle e le opzioni di un altro plugin e scrive con `FormRepository::create()` (con l'ID), `EntryRepository::create()` (con data e stato di lettura), `Seo\Settings::save()`, `RedirectRepository::create()`, `PopupRepository::save()`, `BannerRepository::save()`, `ColumnRepository::save()` e le opzioni dei moduli, da Barrio → Migration (rotte `barrio/v1/migration`); tiene spento un modulo finché i dati non sono migrati (vedi [Migrazione dal prototipo](#migrazione-dal-prototipo)) |
 
 I test delle estensioni sono in `tests/Integration/` (`MailchimpTest`, `HubspotTest`, `RecaptchaTest`, `WpmlTest`,
-`WpGraphqlTest`, `SeoGraphqlTest`, `ModulesGraphqlTest`, `AcfTest`, `MigrationTest`, `SeoMigrationTest`, `ModulesMigrationTest`): le risposte dei servizi si simulano con `pre_http_request`. I test GraphQL e ACF girano
-solo con il loro plugin, come nelle righe della CI con i plugin di terzi: in locale si installano una volta
-nell'ambiente dei test (`npx wp-env run tests-cli wp plugin install wp-graphql advanced-custom-fields`) e si lanciano
-`npm run test:php:graphql` e `npm run test:php:acf`.
+`WpGraphqlTest`, `McpTest`, `SeoGraphqlTest`, `ModulesGraphqlTest`, `AcfTest`, `MigrationTest`, `SeoMigrationTest`, `ModulesMigrationTest`): le risposte dei servizi si simulano con `pre_http_request`. I test GraphQL, MCP e ACF
+girano solo con il loro plugin, come nelle righe della CI con i plugin di terzi: in locale si installano una volta
+nell'ambiente dei test (`npx wp-env run tests-cli wp plugin install wp-graphql mcp-adapter advanced-custom-fields`) e
+si lanciano `npm run test:php:graphql`, `npm run test:php:mcp` e `npm run test:php:acf`.
 
 ## Pubblicazione e installazione
 
@@ -158,6 +159,9 @@ le aspetta.
 | `barrio_admin_data` | filtro | `array $data` | Per i moduli: i dati delle pagine Barrio, in `window.barrioAdmin` (`src/Admin.php`). Forms aggiunge `forms`; senza, il JavaScript sa che il modulo è spento |
 | `barrio_seo_loaded` | azione | — | Su `init` (priorità 5), solo con il modulo SEO acceso: il momento per collegarsi al SEO, come `barrio_forms_loaded`. L'estensione WPML vi aggiunge a robots.txt le sitemap delle altre lingue |
 | `barrio_popups_loaded`, `barrio_banners_loaded`, `barrio_hours_loaded`, `barrio_company_loaded` | azione | — | Su `init` (priorità 5), solo con il modulo acceso: il momento per collegarsi a Popup, Banner, Orari e Dati aziendali, come `barrio_forms_loaded`. L'estensione WPGraphQL vi registra `hbPopup`, `hbBanner`, `hbOpeningHours` e `hbCompanyInfo` |
+| `barrio_agents_loaded` | azione | — | Su `init` (priorità 5), solo con il modulo Agenti AI acceso: il momento per collegarsi agli Agenti AI, come `barrio_forms_loaded`. L'estensione MCP vi aggancia il suo server a MCP Adapter |
+| `barrio_agents_groups` | filtro | `array $groups` | I gruppi di strumenti delle estensioni, per chiave (`acf`): `label` (il nome nella card Strumenti, già tradotto) e `switches` (`[ 'read', 'write' ]`, o solo `read`). Ogni gruppo ha i suoi interruttori, per i due canali, spenti finché non si accendono; un gruppo del modulo (`content`, `media`…) non si cambia. Da aggiungere dentro `barrio_agents_loaded` |
+| `barrio_agents_rows` | filtro | `array $rows` | Le abilità, per nome senza namespace (`acf-list`: minuscole, cifre e trattini, al più 51 caratteri, perché il nome dello strumento MCP `barrio-suite-…` ne ha 64). Una riga ha `group` (del modulo o di `barrio_agents_groups`: con un altro gruppo si salta), `label` e `description` (ciò che l'AI legge per scegliere), e richiama una rotta REST (`route`, `method`, `args`, `query`…) o una funzione (`execute`); `check` (`callable( array $input ): ?WP_Error`) la ferma prima, con il suo errore nel registro. Le chiavi sono quelle di `Agents\Abilities::rows()`, con i loro commenti. Si aggiunge una riga, o si cambia una del modulo (gli `args` di Crea un contenuto per un campo REST nuovo), dentro `barrio_agents_loaded` |
 | `barrio_seo_url` | filtro | `string $url` | L'URL di una pagina in ogni punto in cui il modulo SEO lo scrive (`Seo\Meta::url()`: canonical, `og:url`, JSON-LD, llms.txt); le immagini restano su WordPress. Serve a portare gli URL su un frontend headless. La canonical dei singoli nell'head la stampa il core e non passa da qui |
 | `barrio_seo_changed` | azione | `string $what`, `int $id = 0` | Sono cambiati le impostazioni SEO (`'settings'`), i redirect (`'redirects'`, anche quelli automatici) o i meta SEO di un contenuto (`'post'`) o di un termine (`'term'`) con il suo ID, una volta per richiesta: per svuotare la cache di un frontend |
 | `barrio_hours_changed` | azione | — | Sono cambiati gli orari (`barrio_hours`): un salvataggio, o la sincronizzazione con Google, anche quella di ogni notte. Per svuotare la cache di un frontend |

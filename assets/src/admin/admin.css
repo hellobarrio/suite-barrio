@@ -316,6 +316,28 @@ html:has(.barrio-bar) {
 	color: var(--barrio-ink);
 }
 
+/* Un bottone con un menu attaccato a destra (la freccia): Nuova chat e le
+   conversazioni della chat. */
+.barrio-split {
+	display: inline-flex;
+}
+
+.barrio-split > .barrio-button {
+	border-radius: var(--barrio-radius-small) 0 0 var(--barrio-radius-small);
+}
+
+.barrio-split .barrio-icon-button {
+	margin-left: -1px;
+	border: 1px solid var(--barrio-border);
+	border-radius: 0 var(--barrio-radius-small) var(--barrio-radius-small) 0;
+	background: #fff;
+	color: var(--barrio-ink);
+}
+
+.barrio-split .barrio-icon-button:hover {
+	background: var(--barrio-soft);
+}
+
 .barrio-icon-button.is-danger:hover {
 	background: var(--barrio-danger-soft);
 	color: #b32d2e;
@@ -902,6 +924,7 @@ html:has(.barrio-bar) {
 
 .barrio-card__actions {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 8px;
 	align-items: center;
 	margin-left: auto;
@@ -1999,7 +2022,17 @@ button.barrio-table__title {
 /* Menu a tendina (popover, fuori da .barrio-admin). */
 .barrio-menu {
 	min-width: 200px;
+	max-width: 320px;
 	padding: 4px;
+}
+
+/* Le voci lunghe, come i titoli delle conversazioni della chat,
+   si accorciano. */
+.barrio-menu .components-menu-item__item {
+	display: block;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 /* Etichette e valori: l'anteprima dell'email, una registrazione. */
@@ -2355,6 +2388,163 @@ a.barrio-badge {
 .barrio-notes small {
 	color: var(--barrio-muted);
 	font-size: 12px;
+}
+
+/*
+ * La chat degli Agenti AI: l'AI a sinistra nel fumetto delle note, chi scrive
+ * a destra in scuro; sotto le risposte, le funzioni chiamate. I messaggi
+ * scorrono in un'altezza fissa, così il campo per scrivere resta in vista,
+ * senza scrollbar; arrivati in fondo o in cima, scorre la pagina.
+ */
+.barrio-chat {
+	display: grid;
+	gap: 12px;
+	max-height: 60vh;
+	overflow-y: auto;
+	scrollbar-width: none;
+}
+
+.barrio-admin .barrio-chat__message {
+	justify-self: start;
+	max-width: 80%;
+	margin: 0;
+	padding: 8px 12px;
+	border: 1px solid var(--barrio-line);
+	border-radius: 12px 12px 12px 4px;
+	background: var(--barrio-soft);
+	color: var(--barrio-ink);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.barrio-admin .barrio-chat__message.is-user {
+	justify-self: end;
+	border-color: var(--barrio-ink);
+	border-radius: 12px 12px 4px 12px;
+	background: var(--barrio-ink);
+	color: #fff;
+}
+
+.barrio-chat__calls {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+}
+
+.barrio-chat__calls li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	align-items: center;
+	margin: 0;
+}
+
+/*
+ * I link e i pulsanti della chat (Modifica, Annulla, Interrompi, gli esempi)
+ * dello stesso colore: un pulsante prenderebbe quello del tema, che qui è il
+ * nero dei componenti.
+ */
+.barrio-admin :is(.barrio-chat, .barrio-chat__examples) :is(a, .button-link) {
+	color: var(--barrio-accent);
+}
+
+.barrio-chat__calls small {
+	flex-basis: 100%;
+	color: var(--barrio-muted);
+}
+
+/* L'attesa e, accanto, Interrompi. */
+.barrio-chat__wait {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+
+.barrio-chat .barrio-loading {
+	padding: 8px 12px;
+}
+
+/* Nella chat vuota, le richieste di esempio. */
+.barrio-chat__examples,
+.barrio-chat__examples ul {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+}
+
+.barrio-chat__examples li {
+	margin: 0;
+}
+
+.barrio-chat__confirm {
+	display: grid;
+	gap: 12px;
+	padding: 16px;
+	border: 1px solid #f0dc9c;
+	border-radius: var(--barrio-radius-small);
+	background: #fcf9e8;
+	color: #4d3a00;
+}
+
+.barrio-chat__confirm p {
+	margin: 0;
+}
+
+/* Gli argomenti di una funzione da confermare: scorrono, come .barrio-code. */
+.barrio-chat__args {
+	max-height: 320px;
+	padding: 12px;
+	border-radius: var(--barrio-radius-small);
+	background: #fff;
+	overflow-y: auto;
+}
+
+/* A destra, come nel piede dei dialoghi. */
+.barrio-chat__confirm .barrio-buttons {
+	justify-self: end;
+}
+
+.barrio-chat__form {
+	display: grid;
+	gap: 8px;
+}
+
+.barrio-chat__form .barrio-input.is-dragging {
+	outline: 2px dashed var(--barrio-accent);
+	outline-offset: 2px;
+}
+
+/* I file allegati al messaggio, prima di mandarlo. */
+.barrio-chat__files {
+	display: grid;
+	gap: 4px;
+	margin: 0;
+}
+
+.barrio-chat__files li {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	margin: 0;
+}
+
+.barrio-chat__files span:not(.dashicons) {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.barrio-chat__send {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.barrio-admin .barrio-chat__send p {
+	flex: 1 1 240px;
+	margin: 0;
 }
 
 /*

@@ -1,0 +1,154 @@
+<?php
+
+namespace BarrioSuite\Agents;
+
+/**
+ * Annulla su tutto: prima di una scrittura si legge ciò che serve, e dopo il registro tiene le
+ * richieste REST che la disfano, che Log::undo() ripete con i permessi di chi annulla. Per tipo (undo nella riga di
+ * Abilities::rows()):
+ *
+ * - write, ogni scrittura senza un tipo suo: i campi scritti tornano come prima, con la stessa rotta;
+ * - trash e delete, una creazione: ciò che è nato va nel cestino (un contenuto, un tipo di ACF) o si elimina;
+ * - restore, il cestino: il contenuto torna nel suo stato;
+ * - add, un'eliminazione per sempre: i record tornano, con un id nuovo;
+ * - toggle, accendere o spegnere: tornano come prima quelli che sono cambiati;
+ * - copy, sostituire o eliminare un media: torna dalla sua copia (Library), con lo stesso id.
+ *
+ * Ogni richiesta è metodo, percorso e parametri.
+ *
+ * @phpstan-import-type Row from Abilities
+ * @phpstan-type Revert non-empty-list<array{string, string, array<string, mixed>}>
+ */
+final class Undo {
+
+	/**
+	 * Lo stato prima della scrittura che serve per annullarla. Un errore nel leggerlo ferma la scrittura.
+	 *
+	 * @param Row                  $row
+	 * @param array<string, mixed> $input
+	 */
+	public static function before( array $row, string $path, array $input ): mixed {
+		$collection = dirname( $row['route'] ?? '' );
+		return match ( self::kind( $row ) ) {
+			'write'   => self::fields( $row, $path, $input ),
+			// Con lo slug: a una bozza senza indirizzo WordPress lascia quello del cestino (__trashed).
+			'restore' => self::pick(
+				Abilities::current( $path ),
+				[
+					'status' => true,
+					'slug'   => true,
+				]
+			),
+			'copy'    => Library::copy( (int) $input['id'], $row['method'] ?? '' ),
+			// Quelli che non ci sono non si eliminano: non tornano.
+			'add'     => array_values(
+				array_filter(
+					array_map( static fn( int $id ): mixed => Abilities::current( "{$collection}/{$id}" ), (array) ( $input['ids'] ?? [ $input['id'] ] ) ),
+					'is_array'
+				)
+			),
+			'toggle'  => array_values(
+				array_filter(
+					(array) $input['ids'],
+					static function ( int $id ) use ( $collection, $row ): bool {
+						$current = Abilities::current( "{$collection}/{$id}" );
+						return is_array( $current ) && ( $current['is_enabled'] ?? null ) === ( 'disable' === ( $row['query']['action'] ?? '' ) );
+					}
+				)
+			),
+			default   => null,
+		};
+	}
+
+	/**
+	 * Le richieste che annullano una scrittura riuscita, o null se non c'è niente da annullare.
+	 *
+	 * @param Row $row
+	 * @return Revert|null
+	 */
+	public static function revert( array $row, string $path, mixed $before, mixed $result ): ?array {
+		if ( is_wp_error( $result ) ) {
+			// La copia di una scrittura non riuscita non serve.
+			if ( 'copy' === self::kind( $row ) && is_string( $before ) ) {
+				Library::forget( $before );
+			}
+			return null;
+		}
+		$id         = (int) ( is_array( $result ) ? $result['id'] ?? 0 : 0 );
+		$route      = $row['route'] ?? '';
+		$collection = dirname( $route );
+		// Un form si riscrive dalla versione salvata ora: se qualcuno lo salva dopo, la rotta rifiuta (409).
+		$version = in_array( 'base_version', $row['args'] ?? [], true ) ? [ 'base_version' => $result['version'] ?? 0 ] : [];
+		$revert  = match ( self::kind( $row ) ) {
+			'write'   => $before ? [ [ (string) ( $row['method'] ?? '' ), $path, $version + (array) $before ] ] : [],
+			'restore' => [ [ 'POST', $path, (array) $before ] ],
+			// Un post fuori dalla REST di WordPress (un tipo di ACF) con la rotta della riga.
+			'trash'   => [ [ 'DELETE', rest_get_route_for_post( $id ) ?: "{$path}/{$id}", [] ] ],
+			// Media, voci dei menu e termini non hanno il cestino.
+			'delete'  => [ ObjectType::Post === ( $row['object'] ?? null ) ? [ 'DELETE', rest_get_route_for_post( $id ), [ 'force' => true ] ] : [ 'DELETE', "{$path}/{$id}", 'taxonomy' === ( $row['typed'] ?? null ) ? [ 'force' => true ] : [] ] ],
+			'add'     => array_values(
+				array_map(
+					static fn( array $record ): array => [ 'POST', $collection, array_intersect_key( $record, Abilities::route_args( $collection, 'POST' ) ) ],
+					(array) $before
+				)
+			),
+			'toggle'  => $before ? [
+				[
+					'POST',
+					$route,
+					[
+						'action' => 'enable' === ( $row['query']['action'] ?? '' ) ? 'disable' : 'enable',
+						'ids'    => $before,
+					],
+				],
+			] : [],
+			'copy'    => [ [ 'POST', '/barrio/v1/agents/copies/' . (string) $before, [] ] ],
+			default   => [],
+		};
+		return $revert ?: null;
+	}
+
+	/**
+	 * Le scritture si annullano tutte: senza un tipo suo, riscrivendo i campi come prima.
+	 *
+	 * @param Row $row
+	 */
+	private static function kind( array $row ): ?string {
+		return $row['undo'] ?? ( 'read' === Abilities::toggle( $row ) ? null : 'write' );
+	}
+
+	/**
+	 * I campi che la chiamata scrive, come sono adesso. PUT riscrive tutto il record, e si tiene tutto ciò che la rotta
+	 * prende (anche ciò che resta com'è, keep); POST e PATCH cambiano solo i campi dati, e si tengono quelli.
+	 *
+	 * @param Row                  $row
+	 * @param array<string, mixed> $input
+	 */
+	private static function fields( array $row, string $path, array $input ): mixed {
+		$current = Abilities::current( $path );
+		// Non i parametri del percorso.
+		$path_params = array_flip( [ 'id', 'type', 'lang' ] );
+		if ( 'PUT' === ( $row['method'] ?? '' ) && is_array( $current ) ) {
+			return array_diff_key( array_intersect_key( $current, ( Abilities::input( $row )['properties'] ?? [] ) + array_flip( $row['keep'] ?? [] ) ), $path_params );
+		}
+		return self::pick( $current, array_diff_key( $input + ( $row['query'] ?? [] ), $path_params ) );
+	}
+
+	/**
+	 * I valori di adesso con la forma di ciò che si scrive: negli oggetti solo le chiavi scritte (i meta del SEO, il
+	 * raw di un titolo), le liste intere.
+	 *
+	 * @param array<string, mixed> $shape
+	 */
+	private static function pick( mixed $current, array $shape ): mixed {
+		$current = is_object( $current ) && ! is_wp_error( $current ) ? (array) $current : $current;
+		if ( ! is_array( $current ) ) {
+			return $current;
+		}
+		$picked = [];
+		foreach ( array_intersect_key( $shape, $current ) as $key => $value ) {
+			$picked[ $key ] = is_array( $value ) && $value && ! array_is_list( $value ) ? self::pick( $current[ $key ], $value ) : $current[ $key ];
+		}
+		return $picked;
+	}
+}

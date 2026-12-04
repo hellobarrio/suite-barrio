@@ -136,6 +136,8 @@ final class SeoAdminTest extends WP_UnitTestCase {
 		$updated = $this->redirect( 'PUT', "/barrio/v1/seo/redirects/{$id}", '/vecchia-pagina', 'https://example.org/', 308 );
 		$this->assertSame( [ 200, '/vecchia-pagina', 308, null ], [ $updated->get_status(), $updated->get_data()['source'], $updated->get_data()['code'], $updated->get_data()['note'] ] );
 		$this->assertSame( 404, $this->redirect( 'PUT', '/barrio/v1/seo/redirects/999999', '/a', '/b', 301 )->get_status() );
+		$this->assertSame( 'https://example.org/', $this->rest( 'GET', "/barrio/v1/seo/redirects/{$id}" )->get_data()['target'] );
+		$this->assertSame( 404, $this->rest( 'GET', '/barrio/v1/seo/redirects/999999' )->get_status() );
 
 		$list = $this->rest( 'GET', '/barrio/v1/seo/redirects', [ 'search' => 'VECCHIA' ] )->get_data();
 		$this->assertSame( [ 1, [ $id ] ], [ $list['total'], array_column( $list['rows'], 'id' ) ], 'The search ignores capitals, also on the source.' );
@@ -179,6 +181,10 @@ final class SeoAdminTest extends WP_UnitTestCase {
 		$this->assertSame( 2, $deleted->get_data()['deleted'] );
 		$this->assertSame( 0, RedirectRepository::count() );
 		$this->assertSame( 5, $changed, 'Two added, two edited, one bulk delete.' );
+		$one = $this->redirect( 'POST', '/barrio/v1/seo/redirects', '/una', '/altra', 301 )->get_data()['id'];
+		$this->assertTrue( $this->rest( 'DELETE', "/barrio/v1/seo/redirects/{$one}" )->get_data()['deleted'] );
+		$this->assertSame( 404, $this->rest( 'DELETE', "/barrio/v1/seo/redirects/{$one}" )->get_status() );
+		$this->assertSame( [ 0, 7 ], [ RedirectRepository::count(), $changed ] );
 
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
 		$this->assertSame( 403, $this->rest( 'GET', '/barrio/v1/seo/redirects' )->get_status() );

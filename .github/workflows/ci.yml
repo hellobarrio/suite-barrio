@@ -32,14 +32,14 @@ jobs:
       - run: npm run test:js
 
   test:
-    name: test (${{ matrix.db }}, PHP ${{ matrix.php }}, ${{ matrix.wp }}${{ matrix.plugins && ', WPGraphQL, ACF' || '' }}${{ matrix.multisite && ', multisite' || '' }})
+    name: test (${{ matrix.db }}, PHP ${{ matrix.php }}, ${{ matrix.wp }}${{ matrix.plugins && ', WPGraphQL, MCP Adapter, ACF' || '' }}${{ matrix.multisite && ', multisite' || '' }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         # Le versioni minime supportate (vedi Requirements.php).
         db: ['mysql:8.0', 'mariadb:10.5']
-        # Con WPGraphQL e ACF girano anche i test delle loro estensioni (WpGraphqlTest, AcfTest).
+        # Con WPGraphQL, MCP Adapter e ACF girano anche i test delle loro estensioni (WpGraphqlTest, McpTest, AcfTest).
         plugins: [false, true]
         php: ['8.2']
         # Il nome dell'archivio su wordpress.org.
@@ -75,6 +75,7 @@ jobs:
       WORDPRESS_DB_USER: root
       WORDPRESS_DB_PASSWORD: password
       WP_GRAPHQL: ${{ matrix.plugins && '1' || '' }}
+      WP_MCP: ${{ matrix.plugins && '1' || '' }}
       WP_ACF: ${{ matrix.plugins && 'advanced-custom-fields/acf.php' || '' }}
       WP_MULTISITE: ${{ matrix.multisite && '1' || '' }}
       MAILPIT: 127.0.0.1
@@ -97,10 +98,10 @@ jobs:
         run: |
           mkdir -p "$WP_CORE_DIR"
           curl -sSfL https://wordpress.org/${{ matrix.wp }}.tar.gz | tar xz --strip-components=1 -C "$WP_CORE_DIR"
-      - name: Download WPGraphQL and ACF
+      - name: Download WPGraphQL, MCP Adapter and ACF
         if: matrix.plugins
         run: |
-          for plugin in wp-graphql advanced-custom-fields; do
+          for plugin in wp-graphql mcp-adapter advanced-custom-fields; do
             curl -sSfL -o "/tmp/$plugin.zip" "https://downloads.wordpress.org/plugin/$plugin.latest-stable.zip"
             unzip -q "/tmp/$plugin.zip" -d "$WP_CORE_DIR/wp-content/plugins"
           done

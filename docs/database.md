@@ -53,7 +53,7 @@ erDiagram
 - **Foreign key sempre**: `CASCADE` verso i figli puri, `RESTRICT` dove c'è un file su disco o un dato storico.
   Nessuna FK verso le tabelle di WordPress, che sui siti vecchi possono essere MyISAM e non conoscono i nostri
   vincoli: `entry_notes.user_id` si azzera sull'hook `deleted_user`.
-- **Insiemi chiusi due volte**: CHECK nel database ed `enum` PHP (`FormStatus`, `NoteLevel`, `RedirectCode`, `Format`, `DateStorage`); un test verifica che coincidano.
+- **Insiemi chiusi due volte**: CHECK nel database ed `enum` PHP (`FormStatus`, `NoteLevel`, `RedirectCode`, `Format`, `DateStorage`, `LogStatus`, `Channel`, `ObjectType`); un test verifica che coincidano.
 - **Nomi dei vincoli con il prefisso delle tabelle** (`wp_bf_status_chk`), perché in MySQL sono unici per database.
   MySQL accetta nomi fino a 64 caratteri, e il più lungo è quello della tabella `{prefisso}barrio_form_notifications_i18n`:
   il prefisso può avere al massimo 34 caratteri.
@@ -175,10 +175,11 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
 
 - **Backup e ripristino**: `mysqldump` (e `wp db export`) salva FK e CHECK; nel ripristino i controlli FK sono
   disattivati, quindi l'ordine delle tabelle non conta. Provato su MySQL 8.0 e MariaDB 10.5 ripristinando il dump di
-  tutte le 19 tabelle, con i dati, con il prefisso cambiato (`wp_` → `nx_`) nello stesso database: 16 FK e 52 CHECK per
-  prefisso (form 14 e 24, popup 1 e 8, banner 1 e 6, redirect 5 CHECK, colonne 9 CHECK), senza conflitti di nomi e
-  funzionanti, con le FK ripristinate che puntano alle tabelle ripristinate. MariaDB conta 8 CHECK in più per prefisso:
-  i `JSON_VALID` che aggiunge da sola alle colonne JSON, con il nome della colonna, che lì è unico per tabella.
+  tutte le 21 tabelle, con i dati, con il prefisso cambiato (`wp_` → `nx_`) nello stesso database: 16 FK e 67 CHECK per
+  prefisso (form 14 e 24, popup 1 e 8, banner 1 e 6, redirect 5 CHECK, colonne 9 CHECK, agenti AI 15 CHECK), senza
+  conflitti di nomi e funzionanti, con le FK ripristinate che puntano alle tabelle ripristinate. MariaDB conta 11 CHECK
+  in più per prefisso: i `JSON_VALID` che aggiunge da sola alle colonne JSON, con il nome della colonna, che lì è unico
+  per tabella.
 - **Cambio di prefisso con `RENAME TABLE`** (lo fanno alcuni plugin): InnoDB aggiorna da solo i riferimenti delle FK,
   ma i nomi dei vincoli restano con il prefisso vecchio. Funziona; crea problemi solo se nello stesso database si
   installa un altro WordPress con il prefisso vecchio, perché i nomi dei vincoli andrebbero in conflitto.
@@ -189,7 +190,7 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
   sito, nell'opzione `{prefisso}user_roles`). Passa dal Migrator per lo stesso motivo delle tabelle: arriva una
   volta sola su ogni sito, anche sui siti di un multisite con il plugin attivato in rete, dove l'hook di
   attivazione parte una volta sola.
-- **Utenti cancellati**: `deleted_user` azzera `entry_notes.user_id`.
+- **Utenti cancellati**: `deleted_user` azzera `entry_notes.user_id` ed elimina le conversazioni della chat (`agents_chats`).
 
 ## Opzioni del modulo Forms
 
@@ -462,6 +463,57 @@ dimensioni delle immagini (`image_format`, vuoto: quello caricato), il caricamen
 `speculation_eagerness`, `auto`: la scelta del core) e gli interruttori dell'head (`emoji`, `generator`, `rsd`,
 `shortlink` accesi, `dashicons` spento). La migrazione `0001` crea l'opzione vuota; la `0002` assegna
 `barrio_manage_performance` ai soli amministratori.
+
+## Modulo Agenti AI
+
+Due tabelle, `agents_log` ([`modules/agents/migrations/0001_log.php`](../modules/agents/migrations/0001_log.php), più
+`channel` dalla `0004`; la `0002` assegna `barrio_manage_agents`, `barrio_use_agents` e `barrio_use_chat` ai soli
+amministratori) e `agents_chats` (`0003`), con le regole sopra. I vincoli sono in `SchemaTest`. Il registro ha una riga per chiamata di un agente AI,
+cancellata dopo 90 giorni da WP-Cron (`barrio_agents_purge`, una volta al giorno).
+
+- **`ability`**: il nome dell'abilità, con la regola del core: `namespace/nome` in minuscolo, cifre e trattini
+  (`bal_ability_chk`). Al più 64 caratteri, come i nomi degli strumenti MCP.
+- **`status`**: uno dei valori dell'enum `LogStatus`, `ok`, `error` o `denied` (`bal_status_chk`).
+- **`channel`**: da dove è arrivata la chiamata, un valore dell'enum `Channel` (`bal_channel_chk`): `mcp` per un client
+  MCP, come Claude Code, `chat` per la chat della pagina. Senza default: lo scrive sempre il registro.
+- **`object_type` e `object_id`**: ciò che la chiamata ha toccato, tutti e due o nessuno (`bal_object_chk`,
+  `bal_object_id_chk`). Il tipo è dell'enum `ObjectType` (`bal_type_chk`): `post` per contenuti, media e voci dei
+  menu, che in WordPress sono tutti post, poi `redirect`, `form`, `popup` e `banner`.
+- **`summary`**: il riassunto scritto dal modulo, mai vuoto (`bal_summary_chk`). Mai l'input della chiamata, che può
+  avere dati personali.
+- **`revert`**: le richieste REST che annullano una scrittura riuscita, una lista JSON non vuota di `[metodo,
+  percorso, parametri]` (`bal_revert_chk`), solo in una chiamata riuscita (`bal_revert_ok_chk`). Le scrive
+  `Agents\Undo`: i campi scritti come erano prima, l'eliminazione di ciò che è nato, i record eliminati da ricreare.
+- **`undone_at`**: quando è stata annullata, una volta sola; solo con `revert` e non prima della chiamata
+  (`bal_undone_chk`).
+- **`user_id`**: chi si è collegato, senza FK verso gli utenti di WordPress.
+- Indici: `created` per l'elenco, `user_created` per il filtro per utente.
+
+`agents_chats` ha una riga per conversazione della chat, di chi l'ha scritta: le rotte la cercano sempre con il suo
+`user_id`, quindi per gli altri utenti, amministratori compresi, non esiste. La stessa pulizia giornaliera la cancella
+90 giorni dopo l'ultimo messaggio (`updated_at`), e `deleted_user` con il suo utente.
+
+- **`user_id`**: chi l'ha scritta (`bac_user_chk`), senza FK verso gli utenti di WordPress.
+- **`title`**: il primo messaggio, al più 100 caratteri, mai vuoto (`bac_title_chk`).
+- **`contents`**: la conversazione per Gemini, una lista JSON non vuota di turni `{role, parts}`, con i risultati degli
+  strumenti (`bac_contents_chk`). Le scrive solo `Agents\Chat`: il browser manda il messaggio, non la conversazione.
+- **`messages`**: ciò che la pagina mostra, una lista JSON non vuota di messaggi `{role, text}` e di funzioni chiamate
+  `{calls}` (`bac_messages_chk`). L'`undo` di una funzione è l'id della sua riga del registro: riaprendo la
+  conversazione Annulla e "Annullata" si rileggono dal registro (`Log::with_undo()`).
+- **`created_at` e `updated_at`**: l'inizio e l'ultimo passo, mai prima dell'inizio (`bac_updated_chk`).
+- Indice: `user_updated`, per l'elenco delle conversazioni di un utente dall'ultima scritta.
+
+Fuori dal database, le copie dei media: prima di sostituire o eliminare un file dei media `Agents\Library` lo copia in
+`uploads/barrio-suite/agents/{nome}`, con un nome casuale di 32 caratteri esadecimali, protetta come la cartella dei
+file dei form (`Folder::protect()`). Dentro, `data.json` (il post, i suoi meta, l'elenco dei file e i contenuti che lo
+avevano come immagine in evidenza) e `files/` con l'originale e le dimensioni. La riga del registro la cita nel suo
+`revert` (`POST /barrio/v1/agents/copies/{nome}`): Annulla rimette il media con lo stesso id ed elimina la copia, che
+altrimenti va via con la pulizia giornaliera dopo 90 giorni, come la riga, e con la disinstallazione con i dati.
+
+L'opzione `barrio_agents` (non in autoload: la leggono l'admin, il server MCP e la chat) ha una serie di interruttori
+per canale, `mcp` e `chat`: per gruppo di strumenti (`content`, `media`, `menus`, `seo`, `forms`, `popups`, `banners`,
+`hours`, `company`, `analytics`, `site`) `read` e `write`, più `publish` per `content`; `analytics` e `site` hanno solo
+`read`. Sono tutti spenti finché non si accendono. Lo schema è quello di `Agents\Module::schema()`.
 
 ## Core ed estensioni
 

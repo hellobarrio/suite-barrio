@@ -1,0 +1,94 @@
+<?php
+/**
+ * Plugin Name:       Barrio Suite MCP
+ * Description:       The MCP server of the Barrio Suite AI agents: Claude and other AI clients read and change the site with the permissions of who connects. Needs the MCP Adapter plugin.
+ * Version:           0.1.2
+ * Requires at least: 6.9
+ * Requires PHP:      8.2
+ * Author:            Hellobarrio
+ * License:           GPL-2.0-or-later
+ * Text Domain:       barrio-suite-mcp
+ * Requires Plugins:  barrio-suite
+ */
+
+// Il server MCP degli Agenti AI, a /wp-json/barrio/mcp, con il plugin MCP Adapter: gli strumenti sono le abilità del
+// modulo con il loro interruttore acceso per i client MCP, e si collega solo chi ha barrio_use_agents. Senza l'adapter
+// mcp_adapter_init non parte e l'estensione non fa niente. Quando MCP entra nel core, il server passa nel modulo e
+// l'estensione si toglie.
+
+use BarrioSuite\Agents\Abilities;
+use BarrioSuite\Agents\Channel;
+use WP\MCP\Core\McpAdapter;
+use WP\MCP\Core\McpServer;
+use WP\MCP\Domain\Tools\McpTool;
+use WP\MCP\Transport\HttpTransport;
+use WP\McpSchema\Record\Tool;
+use WP\McpSchema\Schema;
+
+defined( 'ABSPATH' ) || exit;
+
+const BARRIO_MCP_SERVER = 'barrio-suite';
+
+add_action(
+	'barrio_agents_loaded',
+	static function (): void {
+		add_action( 'mcp_adapter_init', 'barrio_mcp_server' );
+		add_filter( 'mcp_adapter_tools_list', 'barrio_mcp_tools', 10, 3 );
+		// Per la pagina degli Agenti AI: l'indirizzo del server e se c'è l'adapter, senza il quale il server non c'è.
+		add_filter(
+			'barrio_admin_data',
+			static fn( array $data ): array => $data + [
+				'mcp' => [
+					'url'     => rest_url( 'barrio/mcp' ),
+					'adapter' => class_exists( McpAdapter::class ),
+				],
+			]
+		);
+	}
+);
+
+// La descrizione è ciò che il client legge per primo (instructions), come la chat. L'adapter crea i server a ogni
+// richiesta REST del sito, e con tutti i gruppi accesi i nostri strumenti costano 10-20 ms: il server nasce solo per
+// le richieste a barrio/mcp e da WP-CLI (STDIO).
+function barrio_mcp_server( McpAdapter $adapter ): void {
+	global $wp;
+	if ( ! str_starts_with( (string) ( $wp->query_vars['rest_route'] ?? '' ), '/barrio/mcp' ) && ! ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+		return;
+	}
+	$adapter->create_server(
+		BARRIO_MCP_SERVER,
+		'barrio',
+		'mcp',
+		'Barrio Suite',
+		Abilities::instructions(),
+		BARRIO_SUITE_VERSION,
+		[ HttpTransport::class ],
+		null,
+		null,
+		Abilities::enabled( Channel::Mcp ),
+		[],
+		[],
+		static fn(): bool => current_user_can( Channel::Mcp->cap() )
+	);
+}
+
+/**
+ * Gli strumenti con lo schema di input letto adesso: il server nasce su rest_api_init, prima delle rotte di wp/v2, e
+ * lo schema di contenuti, media e menu sarebbe vuoto. Per eseguire, l'abilità lo legge già da sé.
+ *
+ * @param list<Tool> $tools
+ * @return list<Tool>
+ */
+function barrio_mcp_tools( array $tools, McpServer $server, Schema $schema ): array {
+	if ( BARRIO_MCP_SERVER !== $server->get_server_id() ) {
+		return $tools;
+	}
+	foreach ( $tools as $i => $tool ) {
+		$ability = wp_get_ability( $server->get_mcp_tool( $tool->getName() )?->get_adapter_meta()['ability'] ?? '' );
+		$mcp     = $ability ? McpTool::fromAbility( $ability ) : null;
+		if ( $mcp instanceof McpTool && $mcp->is_available_for( $schema ) ) {
+			$tools[ $i ] = $mcp->get_protocol_record( $schema );
+		}
+	}
+	return $tools;
+}

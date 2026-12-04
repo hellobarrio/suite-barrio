@@ -31,8 +31,8 @@ ripetere, admin, da verificare, fasi), che si toglie quando è finito, portando 
 | Versione | 0.1.2. Sale solo quando si decide una release |
 | Moduli | Accesi di default, anche quelli che arrivano con un aggiornamento (`barrio_disabled_modules` salva solo gli spenti). Un modulo acceso non cambia niente finché non lo si configura. Spento non registra hook, menu, rotte REST, blocchi o cron, le sue migrazioni non girano e le sue estensioni restano ferme (`barrio_<modulo>_loaded` non parte); i dati restano |
 | Dati | Le raccolte di record sono tabelle, con i testi per lingua in una tabella `_i18n`. Un record unico è un'opzione con JSON Schema, scritta solo dalla sua rotta REST, in autoload solo se il sito la legge, e creata vuota da una migrazione (un'opzione che non esiste costa una query a ogni richiesta). I dati di un contenuto di WordPress sono suoi meta |
-| Plugin di terzi | Nessuno è obbligatorio, e il core non chiama le loro funzioni né legge i loro filtri: ognuno ha un'estensione in `extensions/` (WPML, WPGraphQL, ACF, Mailchimp, HubSpot, reCAPTCHA, migrazione dal prototipo), anche per le impostazioni che servono solo con lui. Senza il plugin di terzi l'estensione non fa niente e non dà errori. Le estensioni usano le API di [hooks.md](hooks.md); un hook nuovo si aggiunge solo quando un'estensione lo usa |
-| Google | Un solo service account, in Barrio → Impostazioni, per AI (Gemini su Vertex AI), Places, GA4 e reCAPTCHA: nessuna chiave API nei moduli, nessun modello o regione scritti nel codice. Le chiamate partono da un clic in admin, dall'apertura delle Statistiche o dalla sincronizzazione notturna degli orari, e il readme le dichiara (regola di WordPress.org) |
+| Plugin di terzi | Nessuno è obbligatorio, e il core non chiama le loro funzioni né legge i loro filtri: ognuno ha un'estensione in `extensions/` (WPML, WPGraphQL, MCP Adapter, ACF, Mailchimp, HubSpot, reCAPTCHA, migrazione dal prototipo), anche per le impostazioni che servono solo con lui. Senza il plugin di terzi l'estensione non fa niente e non dà errori. Le estensioni usano le API di [hooks.md](hooks.md); un hook nuovo si aggiunge solo quando un'estensione lo usa |
+| Google | Un solo service account, in Barrio → Impostazioni, per AI (Gemini su Vertex AI), Places, GA4 e reCAPTCHA: nessuna chiave API nei moduli, nessun modello o regione scritti nel codice. Le chiamate partono da un clic in admin, dall'apertura delle Statistiche, dalla sincronizzazione notturna degli orari o dagli Agenti AI (la chat, e Genera il testo alternativo chiesto da un agente), e il readme le dichiara (regola di WordPress.org) |
 | Email | `wp_mail()` con il PHPMailer di WordPress; l'SMTP di Barrio → Impostazioni vale per tutte le email del sito, anche con i moduli spenti |
 | Lingue | Le danno i filtri `barrio_languages`, `barrio_current_language`, `barrio_locale` e `barrio_language_flags`, a cui risponde `barrio-suite-wpml`; senza, il sito ha una lingua sola. I testi si traducono nell'editor del modulo (lingua scelta nella barra, `TextIn`): in un'altra lingua un testo vuoto vale quello della lingua principale |
 | Prototipo | Il core non contiene codice di compatibilità con il prototipo: la migrazione è l'estensione `barrio-suite-migration`, da eliminare a migrazione finita. Sui siti del prototipo trattiene spenti i moduli che il prototipo ha accesi, fino alla migrazione: per questo lì il core si aggiorna insieme all'estensione, reinstallandola se era già stata tolta |
@@ -66,9 +66,9 @@ portato non si modifica senza portare anche la modifica.
 
 ## Prima di chiudere una modifica
 
-- PHPUnit su MariaDB 10.5 e MySQL 8.0, con e senza WPGraphQL e ACF (`npm run test:php`, `npm run test:php:graphql`,
-  `npm run test:php:acf`): ogni FK, CHECK e UNIQUE dimostrati, il JSON Schema di ogni opzione e colonna JSON, ogni enum
-  uguale al suo CHECK.
+- PHPUnit su MariaDB 10.5 e MySQL 8.0, con e senza WPGraphQL, MCP Adapter e ACF (`npm run test:php`,
+  `npm run test:php:graphql`, `npm run test:php:mcp`, `npm run test:php:acf`): ogni FK, CHECK e UNIQUE dimostrati, il
+  JSON Schema di ogni opzione e colonna JSON, ogni enum uguale al suo CHECK.
 - `npm run lint:php` (PHPCS `WordPress-Extra`, PHPStan livello 8), `npm run lint:js`, `npm run lint:css`,
   `npm run test:js` (le stesse fixture delle condizioni in PHP e in JS).
 - `npm run build` e un controllo nel browser delle pagine toccate, anche a 360px.

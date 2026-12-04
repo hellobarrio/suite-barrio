@@ -2,23 +2,35 @@
 
 namespace BarrioSuite\Tests\Integration;
 
+use BarrioSuite\Agents\Abilities;
+use BarrioSuite\Agents\Log;
+use BarrioSuite\Agents\Module;
 use BarrioSuite\Columns\Cells;
 use BarrioSuite\Columns\DateStorage;
 use BarrioSuite\Columns\Filters;
 use BarrioSuite\Columns\Format;
 use BarrioSuite\Columns\ListScreen;
 use BarrioSuite\Columns\Sources;
+use BarrioSuite\Database\Db;
+use BarrioSuite\Seo\Module as Seo;
+use WP_Error;
 use WP_Hook;
 use WP_Query;
+use WP_REST_Request;
+use WP_REST_Server;
 use WP_UnitTestCase;
 
-// L'estensione barrio-suite-acf (caricata da tests/bootstrap.php). Gira solo con ACF (WP_ACF), nelle righe della CI con
-// i plugin di terzi; nelle altre la suite prova che senza ACF non dà errori. I campi si registrano in codice, come
-// acf_add_local_field_group(), e i valori si salvano come li salva il form di ACF.
+// L'estensione barrio-suite-acf (caricata da tests/bootstrap.php): le colonne e gli Agenti AI. Gira solo con ACF
+// (WP_ACF), nelle righe della CI con i plugin di terzi; nelle altre la suite prova che senza ACF non dà errori. I campi
+// si registrano in codice, come acf_add_local_field_group(), e i valori si salvano come li salva il form di ACF. Il
+// ripetitore e i blocchi ci sono solo con ACF PRO (WP_ACF=advanced-custom-fields-pro/acf.php).
 final class AcfTest extends WP_UnitTestCase {
 
 	/** @var array<string, WP_Hook> */
 	private array $hooks;
+
+	// Il server REST di prima: quello dei libri non ha i meta del SEO, che i test dopo si aspettano.
+	private ?WP_REST_Server $server = null;
 
 	public function set_up(): void {
 		parent::set_up();
@@ -26,12 +38,14 @@ final class AcfTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'Needs ACF (WP_ACF=advanced-custom-fields/acf.php).' );
 		}
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
-		$this->hooks = array_map( static fn( WP_Hook $hook ): WP_Hook => clone $hook, $GLOBALS['wp_filter'] );
+		$this->hooks  = array_map( static fn( WP_Hook $hook ): WP_Hook => clone $hook, $GLOBALS['wp_filter'] );
+		$this->server = $GLOBALS['wp_rest_server'] ?? null;
 		register_post_type(
 			'book',
 			[
-				'public' => true,
-				'label'  => 'Books',
+				'public'       => true,
+				'label'        => 'Books',
+				'show_in_rest' => true,
 			]
 		);
 		register_taxonomy(
@@ -46,7 +60,10 @@ final class AcfTest extends WP_UnitTestCase {
 			'book',
 			[ 'post_type', '==', 'book' ],
 			[
-				'subtitle'  => [ 'type' => 'text' ],
+				'subtitle'  => [
+					'type'     => 'text',
+					'required' => 1,
+				],
 				'pages'     => [ 'type' => 'number' ],
 				'published' => [ 'type' => 'date_picker' ],
 				'arrived'   => [ 'type' => 'date_time_picker' ],
@@ -82,9 +99,36 @@ final class AcfTest extends WP_UnitTestCase {
 					'field_type' => 'select',
 				],
 				'editor'    => [ 'type' => 'user' ],
-				'chapters'  => [ 'type' => 'repeater' ],
+				'chapters'  => [
+					'type'       => 'repeater',
+					'sub_fields' => [
+						[
+							'key'      => 'field_book_chapters_title',
+							'name'     => 'title',
+							'label'    => 'Title',
+							'type'     => 'text',
+							'required' => 1,
+						],
+						[
+							'key'   => 'field_book_chapters_secret',
+							'name'  => 'secret',
+							'label' => 'Secret',
+							'type'  => 'password',
+						],
+					],
+				],
 				'code'      => [ 'type' => 'password' ],
-				'details'   => [ 'type' => 'group' ],
+				'details'   => [
+					'type'       => 'group',
+					'sub_fields' => [
+						[
+							'key'   => 'field_book_details_isbn',
+							'name'  => 'isbn',
+							'label' => 'ISBN',
+							'type'  => 'text',
+						],
+					],
+				],
 				''          => [ 'type' => 'tab' ],
 			]
 		);
@@ -95,12 +139,20 @@ final class AcfTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down(): void {
+		if ( function_exists( 'acf_remove_block_type' ) && acf_get_block_type( 'acf/hero' ) ) {
+			acf_remove_block_type( 'acf/hero' );
+			unregister_block_type( 'acf/hero' );
+		}
 		if ( function_exists( 'acf_reset_local' ) ) {
 			acf_reset_local();
 			$GLOBALS['wp_filter'] = $this->hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- gli hook di prima del test.
 			// Fuori dai test del core WordPress non li toglie, e i test dopo (BlocksTest) li vedrebbero.
 			unregister_taxonomy( 'genre' );
 			unregister_post_type( 'book' );
+			if ( post_type_exists( 'libro' ) ) {
+				unregister_post_type( 'libro' );
+			}
+			$GLOBALS['wp_rest_server'] = $this->server; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- il server REST di WordPress.
 		}
 		unset( $_GET['barrio_filter'] );
 		set_current_screen( 'front' );
@@ -257,6 +309,515 @@ final class AcfTest extends WP_UnitTestCase {
 			$sections[0]['options'] ?? [],
 			'The terms of the taxonomy of the field.'
 		);
+	}
+
+	public function test_the_ai_reads_the_fields_of_a_type_or_of_a_content(): void {
+		$this->agents();
+		$pro    = (bool) acf_get_field_type( 'repeater' );
+		$draft  = self::factory()->post->create(
+			[
+				'post_type'   => 'book',
+				'post_status' => 'draft',
+			]
+		);
+		$type   = $this->ability( 'content-fields', [ 'type' => 'book' ] );
+		$fields = array_column( $type[0]['fields'] ?? [], null, 'name' );
+
+		$this->assertSame( [ 'Book' ], array_column( $type, 'title' ) );
+		$this->assertSame( [ 'Book', 'Statuses' ], array_column( $this->ability( 'content-fields', [ 'id' => $draft ] ), 'title' ), 'A content has the groups of its rules.' );
+		$this->assertSame(
+			[
+				'name'     => 'subtitle',
+				'label'    => 'Subtitle',
+				'type'     => 'text',
+				'required' => true,
+				'value'    => [ 'type' => [ 'string', 'null' ] ],
+			],
+			$fields['subtitle'] ?? null
+		);
+		$this->assertSame(
+			[
+				'paper' => 'Paper',
+				'ebook' => 'E-book',
+			],
+			$fields['cover']['choices'] ?? null
+		);
+		$this->assertSame( [ 'string', 'array', 'integer', 'null' ], $fields['cover']['value']['type'] ?? null, 'Standard JSON Schema: ACF writes int.' );
+		$this->assertSame( 'A `Ymd` formatted date string.', $fields['published']['value']['description'] ?? null );
+		$this->assertSame( [ 'integer', 'null' ], $fields['photo']['value']['type'] ?? null, 'An image is the id of a media.' );
+		$this->assertSame( [ 'isbn' ], array_column( $fields['details']['fields'] ?? [], 'name' ), 'A group has its fields, not a value.' );
+		$this->assertArrayNotHasKey( 'value', $fields['details'] ?? [] );
+		$this->assertArrayNotHasKey( 'code', $fields, 'Passwords stay out.' );
+		$this->assertArrayNotHasKey( 'key', $fields['subtitle'] ?? [], 'Contents take the values by name.' );
+		$this->assertSame( $pro ? [ 'title' ] : null, isset( $fields['chapters'] ) ? array_column( $fields['chapters']['fields'], 'name' ) : null, 'Without the password inside, without the repeater in ACF free.' );
+
+		acf_add_local_field_group(
+			[
+				'key'      => 'group_twin',
+				'title'    => 'Book',
+				'fields'   => [
+					[
+						'key'   => 'field_twin_isbn',
+						'name'  => 'isbn',
+						'label' => 'ISBN',
+						'type'  => 'text',
+					],
+				],
+				'location' => [
+					[
+						[
+							'param'    => 'post_type',
+							'operator' => '==',
+							'value'    => 'book',
+						],
+					],
+				],
+			]
+		);
+		$twins = $this->ability( 'content-fields', [ 'type' => 'book' ] );
+		$this->assertSame( [ [ 'Book', 'Book' ], [ 'isbn' ] ], [ array_column( $twins, 'title' ), array_column( $twins[1]['fields'] ?? [], 'name' ) ], 'Two groups with the same title are two groups.' );
+		$this->assertContains( 'subtitle', array_column( $twins[0]['fields'], 'name' ) );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'contributor' ] ) );
+		$this->assertSame( [ 403, 403 ], [ $this->status( $this->ability( 'content-fields', [ 'id' => $draft ] ) ), $this->status( $this->ability( 'content-fields', [] ) ) ] );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'subscriber' ] ) );
+		$this->assertSame( 403, $this->status( $this->ability( 'content-fields', [ 'type' => 'book' ] ) ) );
+	}
+
+	public function test_the_values_go_in_barrio_acf_with_create_and_update_and_are_undone(): void {
+		$this->agents();
+		$pro    = (bool) acf_get_field_type( 'repeater' );
+		$values = [
+			'subtitle'  => 'Un sottotitolo',
+			'pages'     => 120,
+			'published' => '20261224',
+			'available' => true,
+			'cover'     => 'ebook',
+			'topics'    => [ 'news', 'events' ],
+			'photo'     => self::factory()->attachment->create( [ 'post_mime_type' => 'image/jpeg' ] ),
+		] + ( $pro ? [ 'chapters' => [ [ 'title' => 'Uno' ], [ 'title' => 'Due' ] ] ] : [] ) + [ 'details' => [ 'isbn' => '978-88' ] ];
+		$books  = static fn(): int => count(
+			get_posts(
+				[
+					'post_type'   => 'book',
+					'post_status' => 'any',
+					'fields'      => 'ids',
+				]
+			)
+		);
+
+		$this->assertSame( 'object', Abilities::input( Abilities::rows()['content-create'] )['properties']['barrio_acf']['type'] ?? null );
+		$book = $this->ability(
+			'content-create',
+			[
+				'type'       => 'book',
+				'title'      => [ 'raw' => 'Il libro' ],
+				'barrio_acf' => $values,
+			]
+		);
+		$this->assertSame( $values, array_intersect_key( $book['barrio_acf'], $values ), 'Read as written.' );
+		$this->assertSame( [ 'draft', 'Un sottotitolo', '978-88' ], [ $book['status'], get_field( 'subtitle', $book['id'] ), get_field( 'details', $book['id'] )['isbn'] ?? null ], 'Saved as ACF saves it.' );
+		update_field( 'field_book_code', 'segreta', $book['id'] );
+		$this->assertArrayNotHasKey( 'code', Abilities::current( rest_get_route_for_post( $book['id'] ) )['barrio_acf'] );
+
+		$count  = $books();
+		$errors = [
+			'Not a field of the content' => [ [ 'code' => 'nuova' ], 'Not ACF fields of this content: code.' ],
+			'Not a choice'               => [ [ 'cover' => 'hardback' ], 'barrio_acf[cover] is not one of paper, ebook' ],
+			'Not a number'               => [ [ 'pages' => 'tante' ], 'barrio_acf[pages] is not of type number,null.' ],
+			'Not the format of a date'   => [ [ 'published' => '2026-12-24' ], 'barrio_acf[published] must be in the format Ymd, like ' ],
+			'Not a day of the calendar'  => [ [ 'arrived' => '2026-13-40 10:00:00' ], 'barrio_acf[arrived] must be in the format Y-m-d H:i:s, like ' ],
+		];
+		foreach ( $errors as $case => [ $wrong, $message ] ) {
+			$error = $this->ability(
+				'content-create',
+				[
+					'type'       => 'book',
+					'barrio_acf' => $wrong,
+				]
+			);
+			$this->assertStringStartsWith( $message, $error instanceof WP_Error ? $error->get_error_message() : '', $case );
+		}
+		$this->assertSame( $count, $books(), 'Refused before the content is created.' );
+
+		$this->ability(
+			'content-update',
+			[
+				'type'       => 'book',
+				'id'         => $book['id'],
+				'barrio_acf' => [
+					'subtitle' => 'Un altro',
+					'details'  => [ 'isbn' => '979-12' ],
+				] + ( $pro ? [ 'chapters' => [ [ 'title' => 'Solo' ] ] ] : [] ),
+			]
+		);
+		$this->assertSame( 'Un altro', get_field( 'subtitle', $book['id'] ) );
+		$this->undo_last();
+		$this->assertSame( $values, array_intersect_key( Abilities::current( rest_get_route_for_post( $book['id'] ) )['barrio_acf'], $values ), 'Undone as they were.' );
+		$this->assertSame( 'segreta', get_field( 'code', $book['id'] ) );
+
+		$online = self::factory()->post->create( [ 'post_type' => 'book' ] );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
+		$this->assertNull( barrio_acf_agents_values( [ 'id' => $online ] ), 'Only for who can edit the content.' );
+		wp_set_current_user( 0 );
+		$this->assertArrayNotHasKey( 'barrio_acf', rest_do_request( new WP_REST_Request( 'GET', rest_get_route_for_post( $online ) ) )->get_data(), 'Not in the public REST API.' );
+		$anonymous = new WP_REST_Request( 'POST', rest_get_route_for_post( $online ) );
+		$anonymous->set_body_params( [ 'barrio_acf' => [ 'cover' => 'hardback' ] ] );
+		$this->assertSame( 401, rest_do_request( $anonymous )->get_status(), 'WordPress validates before the permission: no choices of a field to who cannot edit.' );
+	}
+
+	public function test_the_usage_of_a_media_is_without_the_acf_fields_that_hold_its_number_for_something_else(): void {
+		$this->agents();
+		$photo = self::factory()->attachment->create( [ 'post_mime_type' => 'image/jpeg' ] );
+		$shown = self::factory()->post->create( [ 'post_type' => 'book' ] );
+		$count = self::factory()->post->create( [ 'post_type' => 'book' ] );
+		update_field( 'field_book_photo', $photo, $shown );
+		update_field( 'field_book_pages', $photo, $shown );
+		update_field( 'field_book_pages', $photo, $count );
+		update_post_meta( $count, 'legacy_image', $photo );
+
+		$usage = array_column( $this->ability( 'media-usage', [ 'id' => $photo ] ), 'where', 'id' );
+		$this->assertSame(
+			[
+				$shown => [ 'photo' ],
+				$count => [ 'legacy_image' ],
+			],
+			$usage,
+			'A number of pages equal to the id is not the media; a meta that is not of ACF stays.'
+		);
+		delete_post_meta( $count, 'legacy_image' );
+		$this->assertSame( [ $shown ], array_column( $this->ability( 'media-usage', [ 'id' => $photo ] ), 'id' ), 'A content left with nothing is not there.' );
+	}
+
+	public function test_publishing_refuses_an_empty_required_field_and_a_draft_does_not(): void {
+		$this->agents();
+		// Obbligatorio solo con Available acceso: nascosto, l'editor di ACF non lo chiede.
+		$this->group(
+			'hidden',
+			[ 'post_type', '==', 'book' ],
+			[
+				'preview' => [
+					'type'              => 'url',
+					'required'          => 1,
+					'conditional_logic' => [
+						[
+							[
+								'field'    => 'field_book_available',
+								'operator' => '==',
+								'value'    => '1',
+							],
+						],
+					],
+				],
+			]
+		);
+		$book    = $this->ability(
+			'content-create',
+			[
+				'type'  => 'book',
+				'title' => [ 'raw' => 'Senza sottotitolo' ],
+			]
+		)['id'];
+		$refused = $this->ability( 'content-publish', $this->book( $book ) );
+
+		$this->assertSame( 'draft', get_post_status( $book ), 'A draft can stay incomplete, not be published.' );
+		$this->assertSame( [ 'barrio_acf_invalid', 'Fill in the ACF fields first: Subtitle value is required' ], $refused instanceof WP_Error ? [ $refused->get_error_code(), $refused->get_error_message() ] : null );
+
+		$this->ability( 'content-update', $this->book( $book ) + [ 'barrio_acf' => [ 'subtitle' => 'Eccolo' ] ] );
+		$this->assertSame( 'publish', $this->ability( 'content-publish', $this->book( $book ) )['status'] ?? null );
+		$emptied = $this->ability( 'content-update', $this->book( $book ) + [ 'barrio_acf' => [ 'subtitle' => '' ] ] );
+		$this->assertSame( 'barrio_acf_invalid', $emptied instanceof WP_Error ? $emptied->get_error_code() : null, 'Online, as the editor of ACF.' );
+		$this->assertSame( 'Eccolo', get_field( 'subtitle', $book ) );
+
+		if ( acf_get_field_type( 'repeater' ) ) {
+			$draft = $this->ability(
+				'content-create',
+				[
+					'type'       => 'book',
+					'barrio_acf' => [
+						'subtitle' => 'Con i capitoli',
+						'chapters' => [ [ 'title' => '' ] ],
+					],
+				]
+			)['id'];
+			$this->assertSame( 'barrio_acf_invalid', $this->status( $this->ability( 'content-publish', $this->book( $draft ) ), 'code' ), 'The required fields of a row too.' );
+		}
+		$log = Db::rows( 'SELECT ability, status FROM ' . Db::table( 'agents_log' ) . " WHERE ability = 'barrio-suite/content-publish' ORDER BY id" );
+		$this->assertSame( [ 'error', 'ok' ], array_slice( array_column( $log, 'status' ), 0, 2 ) );
+	}
+
+	public function test_an_acf_block_has_its_fields_by_key_as_it_reads_them_from_its_data(): void {
+		if ( ! function_exists( 'acf_register_block_type' ) ) {
+			$this->markTestSkipped( 'Blocks need ACF PRO.' );
+		}
+		$this->agents();
+		acf_register_block_type(
+			[
+				'name'            => 'hero',
+				'title'           => 'Hero',
+				'render_callback' => static function (): void {
+					echo esc_html( get_field( 'claim' ) . '|' . implode( ',', array_column( (array) get_field( 'points' ), 'text' ) ) );
+				},
+			]
+		);
+		$this->group(
+			'hero',
+			[ 'block', '==', 'acf/hero' ],
+			[
+				'claim'  => [ 'type' => 'text' ],
+				'points' => [
+					'type'       => 'repeater',
+					'sub_fields' => [
+						[
+							'key'   => 'field_hero_points_text',
+							'name'  => 'text',
+							'label' => 'Text',
+							'type'  => 'text',
+						],
+					],
+				],
+			]
+		);
+		$fields = $this->ability( 'content-fields', [ 'block' => 'acf/hero' ] )[0]['fields'] ?? [];
+
+		$this->assertContains( 'acf/hero', Abilities::input( Abilities::rows()['content-fields'] )['properties']['block']['enum'] ?? [] );
+		$this->assertSame( [ 'field_hero_claim', 'field_hero_points' ], array_column( $fields, 'key' ) );
+		$this->assertSame( [ 'text', null ], [ $fields[1]['fields'][0]['name'] ?? null, $fields[1]['fields'][0]['key'] ?? null ], 'Inside, by name.' );
+		$this->assertSame( 'Ciao|Uno,Due', trim( do_blocks( '<!-- wp:acf/hero {"name":"acf/hero","data":{"field_hero_claim":"Ciao","field_hero_points":[{"text":"Uno"},{"text":"Due"}]}} /-->' ) ), 'The format the AI is told.' );
+	}
+
+	public function test_the_ai_creates_changes_trashes_and_undoes_the_acf_structure(): void {
+		$this->agents();
+		$keys   = static fn( array $fields ): array => array_column( $fields, 'key', 'name' );
+		$group  = $this->ability(
+			'acf-create',
+			[
+				'kind'     => 'acf-field-group',
+				'settings' => [
+					'title'    => 'Extra',
+					'fields'   => [
+						[
+							'label' => 'Tagline',
+							'type'  => 'text',
+						],
+						[
+							'label'      => 'Extra details',
+							'type'       => 'group',
+							'sub_fields' => [
+								[
+									'label' => 'Notes',
+									'type'  => 'textarea',
+								],
+							],
+						],
+					],
+					'location' => [
+						[
+							[
+								'param'    => 'post_type',
+								'operator' => '==',
+								'value'    => 'book',
+							],
+						],
+					],
+				],
+			]
+		);
+		$fields = $group['settings']['fields'];
+		$this->assertSame( [ 'tagline', 'extra_details' ], array_column( $fields, 'name' ), 'Names from the labels.' );
+		$this->assertMatchesRegularExpression( '/^field_\w+$/', $fields[1]['sub_fields'][0]['key'] ?? '', 'Keys inside too.' );
+		$this->assertSame( [ $group['id'] ], array_column( $this->ability( 'acf-list', [ 'kind' => 'acf-field-group' ] ), 'id' ), 'Only the ones in the database, not the ones in code.' );
+
+		$errors = [
+			'No title'                          => [ 'title' => '' ],
+			'A field type ACF does not have'    => [
+				'fields' => [
+					[
+						'label' => 'X',
+						'type'  => 'nope',
+					],
+				],
+			],
+			'A location rule ACF does not have' => [
+				'location' => [
+					[
+						[
+							'param'    => 'nope',
+							'operator' => '==',
+							'value'    => 'x',
+						],
+					],
+				],
+			],
+			'A field that is not an object'     => [ 'fields' => [ $fields[0], null ] ],
+			'A new field without a label'       => [ 'fields' => [ $fields[0], [ 'type' => 'text' ] ] ],
+			'The key of a field twice'          => [ 'fields' => [ $fields[0], $fields[0] ] ],
+			'The key of another group'          => [
+				'fields' => [
+					[
+						'key'   => 'field_book_subtitle',
+						'label' => 'Mine',
+						'type'  => 'text',
+					],
+				],
+			],
+		];
+		foreach ( $errors as $case => $wrong ) {
+			$error = $this->ability(
+				'acf-update',
+				[
+					'id'       => $group['id'],
+					'settings' => $wrong + $group['settings'],
+				]
+			);
+			$this->assertSame( 'rest_invalid_param', $this->status( $error, 'code' ), $case );
+		}
+		$this->assertSame( $keys( $fields ), $keys( $this->ability( 'acf-get', [ 'id' => $group['id'] ] )['settings']['fields'] ), 'Refused before anything is written.' );
+
+		$page   = self::factory()->post->create(
+			[
+				'post_type'  => 'page',
+				'post_title' => 'Intatta',
+			]
+		);
+		$merged = $this->ability(
+			'acf-update',
+			[
+				'id'       => $group['id'],
+				'settings' => [
+					'location' => null,
+					'custom'   => 'x',
+					'fields'   => [
+						[
+							'key'          => $fields[0]['key'],
+							'label'        => null,
+							'instructions' => 'Short',
+						],
+						[ 'key' => $fields[1]['key'] ],
+						[
+							'ID'    => $page,
+							'label' => 'New',
+							'type'  => 'text',
+						],
+					],
+				],
+			]
+		)['settings'];
+		$this->assertSame(
+			[ 'Extra', 'book', 'Tagline', 'Short', 'notes', 'new', 'x' ],
+			[ $merged['title'], $merged['location'][0][0]['value'] ?? null, $merged['fields'][0]['label'], $merged['fields'][0]['instructions'], $merged['fields'][1]['sub_fields'][0]['name'] ?? null, $merged['fields'][2]['name'] ?? null, $merged['custom'] ?? null ],
+			'What is left out, or null, stays as it is.'
+		);
+		$this->assertSame( [ 'page', 'Intatta' ], [ get_post_type( $page ), get_the_title( $page ) ], 'The ID of a field is not a post to write on.' );
+		$this->undo_last();
+		$undone = $this->ability( 'acf-get', [ 'id' => $group['id'] ] )['settings'];
+		$this->assertSame( [ $keys( $fields ), '', false ], [ $keys( $undone['fields'] ), $undone['fields'][0]['instructions'], isset( $undone['custom'] ) ], 'Undone whole, from the export of before.' );
+
+		$settings           = $group['settings'];
+		$settings['fields'] = [
+			$fields[1],
+			[
+				'label' => 'Pages',
+				'type'  => 'number',
+			],
+		];
+		$updated            = $this->ability(
+			'acf-update',
+			[
+				'id'       => $group['id'],
+				'settings' => $settings,
+			]
+		);
+		$this->assertSame( [ 'extra_details', 'pages' ], array_column( $updated['settings']['fields'], 'name' ), 'A field left out is removed.' );
+		$this->assertSame( [ $fields[1]['key'], $group['settings']['key'] ], [ $updated['settings']['fields'][0]['key'], $updated['settings']['key'] ], 'Keys stay.' );
+		$this->undo_last();
+		$this->assertSame( $keys( $fields ), $keys( $this->ability( 'acf-get', [ 'id' => $group['id'] ] )['settings']['fields'] ), 'Undone from the export of before, with the same keys.' );
+
+		$this->assertSame( 'trash', $this->ability( 'acf-trash', [ 'id' => $group['id'] ] )['status'] );
+		$this->assertContains( 'group_book', array_column( acf_get_field_groups( [ 'post_type' => 'book' ] ), 'key' ), 'ACF turns its filters off to trash: on again after.' );
+		$this->undo_last();
+		$this->assertSame( 'publish', get_post_status( $group['id'] ) );
+		$this->assertSame( $keys( $fields ), $keys( $this->ability( 'acf-get', [ 'id' => $group['id'] ] )['settings']['fields'] ), 'Out of the trash with its fields.' );
+
+		$type    = $this->ability(
+			'acf-create',
+			[
+				'kind'     => 'acf-post-type',
+				'settings' => [
+					'post_type' => 'libro',
+					'title'     => 'Libri',
+					'labels'    => [
+						'name'          => 'Libri',
+						'singular_name' => 'Libro',
+					],
+				],
+			]
+		);
+		$created = Log::undoable();
+		$this->assertContains( 'libro', Abilities::types(), 'In the tools of the Contents group.' );
+		foreach ( [
+			'Already there'     => 'book',
+			'A taxonomy'        => 'genre',
+			'Not lowercase'     => 'Libro',
+			'Too long'          => str_repeat( 'a', 21 ),
+			'Kept by WordPress' => 'author',
+		] as $case => $name ) {
+			$error = $this->ability(
+				'acf-create',
+				[
+					'kind'     => 'acf-post-type',
+					'settings' => [ 'post_type' => $name ] + $type['settings'],
+				]
+			);
+			$this->assertSame( 'rest_invalid_param', $this->status( $error, 'code' ), $case );
+		}
+		$again = $this->ability(
+			'acf-update',
+			[
+				'id'       => $type['id'],
+				'settings' => $type['settings'],
+			]
+		);
+		$this->assertSame( 'libro', $again['settings']['post_type'] ?? null, 'Its own name stays free.' );
+		$this->undo_last( $created );
+		$this->assertSame( 'trash', get_post_status( $type['id'] ), 'A creation is undone in the trash of ACF.' );
+
+		$this->assertSame( class_exists( 'WPGraphQL' ), str_contains( Abilities::rows()['acf-create']['description'], 'show_in_graphql' ), 'GraphQL only with WPGraphQL.' );
+		$this->assertNotEmpty( $this->ability( 'acf-field-types', [ 'types' => [ 'text' ] ] )['text'] ?? null );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/acf' ) )->get_status(), 'Only with the capability of ACF.' );
+		$this->assertSame( 403, $this->status( $this->ability( 'acf-field-types', [ 'types' => [ 'text' ] ] ) ) );
+	}
+
+	// Tutti gli interruttori accesi e le rotte dei libri. Con i meta del SEO, come in AgentsTest: lo schema dei
+	// contenuti nella REST si legge una volta sola, e i test dopo li aspettano.
+	private function agents(): void {
+		Seo::register_meta();
+		update_option( 'barrio_agents', array_fill_keys( [ 'mcp', 'chat' ], array_map( static fn( array $switches ): array => array_fill_keys( $switches, true ), Module::groups() ) ) );
+		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- il server REST di WordPress.
+	}
+
+	/** @param array<string, mixed> $input */
+	private function ability( string $name, array $input ): mixed {
+		return Abilities::execute( $name, Abilities::rows()[ $name ], $input );
+	}
+
+	/** @return array{type: string, id: int} */
+	private function book( int $id ): array {
+		return [
+			'type' => 'book',
+			'id'   => $id,
+		];
+	}
+
+	private function status( mixed $error, string $what = 'status' ): mixed {
+		return $error instanceof WP_Error ? ( 'code' === $what ? $error->get_error_code() : ( (array) $error->get_error_data() )['status'] ?? null ) : null;
+	}
+
+	private function undo_last( ?int $id = null ): void {
+		global $wpdb;
+		$id ??= (int) Db::var( $wpdb->prepare( 'SELECT MAX(id) FROM %i WHERE revert IS NOT NULL', Db::table( 'agents_log' ) ) );
+		$this->assertSame( 200, rest_do_request( new WP_REST_Request( 'POST', "/barrio/v1/agents/log/{$id}/undo" ) )->get_status() );
 	}
 
 	/**
