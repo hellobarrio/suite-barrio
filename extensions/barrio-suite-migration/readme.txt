@@ -4,7 +4,7 @@ Tags: migration, import, forms, seo, popups
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.1.2
+Stable tag: 0.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +21,9 @@ Until a module of Suite Barrio is migrated, the extension keeps the same module 
 It needs Barrio Suite.
 
 == Changelog ==
+
+= 0.1.3 =
+* No changes: released with Barrio Suite 0.1.3.
 
 = 0.1.2 =
 * A Columns step: the columns of Suite Barrio become those of the Columns module, which stays off until they are migrated.

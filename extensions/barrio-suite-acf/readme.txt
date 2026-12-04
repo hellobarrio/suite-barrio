@@ -4,7 +4,7 @@ Tags: acf, custom fields, admin columns, filters, ai
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.1.2
+Stable tag: 0.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,9 @@ It works with Advanced Custom Fields, ACF PRO and Secure Custom Fields (repeater
 It needs Barrio Suite.
 
 == Changelog ==
+
+= 0.1.3 =
+* AI agents: Claude Code and the chat read and fill in the fields of Advanced Custom Fields, and with a group of tools of its own create and change the content types, taxonomies and field groups of ACF.
 
 = 0.1.2 =
 * First release.

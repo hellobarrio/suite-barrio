@@ -4,7 +4,7 @@ Tags: seo, contact form, form builder, schema, multilingual
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.1.2
+Stable tag: 0.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -97,8 +97,10 @@ The Analytics module (analyticsdata.googleapis.com, analyticsadmin.googleapis.co
 
 == Changelog ==
 
-= 0.1.2 =
+= 0.1.3 =
 * AI agents: a new module for Claude Code and a chat with Gemini, which takes attached files, with tools turned on group by group and a log with undo; the MCP server is the Barrio Suite MCP extension.
+
+= 0.1.2 =
 * Columns: a new module for the columns of the lists of contents, with sorting and filters.
 * Analytics: the widget of the WordPress dashboard with the numbers in cards, compared with the 28 days before; the dashboard replacement is a page of its own.
 * Forms: file fields no longer accept archives and code files, and uploaded files move to `uploads/barrio-suite/forms`.

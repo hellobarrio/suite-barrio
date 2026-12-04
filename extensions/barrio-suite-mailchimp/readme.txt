@@ -4,7 +4,7 @@ Tags: mailchimp, newsletter, forms
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.2
-Stable tag: 0.1.2
+Stable tag: 0.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,6 +23,9 @@ It needs Barrio Suite.
 This extension sends data to Mailchimp (Intuit Mailchimp), and only for the forms where you turn it on: after each entry, the email address, the merge fields and the tags you chose go to `https://<dc>.api.mailchimp.com/3.0/`, authenticated with your API key. Mailchimp terms: https://mailchimp.com/legal/terms/ — privacy: https://www.intuit.com/privacy/statement/
 
 == Changelog ==
+
+= 0.1.3 =
+* No changes: released with Barrio Suite 0.1.3.
 
 = 0.1.2 =
 * No changes: released with Barrio Suite 0.1.2.

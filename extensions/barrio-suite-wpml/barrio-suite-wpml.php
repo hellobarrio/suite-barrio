@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite WPML
  * Description:       Languages of Barrio Suite from WPML: translated forms, emails and SEO texts, and the SEO data of every language.
- * Version:           0.1.2
+ * Version:           0.1.3
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio
