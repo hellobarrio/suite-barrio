@@ -32,7 +32,7 @@ import {
 	Toggle,
 	errorMessage,
 } from '../../../../assets/src/admin/ui.js';
-import { links } from './links.js';
+import { claudeCode, links } from './links.js';
 
 // Anche nella card Moduli di Barrio → Impostazioni.
 export const AGENTS = {
@@ -172,11 +172,6 @@ const installAdapter = () =>
 				} )
 			: Promise.reject( error )
 	);
-
-// Per Claude Code, senza la password. tr: su Linux base64 va a capo ogni 76 caratteri, e con un nome utente lungo
-// l'header si spezzerebbe.
-const claudeCode = ( url ) =>
-	`claude mcp add --transport http barrio ${ url } --header "Authorization: Basic $(printf '%s' 'USERNAME:APPLICATION_PASSWORD' | base64 | tr -d '\\n')"`;
 
 const Code = ( { label, children } ) => (
 	// Scorre: senza il focus da tastiera se ne leggono solo le prime righe.
