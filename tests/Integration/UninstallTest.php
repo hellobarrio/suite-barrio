@@ -88,7 +88,6 @@ final class UninstallTest extends WP_UnitTestCase {
 		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_manage_company' ) );
 		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_manage_performance' ) );
 		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_manage_agents' ) );
-		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_use_agents' ) );
 		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_use_chat' ) );
 		$this->assertFalse( get_role( 'editor' )->has_cap( 'barrio_manage_banners' ) );
 		$this->assertContains( $wpdb->prefix . 'barrio_banners_i18n', $this->dropped );

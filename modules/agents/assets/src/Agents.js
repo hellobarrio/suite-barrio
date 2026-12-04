@@ -39,7 +39,7 @@ export const AGENTS = {
 	icon: 'superhero-alt',
 	title: __( 'AI agents', 'barrio-suite' ),
 	description: __(
-		'Claude Code, or Gemini in a chat, reads and changes the site',
+		'An AI client through MCP, such as Claude Code, or Gemini in a chat, reads and changes the site',
 		'barrio-suite'
 	),
 	color: 'linear-gradient(135deg, #312e81, #6d28d9)',
@@ -53,7 +53,6 @@ const { canManageOptions, mcp } = window.barrioAdmin;
 // Le capability del modulo, nei Permessi (Module::CAPS).
 const CAPS = {
 	barrio_manage_agents: __( 'Manage', 'barrio-suite' ),
-	barrio_use_agents: __( 'Connect', 'barrio-suite' ),
 	barrio_use_chat: __( 'Chat', 'barrio-suite' ),
 };
 
@@ -186,7 +185,7 @@ const Code = ( { label, children } ) => (
 );
 
 /**
- * Lo stato del server, gli avvisi su ciò che impedisce di collegarsi e i passi per Claude.
+ * Lo stato del server, gli avvisi su ciò che impedisce di collegarsi e come si collega un client.
  *
  * @param {Object}                   props
  * @param {boolean}                  props.passwords Se WordPress ha le application password (https o sito locale).
@@ -277,7 +276,7 @@ function ConnectionCard( { passwords, onNotice } ) {
 			icon="admin-links"
 			title={ __( 'Connection', 'barrio-suite' ) }
 			description={ __(
-				'An AI client connects with the username of a user and one of their application passwords, and acts with the permissions of that user. Better a user only for the AI, such as "Claude", with the Editor role and the Connect permission: the log tells its changes apart, and its passwords are revoked without touching anyone else.',
+				'An AI client connects with the username of a user and one of their application passwords, and acts with the permissions of that user. Better a user only for the AI, such as "AI", with the Editor role: the log tells its changes apart, and its passwords are revoked without touching anyone else.',
 				'barrio-suite'
 			) }
 		>
@@ -328,7 +327,13 @@ function ConnectionCard( { passwords, onNotice } ) {
 			</Group>
 			{ mcp?.adapter && (
 				<>
-					<Field label={ __( 'Server address', 'barrio-suite' ) }>
+					<Field
+						label={ __( 'Server address', 'barrio-suite' ) }
+						help={ __(
+							'Any MCP client with the HTTP transport that sends a header connects: Authorization, with Basic and the base64 of USERNAME:APPLICATION_PASSWORD. Clients that sign in only with OAuth cannot.',
+							'barrio-suite'
+						) }
+					>
 						<input
 							type="text"
 							className="barrio-input"
@@ -339,7 +344,7 @@ function ConnectionCard( { passwords, onNotice } ) {
 					<Group
 						label="Claude Code"
 						help={ __(
-							'In a terminal, with the username of the user who connects and one of their application passwords in place of USERNAME and APPLICATION_PASSWORD.',
+							'For example Claude Code, in a terminal, with the username of the user who connects and one of their application passwords in place of USERNAME and APPLICATION_PASSWORD.',
 							'barrio-suite'
 						) }
 					>
@@ -504,7 +509,7 @@ export const agentsSettingsSection = {
 	Cards: ( { data, draft, set } ) => (
 		<Permissions
 			description={ __(
-				'Who can open this page, who can connect an AI client and who can use the chat, which opens this page with the chat only. The AI acts with the permissions of its user: an editor who cannot manage the SEO cannot change it through the AI either. Administrators can always do everything.',
+				'Who can open this page and who can use the chat, which opens this page with the chat only. The AI acts with the permissions of its user: an editor who cannot manage the SEO cannot change it through the AI either. Administrators can always do everything.',
 				'barrio-suite'
 			) }
 			caps={ CAPS }

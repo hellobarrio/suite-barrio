@@ -12,9 +12,9 @@
  */
 
 // Il server MCP degli Agenti AI, a /wp-json/barrio/mcp, con il plugin MCP Adapter: gli strumenti sono le abilità del
-// modulo con il loro interruttore acceso per i client MCP, e si collega solo chi ha barrio_use_agents. Senza l'adapter
-// mcp_adapter_init non parte e l'estensione non fa niente. Quando MCP entra nel core, il server passa nel modulo e
-// l'estensione si toglie.
+// modulo con il loro interruttore acceso per i client MCP, e si collega ogni utente, con i suoi permessi. Senza
+// l'adapter mcp_adapter_init non parte e l'estensione non fa niente. Quando MCP entra nel core, il server passa nel
+// modulo e l'estensione si toglie.
 
 use BarrioSuite\Agents\Abilities;
 use BarrioSuite\Agents\Channel;
@@ -60,7 +60,7 @@ function barrio_mcp_server( McpAdapter $adapter ): void {
 		'barrio',
 		'mcp',
 		'Barrio Suite',
-		Abilities::instructions(),
+		Abilities::instructions() . ' Your tools are only those this user may use: when asked for something you have no tool for, say that their role may not allow it and that an administrator can give the permission.',
 		BARRIO_SUITE_VERSION,
 		[ HttpTransport::class ],
 		null,
@@ -73,8 +73,9 @@ function barrio_mcp_server( McpAdapter $adapter ): void {
 }
 
 /**
- * Gli strumenti con lo schema di input letto adesso: il server nasce su rest_api_init, prima delle rotte di wp/v2, e
- * lo schema di contenuti, media e menu sarebbe vuoto. Per eseguire, l'abilità lo legge già da sé.
+ * Gli strumenti che l'utente può usare, come nella chat, con lo schema di input letto adesso: il server nasce su
+ * rest_api_init, prima delle rotte di wp/v2, e lo schema di contenuti, media e menu sarebbe vuoto. Per eseguire,
+ * l'abilità lo legge già da sé.
  *
  * @param list<Tool> $tools
  * @return list<Tool>
@@ -83,12 +84,19 @@ function barrio_mcp_tools( array $tools, McpServer $server, Schema $schema ): ar
 	if ( BARRIO_MCP_SERVER !== $server->get_server_id() ) {
 		return $tools;
 	}
+	$rows = Abilities::rows();
 	foreach ( $tools as $i => $tool ) {
-		$ability = wp_get_ability( $server->get_mcp_tool( $tool->getName() )?->get_adapter_meta()['ability'] ?? '' );
+		$name = (string) ( $server->get_mcp_tool( $tool->getName() )?->get_adapter_meta()['ability'] ?? '' );
+		$row  = $rows[ substr( $name, strlen( Abilities::CATEGORY ) + 1 ) ] ?? null;
+		if ( $row && ! Abilities::usable( $row ) ) {
+			unset( $tools[ $i ] );
+			continue;
+		}
+		$ability = wp_get_ability( $name );
 		$mcp     = $ability ? McpTool::fromAbility( $ability ) : null;
 		if ( $mcp instanceof McpTool && $mcp->is_available_for( $schema ) ) {
 			$tools[ $i ] = $mcp->get_protocol_record( $schema );
 		}
 	}
-	return $tools;
+	return array_values( $tools );
 }

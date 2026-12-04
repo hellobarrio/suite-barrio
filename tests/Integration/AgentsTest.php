@@ -49,7 +49,7 @@ final class AgentsTest extends WP_UnitTestCase {
 	}
 
 	public function test_only_administrators_manage_and_use_agents_at_the_start(): void {
-		foreach ( [ Module::CAP, Module::USE_CAP, Module::CHAT_CAP ] as $cap ) {
+		foreach ( [ Module::CAP, Module::CHAT_CAP ] as $cap ) {
 			$this->assertTrue( get_role( 'administrator' )->has_cap( $cap ) );
 			$this->assertFalse( get_role( 'editor' )->has_cap( $cap ) );
 		}
@@ -190,13 +190,12 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertContains( 'content-list', $names );
 	}
 
-	public function test_an_ability_needs_the_capability_to_connect_and_its_group_turned_on(): void {
-		$editor = self::factory()->user->create( [ 'role' => 'editor' ] );
-		wp_set_current_user( $editor );
+	public function test_an_ability_needs_a_user_and_its_group_turned_on(): void {
+		wp_set_current_user( 0 );
 		$this->switch( 'site' );
-		$this->assertSame( 'ability_invalid_permissions', $this->run_ability( 'site-get' )->get_error_code(), 'Without barrio_use_agents.' );
+		$this->assertSame( 'ability_invalid_permissions', $this->run_ability( 'site-get' )->get_error_code(), 'Without a user.' );
 
-		wp_get_current_user()->add_cap( Module::USE_CAP );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'subscriber' ] ) );
 		$this->assertSame( 'ability_invalid_permissions', $this->run_ability( 'content-list', [ 'type' => 'page' ] )->get_error_code(), 'With the group off.' );
 		$site = $this->run_ability( 'site-get' );
 		$this->assertContains( 'agents', $site['modules'] );
@@ -207,12 +206,11 @@ final class AgentsTest extends WP_UnitTestCase {
 	public function test_each_channel_takes_its_capability_and_its_switches(): void {
 		$editor = self::factory()->user->create( [ 'role' => 'editor' ] );
 		wp_set_current_user( $editor );
-		wp_get_current_user()->add_cap( Module::USE_CAP );
 		update_option( 'barrio_agents', [ 'chat' => [ 'site' => [ 'read' => true ] ] ] );
 		$chat = fn( string $name, array $input = [] ): mixed => Abilities::through( Channel::Chat, fn(): mixed => $this->run_ability( $name, $input ) );
 
 		$this->assertSame( 'ability_invalid_permissions', $this->run_ability( 'site-get' )->get_error_code(), 'On for the chat only.' );
-		$this->assertSame( 'ability_invalid_permissions', $chat( 'site-get' )->get_error_code(), 'barrio_use_agents is not enough for the chat.' );
+		$this->assertSame( 'ability_invalid_permissions', $chat( 'site-get' )->get_error_code(), 'Without barrio_use_chat.' );
 		$this->assertSame( [], Abilities::enabled( Channel::Mcp ) );
 		$this->assertSame( [ 'barrio-suite/site-get' ], Abilities::enabled( Channel::Chat ) );
 
@@ -257,7 +255,6 @@ final class AgentsTest extends WP_UnitTestCase {
 
 	public function test_the_route_of_the_module_decides_and_a_refusal_is_logged(): void {
 		$editor = self::factory()->user->create( [ 'role' => 'editor' ] );
-		get_userdata( $editor )->add_cap( Module::USE_CAP );
 		wp_set_current_user( $editor );
 		$this->switch( 'seo' );
 
@@ -405,7 +402,6 @@ final class AgentsTest extends WP_UnitTestCase {
 
 	public function test_the_blocks_are_the_ones_the_role_can_use(): void {
 		$editor = self::factory()->user->create( [ 'role' => 'editor' ] );
-		get_userdata( $editor )->add_cap( Module::USE_CAP );
 		wp_set_current_user( $editor );
 		$this->switch( 'content' );
 		$names = static fn( array $blocks ): array => array_column( $blocks, 'name' );
@@ -434,7 +430,6 @@ final class AgentsTest extends WP_UnitTestCase {
 
 	public function test_contents_are_born_drafts_and_only_publish_touches_what_is_online(): void {
 		$editor = self::factory()->user->create( [ 'role' => 'editor' ] );
-		get_userdata( $editor )->add_cap( Module::USE_CAP );
 		wp_set_current_user( $editor );
 		$this->switch( 'content' );
 		$text = [ 'raw' => '<!-- wp:paragraph --><p>Chi siamo</p><!-- /wp:paragraph -->' ];
@@ -794,6 +789,11 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertWPError( $this->run_ability( 'media-upload', [ 'url' => 'https://example.org/shell' ] ) );
 		$this->assertSame( 'ability_invalid_input', $this->run_ability( 'media-upload', [ 'url' => 'file:///etc/passwd' ] )->get_error_code() );
 		$this->assertSame( [ 'ok', 'post', (string) $media['id'] ], $this->log( 'status', 'object_type', 'object_id' )[0] );
+		$downloads = count( $safe );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'subscriber' ] ) );
+		$this->assertSame( 'rest_cannot_create', $this->run_ability( 'media-upload', [ 'url' => 'https://example.org/photos/shop' ] )->get_error_code() );
+		$this->assertCount( $downloads, $safe, 'Who cannot upload makes the site download nothing.' );
+		$this->admin();
 
 		add_filter( 'upload_size_limit', static fn(): int => 10 );
 		$this->assertSame( 'barrio_agents_too_big', $this->run_ability( 'media-upload', [ 'url' => 'https://example.org/photos/shop' ] )->get_error_code() );
@@ -923,7 +923,6 @@ final class AgentsTest extends WP_UnitTestCase {
 			)->get_error_code()
 		);
 		$author = self::factory()->user->create( [ 'role' => 'author' ] );
-		get_userdata( $author )->add_cap( Module::USE_CAP );
 		wp_set_current_user( $author );
 		$this->assertSame( 403, $this->run_ability( 'media-delete', [ 'id' => $image ] )->get_error_data()['status'] );
 		$this->assertSame( [ [ 'error' ], [ 'denied' ] ], array_slice( $this->log( 'status' ), -2 ) );
@@ -975,9 +974,6 @@ final class AgentsTest extends WP_UnitTestCase {
 			3
 		);
 		[ $editor, $author, $contributor ] = array_map( fn( string $role ): int => self::factory()->user->create( [ 'role' => $role ] ), [ 'editor', 'author', 'contributor' ] );
-		foreach ( [ $editor, $author, $contributor ] as $user ) {
-			get_userdata( $user )->add_cap( Module::USE_CAP );
-		}
 		wp_set_current_user( $editor );
 		$missing = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg' );
 		$written = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg' );
@@ -1126,7 +1122,6 @@ final class AgentsTest extends WP_UnitTestCase {
 
 	public function test_who_edits_the_opening_hours_undoes_their_change_without_being_an_administrator(): void {
 		$editor = self::factory()->user->create( [ 'role' => 'editor' ] );
-		get_userdata( $editor )->add_cap( Module::USE_CAP );
 		wp_set_current_user( $editor );
 		$this->switch( 'hours', 'write' );
 		$week = static fn(): array => rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/hours' ) )->get_data()['week'];
@@ -1353,9 +1348,6 @@ final class AgentsTest extends WP_UnitTestCase {
 		);
 		$author = self::factory()->user->create( [ 'role' => 'author' ] );
 		$editor = self::factory()->user->create( [ 'role' => 'editor' ] );
-		foreach ( [ $author, $editor ] as $user ) {
-			get_userdata( $user )->add_cap( Module::USE_CAP );
-		}
 		$this->switch( 'analytics' );
 		$this->assertArrayNotHasKey( 'write', Abilities::tools()['analytics'], 'Only reading.' );
 
@@ -1416,7 +1408,7 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'roles', $data );
 		$this->assertSame( [ 'read', 'write', 'publish' ], array_keys( $data['tools']['content'] ) );
 		$this->assertContains( 'Get the site', $data['tools']['site']['read'] );
-		$this->assertSame( 403, $this->rest( 'PUT', '/barrio/v1/agents', [ 'roles' => [ 'editor' => [ Module::USE_CAP ] ] ] )->get_status() );
+		$this->assertSame( 403, $this->rest( 'PUT', '/barrio/v1/agents', [ 'roles' => [ 'editor' => [ Module::CHAT_CAP ] ] ] )->get_status() );
 		$this->assertSame( 400, $this->rest( 'PUT', '/barrio/v1/agents', [ 'settings' => [ 'mcp' => [ 'site' => [ 'write' => true ] ] ] ] )->get_status() );
 
 		$saved = $this->rest( 'PUT', '/barrio/v1/agents', [ 'settings' => [ 'chat' => [ 'seo' => [ 'read' => true ] ] ] ] )->get_data();
@@ -1427,8 +1419,8 @@ final class AgentsTest extends WP_UnitTestCase {
 
 		$this->admin();
 		$this->assertArrayHasKey( 'editor', $this->rest( 'GET', '/barrio/v1/agents' )->get_data()['roles'] );
-		$this->rest( 'PUT', '/barrio/v1/agents', [ 'roles' => [ 'editor' => [ Module::USE_CAP ] ] ] );
-		$this->assertSame( [ false, true ], [ get_role( 'editor' )->has_cap( Module::CAP ), get_role( 'editor' )->has_cap( Module::USE_CAP ) ] );
+		$this->rest( 'PUT', '/barrio/v1/agents', [ 'roles' => [ 'editor' => [ Module::CHAT_CAP ] ] ] );
+		$this->assertSame( [ false, true ], [ get_role( 'editor' )->has_cap( Module::CAP ), get_role( 'editor' )->has_cap( Module::CHAT_CAP ) ] );
 
 		update_option( Modules::OPTION, [ 'seo', 'forms' ] );
 		$this->assertSame( [ 'content', 'media', 'menus', 'popups', 'banners', 'hours', 'company', 'analytics', 'site' ], array_keys( Abilities::tools() ), 'A group of a module turned off is not there.' );

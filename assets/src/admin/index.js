@@ -253,7 +253,7 @@ const PAGES = {
 	'barrio-agents': {
 		title: AGENTS.title,
 		description: __(
-			'Claude Code, or Gemini in the chat, reads and changes the site with the permissions of its user and only with the tools turned on.',
+			'An AI client through MCP, such as Claude Code, or Gemini in the chat, reads and changes the site with the permissions of its user and only with the tools turned on.',
 			'barrio-suite'
 		),
 		// Chi ha solo la chat non ha schede.

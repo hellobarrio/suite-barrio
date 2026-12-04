@@ -15,11 +15,11 @@ The MCP server of the Barrio Suite AI agents: Claude and other AI clients read a
 Adds a server at `/wp-json/barrio/mcp` to the MCP Adapter plugin. Its tools are the abilities of the Barrio Suite AI agents: contents, media, menus, SEO, forms, popups, banners, opening hours, company details, analytics and the site.
 
 * The server shows no tools until a group is turned on for MCP in the AI agents settings of Barrio Suite, which has other switches for the chat. Writing has its own switch in each group, and contents have one more for publishing.
-* Only the users allowed to use the AI agents connect (administrators at the start), with an application password. The AI acts with the permissions of that user: an editor who cannot manage the SEO cannot change it through the AI either.
+* Every user connects with an application password, better a user only for the AI. The AI acts with the permissions of that user: an editor who cannot manage the SEO does not get its tools, nor changes it through the AI.
 * New contents are drafts, contents go to the trash and keep their revisions, and every call is logged.
 * The abilities stay private: the default server of the MCP Adapter does not show them.
 
-To connect Claude Code, with an application password of the user:
+Any MCP client with the HTTP transport that sends a header can connect: the address of the server and `Authorization: Basic <base64 of user:application-password>`. Clients that sign in only with OAuth cannot. For example Claude Code:
 
 `claude mcp add --transport http barrio-example-com https://example.com/wp-json/barrio/mcp --header "Authorization: Basic <base64 of user:application-password>"`
 
@@ -29,7 +29,7 @@ It needs Barrio Suite and the MCP Adapter plugin. Without MCP Adapter it does no
 
 == External services ==
 
-This extension calls no external service. The AI client that connects to the site (for example Claude) reads what its tools return and sends it to its provider, under the terms of that client: which data it can read depends on the groups turned on for MCP and on the permissions of the user it connects with.
+This extension calls no external service. The AI client that connects to the site (for example Claude Code) reads what its tools return and sends it to its provider, under the terms of that client: which data it can read depends on the groups turned on for MCP and on the permissions of the user it connects with.
 
 == Changelog ==
 
