@@ -20,7 +20,7 @@ final class SeoGraphqlTest extends WP_UnitTestCase {
 
 	private const GET_SEO = '{ hbSeoSettings { siteTitle defaultDescription separator titleOrder favicon ogImage } }';
 
-	private const GET_SCHEMA = 'query ($uri: String){ hbSeoSchema(uri: $uri) }';
+	private const GET_SCHEMA = 'query ($uri: String){ hbSeoSchema(uri: $uri) { jsonLd } }';
 
 	private const GET_SITEMAP = '{ hbSitemap { loc lastmod } }';
 
@@ -237,7 +237,7 @@ final class SeoGraphqlTest extends WP_UnitTestCase {
 		update_post_meta( $hidden, '_barrio_seo_index', 'noindex' );
 		update_option( 'barrio_company', [ 'name' => 'Pizzeria Mario' ] );
 
-		$raw = $this->query( self::GET_SCHEMA, [ 'uri' => '/servizi/pizze/' ] )['hbSeoSchema'];
+		$raw = $this->query( self::GET_SCHEMA, [ 'uri' => '/servizi/pizze/' ] )['hbSeoSchema']['jsonLd'];
 		$this->assertStringNotContainsString( '</script>', $raw, 'Safe inside <script>.' );
 		$graph = json_decode( $raw, true )['@graph'];
 		$this->assertSame( [ 'LocalBusiness', 'WebSite', 'WebPage', 'BreadcrumbList' ], array_column( $graph, '@type' ) );
@@ -246,7 +246,7 @@ final class SeoGraphqlTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'Pizzeria & Forno', 'Servizi', 'Pizze </script>' ], array_column( $graph[3]['itemListElement'], 'name' ) );
 
 		foreach ( [ null, '/interna/', '/non-esiste/' ] as $uri ) {
-			$graph = json_decode( $this->query( self::GET_SCHEMA, [ 'uri' => $uri ] )['hbSeoSchema'], true )['@graph'];
+			$graph = json_decode( $this->query( self::GET_SCHEMA, [ 'uri' => $uri ] )['hbSeoSchema']['jsonLd'], true )['@graph'];
 			$this->assertSame( [ 'LocalBusiness', 'WebSite' ], array_column( $graph, '@type' ), (string) $uri );
 		}
 
@@ -257,7 +257,7 @@ final class SeoGraphqlTest extends WP_UnitTestCase {
 			]
 		);
 		self::factory()->post->create( [ 'post_category' => [ $term ] ] );
-		$graph = json_decode( $this->query( self::GET_SCHEMA, [ 'uri' => '/category/pizze/' ] )['hbSeoSchema'], true )['@graph'];
+		$graph = json_decode( $this->query( self::GET_SCHEMA, [ 'uri' => '/category/pizze/' ] )['hbSeoSchema']['jsonLd'], true )['@graph'];
 		$this->assertSame( [ 'LocalBusiness', 'WebSite', 'CollectionPage', 'BreadcrumbList' ], array_column( $graph, '@type' ) );
 	}
 
@@ -359,7 +359,7 @@ final class SeoGraphqlTest extends WP_UnitTestCase {
 		$seo = $this->seo( '/chi-siamo/' );
 		$this->assertSame( 'https://www.pizzeria.it/chi-siamo/', $seo['canonical'] );
 		$this->assertSame( wp_get_attachment_image_url( $image, 'full' ), $seo['ogImage'], 'Images stay on WordPress.' );
-		$graph = json_decode( $this->query( self::GET_SCHEMA, [ 'uri' => '/chi-siamo/' ] )['hbSeoSchema'], true )['@graph'];
+		$graph = json_decode( $this->query( self::GET_SCHEMA, [ 'uri' => '/chi-siamo/' ] )['hbSeoSchema']['jsonLd'], true )['@graph'];
 		$this->assertSame( 'https://www.pizzeria.it/', $graph[1]['url'] );
 		$this->assertSame( 'https://www.pizzeria.it/chi-siamo/', $graph[2]['url'] );
 		$llms = $this->query( self::GET_LLMS )['hbLlms']['content'];
