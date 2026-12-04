@@ -69,4 +69,9 @@ final class PluginTest extends WP_UnitTestCase {
 	public function test_wpgraphql_loaded_only_when_requested(): void {
 		$this->assertSame( (bool) getenv( 'WP_GRAPHQL' ), class_exists( 'WPGraphQL' ) );
 	}
+
+	// Lo stesso per MCP Adapter.
+	public function test_mcp_adapter_loaded_only_when_requested(): void {
+		$this->assertSame( (bool) getenv( 'WP_MCP' ), class_exists( 'WP\MCP\Core\McpAdapter' ) );
+	}
 }

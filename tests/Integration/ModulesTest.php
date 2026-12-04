@@ -59,6 +59,7 @@ final class ModulesTest extends WP_UnitTestCase {
 				'duplicate'   => true,
 				'columns'     => true,
 				'performance' => true,
+				'agents'      => true,
 			],
 			rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/modules' ) )->get_data()
 		);
@@ -84,6 +85,7 @@ final class ModulesTest extends WP_UnitTestCase {
 				'duplicate'   => true,
 				'columns'     => true,
 				'performance' => true,
+				'agents'      => true,
 			],
 			$this->put( [ 'forms' => false ] )->get_data()
 		);

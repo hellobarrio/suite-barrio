@@ -1,8 +1,11 @@
 <?php
 // Per PHPStan: le funzioni e le classi di ACF che usa extensions/barrio-suite-acf.
 
-/** @return list<array{key: string, title: string, active: bool, location: list<list<array{param: string, operator: string, value: string}>>}> */
-function acf_get_field_groups(): array {}
+/**
+ * @param array<string, mixed> $filter
+ * @return list<array{key: string, title: string, active: bool, location: list<list<array{param: string, operator: string, value: string}>>}>
+ */
+function acf_get_field_groups( array $filter = [] ): array {}
 
 /**
  * @param array<string, mixed> $parent
@@ -13,6 +16,98 @@ function acf_get_fields( array $parent ): array {}
 function acf_get_location_type( string $name ): ?ACF_Location {}
 
 function get_field( string $selector, int|string $post_id = false, bool $format_value = true ): mixed {}
+
+function acf_get_field_type( string $name ): ?acf_field {}
+
+/**
+ * @param array<string, mixed> $field
+ * @return array<string, mixed>
+ */
+function acf_get_field_rest_schema( array $field ): array {}
+
+/** @param array<string, mixed> $field */
+function acf_get_value( int|string $post_id, array $field ): mixed {}
+
+/** @param array<string, mixed> $field */
+function acf_update_value( mixed $value, int|string $post_id, array $field ): bool {}
+
+/** @param array<string, mixed> $field */
+function acf_format_value_for_rest( mixed $value, int|string $post_id, array $field, string $format = 'light' ): mixed {}
+
+/** @param array<string, mixed> $field */
+function acf_validate_value( mixed $value, array $field, string $input ): bool {}
+
+/** @return list<array{input: string, message: string}>|false */
+function acf_get_validation_errors(): array|false {}
+
+function acf_reset_validation_errors(): void {}
+
+function acf_allow_unfiltered_html(): bool {}
+
+function _acf_save_submitted_values( callable $callback ): mixed {}
+
+/** @return array<string, array<string, mixed>> */
+function acf_get_block_types(): array {}
+
+/**
+ * @param array<string, mixed> $args
+ * @return array<string, acf_field>
+ */
+function acf_get_field_types( array $args = [] ): array {}
+
+function acf_get_setting( string $name, mixed $value = null ): mixed {}
+
+/** @return list<array{ID: int, key: string, title: string, active: bool}&array<string, mixed>> */
+function acf_get_raw_internal_post_type_posts( string $post_type ): array {}
+
+/** @return array<string, mixed>|false */
+function acf_get_internal_post_type( int|string $id, string $post_type ): array|false {}
+
+/**
+ * @param array<string, mixed> $post
+ * @return array<string, mixed>
+ */
+function acf_prepare_internal_post_type_for_export( array $post, string $post_type ): array {}
+
+/**
+ * @param array<string, mixed> $post
+ * @return array{ID: int}&array<string, mixed>
+ */
+function acf_import_internal_post_type( array $post, string $post_type ): array {}
+
+/**
+ * @param array<int|string, mixed> $fields
+ * @return list<array<string, mixed>>
+ */
+function acf_prepare_fields_for_import( array $fields ): array {}
+
+function acf_trash_internal_post_type( int|string $id, string $post_type ): bool {}
+
+function acf_untrash_internal_post_type( int|string $id, string $post_type ): bool {}
+
+function acf_update_internal_post_type_active_status( int|string $id, bool $activate, string $post_type ): bool {}
+
+/** @return array<string, bool> */
+function acf_disable_filters(): array {}
+
+/**
+ * @param array<string, bool> $filters
+ * @return array<string, bool>
+ */
+function acf_enable_filters( array $filters = [] ): array {}
+
+/** @return list<string> */
+function acf_get_wp_reserved_terms(): array {}
+
+function acf_slugify( string $str = '', string $glue = '-' ): string {}
+
+abstract class acf_field {
+	/** @var bool */
+	public $show_in_rest = true;
+
+	/** @var array<string, mixed> */
+	public $defaults = [];
+}
 
 abstract class ACF_Location {
 	/** @param array{param: string, operator: string, value: string} $rule */

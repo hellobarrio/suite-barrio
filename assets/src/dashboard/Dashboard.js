@@ -4,6 +4,7 @@
 import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useState } from '@wordpress/element';
 
+import { AgentsCard } from '../../../modules/agents/assets/src/Agents.js';
 import { AltCard } from '../../../modules/alt/assets/src/Alt.js';
 import { AnalyticsCard } from '../../../modules/analytics/assets/src/Analytics.js';
 import { BannersCard } from '../../../modules/banners/assets/src/Banners.js';
@@ -47,6 +48,7 @@ export function Dashboard() {
 				<HoursCard />
 				<ContentsCard />
 				<PerformanceCard />
+				<AgentsCard />
 			</div>
 		</div>
 	);

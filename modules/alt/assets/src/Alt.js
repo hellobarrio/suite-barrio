@@ -60,9 +60,9 @@ const params = ( query ) =>
 // Gli errori di Module::generate() che riguardano solo quell'immagine: "Genera tutti" la salta e va avanti.
 // barrio_ai_empty: Google non dà un testo per un'immagine che i suoi filtri bloccano, e lo rifarebbe a ogni tentativo.
 const SKIP = [
-	'barrio_alt_file',
-	'barrio_alt_format',
-	'barrio_alt_size',
+	'barrio_ai_file',
+	'barrio_ai_format',
+	'barrio_ai_size',
 	'barrio_alt_not_image',
 	'barrio_ai_empty',
 ];

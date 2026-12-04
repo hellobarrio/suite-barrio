@@ -52,6 +52,7 @@
 				<element value="barrio-suite-acf"/>
 				<element value="barrio-suite-hubspot"/>
 				<element value="barrio-suite-mailchimp"/>
+				<element value="barrio-suite-mcp"/>
 				<element value="barrio-suite-migration"/>
 				<element value="barrio-suite-recaptcha"/>
 				<element value="barrio-suite-wpgraphql"/>

@@ -2,13 +2,13 @@
 
 namespace BarrioSuite\Forms\Submission;
 
+use BarrioSuite\Folder;
 use BarrioSuite\Forms\Model\Field;
 use RuntimeException;
 
 /**
- * Cartella protetta dei file inviati con i form. I file hanno un nome casuale senza estensione,
- * quindi non si eseguono e non si indovinano; .htaccess e web.config bloccano l'accesso diretto su
- * Apache e IIS. Si scaricano solo dall'admin, con le capability (fase 5).
+ * Cartella protetta dei file inviati con i form (Folder). I file hanno un nome casuale senza estensione,
+ * quindi non si eseguono e non si indovinano. Si scaricano solo dall'admin, con le capability.
  */
 final class FileStore {
 
@@ -60,7 +60,7 @@ final class FileStore {
 
 	// Sposta un file già controllato nella cartella protetta e restituisce lo stored_path.
 	public static function store( string $tmp_name ): string {
-		self::protect();
+		Folder::protect( self::dir() );
 		$path = gmdate( 'Y/m/' ) . bin2hex( random_bytes( 16 ) );
 		$file = self::dir() . '/' . $path;
 		// rename() e non move_uploaded_file(): accetta anche i file temporanei (estensione barrio-suite-wpgraphql).
@@ -99,23 +99,5 @@ final class FileStore {
 	private static function too_large( Field $field ): string {
 		/* translators: %s: maximum size, for example "5 MB". */
 		return sprintf( __( 'The file is too large. Maximum size: %s.', 'barrio-suite' ), size_format( self::max_size( $field ) ) );
-	}
-
-	// Al primo file. Su Nginx .htaccess non conta: protegge il nome casuale.
-	private static function protect(): void {
-		$dir = self::dir();
-		if ( is_file( "{$dir}/index.php" ) ) {
-			return;
-		}
-		wp_mkdir_p( $dir );
-		$files = [
-			'.htaccess'  => "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n\tDeny from all\n</IfModule>\n",
-			'web.config' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<configuration>\n\t<system.webServer>\n\t\t<security>\n\t\t\t<authorization>\n\t\t\t\t<remove users=\"*\" roles=\"\" verbs=\"\" />\n\t\t\t\t<add accessType=\"Deny\" users=\"*\" />\n\t\t\t</authorization>\n\t\t</security>\n\t</system.webServer>\n</configuration>\n",
-			// Per ultimo: è il segno che la cartella è già protetta.
-			'index.php'  => "<?php\n// Silence is golden.\n",
-		];
-		foreach ( $files as $name => $content ) {
-			file_put_contents( "{$dir}/{$name}", $content ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		}
 	}
 }

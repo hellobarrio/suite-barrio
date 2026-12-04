@@ -35,6 +35,7 @@ spl_autoload_register(
 			'BarrioSuite\\Banners\\'     => '/modules/banners/src/',
 			'BarrioSuite\\Popups\\'      => '/modules/popups/src/',
 			'BarrioSuite\\Analytics\\'   => '/modules/analytics/src/',
+			'BarrioSuite\\Agents\\'      => '/modules/agents/src/',
 			'BarrioSuite\\'              => '/src/',
 		];
 		foreach ( $roots as $prefix => $dir ) {

@@ -3,6 +3,7 @@
 namespace BarrioSuite;
 
 use WP_Error;
+use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -10,7 +11,7 @@ use WP_REST_Response;
  * I modelli Gemini di Vertex AI, con il service account di Google (src/Google.php): Vertex AI accetta i suoi token,
  * l'API Gemini di AI Studio solo le chiavi API. Modello e regione si scelgono dalle liste che dà l'API, quindi
  * nessun nome di modello o di regione è scritto qui. Finché mancano il service account o il modello, i "Genera"
- * dei moduli sono spenti (is_ready()) e generate() risponde con un errore.
+ * dei moduli sono spenti (is_ready()) e generate() e turn() rispondono con un errore.
  *
  * @phpstan-type Settings array{model: string, location: string, instructions: string}
  */
@@ -23,6 +24,11 @@ final class Ai {
 	private const MODEL = '^publishers/google/models/[A-Za-z0-9._-]+$';
 	// L'ID di una regione (europe-west8): finisce nel nome dell'host.
 	private const LOCATION = '^[a-z]+(-[a-z0-9]+)+$';
+	private const ABOUT    = "About the site, from its owner:\n";
+	// Le immagini che Gemini legge; le altre (AVIF, GIF, HEIC) si convertono in JPEG.
+	private const IMAGES = [ 'image/jpeg', 'image/png', 'image/webp' ];
+	// L'immagine più pesante che si manda a Google: la dimensione large ne pesa una frazione.
+	private const IMAGE_BYTES = 5 * MB_IN_BYTES;
 
 	public static function boot(): void {
 		add_action( 'rest_api_init', [ self::class, 'register' ] );
@@ -165,19 +171,11 @@ final class Ai {
 	 * @param list<array<string, mixed>> $parts
 	 */
 	public static function generate( string $prompt, array $config = [], array $parts = [] ): string|WP_Error {
-		$settings = self::settings();
-		$account  = Google::account();
-		if ( null === $account || '' === $settings['model'] ) {
-			return new WP_Error( 'barrio_ai_setup', __( 'Set up Google AI in Barrio → Settings: the service account and the model.', 'barrio-suite' ), [ 'status' => 400 ] );
+		$instructions = self::settings()['instructions'];
+		if ( '' !== $instructions ) {
+			$prompt .= "\n\n" . self::ABOUT . $instructions;
 		}
-		if ( '' !== $settings['instructions'] ) {
-			$prompt .= "\n\nAbout the site, from its owner:\n{$settings['instructions']}";
-		}
-		// Senza una regione, l'endpoint globale: Google sceglie quella con capacità libera.
-		$location = $settings['location'] ?: 'global';
-		$host     = '' === $settings['location'] ? self::API : "https://{$location}-aiplatform.googleapis.com/";
-		$body     = self::request(
-			"{$host}v1/projects/{$account['project_id']}/locations/{$location}/{$settings['model']}:generateContent",
+		$body = self::content(
 			[
 				'contents' => [
 					[
@@ -195,13 +193,129 @@ final class Ai {
 		foreach ( (array) ( $body['candidates'][0]['content']['parts'] ?? [] ) as $part ) {
 			$text .= empty( $part['thought'] ) ? (string) ( $part['text'] ?? '' ) : '';
 		}
-		if ( '' === trim( $text ) ) {
-			// Bloccata dai filtri di sicurezza o troncata: il motivo è in blockReason o finishReason.
-			$reason = (string) ( $body['promptFeedback']['blockReason'] ?? $body['candidates'][0]['finishReason'] ?? '' );
-			/* translators: %s: reason given by Google, for example SAFETY or MAX_TOKENS. */
-			return new WP_Error( 'barrio_ai_empty', sprintf( __( 'Google returned no text (%s). Try again, or choose another model.', 'barrio-suite' ), $reason ), [ 'status' => 502 ] );
+		return '' === trim( $text ) ? self::empty( $body ) : trim( $text );
+	}
+
+	/**
+	 * Un turno di una conversazione: $body è la richiesta di generateContent (contents, tools, systemInstruction…),
+	 * con la descrizione del sito in fondo alle istruzioni. Le parti del modello vanno rimandate come sono arrivate:
+	 * i modelli che ragionano vogliono indietro le firme dei loro pensieri.
+	 *
+	 * @param array<string, mixed> $body
+	 * @return array{role: 'model', parts: list<array<string, mixed>>}|WP_Error
+	 */
+	public static function turn( array $body ): array|WP_Error {
+		$instructions = self::settings()['instructions'];
+		if ( '' !== $instructions ) {
+			$body['systemInstruction']['parts'][] = [ 'text' => self::ABOUT . $instructions ];
 		}
-		return trim( $text );
+		$response = self::content( $body );
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		// Solo testo, pensieri e funzioni: le immagini di un modello che disegna non tornano nella conversazione.
+		$parts = [];
+		foreach ( (array) ( $response['candidates'][0]['content']['parts'] ?? [] ) as $part ) {
+			$part = array_intersect_key( (array) $part, array_flip( [ 'text', 'thought', 'thoughtSignature', 'functionCall' ] ) );
+			if ( $part ) {
+				$parts[] = $part;
+			}
+		}
+		return $parts ? [
+			'role'  => 'model',
+			'parts' => $parts,
+		] : self::empty( $response );
+	}
+
+	// I formati che Gemini legge, e quelli che l'editor di immagini del server converte. Non SVG: è un testo.
+	public static function supported( string $mime ): bool {
+		return in_array( $mime, self::IMAGES, true ) || ( str_starts_with( $mime, 'image/' ) && 'image/svg+xml' !== $mime && wp_image_editor_supports( [ 'mime_type' => $mime ] ) );
+	}
+
+	/**
+	 * Un'immagine dei media per Google, come inlineData (Testi alternativi e gli allegati della chat): la dimensione
+	 * large, o il file caricato se è più piccolo; mai un file oltre IMAGE_BYTES. In AVIF (il modulo Prestazioni), GIF o
+	 * HEIC si converte in JPEG.
+	 *
+	 * @return array{mimeType: string, data: string}|WP_Error
+	 */
+	public static function image( WP_Post $post ): array|WP_Error {
+		$file  = (string) get_attached_file( $post->ID );
+		$large = image_get_intermediate_size( $post->ID, 'large' );
+		if ( $large ) {
+			$file = path_join( dirname( $file ), $large['file'] );
+		}
+		$mime = (string) wp_check_filetype( $file )['type'];
+		$temp = '';
+		if ( ! in_array( $mime, self::IMAGES, true ) ) {
+			$editor = self::supported( $mime ) && is_file( $file ) ? wp_get_image_editor( $file ) : null;
+			if ( null === $editor || is_wp_error( $editor ) ) {
+				return self::unsupported();
+			}
+			// wp_tempnam() non c'è nella REST e in WP-Cron.
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			$temp = wp_tempnam( 'barrio-ai' );
+			// Prestazioni trasformerebbe il JPEG in WebP o AVIF: questa copia resta JPEG.
+			$jpeg  = static fn( array $formats ): array => array_diff_key( $formats, [ 'image/jpeg' => true ] );
+			add_filter( 'image_editor_output_format', $jpeg, PHP_INT_MAX );
+			$saved = $editor->save( $temp, 'image/jpeg' );
+			remove_filter( 'image_editor_output_format', $jpeg, PHP_INT_MAX );
+			wp_delete_file( $temp );
+			if ( is_wp_error( $saved ) ) {
+				return self::unsupported();
+			}
+			[ $file, $temp, $mime ] = [ $saved['path'], $saved['path'], 'image/jpeg' ];
+		}
+		// Senza la dimensione large (spenta dal tema, o non generata) il file caricato può essere di qualunque peso.
+		$size = is_file( $file ) ? (int) filesize( $file ) : 0;
+		$data = $size && $size <= self::IMAGE_BYTES ? file_get_contents( $file ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- un file dei media di questo sito.
+		if ( '' !== $temp ) {
+			wp_delete_file( $temp );
+		}
+		if ( $size > self::IMAGE_BYTES ) {
+			return new WP_Error( 'barrio_ai_size', __( 'The image is too large to send to Google.', 'barrio-suite' ), [ 'status' => 413 ] );
+		}
+		if ( false === $data ) {
+			return new WP_Error( 'barrio_ai_file', __( 'The image file is missing.', 'barrio-suite' ), [ 'status' => 404 ] );
+		}
+		return [
+			'mimeType' => $mime,
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- il formato di inlineData di Gemini.
+			'data'     => base64_encode( $data ),
+		];
+	}
+
+	private static function unsupported(): WP_Error {
+		return new WP_Error( 'barrio_ai_format', __( 'This image format cannot be sent to Google.', 'barrio-suite' ), [ 'status' => 415 ] );
+	}
+
+	/**
+	 * generateContent del modello scelto.
+	 *
+	 * @param array<string, mixed> $body
+	 * @return array<string, mixed>|WP_Error
+	 */
+	private static function content( array $body ): array|WP_Error {
+		$settings = self::settings();
+		$account  = Google::account();
+		if ( null === $account || '' === $settings['model'] ) {
+			return new WP_Error( 'barrio_ai_setup', __( 'Set up Google AI in Barrio → Settings: the service account and the model.', 'barrio-suite' ), [ 'status' => 400 ] );
+		}
+		// Senza una regione, l'endpoint globale: Google sceglie quella con capacità libera.
+		$location = $settings['location'] ?: 'global';
+		$host     = '' === $settings['location'] ? self::API : "https://{$location}-aiplatform.googleapis.com/";
+		return self::request( "{$host}v1/projects/{$account['project_id']}/locations/{$location}/{$settings['model']}:generateContent", $body );
+	}
+
+	/**
+	 * Bloccata dai filtri di sicurezza o troncata: il motivo è in blockReason o finishReason.
+	 *
+	 * @param array<string, mixed> $body
+	 */
+	private static function empty( array $body ): WP_Error {
+		$reason = (string) ( $body['promptFeedback']['blockReason'] ?? $body['candidates'][0]['finishReason'] ?? '' );
+		/* translators: %s: reason given by Google, for example SAFETY or MAX_TOKENS. */
+		return new WP_Error( 'barrio_ai_empty', sprintf( __( 'Google returned no text (%s). Try again, or choose another model.', 'barrio-suite' ), $reason ), [ 'status' => 502 ] );
 	}
 
 	/**
@@ -252,7 +366,8 @@ final class Ai {
 			]
 		);
 		if ( is_wp_error( $response ) ) {
-			return new WP_Error( 'barrio_ai_http', $response->get_error_message(), [ 'status' => 502 ] );
+			/* translators: %s: the technical error, like cURL error 28: Operation timed out. */
+			return new WP_Error( 'barrio_ai_http', sprintf( __( 'Google AI did not answer: try again in a moment. (%s)', 'barrio-suite' ), $response->get_error_message() ), [ 'status' => 502 ] );
 		}
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		$json = json_decode( wp_remote_retrieve_body( $response ), true );

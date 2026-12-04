@@ -321,12 +321,14 @@ final class Module {
 	 * subito: un errore resta nella pagina.
 	 */
 	public static function put( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		if ( ! current_user_can( 'manage_options' ) && ( $request->has_param( 'source' ) || $request->has_param( 'place_id' ) || $request->has_param( 'roles' ) ) ) {
-			return new WP_Error( 'rest_forbidden', __( 'Only administrators can change the source and the permissions.', 'barrio-suite' ), [ 'status' => 403 ] );
-		}
 		$params = $request->get_params();
 		$before = self::settings();
-		$keys   = 'manual' === ( $params['source'] ?? $before['source'] ) ? [ 'source', 'place_id', 'week', 'exceptions' ] : [ 'source', 'place_id' ];
+		// Rimandare la fonte com'è non la cambia: lo fa chi riscrive ciò che ha letto, come Annulla degli Agenti AI.
+		$changed = static fn( string $key ): bool => $request->has_param( $key ) && $request[ $key ] !== $before[ $key ];
+		if ( ! current_user_can( 'manage_options' ) && ( $changed( 'source' ) || $changed( 'place_id' ) || $request->has_param( 'roles' ) ) ) {
+			return new WP_Error( 'rest_forbidden', __( 'Only administrators can change the source and the permissions.', 'barrio-suite' ), [ 'status' => 403 ] );
+		}
+		$keys = 'manual' === ( $params['source'] ?? $before['source'] ) ? [ 'source', 'place_id', 'week', 'exceptions' ] : [ 'source', 'place_id' ];
 		/** @var Settings $settings Già validati dagli args della rotta. */
 		$settings = array_replace( $before, array_intersect_key( $params, array_flip( $keys ) ) );
 		if ( 'google' === $settings['source'] && '' === $settings['place_id'] ) {

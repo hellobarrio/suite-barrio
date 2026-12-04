@@ -19,18 +19,182 @@ msgstr ""
 msgid "Barrio Suite ACF"
 msgstr "Barrio Suite ACF"
 
-#. Description of the plugin
-#: barrio-suite-acf.php
-msgid "The fields of Advanced Custom Fields in the columns of the admin lists of Barrio Suite, to sort and filter."
-msgstr "I campi di Advanced Custom Fields nelle colonne delle liste dell'admin di Barrio Suite, da ordinare e filtrare."
-
 #. Author of the plugin
 #: barrio-suite-acf.php
 msgid "Hellobarrio"
 msgstr "Hellobarrio"
 
 #. translators: %s: name of an ACF field group.
-#: columns.php:35
+#: columns.php:29
 #, php-format
 msgid "ACF — %s"
 msgstr "ACF — %s"
+
+#: agents.php:63
+msgid "The values of the ACF fields go in barrio_acf, only the ones to change."
+msgstr "I valori dei campi di ACF vanno in barrio_acf, solo quelli da cambiare."
+
+#: agents.php:72
+msgid "Get the fields of a type"
+msgstr "Leggi i campi di un tipo"
+
+#: agents.php:73
+msgid "Returns the ACF fields of a content type (type), of one content (id: its fields can depend on its template, terms or parent) or of an ACF block (block), by group: name, label, type, whether required, instructions, choices and the format of the value (value). Their values go in barrio_acf of Create a content and Update a content, by name: an image or a file is the id of a media, a content, a term or a user its id; a group or a clone is an object of its fields, a repeater a list of rows, each an object of its fields, a flexible content a list of rows with acf_fc_layout and the fields of the layout. The values of a block go in the data of its comment by the key of the field, in the same format: <!-- wp:acf/name {\"name\":\"acf/name\",\"data\":{\"field_…\":\"…\"}} /-->."
+msgstr "Restituisce i campi di ACF di un tipo di contenuto (type), di un contenuto (id: i suoi campi possono dipendere dal modello, dai termini o dal genitore) o di un blocco di ACF (block), per gruppo: nome, etichetta, tipo, se è obbligatorio, istruzioni, scelte e il formato del valore (value). I loro valori vanno in barrio_acf di Crea un contenuto e Modifica un contenuto, per nome: un'immagine o un file è l'id di un media, un contenuto, un termine o un utente il suo id; un gruppo o un clone è un oggetto dei suoi campi, un ripetitore una lista di righe, ognuna un oggetto dei suoi campi, un contenuto flessibile una lista di righe con acf_fc_layout e i campi del layout. I valori di un blocco vanno nei data del suo commento per chiave del campo, nello stesso formato: <!-- wp:acf/name {\"name\":\"acf/name\",\"data\":{\"field_…\":\"…\"}} /-->."
+
+#: agents.php:109
+msgid "A content type, such as page or post: the fields of a new content."
+msgstr "Un tipo di contenuto, come page o post: i campi di un contenuto nuovo."
+
+#: agents.php:114
+msgid "A content: its fields."
+msgstr "Un contenuto: i suoi campi."
+
+#: agents.php:120
+msgid "An ACF block, such as acf/hero: the fields of its data."
+msgstr "Un blocco di ACF, come acf/hero: i campi dei suoi data."
+
+#: agents.php:143
+msgid "Give a content type or an ACF block, or a content you can edit."
+msgstr "Indica un tipo di contenuto o un blocco di ACF, o un contenuto che puoi modificare."
+
+#: agents.php:281
+msgid "The values of the ACF fields, by name, in the format of Get the fields of a type."
+msgstr "I valori dei campi di ACF, per nome, nel formato di Leggi i campi di un tipo."
+
+#. translators: %s: names of fields, separated by commas.
+#: agents.php:328
+#, php-format
+msgid "Not ACF fields of this content: %s. Get the fields of a type gives them."
+msgstr "Non sono campi di ACF di questo contenuto: %s. Leggi i campi di un tipo li dà."
+
+#. translators: %s: the name of a field.
+#: agents.php:343
+#, php-format
+msgid "%s is not valid."
+msgstr "%s non è valido."
+
+#: agents.php:357
+msgid "You cannot edit this content."
+msgstr "Non puoi modificare questo contenuto."
+
+#. translators: %s: what is wrong with the fields, from ACF.
+#: agents.php:399
+#, php-format
+msgid "Fill in the ACF fields first: %s"
+msgstr "Prima compila i campi di ACF: %s"
+
+#. Description of the plugin
+#: barrio-suite-acf.php
+msgid "The fields of Advanced Custom Fields in the columns of the admin lists of Barrio Suite, to sort and filter, and in its AI agents, to read and fill in, with the content types, taxonomies and field groups of ACF."
+msgstr "I campi di Advanced Custom Fields nelle colonne delle liste dell'admin di Barrio Suite, da ordinare e filtrare, e nei suoi agenti AI, da leggere e compilare, con i tipi di contenuto, le tassonomie e i gruppi di campi di ACF."
+
+#: agents.php:411
+msgid "The frontend of this site reads it through WPGraphQL: set show_in_graphql to true with the GraphQL names (graphql_single_name and graphql_plural_name for a content type or a taxonomy, graphql_field_name for a field group, in camelCase), and tell the user that the frontend needs its own code to show what is new."
+msgstr "Il frontend di questo sito lo legge con WPGraphQL: metti show_in_graphql a true con i nomi per GraphQL (graphql_single_name e graphql_plural_name per un tipo di contenuto o una tassonomia, graphql_field_name per un gruppo di campi, in camelCase), e di' all'utente che il frontend ha bisogno di codice suo per mostrare ciò che è nuovo."
+
+#: agents.php:415
+msgid "List the ACF structure"
+msgstr "Elenca la struttura di ACF"
+
+#: agents.php:416
+msgid "Lists the content types, taxonomies and field groups made with ACF and saved in the database, or only one kind (kind): id, kind, key, title, whether active, the name of a content type (post_type) or of a taxonomy (taxonomy, with its content types in object_type) and the location rules of a field group. The ones only in code or in local JSON files are not here and cannot be changed."
+msgstr "Elenca i tipi di contenuto, le tassonomie e i gruppi di campi fatti con ACF e salvati nel database, o di un solo genere (kind): id, genere, chiave, titolo, se è attivo, il nome di un tipo di contenuto (post_type) o di una tassonomia (taxonomy, con i suoi tipi di contenuto in object_type) e le regole di posizione di un gruppo di campi. Quelli solo nel codice o nei file JSON locali non ci sono e non si possono modificare."
+
+#: agents.php:421
+msgid "Get an ACF content type, taxonomy or field group"
+msgstr "Leggi un tipo, una tassonomia o un gruppo di campi di ACF"
+
+#: agents.php:422
+msgid "Returns one content type, taxonomy or field group of ACF with its settings (settings) as the export of ACF gives them: a field group with its fields, each with its key."
+msgstr "Restituisce un tipo di contenuto, una tassonomia o un gruppo di campi di ACF con le sue impostazioni (settings) come le dà l'esportazione di ACF: un gruppo di campi con i suoi campi, ognuno con la sua chiave."
+
+#: agents.php:428
+msgid "Get the ACF field types"
+msgstr "Leggi i tipi di campo di ACF"
+
+#: agents.php:429
+msgid "Returns the settings of the ACF field types given (types), with their values, to write the fields of a field group."
+msgstr "Restituisce le impostazioni dei tipi di campo di ACF dati (types), con i loro valori, per scrivere i campi di un gruppo di campi."
+
+#: agents.php:445
+msgid "Create an ACF content type, taxonomy or field group"
+msgstr "Crea un tipo, una tassonomia o un gruppo di campi di ACF"
+
+#: agents.php:446
+msgid "Creates a content type, a taxonomy or a field group of ACF (kind) from its settings (settings), in the format of the export of ACF, without key: read a similar one first to copy its shape. A content type has post_type (at most 20 lowercase letters, digits, - and _), title (its plural name) and labels (name, singular_name); a taxonomy has taxonomy (at most 32), title, labels and its content types in object_type; a field group has title, fields and location. Each field has label, name (lowercase letters, digits and _), type and the settings of its type from Get the ACF field types, with sub_fields for a group or a repeater and layouts for a flexible content. location is a list of sets of rules: the group shows where all the rules of one set match, like [[{\"param\": \"post_type\", \"operator\": \"==\", \"value\": \"book\"}]]. Content types and taxonomies are in the REST API, and so in the tools of the Contents group, unless show_in_rest is false."
+msgstr "Crea un tipo di contenuto, una tassonomia o un gruppo di campi di ACF (kind) dalle sue impostazioni (settings), nel formato dell'esportazione di ACF, senza chiave: leggine prima uno simile per copiarne la forma. Un tipo di contenuto ha post_type (al più 20 lettere minuscole, cifre, - e _), title (il suo nome al plurale) e labels (name, singular_name); una tassonomia ha taxonomy (al più 32), title, labels e i suoi tipi di contenuto in object_type; un gruppo di campi ha title, fields e location. Ogni campo ha label, name (lettere minuscole, cifre e _), type e le impostazioni del suo tipo da Leggi i tipi di campo di ACF, con sub_fields per un gruppo o un ripetitore e layouts per un contenuto flessibile. location è una lista di insiemi di regole: il gruppo si vede dove tutte le regole di un insieme valgono, come [[{\"param\": \"post_type\", \"operator\": \"==\", \"value\": \"book\"}]]. I tipi di contenuto e le tassonomie sono nella REST API, e quindi negli strumenti del gruppo Contenuti, a meno che show_in_rest sia false."
+
+#: agents.php:455
+msgid "Update an ACF content type, taxonomy or field group"
+msgstr "Modifica un tipo, una tassonomia o un gruppo di campi di ACF"
+
+#: agents.php:466
+msgid "Move an ACF content type, taxonomy or field group to the trash"
+msgstr "Sposta nel cestino un tipo, una tassonomia o un gruppo di campi di ACF"
+
+#: agents.php:467
+msgid "Moves one content type, taxonomy or field group of ACF to its trash, where it can be restored from. Until then a content type or a taxonomy is not there (its contents and terms stay in the database) and the fields of a group do not show."
+msgstr "Sposta un tipo di contenuto, una tassonomia o un gruppo di campi di ACF nel suo cestino, da dove si può ripristinare. Fino ad allora un tipo di contenuto o una tassonomia non ci sono (i loro contenuti e termini restano nel database) e i campi di un gruppo non si vedono."
+
+#: agents.php:483
+msgid "acf-post-type for a content type, acf-taxonomy for a taxonomy, acf-field-group for a field group."
+msgstr "acf-post-type per un tipo di contenuto, acf-taxonomy per una tassonomia, acf-field-group per un gruppo di campi."
+
+#: agents.php:488
+msgid "The settings, in the format of the export of ACF."
+msgstr "Le impostazioni, nel formato dell'esportazione di ACF."
+
+#: agents.php:582
+msgid "There is no ACF content type, taxonomy or field group with this id."
+msgstr "Non c'è un tipo di contenuto, una tassonomia o un gruppo di campi di ACF con questo id."
+
+#: agents.php:731
+msgid "The settings have no title."
+msgstr "Le impostazioni non hanno il titolo (title)."
+
+#. translators: 1: post_type or taxonomy, 2: the longest name allowed.
+#: agents.php:737
+#, php-format
+msgid "%1$s must be a new name of at most %2$d lowercase letters, digits, - and _, and not one that WordPress keeps for itself."
+msgstr "%1$s deve essere un nome nuovo di al più %2$d lettere minuscole, cifre, - e _, e non uno che WordPress tiene per sé."
+
+#. translators: %s: the type given.
+#: agents.php:748
+#, php-format
+msgid "Not an ACF field type: %s. Get the ACF field types gives them."
+msgstr "Non è un tipo di campo di ACF: %s. Leggi i tipi di campo di ACF li dà."
+
+#. translators: %s: the param of a location rule.
+#: agents.php:756
+#, php-format
+msgid "Not an ACF location rule: %s."
+msgstr "Non è una regola di posizione di ACF: %s."
+
+#: agents.php:61
+msgid "The values of the ACF fields go in barrio_acf. Before creating a content of a type with fields, read them with Get the fields of a type and, unless the user already gave the values or asked you to fill them in, ask for the required ones, one at a time, then whether to fill in the others too; then create the draft and give the link to edit it (wp-admin/post.php?post=ID&action=edit on the address of the site). A draft can stay incomplete: say what is missing, as publishing refuses a required field left empty."
+msgstr "I valori dei campi di ACF vanno in barrio_acf. Prima di creare un contenuto di un tipo con dei campi, leggili con Leggi i campi di un tipo e, a meno che l'utente abbia già dato i valori o ti abbia chiesto di compilarli tu, chiedi quelli obbligatori, uno alla volta, poi se compilare anche gli altri; poi crea la bozza e dai il link per modificarla (wp-admin/post.php?post=ID&action=edit sull'indirizzo del sito). Una bozza può restare incompleta: di' cosa manca, perché la pubblicazione rifiuta un campo obbligatorio lasciato vuoto."
+
+#. translators: 1: the name of a field, 2: a date format of PHP, like Ymd, 3: a date in that format.
+#: agents.php:337
+#, php-format
+msgid "%1$s must be in the format %2$s, like %3$s."
+msgstr "%1$s deve essere nel formato %2$s, come %3$s."
+
+#: agents.php:456
+msgid "Changes one content type, taxonomy or field group of ACF: read it first, then send only the settings to change. The settings left out stay as they are; to empty one send it empty, not null. Its key stays. In a field group fields is written whole: send every field that stays with its key and only its settings to change, as the others stay; a field without key is new and needs label and type, and a field left out is removed, its values staying in the database without it. The same for sub_fields and layouts. A content type or a taxonomy renamed (post_type, taxonomy) leaves its contents or terms under the old name."
+msgstr "Modifica un tipo di contenuto, una tassonomia o un gruppo di campi di ACF: leggilo prima, poi manda solo le impostazioni da cambiare. Le impostazioni lasciate fuori restano come sono; per svuotarne una mandala vuota, non null. La sua chiave resta. In un gruppo di campi fields si scrive per intero: manda ogni campo che resta con la sua chiave e solo le sue impostazioni da cambiare, perché le altre restano; un campo senza chiave è nuovo e vuole label e type, e un campo lasciato fuori si toglie, con i suoi valori che restano nel database senza di lui. Lo stesso per sub_fields e layouts. Un tipo di contenuto o una tassonomia rinominati (post_type, taxonomy) lasciano i loro contenuti o termini sotto il nome vecchio."
+
+#: agents.php:688
+msgid "Every item of fields, sub_fields and layouts must be an object, and every field needs a type and, when new, a label. Nothing was changed."
+msgstr "Ogni elemento di fields, sub_fields e layouts deve essere un oggetto, e ogni campo vuole un type e, se è nuovo, una label. Non è stato cambiato niente."
+
+#. translators: %s: keys of fields, separated by commas.
+#: agents.php:718
+#, php-format
+msgid "Field keys that are not of this group, or given twice: %s. Leave key out for a new field: a key is only for a field that stays in its group. Nothing was changed."
+msgstr "Chiavi di campi che non sono di questo gruppo, o date due volte: %s. Lascia fuori key per un campo nuovo: una chiave è solo per un campo che resta nel suo gruppo. Non è stato cambiato niente."
+
+#: agents.php:825
+msgid "You cannot manage the ACF structure."
+msgstr "Non puoi gestire la struttura di ACF."

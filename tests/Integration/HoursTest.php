@@ -362,7 +362,30 @@ final class HoursTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $this->request( 'GET', '/barrio/v1/hours' )->get_status() );
 		$this->assertArrayNotHasKey( 'roles', $this->request( 'GET', '/barrio/v1/hours' )->get_data() );
 		$this->assertSame( 200, $this->request( 'PUT', '/barrio/v1/hours', [ 'week' => $this->week( [ 3 => [ $this->slot( '10:00', '12:00' ) ] ] ) ] )->get_status() );
-		$this->assertSame( 403, $this->request( 'PUT', '/barrio/v1/hours', [ 'source' => 'manual' ] )->get_status() );
+		$this->assertSame(
+			403,
+			$this->request(
+				'PUT',
+				'/barrio/v1/hours',
+				[
+					'source'   => 'google',
+					'place_id' => 'abc',
+				]
+			)->get_status()
+		);
+		$this->assertSame( 403, $this->request( 'PUT', '/barrio/v1/hours', [ 'place_id' => 'abc' ] )->get_status() );
+		$this->assertSame(
+			200,
+			$this->request(
+				'PUT',
+				'/barrio/v1/hours',
+				[
+					'source'   => 'manual',
+					'place_id' => '',
+				]
+			)->get_status(),
+			'The source sent back as it is changes nothing.'
+		);
 		$this->assertSame( 403, $this->request( 'POST', '/barrio/v1/hours/sync' )->get_status() );
 
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );

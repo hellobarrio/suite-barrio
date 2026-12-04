@@ -2,6 +2,9 @@
 
 namespace BarrioSuite\Tests\Integration;
 
+use BarrioSuite\Agents\Channel;
+use BarrioSuite\Agents\LogStatus;
+use BarrioSuite\Agents\ObjectType;
 use BarrioSuite\Columns\DateStorage;
 use BarrioSuite\Columns\Format;
 use BarrioSuite\Database\Db;
@@ -15,7 +18,7 @@ use WP_UnitTestCase;
 // Nel SQL {tabella} diventa il nome completo, {nome} l'id creato in set_up, {p} il prefisso.
 final class SchemaTest extends WP_UnitTestCase {
 
-	private const TABLES = [ 'forms', 'form_i18n', 'form_notifications', 'form_notifications_i18n', 'form_integrations', 'form_integrations_i18n', 'form_versions', 'form_fields', 'form_fields_i18n', 'entries', 'entry_values', 'entry_files', 'entry_notes', 'redirects', 'banners', 'banners_i18n', 'popups', 'popups_i18n', 'columns' ];
+	private const TABLES = [ 'forms', 'form_i18n', 'form_notifications', 'form_notifications_i18n', 'form_integrations', 'form_integrations_i18n', 'form_versions', 'form_fields', 'form_fields_i18n', 'entries', 'entry_values', 'entry_files', 'entry_notes', 'redirects', 'banners', 'banners_i18n', 'popups', 'popups_i18n', 'columns', 'agents_log', 'agents_chats' ];
 
 	/** @var array<string, int> */
 	private array $id = [];
@@ -99,6 +102,38 @@ final class SchemaTest extends WP_UnitTestCase {
 				'position'   => 1,
 				'meta_key'   => '_price',
 				'format'     => 'number',
+			]
+		);
+		$this->id['log']      = $this->insert(
+			'agents_log',
+			[
+				'user_id'     => 1,
+				'channel'     => 'mcp',
+				'ability'     => 'barrio-suite/content-create',
+				'status'      => 'ok',
+				'object_type' => 'post',
+				'object_id'   => 12,
+				'summary'     => 'Draft created',
+			]
+		);
+		$this->id['undo_log'] = $this->insert(
+			'agents_log',
+			[
+				'user_id' => 1,
+				'channel' => 'chat',
+				'ability' => 'barrio-suite/seo-update-settings',
+				'status'  => 'ok',
+				'summary' => 'SEO settings changed',
+				'revert'  => '[["PUT", "/barrio/v1/seo/settings", {"title": {"separator": "-"}}]]',
+			]
+		);
+		$this->id['chat']     = $this->insert(
+			'agents_chats',
+			[
+				'user_id'  => 1,
+				'title'    => 'Ciao',
+				'contents' => '[{"role": "user", "parts": [{"text": "Ciao"}]}]',
+				'messages' => '[{"role": "user", "text": "Ciao"}]',
 			]
 		);
 	}
@@ -197,6 +232,32 @@ final class SchemaTest extends WP_UnitTestCase {
 			'date storage outside the enum'          => [ "UPDATE {columns} SET format = 'date', date_storage = 'd/m/Y' WHERE meta_key = '_price'", '{p}bcol_storage_chk' ],
 			'date without its storage'               => [ "UPDATE {columns} SET format = 'date' WHERE meta_key = '_price'", '{p}bcol_date_chk' ],
 			'storage of a number'                    => [ "UPDATE {columns} SET date_storage = 'Ymd' WHERE meta_key = '_price'", '{p}bcol_date_chk' ],
+			'ability without a namespace'            => [ "UPDATE {agents_log} SET ability = 'content-create' WHERE id = {log}", '{p}bal_ability_chk' ],
+			'ability with uppercase'                 => [ "UPDATE {agents_log} SET ability = 'barrio-suite/Content-create' WHERE id = {log}", '{p}bal_ability_chk' ],
+			'ability with an underscore'             => [ "UPDATE {agents_log} SET ability = 'barrio-suite/content_create' WHERE id = {log}", '{p}bal_ability_chk' ],
+			'log status outside the enum'            => [ "UPDATE {agents_log} SET status = 'OK' WHERE id = {log}", '{p}bal_status_chk' ],
+			'channel outside the enum'               => [ "UPDATE {agents_log} SET channel = 'MCP' WHERE id = {log}", '{p}bal_channel_chk' ],
+			'call without a channel'                 => [ "INSERT INTO {agents_log} (ability, status, summary, created_at) VALUES ('a/b', 'ok', 'x', '2026-01-01')", '{p}bal_channel_chk' ],
+			'object type outside the enum'           => [ "UPDATE {agents_log} SET object_type = 'page' WHERE id = {log}", '{p}bal_type_chk' ],
+			'object type without its id'             => [ 'UPDATE {agents_log} SET object_id = NULL WHERE id = {log}', '{p}bal_object_chk' ],
+			'object id without its type'             => [ 'UPDATE {agents_log} SET object_type = NULL WHERE id = {log}', '{p}bal_object_chk' ],
+			'object id 0'                            => [ 'UPDATE {agents_log} SET object_id = 0 WHERE id = {log}', '{p}bal_object_id_chk' ],
+			'empty summary'                          => [ "UPDATE {agents_log} SET summary = '' WHERE id = {log}", '{p}bal_summary_chk' ],
+			'summary of spaces'                      => [ "UPDATE {agents_log} SET summary = '   ' WHERE id = {log}", '{p}bal_summary_chk' ],
+			'undo an object'                         => [ "UPDATE {agents_log} SET revert = '{\"method\": \"PUT\"}' WHERE id = {undo_log}", '{p}bal_revert_chk' ],
+			'undo with no requests'                  => [ "UPDATE {agents_log} SET revert = '[]' WHERE id = {undo_log}", '{p}bal_revert_chk' ],
+			'undo of a failed call'                  => [ "UPDATE {agents_log} SET status = 'error' WHERE id = {undo_log}", '{p}bal_revert_ok_chk' ],
+			'undo of a denied call'                  => [ "UPDATE {agents_log} SET status = 'denied' WHERE id = {undo_log}", '{p}bal_revert_ok_chk' ],
+			'undone without an undo'                 => [ "UPDATE {agents_log} SET undone_at = '2026-01-02' WHERE id = {log}", '{p}bal_undone_chk' ],
+			'undone before the call'                 => [ "UPDATE {agents_log} SET undone_at = '2025-12-31' WHERE id = {undo_log}", '{p}bal_undone_chk' ],
+			'conversation of user 0'                 => [ 'UPDATE {agents_chats} SET user_id = 0 WHERE id = {chat}', '{p}bac_user_chk' ],
+			'empty conversation title'               => [ "UPDATE {agents_chats} SET title = '' WHERE id = {chat}", '{p}bac_title_chk' ],
+			'conversation title of spaces'           => [ "UPDATE {agents_chats} SET title = '  ' WHERE id = {chat}", '{p}bac_title_chk' ],
+			'conversation contents an object'        => [ "UPDATE {agents_chats} SET contents = '{\"role\": \"user\"}' WHERE id = {chat}", '{p}bac_contents_chk' ],
+			'conversation without contents'          => [ "UPDATE {agents_chats} SET contents = '[]' WHERE id = {chat}", '{p}bac_contents_chk' ],
+			'conversation messages an object'        => [ "UPDATE {agents_chats} SET messages = '{}' WHERE id = {chat}", '{p}bac_messages_chk' ],
+			'conversation without messages'          => [ "UPDATE {agents_chats} SET messages = '[]' WHERE id = {chat}", '{p}bac_messages_chk' ],
+			'conversation updated before it started' => [ "UPDATE {agents_chats} SET updated_at = '2025-12-31' WHERE id = {chat}", '{p}bac_updated_chk' ],
 
 			// FOREIGN KEY: righe figlie senza padre.
 			'texts of a missing form'                => [ "INSERT INTO {form_i18n} (form_id, lang, submit_label) VALUES (999999, 'it', 'Invia')", '{p}bfi_form_fk' ],
@@ -292,6 +353,16 @@ final class SchemaTest extends WP_UnitTestCase {
 			'renamed column'              => [ "UPDATE {columns} SET label = 'Titolo 🎬' WHERE column_key = 'title'" ],
 			'date saved as a timestamp'   => [ "UPDATE {columns} SET format = 'date', date_storage = 'U' WHERE meta_key = '_price'" ],
 			'custom field not in ASCII'   => [ "INSERT INTO {columns} (list_key, column_key, position, meta_key, format) VALUES ('post/page', CONCAT('barrio_meta_', MD5('città')), 1, 'città', 'text')" ],
+			'ability of the core'         => [ "UPDATE {agents_log} SET ability = 'core/content-query', object_type = NULL, object_id = NULL WHERE id = {log}" ],
+			'denied call without object'  => [ "INSERT INTO {agents_log} (user_id, channel, ability, status, summary, created_at) VALUES (1, 'chat', 'barrio-suite/seo-update-settings', 'denied', 'Sorry, you are not allowed to do that.', '2026-01-01')" ],
+			'call of a deleted user'      => [ 'UPDATE {agents_log} SET user_id = NULL WHERE id = {log}' ],
+			'object of every type'        => [ "INSERT INTO {agents_log} (channel, ability, status, object_type, object_id, summary, created_at) VALUES ('mcp', 'a/b', 'ok', 'redirect', 1, 'x', '2026-01-01'), ('mcp', 'a/b', 'ok', 'form', 1, 'x', '2026-01-01'), ('mcp', 'a/b', 'ok', 'popup', 1, 'x', '2026-01-01'), ('mcp', 'a/b', 'ok', 'banner', 1, 'x', '2026-01-01')" ],
+			'summary not in ASCII'        => [ "UPDATE {agents_log} SET summary = 'Bozza «Chi siamo» creata ✏️' WHERE id = {log}" ],
+			'undone once'                 => [ "UPDATE {agents_log} SET undone_at = '2026-01-01' WHERE id = {undo_log}" ],
+			'undo of many requests'       => [ "UPDATE {agents_log} SET revert = '[[\"POST\", \"/a\", {}], [\"POST\", \"/b\", {}]]' WHERE id = {undo_log}" ],
+			'conversation title in emoji' => [ "UPDATE {agents_chats} SET title = '👋 Ciao' WHERE id = {chat}" ],
+			'two conversations of a user' => [ "INSERT INTO {agents_chats} (user_id, title, contents, messages, created_at, updated_at) VALUES (1, 'Ciao', '[1]', '[1]', '2026-01-01', '2026-01-01')" ],
+			'chat of a deleted user'      => [ 'UPDATE {agents_chats} SET user_id = 999999 WHERE id = {chat}' ],
 		];
 	}
 
@@ -346,6 +417,9 @@ final class SchemaTest extends WP_UnitTestCase {
 			'RedirectCode' => [ 'br_code_chk', array_map( 'strval', array_column( RedirectCode::cases(), 'value' ) ) ],
 			'Format'       => [ 'bcol_format_chk', array_values( array_diff( array_column( Format::cases(), 'value' ), [ Format::Choices->value ] ) ) ],
 			'DateStorage'  => [ 'bcol_storage_chk', array_column( DateStorage::cases(), 'value' ) ],
+			'LogStatus'    => [ 'bal_status_chk', array_column( LogStatus::cases(), 'value' ) ],
+			'ObjectType'   => [ 'bal_type_chk', array_column( ObjectType::cases(), 'value' ) ],
+			'Channel'      => [ 'bal_channel_chk', array_column( Channel::cases(), 'value' ) ],
 		];
 	}
 
@@ -402,6 +476,8 @@ final class SchemaTest extends WP_UnitTestCase {
 			'redirects'     => [ 'created_at', 'updated_at' ],
 			'banners'       => [ 'created_at', 'updated_at' ],
 			'popups'        => [ 'created_at', 'updated_at' ],
+			'agents_log'    => [ 'created_at' ],
+			'agents_chats'  => [ 'created_at', 'updated_at' ],
 		];
 		foreach ( $dates[ $table ] ?? [] as $column ) {
 			$row[ $column ] = '2026-01-01 00:00:00';

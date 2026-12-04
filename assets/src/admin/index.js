@@ -5,6 +5,14 @@ import { createRoot } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import {
+	AGENTS,
+	AgentsChat,
+	AgentsLog,
+	agentsData,
+	agentsSection,
+	agentsSettingsSection,
+} from '../../../modules/agents/assets/src/Agents.js';
+import {
 	ALT,
 	AltText,
 	altSection,
@@ -56,6 +64,7 @@ const params = new URLSearchParams( window.location.search );
 const HOURS_SECTIONS = [ hoursSection ];
 const COMPANY_SECTIONS = [ companySection ];
 const PERFORMANCE_SECTIONS = [ performanceSection ];
+const AGENTS_SECTIONS = [ agentsSection ];
 
 // La scheda Impostazioni di un modulo. Si chiama una volta per pagina, qui sotto: le sezioni restano lo stesso array.
 const settingsTab = ( ...sections ) =>
@@ -239,6 +248,40 @@ const PAGES = {
 					settingsTab( companySettingsSection ),
 				].filter( Boolean ) }
 			/>
+		),
+	},
+	'barrio-agents': {
+		title: AGENTS.title,
+		description: __(
+			'Claude Code, or Gemini in the chat, reads and changes the site with the permissions of its user and only with the tools turned on.',
+			'barrio-suite'
+		),
+		// Chi ha solo la chat non ha schede.
+		page: agentsData?.manage ? (
+			<Tabs
+				page="barrio-agents"
+				tabs={ [
+					[
+						'',
+						AGENTS.title,
+						() => (
+							<General
+								title={ AGENTS.title }
+								sections={ AGENTS_SECTIONS }
+							/>
+						),
+					],
+					agentsData.chat && [
+						'chat',
+						__( 'Chat', 'barrio-suite' ),
+						AgentsChat,
+					],
+					[ 'log', __( 'Log', 'barrio-suite' ), AgentsLog ],
+					settingsTab( agentsSettingsSection ),
+				].filter( Boolean ) }
+			/>
+		) : (
+			<AgentsChat />
 		),
 	},
 };

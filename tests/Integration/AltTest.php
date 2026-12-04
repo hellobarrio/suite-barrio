@@ -147,7 +147,7 @@ final class AltTest extends WP_UnitTestCase {
 		$this->assertSame( 'image/jpeg', $jpeg['mimeType'] );
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
 		$this->assertSame( 'image/jpeg', getimagesizefromstring( base64_decode( $jpeg['data'] ) )['mime'] );
-		$this->assertSame( 'barrio_alt_format', $this->request( 'POST', "/barrio/v1/alt/{$svg}" )->as_error()->get_error_code() );
+		$this->assertSame( 'barrio_ai_format', $this->request( 'POST', "/barrio/v1/alt/{$svg}" )->as_error()->get_error_code() );
 		$this->assertCount( 2, $this->requests );
 	}
 
@@ -163,7 +163,7 @@ final class AltTest extends WP_UnitTestCase {
 		$codes = array_map( fn( int $id ): string => (string) $this->request( 'POST', "/barrio/v1/alt/{$id}", [ 'save' => true ] )->as_error()?->get_error_code(), [ $missing, $heavy ] );
 		wp_delete_file( $file );
 
-		$this->assertSame( [ 'barrio_alt_file', 'barrio_alt_size' ], $codes );
+		$this->assertSame( [ 'barrio_ai_file', 'barrio_ai_size' ], $codes );
 		$this->assertFalse( image_get_intermediate_size( $heavy, 'large' ) );
 		$this->assertSame( [], $this->requests );
 	}

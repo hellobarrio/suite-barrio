@@ -1,0 +1,55 @@
+<?php
+// Per PHPStan: le classi del plugin MCP Adapter che usano extensions/barrio-suite-mcp e McpTest.
+
+namespace WP\MCP\Core {
+	final class McpAdapter {
+		public static function instance(): self {}
+
+		/**
+		 * @param list<class-string> $mcp_transports
+		 * @param list<string>       $tools
+		 * @param list<string>       $resources
+		 * @param list<string>       $prompts
+		 */
+		public function create_server( string $server_id, string $server_route_namespace, string $server_route, string $server_name, string $server_description, string $server_version, array $mcp_transports, ?string $error_handler, ?string $observability_handler = null, array $tools = [], array $resources = [], array $prompts = [], ?callable $transport_permission_callback = null ): self|\WP_Error {}
+	}
+
+	class McpServer {
+		public function get_server_id(): string {}
+
+		public function get_mcp_tool( string $tool_name ): ?\WP\MCP\Domain\Tools\McpTool {}
+	}
+}
+
+namespace WP\MCP\Domain\Tools {
+	final class McpTool {
+		public static function fromAbility( \WP_Ability $ability ): self|\WP_Error {}
+
+		public function get_protocol_record( \WP\McpSchema\Schema $schema ): \WP\McpSchema\Record\Tool {}
+
+		public function is_available_for( \WP\McpSchema\Schema $schema ): bool {}
+
+		/** @return array{ability?: string} */
+		public function get_adapter_meta(): array {}
+	}
+}
+
+namespace WP\MCP\Transport {
+	class HttpTransport {}
+}
+
+namespace WP\MCP\Abilities {
+	final class McpAbilityExposure {
+		public static function is_public( \WP_Ability $ability ): bool {}
+	}
+}
+
+namespace WP\McpSchema {
+	class Schema {}
+}
+
+namespace WP\McpSchema\Record {
+	class Tool {
+		public function getName(): string {}
+	}
+}
