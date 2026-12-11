@@ -4,7 +4,7 @@ Tags: hubspot, crm, forms
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.3
+Stable tag: 0.1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,6 +23,9 @@ It needs Barrio Suite.
 This extension sends data to HubSpot, and only for the forms where you turn it on: after each entry, the fields you chose, the consent texts, the page address and the `hubspotutk` cookie go to `https://api.hsforms.com/submissions/v3/integration/submit/`. HubSpot terms: https://legal.hubspot.com/terms-of-service — privacy: https://legal.hubspot.com/privacy-policy
 
 == Changelog ==
+
+= 0.1.4 =
+* No changes: released with Barrio Suite 0.1.4.
 
 = 0.1.3 =
 * No changes: released with Barrio Suite 0.1.3.

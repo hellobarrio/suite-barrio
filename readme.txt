@@ -4,7 +4,7 @@ Tags: seo, contact form, form builder, schema, multilingual
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.3
+Stable tag: 0.1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -98,6 +98,14 @@ The Opening hours module, only with Google as the source (places.googleapis.com)
 The Analytics module (analyticsdata.googleapis.com, analyticsadmin.googleapis.com). It sends the ID of the GA4 property you choose and the dates of the report, and reads the report; the Admin API lists the properties the service account can read. Only when someone opens Barrio → Analytics, the Barrio dashboard or the WordPress dashboard, or the AI agents read the analytics (at most once an hour for each period), and when an administrator opens its settings. Terms: https://developers.google.com/terms and https://marketingplatform.google.com/about/analytics/terms/us/
 
 == Changelog ==
+
+= 0.1.4 =
+* AI agents, the chat: choices as buttons and images in the answers, a search on the web and for free photos on Openverse with the Web switch, a memory of the past conversations, a confirmation that says in words what changes with a checkbox for each change, a yes written in the field that confirms like the button, Undo from the chat, and images pasted in the message.
+* AI agents, MCP: every user connects with an application password and the permissions of their role, the server lists only the tools that user can use, and the command for Claude Code names the server after the site.
+* Forms: `window.barrioForms.init( form )` turns on a form that enters the page after it loaded, as with page transitions.
+* Columns: protected custom fields are not offered, saved or shown.
+* Database: the constraints of the tables no longer stop a move of the site from MySQL to MariaDB.
+* Dashboard: the cards show up to four numbers.
 
 = 0.1.3 =
 * AI agents: a new module for AI clients through MCP, such as Claude Code, and a chat with Gemini, which takes attached files, with tools turned on group by group and a log with undo; the MCP server is the Barrio Suite MCP extension.

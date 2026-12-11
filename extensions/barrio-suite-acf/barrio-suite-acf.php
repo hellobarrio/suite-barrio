@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite ACF
  * Description:       The fields of Advanced Custom Fields in the columns of the admin lists of Barrio Suite, to sort and filter, and in its AI agents, to read and fill in, with the content types, taxonomies and field groups of ACF.
- * Version:           0.1.3
+ * Version:           0.1.4
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio
