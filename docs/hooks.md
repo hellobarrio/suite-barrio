@@ -187,6 +187,14 @@ dipendenze di `wp_enqueue_script_module()`):
   (`FormData`) e restituire una Promise; se la Promise è rifiutata (o `fn` lancia un errore), il form
   mostra il suo messaggio d'errore e non invia. Meglio una funzione `async`: un errore lanciato dentro
   un callback (come fa Google con una chiave non valida) altrimenti lascerebbe il form in attesa.
+- `window.barrioForms.init( form )`: attiva un form arrivato dopo il caricamento della pagina, come
+  quelli che una transizione di pagina (Barba, Swup) mette nel DOM senza eseguire gli script. Su un
+  form già attivo non fa niente; i `beforeSubmit` valgono anche per lui. Con Barba, nell'hook
+  `afterEnter` sui form di `next.container`. Stile e script si caricano solo nelle pagine con un
+  form: perché ci siano anche quando si arriva da una pagina senza, il tema li accoda in tutte su
+  `wp_enqueue_scripts`, con `wp_enqueue_style( 'barrio-forms' )` e
+  `wp_enqueue_script_module( '@barrio/forms' )`; altrimenti lì `window.barrioForms` non c'è, e il form
+  arrivato dopo resta spento. Lo script di un captcha si carica solo con la pagina che stampa un form.
 - Eventi `barrio:success` e `barrio:error` sul form, con la risposta in `detail` (per esempio per GTM).
 
 I valori che un'estensione aggiunge all'invio iniziano con `_` (`_barrio_recaptcha`): le chiavi dei campi
