@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite WhatsApp
  * Description:       Write to the chat of the Barrio Suite AI agents from WhatsApp, with the permissions of the linked user, through a Barrio WhatsApp Router.
- * Version:           0.1.3
+ * Version:           0.1.4
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio

@@ -4,7 +4,7 @@ Tags: seo, contact form, form builder, schema, multilingual
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.3
+Stable tag: 0.1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -102,6 +102,15 @@ The Analytics module (analyticsdata.googleapis.com, analyticsadmin.googleapis.co
 This plugin installs and updates itself and its extensions from GitHub. When WordPress checks for plugin updates, when an administrator opens Barrio → Extensions or Barrio → Settings, and at night if automatic updates are on, the site downloads `catalog.json` from the latest release of https://github.com/hellobarrio/suite-barrio (at most once an hour); installing or updating downloads the zip files of that release. No data about the site or its users is sent, apart from what any HTTP request carries (the site's IP address and the WordPress user agent). GitHub terms: https://docs.github.com/site-policy/github-terms/github-terms-of-service — privacy: https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
 
 == Changelog ==
+
+= 0.1.4 =
+* AI agents, the chat: choices as buttons and images in the answers, a search on the web and for free photos on Openverse with the Web switch, a memory of the past conversations, a confirmation that says in words what changes with a checkbox for each change, a yes written in the field that confirms like the button, Undo from the chat, and images pasted in the message.
+* AI agents, MCP: every user connects with an application password and the permissions of their role, the server lists only the tools that user can use, and the command for Claude Code names the server after the site.
+* AI agents: the chat from WhatsApp, with the Barrio Suite WhatsApp extension.
+* Forms: `window.barrioForms.init( form )` turns on a form that enters the page after it loaded, as with page transitions.
+* Columns: protected custom fields are not offered, saved or shown.
+* Database: the constraints of the tables no longer stop a move of the site from MySQL to MariaDB.
+* Dashboard: the cards show up to four numbers.
 
 = 0.1.3 =
 * AI agents: a new module for AI clients through MCP, such as Claude Code, and a chat with Gemini, which takes attached files, with tools turned on group by group and a log with undo; the MCP server is the Barrio Suite MCP extension, and with the Barrio Suite ACF extension they read and fill in the fields of Advanced Custom Fields and build its content types, taxonomies and field groups.

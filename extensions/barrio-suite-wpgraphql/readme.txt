@@ -4,7 +4,7 @@ Tags: graphql, headless, forms, seo, popup
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.3
+Stable tag: 0.1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,6 +32,9 @@ It needs Barrio Suite.
 This extension uses no third-party service. When an administrator writes the address of the headless frontend in Barrio → Settings, the server calls that address at `/api/revalidate/` each time something the frontend shows changes, and sends the cache tags of what changed (such as `wp:uri:about`, `wp:menu`, `form_3`) and, in the `Authorization` header, the revalidation token written in the same card. No data of visitors is sent. Without an address no request leaves the site.
 
 == Changelog ==
+
+= 0.1.4 =
+* In a multisite network the revalidation call to the frontend does not reach private hosts.
 
 = 0.1.3 =
 * `hbSeoSchema` returns an object with `jsonLd`, like the other `hb*` fields: frontends read `hbSeoSchema { jsonLd }` instead of a string.
