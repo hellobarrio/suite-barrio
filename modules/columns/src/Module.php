@@ -53,7 +53,6 @@ final class Module {
 	}
 
 	public static function register(): void {
-		$admin = static fn(): bool => current_user_can( 'manage_options' );
 		register_rest_route(
 			'barrio/v1',
 			'/columns/settings',
@@ -61,22 +60,21 @@ final class Module {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ self::class, 'get_settings' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				],
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'put_settings' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 					'args'                => [ 'roles' => Roles::schema( [ self::CAP ] ) ],
 				],
 			]
 		);
-		$key   = [
+		$key  = [
 			'type'    => 'string',
 			'pattern' => self::KEY,
 		];
-		$list  = '/columns/(?P<list>post/[a-z0-9_-]{1,20})';
-		$can   = static fn( WP_REST_Request $request ): bool => self::can( (string) $request['list'] );
+		$list = '/columns/(?P<list>post/[a-z0-9_-]{1,20})';
 		register_rest_route(
 			'barrio/v1',
 			$list,
@@ -84,7 +82,7 @@ final class Module {
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'put' ],
-					'permission_callback' => $can,
+					'permission_callback' => static fn( WP_REST_Request $request ): bool => self::can( (string) $request['list'] ),
 					'args'                => [
 						// In ordine. Il limite lo garantisce anche il database (bcol_position_chk). Un campo personalizzato
 						// ha meta e formato al posto della chiave, che viene dal meta.
@@ -128,7 +126,7 @@ final class Module {
 				[
 					'methods'             => 'DELETE',
 					'callback'            => [ self::class, 'delete' ],
-					'permission_callback' => $can,
+					'permission_callback' => static fn( WP_REST_Request $request ): bool => self::can( (string) $request['list'] ),
 				],
 			]
 		);
@@ -138,7 +136,7 @@ final class Module {
 			[
 				'methods'             => 'GET',
 				'callback'            => static fn( WP_REST_Request $request ): WP_REST_Response => new WP_REST_Response( ListRepository::meta_keys( explode( '/', (string) $request['list'], 2 )[1] ) ),
-				'permission_callback' => $can,
+				'permission_callback' => static fn( WP_REST_Request $request ): bool => self::can( (string) $request['list'] ),
 			]
 		);
 	}
@@ -173,6 +171,14 @@ final class Module {
 					'label' => $column['label'] ?? null,
 				];
 				continue;
+			}
+			if ( is_protected_meta( $column['meta'], 'post' ) ) {
+				return new WP_Error(
+					'barrio_columns_protected',
+					/* translators: %s: the key of a custom field. */
+					sprintf( __( 'The custom field %s is protected and cannot be shown in a column.', 'barrio-suite' ), $column['meta'] ),
+					[ 'status' => 400 ]
+				);
 			}
 			$format  = Format::from( $column['format'] );
 			$storage = Format::Date === $format ? CustomFields::storage( $list_key, $column['meta'] ) : null;

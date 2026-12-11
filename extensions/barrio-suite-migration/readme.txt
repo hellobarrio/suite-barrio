@@ -2,7 +2,7 @@
 Contributors: hellobarrio
 Tags: migration, import, forms, seo, popups
 Requires at least: 6.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
 Stable tag: 0.1.3
 License: GPLv2 or later

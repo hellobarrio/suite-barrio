@@ -475,9 +475,12 @@ function barrio_acf_structure_rows( array $rows ): array {
 	];
 }
 
+function barrio_acf_structure_can(): bool {
+	return current_user_can( (string) acf_get_setting( 'capability' ) ); // phpcs:ignore WordPress.WP.Capabilities.Undetermined -- quella di ACF.
+}
+
 // Le rotte della struttura, per chi ha la capability di ACF, come il suo editor.
 function barrio_acf_structure_rest(): void {
-	$can      = static fn(): bool => current_user_can( (string) acf_get_setting( 'capability' ) ); // phpcs:ignore WordPress.WP.Capabilities.Undetermined -- quella di ACF.
 	$kind     = [
 		'type'        => 'string',
 		'enum'        => array_keys( BARRIO_ACF_KINDS ),
@@ -495,13 +498,13 @@ function barrio_acf_structure_rest(): void {
 			[
 				'methods'             => 'GET',
 				'callback'            => 'barrio_acf_structure_list',
-				'permission_callback' => $can,
+				'permission_callback' => 'barrio_acf_structure_can',
 				'args'                => [ 'kind' => $kind ],
 			],
 			[
 				'methods'             => 'POST',
 				'callback'            => 'barrio_acf_structure_save',
-				'permission_callback' => $can,
+				'permission_callback' => 'barrio_acf_structure_can',
 				'args'                => [
 					'kind'     => [ 'required' => true ] + $kind,
 					'settings' => $settings,
@@ -516,12 +519,12 @@ function barrio_acf_structure_rest(): void {
 			[
 				'methods'             => 'GET',
 				'callback'            => static fn( WP_REST_Request $request ): array|WP_Error => barrio_acf_structure_item( (int) $request['id'] ),
-				'permission_callback' => $can,
+				'permission_callback' => 'barrio_acf_structure_can',
 			],
 			[
 				'methods'             => 'PUT',
 				'callback'            => 'barrio_acf_structure_save',
-				'permission_callback' => $can,
+				'permission_callback' => 'barrio_acf_structure_can',
 				'args'                => [
 					'settings' => $settings,
 					// true: ciò che settings lascia fuori resta com'è.
@@ -535,7 +538,7 @@ function barrio_acf_structure_rest(): void {
 			[
 				'methods'             => 'POST',
 				'callback'            => 'barrio_acf_structure_status',
-				'permission_callback' => $can,
+				'permission_callback' => 'barrio_acf_structure_can',
 				'args'                => [
 					'status' => [
 						'type'     => 'string',
@@ -547,7 +550,7 @@ function barrio_acf_structure_rest(): void {
 			[
 				'methods'             => 'DELETE',
 				'callback'            => 'barrio_acf_structure_status',
-				'permission_callback' => $can,
+				'permission_callback' => 'barrio_acf_structure_can',
 			],
 		]
 	);
@@ -851,7 +854,7 @@ function barrio_acf_structure_status( WP_REST_Request $request ): array|WP_Error
  * @return array<string, array<string, mixed>>|WP_Error
  */
 function barrio_acf_structure_types( array $input ): array|WP_Error {
-	if ( ! current_user_can( (string) acf_get_setting( 'capability' ) ) ) { // phpcs:ignore WordPress.WP.Capabilities.Undetermined -- quella di ACF.
+	if ( ! barrio_acf_structure_can() ) {
 		return new WP_Error( 'barrio_acf_forbidden', __( 'You cannot manage the ACF structure.', 'barrio-suite-acf' ), [ 'status' => 403 ] );
 	}
 	$types = [];

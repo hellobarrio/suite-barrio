@@ -93,7 +93,6 @@ final class Module {
 	}
 
 	public static function register(): void {
-		$admin = static fn(): bool => current_user_can( 'manage_options' );
 		$names = [
 			'type'                 => 'object',
 			'patternProperties'    => [ '^[a-z0-9_-]{1,32}$' => [ 'type' => 'boolean' ] ],
@@ -106,12 +105,12 @@ final class Module {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ self::class, 'get' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				],
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'put' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 					'args'                => [
 						'post_types' => $names,
 						'taxonomies' => $names,

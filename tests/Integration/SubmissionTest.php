@@ -266,17 +266,39 @@ final class SubmissionTest extends WP_UnitTestCase {
 		$this->assertSame( $files, self::stored_files() );
 	}
 
-	// La migrazione 0005: la cartella di prima passa sotto quella con lo slug del plugin.
-	public function test_the_old_files_folder_moves_to_the_one_named_after_the_plugin(): void {
+	// La migrazione 0005: la cartella di prima passa sotto quella con lo slug del plugin, senza archivi e codice.
+	public function test_the_old_files_folder_moves_to_the_one_named_after_the_plugin_without_archives_and_code(): void {
+		global $wpdb;
 		$base = get_temp_dir() . 'barrio-uploads-' . wp_generate_password( 8, false );
 		add_filter( 'upload_dir', static fn( array $dirs ): array => [ 'basedir' => $base ] + $dirs );
-		wp_mkdir_p( "{$base}/barrio-forms-private/2026/11" );
-		file_put_contents( "{$base}/barrio-forms-private/2026/11/abc", 'pdf' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->post( self::VALID, [ 'cv' => self::upload( 'cv.txt', 'curriculum' ) ] );
+		$cv = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i ORDER BY id DESC LIMIT 1', Db::table( 'entry_files' ) ), ARRAY_A );
+		unset( $cv['id'] );
+		// Com'era prima, con un archivio accettato dalle versioni di allora.
+		rename( FileStore::dir(), "{$base}/barrio-forms-private" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+		file_put_contents( "{$base}/barrio-forms-private/{$cv['stored_path']}-zip", 'PK' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		// E con un tipo che aggiunge il tema, non ancora caricato quando gira la migrazione.
+		file_put_contents( "{$base}/barrio-forms-private/{$cv['stored_path']}-p7m", 'firma' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		foreach ( [
+			'zip' => 'tools.zip',
+			'p7m' => 'contratto.pdf.p7m',
+		] as $suffix => $name ) {
+			$wpdb->insert(
+				Db::table( 'entry_files' ),
+				[
+					'stored_path'   => "{$cv['stored_path']}-{$suffix}",
+					'original_name' => $name,
+				] + $cv
+			);
+		}
 
 		( require dirname( __DIR__, 2 ) . '/modules/forms/migrations/0005_files_folder.php' )();
 
 		$this->assertSame( "{$base}/barrio-suite/forms", FileStore::dir() );
-		$this->assertStringEqualsFile( FileStore::dir() . '/2026/11/abc', 'pdf' );
+		$this->assertStringEqualsFile( FileStore::dir() . "/{$cv['stored_path']}", 'curriculum' );
+		$this->assertFileDoesNotExist( FileStore::dir() . "/{$cv['stored_path']}-zip", 'Archives and code are no longer accepted.' );
+		$this->assertStringEqualsFile( FileStore::dir() . "/{$cv['stored_path']}-p7m", 'firma', 'Only archives and code go.' );
+		$this->assertFileExists( FileStore::dir() . '/index.php', 'Protected.' );
 		$this->assertDirectoryDoesNotExist( "{$base}/barrio-forms-private" );
 		$this->rmdir( $base );
 		$this->delete_folders( $base );

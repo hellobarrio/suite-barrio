@@ -82,7 +82,6 @@ function barrio_wpgraphql_frontend_get(): array {
 }
 
 function barrio_wpgraphql_frontend_rest(): void {
-	$admin = static fn(): bool => current_user_can( 'manage_options' );
 	register_rest_route(
 		'barrio/v1',
 		'/frontend',
@@ -90,12 +89,12 @@ function barrio_wpgraphql_frontend_rest(): void {
 			[
 				'methods'             => 'GET',
 				'callback'            => 'barrio_wpgraphql_frontend_get',
-				'permission_callback' => $admin,
+				'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 			],
 			[
 				'methods'             => 'PUT',
 				'callback'            => 'barrio_wpgraphql_frontend_put',
-				'permission_callback' => $admin,
+				'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				'args'                => [
 					'url'   => [
 						'type'     => 'string',
@@ -116,7 +115,7 @@ function barrio_wpgraphql_frontend_rest(): void {
 		[
 			'methods'             => 'POST',
 			'callback'            => 'barrio_wpgraphql_frontend_clear',
-			'permission_callback' => $admin,
+			'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 			'args'                => [
 				'tags' => [
 					'type'     => 'string',

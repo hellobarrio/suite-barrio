@@ -23,14 +23,13 @@ use WP_REST_Term_Meta_Fields;
 final class RestContents {
 
 	public static function register(): void {
-		$manage = static fn(): bool => current_user_can( 'barrio_manage_seo' );
 		register_rest_route(
 			'barrio/v1',
 			'/seo/contents/(?P<group>post_types|taxonomies)/(?P<name>[a-z0-9_-]+)',
 			[
 				'methods'             => 'GET',
 				'callback'            => [ self::class, 'list' ],
-				'permission_callback' => $manage,
+				'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_seo' ),
 				'args'                => [
 					'page'     => [
 						'type'    => 'integer',
@@ -52,7 +51,7 @@ final class RestContents {
 			[
 				'methods'             => 'GET',
 				'callback'            => [ self::class, 'stats' ],
-				'permission_callback' => $manage,
+				'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_seo' ),
 			]
 		);
 	}

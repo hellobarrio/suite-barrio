@@ -539,13 +539,13 @@ final class ColumnsListTest extends WP_UnitTestCase {
 					'post_type'  => 'book',
 					'meta_input' => '' === $price ? [] : [
 						'price_eur' => $price,
-						'_isbn'     => "isbn-{$n}",
+						'isbn'      => "isbn-{$n}",
 					],
 				]
 			);
 		}
 		$price = 'barrio_meta_' . md5( 'price_eur' );
-		$isbn  = 'barrio_meta_' . md5( '_isbn' );
+		$isbn  = 'barrio_meta_' . md5( 'isbn' );
 
 		$saved = $this->request(
 			'PUT',
@@ -554,7 +554,7 @@ final class ColumnsListTest extends WP_UnitTestCase {
 				'columns' => [
 					[ 'key' => 'title' ],
 					$this->field( 'price_eur', 'number' ) + [ 'label' => 'Prezzo' ],
-					$this->field( '_isbn' ) + [ 'key' => 'ignored' ],
+					$this->field( 'isbn' ) + [ 'key' => 'ignored' ],
 				],
 			]
 		);
@@ -566,7 +566,7 @@ final class ColumnsListTest extends WP_UnitTestCase {
 			[
 				'title' => 'Title',
 				$price  => 'Prezzo',
-				$isbn   => '_isbn',
+				$isbn   => 'isbn',
 			],
 			apply_filters( 'manage_edit-book_columns', [ 'title' => 'Title' ] )
 		);
@@ -655,7 +655,22 @@ final class ColumnsListTest extends WP_UnitTestCase {
 
 		$keys = $this->request( 'GET', '/columns/post/book/meta-keys' );
 		$this->assertSame( 200, $keys->get_status() );
-		$this->assertSame( [ '_sku', 'city', 'price' ], $keys->get_data() );
+		$this->assertSame( [ 'city', 'price' ], $keys->get_data(), 'Protected meta are not offered.' );
+		$refused = $this->request( 'PUT', '/columns/post/book', [ 'columns' => [ [ 'key' => 'title' ], $this->field( '_sku' ) ] ] );
+		$this->assertSame( 'barrio_columns_protected', $refused->get_data()['code'] );
+		ColumnRepository::save(
+			'post/book',
+			[
+				[ 'key' => 'title' ],
+				[
+					'meta'   => '_sku',
+					'format' => Format::Text,
+				],
+			],
+			[]
+		);
+		$this->load( 'book' );
+		$this->assertSame( [ 'title' => 'Title' ], apply_filters( 'manage_edit-book_columns', [ 'title' => 'Title' ] ), 'A protected meta saved before is not shown.' );
 
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
 		$this->assertSame( 403, $this->request( 'GET', '/columns/post/book/meta-keys' )->get_status() );

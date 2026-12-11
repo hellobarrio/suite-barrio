@@ -81,7 +81,6 @@ final class Module {
 	}
 
 	public static function register(): void {
-		$admin = static fn(): bool => current_user_can( 'manage_options' );
 		register_rest_route(
 			'barrio/v1',
 			'/alt/images',
@@ -148,12 +147,12 @@ final class Module {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ self::class, 'get' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				],
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'put' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 					'args'                => [
 						'on_upload' => [ 'type' => 'boolean' ],
 						'title'     => [ 'type' => 'boolean' ],

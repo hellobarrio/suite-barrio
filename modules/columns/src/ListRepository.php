@@ -85,10 +85,11 @@ final class ListRepository {
 		return $where;
 	}
 
-	/** @return list<string> I meta degli ultimi contenuti del tipo, in ordine. */
+	/** @return list<string> I meta degli ultimi contenuti del tipo, in ordine, senza quelli protetti (is_protected_meta()). */
 	public static function meta_keys( string $type ): array {
 		global $wpdb;
-		return Db::col( $wpdb->prepare( 'SELECT DISTINCT m.meta_key FROM %i AS m JOIN (SELECT ID AS id FROM %i WHERE post_type = %s ORDER BY id DESC LIMIT %d) AS o ON o.id = m.post_id ORDER BY m.meta_key LIMIT %d', $wpdb->postmeta, $wpdb->posts, $type, self::RECENT, self::KEYS ) );
+		$keys = Db::col( $wpdb->prepare( 'SELECT DISTINCT m.meta_key FROM %i AS m JOIN (SELECT ID AS id FROM %i WHERE post_type = %s ORDER BY id DESC LIMIT %d) AS o ON o.id = m.post_id ORDER BY m.meta_key LIMIT %d', $wpdb->postmeta, $wpdb->posts, $type, self::RECENT, self::KEYS ) );
+		return array_values( array_filter( $keys, static fn( string $key ): bool => ! is_protected_meta( $key, 'post' ) ) );
 	}
 
 	// Un valore del meta nei contenuti del tipo, o null se non ne ha.

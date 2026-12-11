@@ -27,7 +27,6 @@ use WP_REST_Response;
 final class RestForms {
 
 	public static function register(): void {
-		$manage = static fn(): bool => current_user_can( 'barrio_manage_forms' );
 		register_rest_route(
 			'barrio/v1',
 			'/forms',
@@ -41,7 +40,7 @@ final class RestForms {
 				[
 					'methods'             => 'POST',
 					'callback'            => [ self::class, 'create' ],
-					'permission_callback' => $manage,
+					'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_forms' ),
 					'args'                => self::schema(),
 				],
 			]
@@ -54,7 +53,7 @@ final class RestForms {
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'save' ],
-					'permission_callback' => $manage,
+					'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_forms' ),
 					'args'                => self::schema() + [
 						'base_version' => [
 							'type'     => 'integer',
@@ -65,7 +64,7 @@ final class RestForms {
 				[
 					'methods'             => 'PATCH',
 					'callback'            => [ self::class, 'set_status' ],
-					'permission_callback' => $manage,
+					'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_forms' ),
 					'args'                => [
 						'status' => [
 							'type'     => 'string',
@@ -77,7 +76,7 @@ final class RestForms {
 				[
 					'methods'             => 'DELETE',
 					'callback'            => [ self::class, 'delete' ],
-					'permission_callback' => $manage,
+					'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_forms' ),
 				],
 			]
 		);
@@ -87,7 +86,7 @@ final class RestForms {
 			[
 				'methods'             => 'POST',
 				'callback'            => [ self::class, 'duplicate' ],
-				'permission_callback' => $manage,
+				'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_forms' ),
 			]
 		);
 		// Con notification (l'indice di una notifica) l'anteprima è della sua email; con lang, in quella lingua.
@@ -97,7 +96,7 @@ final class RestForms {
 			[
 				'methods'             => 'POST',
 				'callback'            => [ self::class, 'preview' ],
-				'permission_callback' => $manage,
+				'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_forms' ),
 				'args'                => self::schema() + [
 					'notification' => [
 						'type'    => 'integer',

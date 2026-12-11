@@ -312,17 +312,6 @@ function ColumnsModal( { onClose } ) {
 											items={ metaKeys.map(
 												( meta ) => ( {
 													label: meta,
-													group: meta.startsWith(
-														'_'
-													)
-														? __(
-																'Hidden fields',
-																'barrio-suite'
-															)
-														: __(
-																'Fields',
-																'barrio-suite'
-															),
 													disabled:
 														meta !==
 															column.meta.trim() &&

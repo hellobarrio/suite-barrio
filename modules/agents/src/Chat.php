@@ -138,7 +138,7 @@ final class Chat {
 		$tools    = self::tools();
 		$message  = trim( (string) $request['message'] );
 		$yes      = $waiting && ! $request->get_file_params() && self::yes( $message );
-		$until    = (float) ( $_SERVER['REQUEST_TIME_FLOAT'] ?? microtime( true ) ) + self::SECONDS;
+		$until    = ( isset( $_SERVER['REQUEST_TIME_FLOAT'] ) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : microtime( true ) ) + self::SECONDS;
 		if ( null !== $request['wait'] && ( ! $waiting || count( $contents ) !== $request['wait'] ) ) {
 			return new WP_Error( 'barrio_agents_chat_expired', __( 'This request has already been answered.', 'barrio-suite' ), [ 'status' => 409 ] );
 		}

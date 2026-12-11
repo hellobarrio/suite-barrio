@@ -123,8 +123,7 @@ final class Module {
 	}
 
 	public static function register(): void {
-		$can = [ self::class, 'can' ];
-		$id  = [ 'id' => [ 'type' => 'integer' ] ];
+		$id = [ 'id' => [ 'type' => 'integer' ] ];
 		register_rest_route(
 			'barrio/v1',
 			'/banners',
@@ -132,12 +131,12 @@ final class Module {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ self::class, 'index' ],
-					'permission_callback' => $can,
+					'permission_callback' => [ self::class, 'can' ],
 				],
 				[
 					'methods'             => 'POST',
 					'callback'            => [ self::class, 'create' ],
-					'permission_callback' => $can,
+					'permission_callback' => [ self::class, 'can' ],
 				],
 			]
 		);
@@ -148,19 +147,19 @@ final class Module {
 				[
 					'methods'             => 'GET',
 					'callback'            => static fn( WP_REST_Request $request ): WP_REST_Response|WP_Error => self::response( (int) $request['id'] ),
-					'permission_callback' => $can,
+					'permission_callback' => [ self::class, 'can' ],
 					'args'                => $id,
 				],
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'update' ],
-					'permission_callback' => $can,
+					'permission_callback' => [ self::class, 'can' ],
 					'args'                => $id,
 				],
 				[
 					'methods'             => 'DELETE',
 					'callback'            => [ self::class, 'delete' ],
-					'permission_callback' => $can,
+					'permission_callback' => [ self::class, 'can' ],
 					'args'                => $id,
 				],
 			]
@@ -171,7 +170,7 @@ final class Module {
 			[
 				'methods'             => 'POST',
 				'callback'            => [ self::class, 'duplicate' ],
-				'permission_callback' => $can,
+				'permission_callback' => [ self::class, 'can' ],
 				'args'                => $id,
 			]
 		);
@@ -181,7 +180,7 @@ final class Module {
 			[
 				'methods'             => 'POST',
 				'callback'            => [ self::class, 'bulk' ],
-				'permission_callback' => $can,
+				'permission_callback' => [ self::class, 'can' ],
 				'args'                => [
 					'action' => [
 						'type'     => 'string',
@@ -196,7 +195,6 @@ final class Module {
 				],
 			]
 		);
-		$admin = static fn(): bool => current_user_can( 'manage_options' );
 		register_rest_route(
 			'barrio/v1',
 			'/banners/settings',
@@ -204,12 +202,12 @@ final class Module {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ self::class, 'settings' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				],
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'save_settings' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 					'args'                => [ 'roles' => Roles::schema( [ self::CAP ] ) + [ 'required' => true ] ],
 				],
 			]
