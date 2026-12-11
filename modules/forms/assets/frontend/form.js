@@ -4,17 +4,24 @@
  * Eventi sul form, per esempio per GTM: barrio:success e barrio:error, con la risposta in detail.
  * I captcha delle estensioni si agganciano con window.barrioForms.beforeSubmit( fn ):
  * fn( form, data ) può aggiungere valori a data (FormData) e restituire una Promise.
+ * Un form arrivato dopo il caricamento (transizioni di pagina come Barba) si attiva con
+ * window.barrioForms.init( form ).
  */
 // eslint-disable-next-line import/no-unresolved -- lo risolve l'import map di WordPress.
 import { visibility } from '@barrio/forms-conditions';
 
 const beforeSubmit = [];
-window.barrioForms = { beforeSubmit: ( fn ) => beforeSubmit.push( fn ) };
+const active = new WeakSet();
+window.barrioForms = { beforeSubmit: ( fn ) => beforeSubmit.push( fn ), init };
 
 const CONTROLS = 'input, select, textarea';
 const controls = ( el ) => [ ...el.querySelectorAll( CONTROLS ) ];
 
 function init( form ) {
+	if ( active.has( form ) ) {
+		return;
+	}
+	active.add( form );
 	const fields = [ ...form.querySelectorAll( '[data-barrio-field]' ) ].map(
 		( el ) => ( {
 			el,
@@ -263,16 +270,21 @@ function init( form ) {
 		}
 	} );
 
-	// Tornando indietro dalla pagina di ringraziamento il browser può mostrare questa com'era.
-	window.addEventListener( 'pageshow', ( event ) => {
-		if ( event.persisted ) {
-			form.removeAttribute( 'aria-busy' );
-			status.textContent = '';
-		}
-	} );
-
 	refresh();
 	go( 0, false );
 }
+
+// Tornando indietro dalla pagina di ringraziamento il browser può mostrare questa com'era.
+// Uno solo e non uno per form: con le transizioni di pagina terrebbe in memoria i form tolti.
+window.addEventListener( 'pageshow', ( event ) => {
+	if ( event.persisted ) {
+		document
+			.querySelectorAll( 'form[data-barrio-form]' )
+			.forEach( ( form ) => {
+				form.removeAttribute( 'aria-busy' );
+				form.querySelector( '.barrio-form__message' ).textContent = '';
+			} );
+	}
+} );
 
 document.querySelectorAll( 'form[data-barrio-form]' ).forEach( init );
