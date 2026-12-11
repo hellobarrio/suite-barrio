@@ -60,7 +60,8 @@ traduttori in inglese, quelli del codice in italiano e solo dove spiegano qualco
 Si lavora su `con-updater`, e ogni commit si porta su `senza-updater` con un cherry-pick. Tra i due branch cambiano solo
 l'updater da GitHub (i file elencati in [release.md](release.md)) e, dalla revisione di WordPress.org, le traduzioni
 incluse: `senza-updater` non ha `languages/`, `Domain Path` e `load_plugin_textdomain()` nel core e nelle estensioni
-che vanno su WordPress.org; `barrio-suite-migration` le tiene in tutti e due. Dopo ogni cherry-pick
+che vanno su WordPress.org; `barrio-suite-migration` e `barrio-suite-whatsapp`, che non ci vanno, le tengono in tutti e
+due, come l'instradatore WhatsApp (`whatsapp-router/`). Dopo ogni cherry-pick
 `git diff con-updater senza-updater --stat -- . ':!languages'` deve mostrare solo quelle differenze. Un commit già
 portato non si modifica senza portare anche la modifica.
 
@@ -68,7 +69,8 @@ portato non si modifica senza portare anche la modifica.
 
 - PHPUnit su MariaDB 10.5 e MySQL 8.0, con e senza WPGraphQL, MCP Adapter e ACF (`npm run test:php`,
   `npm run test:php:graphql`, `npm run test:php:mcp`, `npm run test:php:acf`): ogni FK, CHECK e UNIQUE dimostrati, il
-  JSON Schema di ogni opzione e colonna JSON, ogni enum uguale al suo CHECK.
+  JSON Schema di ogni opzione e colonna JSON, ogni enum uguale al suo CHECK. L'instradatore WhatsApp ha i suoi test,
+  senza Barrio Suite caricato (`npm run test:php:router`).
 - `npm run lint:php` (PHPCS `WordPress-Extra`, PHPStan livello 8), `npm run lint:js`, `npm run lint:css`,
   `npm run test:js` (le stesse fixture delle condizioni in PHP e in JS).
 - `npm run build` e un controllo nel browser delle pagine toccate, anche a 360px.
@@ -83,7 +85,7 @@ stringhe, su `con-updater`, in `wp-env run tests-cli --env-cwd=wp-content/plugin
 
 1. `npm run build` prima: le stringhe del JavaScript si leggono dalla build.
 2. `wp i18n make-pot . languages/barrio-suite.pot`, escludendo `assets/src`, `modules/*/assets/src`, `extensions`,
-   `tests`, `dev`, `docs`, `vendor` e `node_modules`.
+   `whatsapp-router`, `tests`, `dev`, `docs`, `vendor` e `node_modules`.
 3. `wp i18n update-po` sul `.po`, non `msgmerge`, che riformatta tutti i riferimenti.
 4. Le traduzioni delle stringhe nuove, controllate con `msgfmt --check` e `msgattrib --untranslated`.
 5. `wp i18n make-mo` e `wp i18n make-json --no-purge --use-map=<mappa>`. WP-CLI 2.12 sbaglia il nome del JSON di
@@ -94,3 +96,6 @@ stringhe, su `con-updater`, in `wp-env run tests-cli --env-cwd=wp-content/plugin
 Il parser JavaScript di WP-CLI (Peast) non legge `[ ...new Set( … ) ]` quando la minificazione lo mette dentro
 un'espressione con la virgola: la build allora non dà nessuna stringa, senza errori. Se il `.pot` perde le stringhe del
 JavaScript, è questo. `switch_to_locale()` cambia lingua solo se WordPress ha installato la sua traduzione.
+
+Le estensioni e l'instradatore WhatsApp hanno le loro in `extensions/<slug>/languages/` e `whatsapp-router/languages/`:
+lo stesso giro sulla loro cartella, con `--slug=<text domain>` in `make-pot` (l'instradatore con `--exclude=tests`).

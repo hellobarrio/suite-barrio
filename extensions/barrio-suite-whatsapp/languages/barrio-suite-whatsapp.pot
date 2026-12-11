@@ -1,0 +1,94 @@
+# Copyright (C) 2026 Hellobarrio
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: Barrio Suite WhatsApp 0.1.3\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/barrio-suite-whatsapp\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-11T14:15:12+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: barrio-suite-whatsapp\n"
+
+#. Plugin Name of the plugin
+#: barrio-suite-whatsapp.php
+msgid "Barrio Suite WhatsApp"
+msgstr ""
+
+#. Description of the plugin
+#: barrio-suite-whatsapp.php
+msgid "Write to the chat of the Barrio Suite AI agents from WhatsApp, with the permissions of the linked user, through a Barrio WhatsApp Router."
+msgstr ""
+
+#. Author of the plugin
+#: barrio-suite-whatsapp.php
+msgid "Hellobarrio"
+msgstr ""
+
+#: barrio-suite-whatsapp.php:176
+msgid "This is not a key of a WhatsApp router: copy it again, whole."
+msgstr ""
+
+#. translators: %s: the largest size of a file, like 8 MB
+#: barrio-suite-whatsapp.php:211
+#, php-format
+msgid "This site takes files up to %s: send a smaller one."
+msgstr ""
+
+#: barrio-suite-whatsapp.php:219
+#: barrio-suite-whatsapp.php:395
+msgid "WhatsApp is not set up on this site."
+msgstr ""
+
+#: barrio-suite-whatsapp.php:220
+msgid "The request is not in https."
+msgstr ""
+
+#: barrio-suite-whatsapp.php:221
+msgid "The request is for another site."
+msgstr ""
+
+#: barrio-suite-whatsapp.php:222
+msgid "The request is too old, or a clock is wrong."
+msgstr ""
+
+#: barrio-suite-whatsapp.php:223
+msgid "The signature is wrong."
+msgstr ""
+
+#: barrio-suite-whatsapp.php:224
+msgid "The request has already been received."
+msgstr ""
+
+#: barrio-suite-whatsapp.php:225
+msgid "The files do not match the signature."
+msgstr ""
+
+#: barrio-suite-whatsapp.php:309
+msgid "This number is not linked to a user of this site who can use the chat."
+msgstr ""
+
+#: barrio-suite-whatsapp.php:334
+msgid "Attached files"
+msgstr ""
+
+#: barrio-suite-whatsapp.php:420
+#: barrio-suite-whatsapp.php:425
+msgid "The WhatsApp router does not answer."
+msgstr ""
+
+#: barrio-suite-whatsapp.php:434
+msgid "This number is not waiting to be linked to this user: ask again from the site."
+msgstr ""
+
+#: barrio-suite-whatsapp.php:490
+msgid "Write the number with its country code, like +39 347 123 4567."
+msgstr ""
+
+#: barrio-suite-whatsapp.php:494
+msgid "This site already has a WhatsApp number: unlink it first."
+msgstr ""

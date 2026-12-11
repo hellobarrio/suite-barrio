@@ -1,0 +1,649 @@
+/*
+ * Impostazioni → WhatsApp con l'aspetto di Barrio Suite, senza il suo CSS
+ * (assets/src/admin/admin.css del plugin): le stesse misure, a multipli di 4.
+ */
+
+.hb-admin {
+	--hb-ink: #1d2327;
+	--hb-text: #3c434a;
+	--hb-muted: #646970;
+	--hb-line: #e2e4e7;
+
+	/* Il bordo che fa riconoscere un controllo: 3:1 sul bianco (WCAG 1.4.11). */
+	--hb-border: #949494;
+	--hb-soft: #f6f7f7;
+	--hb-accent: #2271b1;
+	--hb-danger-soft: #fcf0f1;
+	--hb-success: #1a7f37;
+	--hb-success-soft: #edfaef;
+	--hb-radius: 16px;
+	--hb-radius-small: 8px;
+	--hb-control: 36px;
+	--hb-gap: 20px;
+
+	/* La barra sticky si ferma 16px sotto quella di WordPress. */
+	--hb-top: 48px;
+	max-width: 1280px;
+	color: var(--hb-text);
+	font-size: 14px;
+}
+
+@media (max-width: 782px) {
+
+	.hb-admin {
+		--hb-top: 62px;
+	}
+}
+
+/* Qui la barra di WordPress scorre via con la pagina. */
+@media (max-width: 600px) {
+
+	.hb-admin {
+		--hb-top: 16px;
+	}
+}
+
+/* Senza il piede di WordPress, come le pagine di Barrio Suite. */
+#wpfooter {
+	display: none;
+}
+
+/* Intestazione e schede */
+
+.hb-header {
+	display: flex;
+	gap: 16px;
+	align-items: center;
+	padding: 12px 0 var(--hb-gap);
+}
+
+.hb-header__logo {
+	flex: none;
+}
+
+.hb-admin .hb-header h1 {
+	margin: 0;
+	padding: 0;
+	color: var(--hb-ink);
+	font-size: 24px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.hb-header p {
+	margin: 4px 0 0;
+	color: var(--hb-muted);
+	font-size: 14px;
+}
+
+/* Sugli schermi stretti le schede scorrono di lato. */
+.hb-nav {
+	display: flex;
+	margin: 0 0 var(--hb-gap);
+	overflow-x: auto;
+	overflow-y: hidden;
+	box-shadow: inset 0 -1px 0 var(--hb-line);
+	scrollbar-width: none;
+}
+
+.hb-nav a {
+	flex: none;
+	padding: 12px 16px;
+	border-bottom: 2px solid transparent;
+	color: var(--hb-muted);
+	font-weight: 500;
+	text-decoration: none;
+}
+
+.hb-nav a:hover,
+.hb-nav a[aria-current="page"] {
+	color: var(--hb-ink);
+}
+
+.hb-nav a[aria-current="page"] {
+	border-bottom-color: var(--hb-ink);
+}
+
+/* Disposizione */
+
+.hb-stack,
+.hb-stack > form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--hb-gap);
+}
+
+.hb-row {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+
+.hb-row > .hb-input {
+	flex: 1;
+	min-width: 0;
+}
+
+/* Bottoni */
+
+.hb-button {
+	display: inline-flex;
+	box-sizing: border-box;
+	flex: none;
+	gap: 8px;
+	align-items: center;
+	justify-content: center;
+	height: var(--hb-control);
+	padding: 0 16px;
+	border: 1px solid var(--hb-border);
+	border-radius: var(--hb-radius-small);
+	background: #fff;
+	color: var(--hb-ink);
+	font: inherit;
+	font-weight: 500;
+	line-height: 1;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.hb-button .dashicons,
+.hb-icon-button .dashicons {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	font-size: 16px;
+}
+
+.hb-button svg {
+	flex: none;
+}
+
+.hb-button:hover {
+	background: var(--hb-soft);
+	color: var(--hb-ink);
+}
+
+.hb-button.is-primary {
+	border-color: var(--hb-ink);
+	background: var(--hb-ink);
+	color: #fff;
+}
+
+.hb-button.is-primary:hover {
+	background: #000;
+	color: #fff;
+}
+
+.hb-button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+/* Bottoni accanto, tutti larghi quanto il più largo. */
+.hb-buttons {
+	display: inline-grid;
+	grid-auto-columns: 1fr;
+	grid-auto-flow: column;
+	gap: 8px;
+}
+
+.hb-icon-button {
+	display: inline-grid;
+	box-sizing: border-box;
+	flex: none;
+	place-items: center;
+	width: var(--hb-control);
+	height: var(--hb-control);
+	padding: 0;
+	border: 0;
+	border-radius: var(--hb-radius-small);
+	background: transparent;
+	color: var(--hb-muted);
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.hb-icon-button:hover {
+	background: var(--hb-soft);
+	color: var(--hb-ink);
+}
+
+.hb-icon-button.is-danger:hover {
+	background: var(--hb-danger-soft);
+	color: #b32d2e;
+}
+
+.hb-icon-button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.hb-admin .hb-button:focus-visible,
+.hb-admin .hb-icon-button:focus-visible,
+.hb-admin .hb-nav a:focus-visible,
+.hb-admin .hb-table a:focus-visible {
+	outline: 2px solid var(--hb-accent);
+	outline-offset: 2px;
+	box-shadow: none;
+}
+
+/* Campi */
+
+.hb-field {
+	display: grid;
+	gap: 8px;
+}
+
+.hb-field__label {
+	color: var(--hb-ink);
+	font-weight: 500;
+}
+
+.hb-field__control {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+}
+
+.hb-field__help {
+	margin: 0;
+	color: var(--hb-muted);
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+
+/* Più specifico degli stili di WordPress per gli input. */
+.hb-admin .hb-input {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: none;
+	height: var(--hb-control);
+	min-height: 0;
+	margin: 0;
+	padding: 0 12px;
+	border: 1px solid var(--hb-border);
+	border-radius: var(--hb-radius-small);
+	background-color: #fff;
+	box-shadow: none;
+	color: var(--hb-ink);
+	font-size: 14px;
+	line-height: 1.4;
+}
+
+.hb-admin .hb-input:focus {
+	border-color: var(--hb-ink);
+
+	/* Trasparente e non none: con i colori forzati è lui a mostrare il fuoco. */
+	outline: 2px solid transparent;
+	box-shadow: 0 0 0 1px var(--hb-ink);
+}
+
+.hb-admin .hb-input:read-only {
+	background-color: var(--hb-soft);
+}
+
+/* Nelle card, l'etichetta a sinistra e il controllo a destra. */
+.hb-card .hb-field {
+	grid-template-columns: minmax(140px, 1fr) 2fr;
+	align-items: start;
+}
+
+.hb-card .hb-field__label {
+	padding-top: 8px;
+}
+
+@media (max-width: 782px) {
+
+	.hb-card .hb-field {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.hb-card .hb-field__label {
+		padding-top: 0;
+	}
+}
+
+/* Card, avvisi, etichette */
+
+.hb-card {
+	border: 1px solid var(--hb-line);
+	border-radius: var(--hb-radius);
+	background: #fff;
+	box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+}
+
+.hb-card__header {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 12px 20px;
+	border-bottom: 1px solid var(--hb-line);
+	border-radius: calc(var(--hb-radius) - 1px) calc(var(--hb-radius) - 1px) 0 0;
+	background: var(--hb-soft);
+}
+
+.hb-admin .hb-card__title {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	min-height: var(--hb-control);
+	margin: 0;
+	color: var(--hb-ink);
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.hb-card__icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border-radius: var(--hb-radius-small);
+	background: var(--hb-ink);
+	color: #fff;
+}
+
+.hb-card__icon .dashicons {
+	width: 16px;
+	height: 16px;
+	font-size: 16px;
+}
+
+.hb-card__body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	padding: 20px;
+}
+
+.hb-admin .hb-card__description {
+	margin: 0;
+	color: var(--hb-muted);
+	font-size: 14px;
+}
+
+.hb-notice {
+	padding: 12px 16px;
+	border: 1px solid;
+	border-radius: var(--hb-radius-small);
+	overflow-wrap: anywhere;
+}
+
+.hb-admin .hb-notice p {
+	margin: 0;
+	font-size: 14px;
+}
+
+.hb-notice.is-success {
+	border-color: #b8e6bf;
+	background: var(--hb-success-soft);
+	color: #1e4620;
+}
+
+.hb-notice.is-error {
+	border-color: #f0b8b8;
+	background: var(--hb-danger-soft);
+	color: #5f1414;
+}
+
+.hb-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 16px;
+	white-space: nowrap;
+}
+
+.hb-badge.is-success {
+	background: var(--hb-success-soft);
+	color: var(--hb-success);
+}
+
+.hb-badge.is-warning {
+	background: #fcf9e8;
+	color: #7a5c00;
+}
+
+/* La barra in alto di ogni scheda, visibile mentre si scorre. */
+.hb-bar {
+	display: flex;
+	position: sticky;
+	z-index: 20;
+	top: var(--hb-top);
+	gap: 12px;
+	align-items: center;
+	padding: 8px;
+	box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
+}
+
+/* Il titolo si allinea al testo delle card, a 20px dal bordo. */
+.hb-admin .hb-bar__title {
+	flex: none;
+	margin: 0;
+	padding-left: 12px;
+	color: var(--hb-ink);
+	font-size: 16px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.hb-bar__end {
+	display: flex;
+	flex: 1;
+	gap: 8px;
+	align-items: center;
+	justify-content: flex-end;
+	min-width: 0;
+	min-height: var(--hb-control);
+}
+
+/* Sui telefoni i bottoni della barra con la ricerca restano solo l'icona. */
+@media (max-width: 600px) {
+
+	.hb-bar__end:has(.hb-search) .hb-button__text {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	/* Quadrati: 16px + 2 × 9px + il bordo = 36px. */
+	.hb-bar__end:has(.hb-search) .hb-button {
+		padding: 0 9px;
+	}
+}
+
+.hb-search {
+	position: relative;
+	flex: 0 1 260px;
+	min-width: 0;
+}
+
+.hb-search .dashicons {
+	position: absolute;
+	top: 50%;
+	left: 12px;
+	width: 16px;
+	height: 16px;
+	color: var(--hb-muted);
+	font-size: 16px;
+	transform: translateY(-50%);
+	pointer-events: none;
+}
+
+.hb-admin .hb-search .hb-input {
+	padding-left: 36px;
+}
+
+/* Tabelle: scorre solo la tabella, il piede resta largo quanto la card. */
+
+.hb-table__scroll {
+	position: relative;
+	overflow-x: auto;
+	overflow-y: hidden;
+	overscroll-behavior-x: none;
+}
+
+.hb-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.hb-table th {
+	padding: 12px 16px;
+	border-bottom: 1px solid var(--hb-line);
+	background: var(--hb-soft);
+	color: var(--hb-muted);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-align: left;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.hb-table th:first-child {
+	border-top-left-radius: calc(var(--hb-radius) - 1px);
+}
+
+.hb-table th:last-child {
+	border-top-right-radius: calc(var(--hb-radius) - 1px);
+}
+
+.hb-table th a {
+	display: inline-flex;
+	gap: 4px;
+	align-items: center;
+	color: inherit;
+	text-decoration: none;
+}
+
+.hb-table th a:hover,
+.hb-table th[aria-sort] {
+	color: var(--hb-ink);
+}
+
+.hb-table th svg {
+	flex: none;
+}
+
+/* Le colonne non si stringono sui piccoli schermi: la tabella scorre. */
+.hb-table td {
+	padding: 12px 16px;
+	border-bottom: 1px solid var(--hb-line);
+	vertical-align: middle;
+	white-space: nowrap;
+}
+
+.hb-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.hb-table tbody tr:hover td {
+	background: #fafafa;
+}
+
+.hb-table .is-narrow {
+	width: 1%;
+}
+
+.hb-table__title {
+	color: var(--hb-ink);
+	font-weight: 500;
+}
+
+.hb-table__empty {
+	padding: 32px 16px;
+	color: var(--hb-muted);
+	text-align: center;
+}
+
+.hb-table__footer {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	justify-content: flex-end;
+	padding: 8px 16px;
+	border-top: 1px solid var(--hb-line);
+	color: var(--hb-muted);
+	font-size: 13px;
+}
+
+.hb-table__footer > span:first-child {
+	margin-right: auto;
+}
+
+/*
+ * Modale: intestazione con la linea sotto, piede sempre visibile, corpo che
+ * scorre.
+ */
+
+.hb-modal {
+	box-sizing: border-box;
+	width: min(560px, 100% - 32px);
+	max-height: calc(100% - 64px);
+	padding: 0;
+	border: 0;
+	border-radius: var(--hb-radius-small);
+	box-shadow: 0 15px 27px rgb(0 0 0 / 7%), 0 30px 36px rgb(0 0 0 / 4%);
+	color: var(--hb-text);
+}
+
+.hb-modal::backdrop {
+	background: rgb(0 0 0 / 35%);
+}
+
+.hb-modal[open] > form {
+	display: flex;
+	flex-direction: column;
+	max-height: inherit;
+}
+
+.hb-modal__header {
+	display: flex;
+	flex: none;
+	gap: 12px;
+	align-items: center;
+	justify-content: space-between;
+	height: 72px;
+	padding: 0 16px 0 24px;
+	border-bottom: 1px solid #dbdbdb;
+}
+
+.hb-modal__header .dashicons {
+	width: 24px;
+	height: 24px;
+	font-size: 24px;
+}
+
+.hb-admin .hb-modal__header h2 {
+	margin: 0;
+	color: var(--hb-ink);
+	font-size: 20px;
+	font-weight: 600;
+}
+
+.hb-modal__body {
+	display: grid;
+	flex: 1 1 auto;
+	gap: var(--hb-gap);
+	min-height: 0;
+	padding: var(--hb-gap) 24px 24px;
+	overflow-y: auto;
+	overscroll-behavior: none;
+}
+
+.hb-modal__footer {
+	display: flex;
+	flex: none;
+	justify-content: flex-end;
+	padding: 16px 24px;
+	border-top: 1px solid #dbdbdb;
+}

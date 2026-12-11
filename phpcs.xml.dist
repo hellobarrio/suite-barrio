@@ -26,6 +26,7 @@
 			<property name="prefixes" type="array">
 				<element value="barrio"/>
 				<element value="BarrioSuite"/>
+				<element value="hb_whatsapp"/>
 			</property>
 		</properties>
 	</rule>
@@ -56,6 +57,8 @@
 				<element value="barrio-suite-migration"/>
 				<element value="barrio-suite-recaptcha"/>
 				<element value="barrio-suite-wpgraphql"/>
+				<element value="barrio-suite-whatsapp"/>
+				<element value="barrio-whatsapp-router"/>
 			</property>
 		</properties>
 	</rule>

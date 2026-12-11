@@ -608,3 +608,11 @@ con `Crypto` e la REST non li restituisce.
 | `barrio_delete_data` | No | Se la disinstallazione elimina i dati: la legge solo `uninstall.php` |
 | `barrio_frontend` | Sì | Estensione WPGraphQL: indirizzo e token del frontend headless, letti dalle richieste GraphQL e dalla revalidation. La crea vuota l'estensione, come `barrio_disabled_modules` |
 | `barrio_migration_*` | Gli stati sì, le mappe no | Estensione di migrazione: lo stato di ogni modulo trattenuto (`held`, `migrated`) e le mappe degli ID di popup e banner ([hooks.md](hooks.md#migrazione-dal-prototipo)) |
+| `barrio_whatsapp` | No | Estensione WhatsApp: l'indirizzo dell'instradatore, l'id e il segreto del sito (cifrato con `Crypto`), il numero da mostrare. La toglie Rimuovi chiave, che scollega il numero del sito |
+
+L'estensione WhatsApp ha tre meta degli utenti per sito: `barrio_whatsapp_phone` (il numero collegato),
+`barrio_whatsapp_pending` (il numero in attesa del tocco su Collega, con la scadenza) e `barrio_whatsapp_chat` (la
+conversazione in corso su WhatsApp, una di `agents_chats` con `channel` `whatsapp`, che cambia con `/nuova`, quando
+non c'è più e con un messaggio dopo 24 ore senza). Le tabelle `{prefix}hb_whatsapp_*` sono dell'instradatore, un altro
+plugin, con il loro prefisso perché la disinstallazione di Barrio Suite non le tocchi quando stanno sullo stesso sito:
+le descrive il [readme dell'instradatore](../whatsapp-router/readme.txt).

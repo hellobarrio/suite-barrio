@@ -13,15 +13,18 @@ cherry-pick, e questi file non si toccano):
   e lo script `release` di `package.json`, questo file;
 - l'header `Update URI` di Barrio Suite e delle estensioni, e la sezione "External services" del readme;
 - `tests/Integration/ExtensionsTest.php`, che prova la pagina Estensioni di ognuno dei due branch;
-- `languages/`, del core e di `barrio-suite-migration` (il cui file principale ha una riga in più, `Update URI`):
-  le stringhe dell'updater ci sono solo qui. Dopo un cherry-pick si rigenerano in ogni branch invece di risolvere
-  i conflitti.
+- `languages/`, del core e di `barrio-suite-migration` e `barrio-suite-whatsapp` (i cui file principali hanno una riga
+  in più, `Update URI`): le stringhe dell'updater ci sono solo qui. Dopo un cherry-pick si rigenerano in ogni branch
+  invece di risolvere i conflitti.
 
 ## Pubblicazione
 
 Ogni estensione ha l'header `Update URI: https://github.com/hellobarrio/suite-barrio`, lo stesso di Barrio
 Suite (`Extensions::REPO`; `ExtensionsTest` controlla che coincidano): una cartella nuova in `extensions/` con
-quell'header entra da sola nella release successiva.
+quell'header entra da sola nella release successiva. L'instradatore WhatsApp (`whatsapp-router/`) non è
+un'estensione: niente header, catalogo né aggiornamenti, uno zip suo (`npm run zip:router`) da caricare a mano sul sito
+che lo ospita, alzando prima la sua `Version`. Si aggiorna prima l'instradatore e poi i siti: un sito nuovo con un
+instradatore vecchio direbbe "Fatto" a un Annulla che chiede Conferma.
 
 1. `npm run release` prepara gli zip di Barrio Suite e delle estensioni e `catalog.json`, con nome,
    descrizione, versione e requisiti presi dagli header dei plugin. WordPress propone un aggiornamento

@@ -30,6 +30,7 @@ tests_add_filter(
 		require dirname( __DIR__ ) . '/extensions/barrio-suite-migration/barrio-suite-migration.php';
 		require dirname( __DIR__ ) . '/extensions/barrio-suite-acf/barrio-suite-acf.php';
 		require dirname( __DIR__ ) . '/extensions/barrio-suite-mcp/barrio-suite-mcp.php';
+		require dirname( __DIR__ ) . '/extensions/barrio-suite-whatsapp/barrio-suite-whatsapp.php';
 	}
 );
 

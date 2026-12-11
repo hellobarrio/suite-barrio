@@ -28,6 +28,7 @@
 		"test:php:graphql": "wp-env run tests-cli --env-cwd=wp-content/plugins/barrio-suite env WP_GRAPHQL=1 vendor/bin/phpunit",
 		"test:php:mcp": "wp-env run tests-cli --env-cwd=wp-content/plugins/barrio-suite env WP_MCP=1 vendor/bin/phpunit",
 		"test:php:acf": "wp-env run tests-cli --env-cwd=wp-content/plugins/barrio-suite env WP_ACF=advanced-custom-fields/acf.php vendor/bin/phpunit",
+		"test:php:router": "wp-env run tests-cli --env-cwd=wp-content/plugins/barrio-suite vendor/bin/phpunit -c whatsapp-router/phpunit.xml.dist",
 		"lint:php": "wp-env run tests-cli --env-cwd=wp-content/plugins/barrio-suite composer lint",
 		"form": "wp-env run cli --env-cwd=wp-content/plugins/barrio-suite wp --require=dev/cli.php --user=admin barrio forms create",
 		"seed": "wp-env run cli --env-cwd=wp-content/plugins/barrio-suite wp --require=dev/cli.php barrio forms seed",
@@ -40,6 +41,7 @@
 		"test:js": "node --test 'tests/js/**/*.test.js'",
 		"zip": "npm run build && wp-scripts plugin-zip",
 		"zip:extensions": "cd extensions && for e in */; do rm -f \"../${e%/}.zip\" && zip -qr \"../${e%/}.zip\" \"$e\"; done",
+		"zip:router": "rm -f barrio-whatsapp-router.zip && d=$(mktemp -d) && cp -R whatsapp-router \"$d/barrio-whatsapp-router\" && (cd \"$d\" && zip -qr - barrio-whatsapp-router -x '*/tests/*' '*/phpunit.xml.dist' '*.DS_Store') > barrio-whatsapp-router.zip && rm -rf \"$d\"",
 		"release": "npm run zip && npm run zip:extensions && node dev/release.js"
 	},
 	"devDependencies": {

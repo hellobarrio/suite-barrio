@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<phpunit
+	bootstrap="tests/bootstrap.php"
+	colors="true"
+	beStrictAboutOutputDuringTests="true"
+	cacheResult="false"
+	failOnRisky="true"
+>
+	<php>
+		<ini name="error_log" value="/dev/null"/>
+	</php>
+	<testsuites>
+		<testsuite name="barrio-whatsapp-router">
+			<directory>tests</directory>
+		</testsuite>
+	</testsuites>
+</phpunit>
