@@ -13,7 +13,7 @@ final class I18n {
 
 	/** @return non-empty-list<string> Codici in minuscolo (it, en, pt-br), la lingua principale per prima. */
 	public static function languages(): array {
-		$site      = self::code( get_locale() );
+		$site      = self::code( self::site() );
 		$languages = array_map( static fn( mixed $code ): string => self::code( (string) $code ), (array) apply_filters( 'barrio_languages', [ $site ] ) );
 		return array_values( array_unique( $languages ) ) ?: [ $site ];
 	}
@@ -41,7 +41,12 @@ final class I18n {
 
 	// Il locale di WordPress di una lingua (en-us → en_US); senza estensione quello del sito.
 	public static function locale( string $lang ): string {
-		return (string) apply_filters( 'barrio_locale', get_locale(), $lang );
+		return (string) apply_filters( 'barrio_locale', self::site(), $lang );
+	}
+
+	// switch_to_locale() (su WhatsApp, quello dell'utente) cambia get_locale() ma non la globale, che resta del sito.
+	private static function site(): string {
+		return is_locale_switched() ? (string) $GLOBALS['locale'] : get_locale();
 	}
 
 	/**

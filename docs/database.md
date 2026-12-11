@@ -175,9 +175,10 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
 
 - **Backup e ripristino**: `mysqldump` (e `wp db export`) salva FK e CHECK; nel ripristino i controlli FK sono
   disattivati, quindi l'ordine delle tabelle non conta. Provato su MySQL 8.0 e MariaDB 10.5 ripristinando il dump di
-  tutte le 21 tabelle, con i dati, con il prefisso cambiato (`wp_` → `nx_`) nello stesso database: 16 FK e 67 CHECK per
-  prefisso (form 14 e 24, popup 1 e 8, banner 1 e 6, redirect 5 CHECK, colonne 9 CHECK, agenti AI 15 CHECK), senza
-  conflitti di nomi e funzionanti, con le FK ripristinate che puntano alle tabelle ripristinate. MariaDB conta 11 CHECK
+  tutte le 22 tabelle, con i dati, con il prefisso cambiato (`wp_` → `nx_`) nello stesso database: 17 FK e 72 CHECK per
+  prefisso (form 14 e 24, popup 1 e 8, banner 1 e 6, redirect 5 CHECK, colonne 9 CHECK, agenti AI 1 e 20), senza
+  conflitti di nomi e funzionanti, con le FK ripristinate che puntano alle tabelle ripristinate. I vettori di
+  `agents_embeddings`, binari, tornano uguali byte per byte. MariaDB conta 11 CHECK
   in più per prefisso: i `JSON_VALID` che aggiunge da sola alle colonne JSON, con il nome della colonna, che lì è unico
   per tabella.
 - **Cambio di prefisso con `RENAME TABLE`** (lo fanno alcuni plugin): InnoDB aggiorna da solo i riferimenti delle FK,
@@ -190,7 +191,8 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
   sito, nell'opzione `{prefisso}user_roles`). Passa dal Migrator per lo stesso motivo delle tabelle: arriva una
   volta sola su ogni sito, anche sui siti di un multisite con il plugin attivato in rete, dove l'hook di
   attivazione parte una volta sola.
-- **Utenti cancellati**: `deleted_user` azzera `entry_notes.user_id` ed elimina le conversazioni della chat (`agents_chats`).
+- **Utenti cancellati**: `deleted_user` azzera `entry_notes.user_id` ed elimina le conversazioni della chat
+  (`agents_chats`, con i loro pezzi in `agents_embeddings`).
 
 ## Opzioni del modulo Forms
 
@@ -466,42 +468,113 @@ dimensioni delle immagini (`image_format`, vuoto: quello caricato), il caricamen
 
 ## Modulo Agenti AI
 
-Due tabelle, `agents_log` ([`modules/agents/migrations/0001_log.php`](../modules/agents/migrations/0001_log.php), più
-`channel` dalla `0004`; la `0002` assegna `barrio_manage_agents` e `barrio_use_chat` ai soli
-amministratori) e `agents_chats` (`0003`), con le regole sopra. I vincoli sono in `SchemaTest`. Il registro ha una riga per chiamata di un agente AI,
-cancellata dopo 90 giorni da WP-Cron (`barrio_agents_purge`, una volta al giorno).
+Tre tabelle, `agents_log` ([`modules/agents/migrations/0001_log.php`](../modules/agents/migrations/0001_log.php), più
+`channel` dalla `0004`, allargata dalla `0005` per `whatsapp`; la `0002` assegna `barrio_manage_agents` e
+`barrio_use_chat` ai soli amministratori, la `0008` toglie da ogni ruolo `barrio_use_agents`, che la `0002` della
+0.1.3 dava), `agents_chats` (`0003`, più `channel` dalla `0007`) e `agents_embeddings` (`0006`), con le regole sopra.
+I vincoli sono in `SchemaTest`. Il registro ha una riga per chiamata di un agente AI, cancellata dopo 90 giorni da
+WP-Cron (`barrio_agents_purge`, una volta al giorno).
 
 - **`ability`**: il nome dell'abilità, con la regola del core: `namespace/nome` in minuscolo, cifre e trattini
   (`bal_ability_chk`). Al più 64 caratteri, come i nomi degli strumenti MCP.
 - **`status`**: uno dei valori dell'enum `LogStatus`, `ok`, `error` o `denied` (`bal_status_chk`).
 - **`channel`**: da dove è arrivata la chiamata, un valore dell'enum `Channel` (`bal_channel_chk`): `mcp` per un client
-  MCP, come Claude Code, `chat` per la chat della pagina. Senza default: lo scrive sempre il registro.
+  MCP, come Claude Code, `chat` per la chat della pagina, `whatsapp` per la chat da WhatsApp (`barrio-suite-whatsapp`).
+  Senza default: lo scrive sempre il registro. La `0005` allarga la colonna e rifà il CHECK in un'istruzione sola, con
+  `DROP CHECK` su MySQL e `DROP CONSTRAINT` su MariaDB, che non ha l'altro.
 - **`object_type` e `object_id`**: ciò che la chiamata ha toccato, tutti e due o nessuno (`bal_object_chk`,
   `bal_object_id_chk`). Il tipo è dell'enum `ObjectType` (`bal_type_chk`): `post` per contenuti, media e voci dei
-  menu, che in WordPress sono tutti post, poi `redirect`, `form`, `popup` e `banner`.
+  menu, che in WordPress sono tutti post, poi `redirect`, `form`, `popup` e `banner`. Il nome si legge quando si
+  mostra, con i permessi di chi guarda (`Log::object()`): il titolo, il testo di un banner, l'indirizzo da cui parte
+  un redirect; ciò che non c'è più resta tipo e numero.
 - **`summary`**: il riassunto scritto dal modulo, mai vuoto (`bal_summary_chk`). Mai l'input della chiamata, che può
-  avere dati personali.
+  avere dati personali. È nella lingua di chi ha fatto la chiamata: chi legge una chiamata riuscita vede l'etichetta
+  della sua funzione nella propria lingua, se la funzione c'è ancora.
 - **`revert`**: le richieste REST che annullano una scrittura riuscita, una lista JSON non vuota di `[metodo,
   percorso, parametri]` (`bal_revert_chk`), solo in una chiamata riuscita (`bal_revert_ok_chk`). Le scrive
   `Agents\Undo`: i campi scritti come erano prima, l'eliminazione di ciò che è nato, i record eliminati da ricreare.
 - **`undone_at`**: quando è stata annullata, una volta sola; solo con `revert` e non prima della chiamata
   (`bal_undone_chk`).
 - **`user_id`**: chi si è collegato, senza FK verso gli utenti di WordPress.
-- Indici: `created` per l'elenco, `user_created` per il filtro per utente.
+- Indici: `created` per l'elenco, `user_created` per il filtro per utente e per le modifiche di chi scrive nella chat
+  (Elenca le tue modifiche, `Log::changes()`: le sue righe con `revert`, di ogni canale, che Annulla le tue modifiche
+  annulla con la rotta del pulsante Annulla, solo le sue). Le modifiche venute dopo una riga agli stessi oggetti
+  (`Log::later()`, per la conferma di un annullamento) si cercano dalla chiave primaria, tra le righe dopo di lei.
 
 `agents_chats` ha una riga per conversazione della chat, di chi l'ha scritta: le rotte la cercano sempre con il suo
-`user_id`, quindi per gli altri utenti, amministratori compresi, non esiste. La stessa pulizia giornaliera la cancella
-90 giorni dopo l'ultimo messaggio (`updated_at`), e `deleted_user` con il suo utente.
+`user_id` e il suo canale, quindi per gli altri utenti, amministratori compresi, e nell'altro canale non esiste. La
+stessa pulizia giornaliera la cancella 90 giorni dopo l'ultimo messaggio (`updated_at`), e `deleted_user` con il suo
+utente.
 
 - **`user_id`**: chi l'ha scritta (`bac_user_chk`), senza FK verso gli utenti di WordPress.
+- **`channel`**: dove è nata, `chat` per la pagina o `whatsapp` per `barrio-suite-whatsapp` (`bac_channel_chk`, in
+  `utf8mb4_bin`), dal canale della richiesta (`Chat::channel()`). La pagina elenca, apre, continua ed elimina solo le
+  sue, WhatsApp continua la sua: un id dell'altro canale è una conversazione che non c'è. La memoria cerca in tutte e
+  due. Il default `chat` vale per le conversazioni di prima della `0007`, anche quelle nate su WhatsApp, che da allora
+  sono della pagina: su WhatsApp il messaggio dopo ne apre una nuova.
 - **`title`**: il primo messaggio, al più 100 caratteri, mai vuoto (`bac_title_chk`).
 - **`contents`**: la conversazione per Gemini, una lista JSON non vuota di turni `{role, parts}`, con i risultati degli
-  strumenti (`bac_contents_chk`). Le scrive solo `Agents\Chat`: il browser manda il messaggio, non la conversazione.
-- **`messages`**: ciò che la pagina mostra, una lista JSON non vuota di messaggi `{role, text}` e di funzioni chiamate
-  `{calls}` (`bac_messages_chk`). L'`undo` di una funzione è l'id della sua riga del registro: riaprendo la
-  conversazione Annulla e "Annullata" si rileggono dal registro (`Log::with_undo()`).
+  strumenti (`bac_contents_chk`). Le scrive solo `Agents\Chat`: il browser manda il messaggio, non la conversazione. Il
+  messaggio che segue Offri delle scelte è la risposta della funzione (`answer`), senza una parte di testo; così anche
+  un messaggio scritto mentre delle funzioni aspettano Conferma, che le annulla (`error` e `answer`), se non è un sì
+  breve (`Chat::yes()`): quello le esegue come il pulsante, e resta solo in `messages`. Gli altri messaggi
+  dell'utente, da tre parole in su, possono avere dopo il testo e gli allegati un'altra parte di testo con i pezzi delle
+  altre conversazioni trovati dalla memoria automatica (al più 5, in JSON come i risultati di Cerca nelle
+  conversazioni): resta lì, così il modello vede la stessa conversazione a ogni passo, e non ha embedding, che si
+  calcolano solo da `messages`. Le conversazioni senza quella parte valgono com'erano. Annulla su WhatsApp, quando
+  perde anche delle modifiche venute dopo (`Chat::ask_undo()`), aggiunge un turno dell'utente che lo dice e uno del
+  modello con la chiamata a Annulla le tue modifiche, con la firma fittizia `skip_thought_signature_validator`, che
+  aspetta Conferma come le altre; in `messages` resta solo "Annulla: …" dell'utente.
+- **`messages`**: ciò che la pagina mostra, una lista JSON non vuota di messaggi `{role, text}`, di funzioni chiamate
+  `{calls}`, di immagini `{images}`, di fonti `{sources}` e di conversazioni trovate `{chats}` (`bac_messages_chk`).
+  Un messaggio del modello con `choices` è la domanda di Offri delle scelte; un'immagine di Mostra delle immagini ha
+  `id`, `title`, `alt`, `url`, `thumb` e `file`, il JPEG o PNG più grande entro 5 MB tra l'originale e le sue
+  dimensioni (o `null`), per un client come WhatsApp; una fonte di Cerca sul web ha `title` (di solito il dominio) e
+  `url`, il rimando di Google; una conversazione trovata dalla memoria automatica o da Cerca nelle conversazioni ha
+  `id`, `title` e `channel`, per la riga della pagina, che apre quelle della pagina e mostra il titolo di quelle di
+  WhatsApp senza link, con "WhatsApp" (non nelle conversazioni di WhatsApp, che non la mostra; le righe di prima della
+  `0007`, senza `channel`, si aprono tutte), una volta sola per turno: una ricerca che ritrova solo quelle già mostrate
+  dopo il messaggio di chi scrive non ha riga. L'`undo` di una funzione è l'id della sua riga del registro: riaprendo
+  la conversazione Annulla e "Annullata" si rileggono dal registro (`Log::with_undo()`).
 - **`created_at` e `updated_at`**: l'inizio e l'ultimo passo, mai prima dell'inizio (`bac_updated_chk`).
-- Indice: `user_updated`, per l'elenco delle conversazioni di un utente dall'ultima scritta.
+- Indice: `user_channel_updated`, per l'elenco delle conversazioni di un utente in un canale dall'ultima scritta. Dalla
+  `0007` prende il posto di `user_updated`: comincia anche lui con `user_id`.
+
+`agents_embeddings` ha una riga per pezzo di un messaggio di testo dell'utente o del modello, con il suo embedding, in
+cui cercano per significato la memoria automatica, a ogni messaggio dell'utente, e Cerca nelle conversazioni, una
+funzione della chat (`Agents\Embeddings`). Il testo non si copia: la riga dice dov'è nella conversazione, da cui la
+ricerca lo rilegge, e i messaggi scritti non cambiano. Solo i messaggi di almeno tre parole (sequenze di lettere o
+cifre, `Embeddings::short()`, la regola della memoria automatica) hanno i loro pezzi: con una o due ("sì", "ok",
+"pubblicalo") si risponde alla conversazione in corso, e nella ricerca sarebbero rumore. La regola vale per il
+messaggio intero: uno lungo ha tutti i suoi pezzi, anche un ultimo pezzo di una parola. La FK verso `agents_chats` è
+in `CASCADE` (`bae_chat_fk`): i pezzi vanno via con la conversazione, che la pagina, la pulizia dei 90 giorni e
+`deleted_user` cancellano con un `DELETE`.
+
+- **`message`, `start` e `length`**: l'indice del messaggio in `messages` e il pezzo, in caratteri, al più 1000,
+  tagliato a un a capo o a uno spazio; mai vuoto (`bae_length_chk`) e una volta sola (`chunk`, UNIQUE).
+- **`model` ed `embedding`**: il modello di Google che ha calcolato il vettore (`bae_model_chk`, in `utf8mb4_bin`) e il
+  vettore, 768 numeri normalizzati, moltiplicati per 127 e arrotondati in int8 (da -127 a 127, `pack('c*')`), 768 byte:
+  il coseno è il loro prodotto scalare diviso 127², a meno di circa un centesimo rispetto ai float. Un `BLOB` non vuoto,
+  lungo un multiplo di 4 byte come le dimensioni dei modelli (`bae_bytes_chk`). Una riga occupa poco più di 1 KB: sul
+  sito di prova, dopo `OPTIMIZE TABLE`, 71 pezzi stanno in 80 KB di dati e 32 KB di indici. Tutti e due o nessuno
+  (`bae_embedded_chk`): senza, il vettore manca ancora. Un vettore di un altro modello si ricalcola come uno che manca,
+  così cambiare il modello in Barrio → Impostazioni (`Ai::embedding()`, `gemini-embedding-2` se non se ne sceglie uno)
+  non mescola vettori diversi.
+- **`created_at`**: il passo della chat che ha scritto il messaggio. Le conversazioni che c'erano prima della `0006`
+  hanno i loro pezzi con l'ultimo passo (`updated_at`): la data dei messaggi non c'è. La `0006` li scrive con
+  `Embeddings::add()`, con la stessa regola dei messaggi corti.
+- Indici: `chunk`, anche per i pezzi di una conversazione, e `model`, per quelli da calcolare.
+
+Il passo della chat scrive i pezzi senza vettore nella stessa transazione della conversazione (`Conversations::save()`)
+e fissa un evento di WP-Cron, `barrio_agents_embed`, se non c'è già: l'evento calcola 20 vettori, dai più recenti, con
+una richiesta a Google ciascuno, e si rifissa finché ne trova 20. Al primo errore si ferma: i vettori che mancano li
+calcola il passo dopo, o Cerca nelle conversazioni, che prima di leggere ne calcola fino a 20 dell'utente; la memoria
+automatica no, per non far aspettare il messaggio, e un suo errore la salta. Lo stesso evento si fissa quando cambia il
+modello e ci sono vettori di un altro (`Embeddings::changed()`, su `update_option_barrio_ai`): li ricalcola tutti, 20
+per giro, e intanto la ricerca trova solo quelli del modello nuovo. La ricerca legge i vettori dell'utente del modello
+scelto nel periodo chiesto, a blocchi di 1000 righe per `id`, tranne quelli della conversazione in corso, e fa il
+prodotto scalare in PHP, tra interi, confrontandolo con la soglia per 127²: il costo cresce con i pezzi dei 90 giorni
+di un utente, e oltre le decine di migliaia servirà un database con i vettori.
 
 Fuori dal database, le copie dei media: prima di sostituire o eliminare un file dei media `Agents\Library` lo copia in
 `uploads/barrio-suite/agents/{nome}`, con un nome casuale di 32 caratteri esadecimali, protetta come la cartella dei
@@ -511,21 +584,25 @@ avevano come immagine in evidenza) e `files/` con l'originale e le dimensioni. L
 altrimenti va via con la pulizia giornaliera dopo 90 giorni, come la riga, e con la disinstallazione con i dati.
 
 L'opzione `barrio_agents` (non in autoload: la leggono l'admin, il server MCP e la chat) ha una serie di interruttori
-per canale, `mcp` e `chat`: per gruppo di strumenti (`content`, `media`, `menus`, `seo`, `forms`, `popups`, `banners`,
-`hours`, `company`, `analytics`, `site`) `read` e `write`, più `publish` per `content`; `analytics` e `site` hanno solo
-`read`. Sono tutti spenti finché non si accendono. Lo schema è quello di `Agents\Module::schema()`.
+per canale, `mcp` e `chat` (WhatsApp ha quelli della chat): per gruppo di strumenti (`content`, `media`, `menus`, `seo`,
+`forms`, `popups`, `banners`, `hours`, `company`, `analytics`, `site`) `read` e `write`, più `publish` per `content`;
+`analytics` e `site` hanno solo `read`. Sono tutti spenti finché non si accendono, tranne `web` con `search`, solo della
+chat: Cerca sul web e Cerca foto libere, funzioni della chat, acceso anche nei siti che hanno salvato gli interruttori
+prima che ci fosse. Lo schema è quello di
+`Agents\Module::schema()`.
 
 ## Core ed estensioni
 
 Nessuna tabella. Le opzioni hanno tutte il prefisso `barrio_`, così la disinstallazione con i dati le trova insieme
-alle tabelle; i segreti sono cifrati con `Crypto` e la REST non li restituisce.
+alle tabelle, e così i meta degli utenti per sito (`update_user_option()`, `{prefix}barrio_*`); i segreti sono cifrati
+con `Crypto` e la REST non li restituisce.
 
 | Opzione | Autoload | Cosa contiene |
 |---|---|---|
 | `barrio_disabled_modules` | Sì | I moduli spenti (`Modules`), letti a ogni richiesta. La crea vuota `Plugin::boot()`, non l'attivazione, che in una rete gira su un sito solo |
 | `barrio_{modulo}_db_version` | Sì | La versione del database di ogni modulo, scritta dal `Migrator` dopo ogni migrazione |
 | `barrio_google` | No | Il service account, cifrato. Il token d'accesso è un transient cifrato (`barrio_google_token_{md5}`) |
-| `barrio_ai` | No | Modello, regione e istruzioni dell'AI |
+| `barrio_ai` | No | Modello, regione e istruzioni dell'AI, e il modello degli embedding |
 | `barrio_smtp`, `barrio_smtp_password` | No | L'SMTP di tutte le email del sito; la password in un'opzione a parte, cifrata |
 | `barrio_launch_skipped` | No | I passaggi saltati della messa online |
 | `barrio_delete_data` | No | Se la disinstallazione elimina i dati: la legge solo `uninstall.php` |

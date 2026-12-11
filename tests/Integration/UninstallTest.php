@@ -67,6 +67,9 @@ final class UninstallTest extends WP_UnitTestCase {
 		update_term_meta( $term, '_barrio_seo_index', 'noindex' );
 		set_transient( 'barrio_banners_live', [] );
 		set_transient( 'barrio_popups_live', [] );
+		$user = get_current_user_id();
+		update_user_option( $user, 'barrio_whatsapp_phone', '+393331234567' );
+		update_user_option( $user, 'barrio_whatsapp_phone', '+393330000000', true );
 
 		Plugin::uninstall();
 
@@ -98,6 +101,8 @@ final class UninstallTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( 'barrio_ordering_db_version' ) );
 		$this->assertFalse( metadata_exists( 'post', $post, '_barrio_seo_title' ) );
 		$this->assertFalse( metadata_exists( 'term', $term, '_barrio_seo_index' ) );
+		$this->assertFalse( metadata_exists( 'user', $user, $wpdb->get_blog_prefix() . 'barrio_whatsapp_phone' ) );
+		$this->assertSame( '+393330000000', get_user_meta( $user, 'barrio_whatsapp_phone', true ), 'Not a meta of the site.' );
 		$this->assertDirectoryDoesNotExist( dirname( FileStore::dir() ), 'Also the copies of the AI agents.' );
 		$this->assertSame( '1', $wpdb->get_var( 'SELECT @@FOREIGN_KEY_CHECKS' ) );
 	}

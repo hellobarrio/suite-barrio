@@ -9,17 +9,18 @@ use WP_REST_Response;
 
 /**
  * I modelli Gemini di Vertex AI, con il service account di Google (src/Google.php): Vertex AI accetta i suoi token,
- * l'API Gemini di AI Studio solo le chiavi API. Modello e regione si scelgono dalle liste che dà l'API, quindi
- * nessun nome di modello o di regione è scritto qui. Finché mancano il service account o il modello, i "Genera"
- * dei moduli sono spenti (is_ready()) e generate() e turn() rispondono con un errore.
+ * l'API Gemini di AI Studio solo le chiavi API. Modelli e regione si scelgono dalle liste che dà l'API, quindi
+ * nessun nome di modello o di regione è scritto qui, tranne il modello degli embedding se non se ne sceglie uno.
+ * Finché mancano il service account o il modello, i "Genera" dei moduli sono spenti (is_ready()) e generate() e
+ * turn() rispondono con un errore.
  *
- * @phpstan-type Settings array{model: string, location: string, instructions: string}
+ * @phpstan-type Settings array{model: string, location: string, instructions: string, embedding: string}
  */
 final class Ai {
 
-	private const OPTION = 'barrio_ai';
-	private const SCOPE  = 'https://www.googleapis.com/auth/cloud-platform';
-	private const API    = 'https://aiplatform.googleapis.com/';
+	public const OPTION = 'barrio_ai';
+	private const SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
+	private const API   = 'https://aiplatform.googleapis.com/';
 	// Il nome di un modello di Google come lo dà la lista: publishers/google/models/gemini-…
 	private const MODEL = '^publishers/google/models/[A-Za-z0-9._-]+$';
 	// L'ID di una regione (europe-west8): finisce nel nome dell'host.
@@ -29,6 +30,13 @@ final class Ai {
 	private const IMAGES = [ 'image/jpeg', 'image/png', 'image/webp' ];
 	// L'immagine più pesante che si manda a Google: la dimensione large ne pesa una frazione.
 	private const IMAGE_BYTES = 5 * MB_IN_BYTES;
+	// I modelli di embedding che embed() sa chiamare: Gemini Embedding 2 e i successivi, con :embedContent e il compito
+	// nel testo. gemini-embedding-001 vuole il task_type; text-embedding-*, text-multilingual-embedding-* e
+	// multimodalembedding usano :predict. Minuscole, come la colonna model di agents_embeddings.
+	private const EMBEDDINGS = '^publishers/google/models/gemini-embedding-[1-9][a-z0-9.-]*$';
+	// Senza una scelta, il modello degli embedding della chat (Agents\Embeddings), multilingue.
+	private const EMBEDDING  = 'publishers/google/models/gemini-embedding-2';
+	private const DIMENSIONS = 768;
 
 	public static function boot(): void {
 		add_action( 'rest_api_init', [ self::class, 'register' ] );
@@ -63,6 +71,10 @@ final class Ai {
 							'type'      => 'string',
 							'maxLength' => 2000,
 						],
+						'embedding'    => [
+							'type'    => 'string',
+							'pattern' => '(' . self::EMBEDDINGS . ')|^$',
+						],
 					],
 				],
 			]
@@ -94,10 +106,16 @@ final class Ai {
 			'model'        => (string) ( $saved['model'] ?? '' ),
 			'location'     => (string) ( $saved['location'] ?? '' ),
 			'instructions' => (string) ( $saved['instructions'] ?? '' ),
+			'embedding'    => (string) ( $saved['embedding'] ?? '' ) ?: self::EMBEDDING,
 		];
 	}
 
-	/** @param array<string, string> $values model, location, instructions; quelli assenti restano come sono. */
+	// Il modello degli embedding scelto, come lo salva la colonna model di agents_embeddings: gemini-embedding-2.
+	public static function embedding(): string {
+		return basename( self::settings()['embedding'] );
+	}
+
+	/** @param array<string, string> $values model, location, instructions, embedding; quelli assenti restano come sono. */
 	public static function save( array $values ): void {
 		$settings                 = array_intersect_key( $values, self::settings() ) + self::settings();
 		$settings['instructions'] = sanitize_textarea_field( $settings['instructions'] );
@@ -118,26 +136,34 @@ final class Ai {
 	}
 
 	/**
-	 * I modelli Gemini di Google in Vertex AI, come { value, label }. La lista non dice quali scrivono testo: senza
-	 * gli altri (Imagen, Veo, embedding) non si sceglie un modello che darebbe errore solo generando.
+	 * I modelli Gemini di Google in Vertex AI (models) e quelli di embedding che embed() sa chiamare (embeddings), come
+	 * { value, label }. La lista non dice quali scrivono testo: senza gli altri (Imagen, Veo, embedding) non si sceglie
+	 * un modello che darebbe errore solo generando.
 	 */
 	public static function models(): WP_REST_Response|WP_Error {
 		$models = self::pages( 'v1beta1/publishers/google/models', 'publisherModels' );
 		if ( $models instanceof WP_Error ) {
 			return $models;
 		}
-		$options = [];
+		$options = [
+			'models'     => [],
+			'embeddings' => [],
+		];
 		foreach ( $models as $model ) {
-			$name = (string) ( $model['name'] ?? '' );
-			if ( preg_match( '#' . self::MODEL . '#', $name ) && preg_match( '#/gemini-(?!embedding)#', $name ) ) {
-				$options[ $name ] = [
-					'value' => $name,
-					'label' => basename( $name ),
-				];
+			$name   = (string) ( $model['name'] ?? '' );
+			$option = [
+				'value' => $name,
+				'label' => basename( $name ),
+			];
+			if ( preg_match( '#' . self::EMBEDDINGS . '#', $name ) ) {
+				$options['embeddings'][ $name ] = $option;
+			} elseif ( preg_match( '#' . self::MODEL . '#', $name ) && preg_match( '#/gemini-(?!embedding)#', $name ) ) {
+				$options['models'][ $name ] = $option;
 			}
 		}
-		ksort( $options );
-		return new WP_REST_Response( array_values( $options ) );
+		ksort( $options['models'] );
+		ksort( $options['embeddings'] );
+		return new WP_REST_Response( array_map( 'array_values', $options ) );
 	}
 
 	// Le regioni di Vertex AI per il progetto del service account, come { value, label } ("Milan (europe-west8)").
@@ -185,10 +211,60 @@ final class Ai {
 				],
 			] + ( $config ? [ 'generationConfig' => $config ] : [] )
 		);
+		return is_wp_error( $body ) ? $body : self::text( $body );
+	}
+
+	/**
+	 * Una ricerca con Google Search (Grounding with Google Search): la risposta del modello scelto e le sue fonti, una
+	 * per sito, con il dominio come titolo e l'indirizzo, un rimando di Google. Vertex AI non mette googleSearch insieme
+	 * alle funzioni, quindi per la chat è una richiesta a parte, senza la conversazione né la descrizione del sito.
+	 *
+	 * @return array{text: string, sources: list<array{title: string, url: string}>}|WP_Error
+	 */
+	public static function search( string $query ): array|WP_Error {
+		$body = self::content(
+			[
+				'contents'          => [
+					[
+						'role'  => 'user',
+						'parts' => [ [ 'text' => $query ] ],
+					],
+				],
+				'systemInstruction' => [ 'parts' => [ [ 'text' => 'Search the web and answer briefly, with facts only and the dates they refer to. Today is ' . wp_date( 'l, Y-m-d' ) . '.' ] ] ],
+				'tools'             => [ [ 'googleSearch' => (object) [] ] ],
+			]
+		);
 		if ( is_wp_error( $body ) ) {
 			return $body;
 		}
-		// I modelli che ragionano possono restituire anche i pensieri: si tengono solo le parti della risposta.
+		$text = self::text( $body );
+		if ( is_wp_error( $text ) ) {
+			return $text;
+		}
+		$sources = [];
+		foreach ( (array) ( $body['candidates'][0]['groundingMetadata']['groundingChunks'] ?? [] ) as $chunk ) {
+			$url   = esc_url_raw( (string) ( $chunk['web']['uri'] ?? '' ), [ 'https', 'http' ] );
+			$title = (string) ( $chunk['web']['domain'] ?? $chunk['web']['title'] ?? wp_parse_url( $url, PHP_URL_HOST ) );
+			if ( '' !== $url && ! isset( $sources[ $title ] ) ) {
+				$sources[ $title ] = [
+					'title' => $title,
+					'url'   => $url,
+				];
+			}
+		}
+		return [
+			'text'    => $text,
+			'sources' => array_values( $sources ),
+		];
+	}
+
+	/**
+	 * Il testo di una risposta di generateContent. I modelli che ragionano possono restituire anche i pensieri: si
+	 * tengono solo le parti della risposta.
+	 *
+	 * @param array<string, mixed> $body
+	 */
+	private static function text( array $body ): string|WP_Error {
 		$text = '';
 		foreach ( (array) ( $body['candidates'][0]['content']['parts'] ?? [] ) as $part ) {
 			$text .= empty( $part['thought'] ) ? (string) ( $part['text'] ?? '' ) : '';
@@ -225,6 +301,43 @@ final class Ai {
 			'role'  => 'model',
 			'parts' => $parts,
 		] : self::empty( $response );
+	}
+
+	/**
+	 * L'embedding di un testo, dal modello scelto: $query per ciò che si cerca, altrimenti un testo in cui cercare. I
+	 * modelli di EMBEDDINGS non hanno i task type: il compito va nel testo, nei formati di Google. Non ci sono nelle
+	 * regioni, solo in global e nelle multi-regioni: con una regione europea o americana va alla sua multi-regione, che
+	 * tiene lì i dati come la regione scelta.
+	 *
+	 * @return list<float>|WP_Error
+	 */
+	public static function embed( string $text, bool $query = false ): array|WP_Error {
+		$account = Google::account();
+		if ( null === $account ) {
+			return new WP_Error( 'barrio_ai_setup', __( 'Set up Google AI in Barrio → Settings: the service account and the model.', 'barrio-suite' ), [ 'status' => 400 ] );
+		}
+		$region   = self::settings()['location'];
+		$location = match ( true ) {
+			str_starts_with( $region, 'europe-' ) => 'eu',
+			str_starts_with( $region, 'us-' ) => 'us',
+			default => 'global',
+		};
+		$host     = 'global' === $location ? self::API : "https://aiplatform.{$location}.rep.googleapis.com/";
+		$response = self::request(
+			"{$host}v1/projects/{$account['project_id']}/locations/{$location}/" . self::settings()['embedding'] . ':embedContent',
+			[
+				'content'            => [ 'parts' => [ [ 'text' => ( $query ? 'task: search result | query: ' : 'title: none | text: ' ) . $text ] ] ],
+				'embedContentConfig' => [ 'outputDimensionality' => self::DIMENSIONS ],
+			],
+			15
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		$values = $response['embedding']['values'] ?? null;
+		return is_array( $values ) && self::DIMENSIONS === count( $values )
+			? array_map( 'floatval', array_values( $values ) )
+			: new WP_Error( 'barrio_ai_embedding', 'Google returned no embedding.', [ 'status' => 502 ] );
 	}
 
 	// I formati che Gemini legge, e quelli che l'editor di immagini del server converte. Non SVG: è un testo.
@@ -347,7 +460,7 @@ final class Ai {
 	 * @param array<string, mixed>|null $body
 	 * @return array<string, mixed>|WP_Error
 	 */
-	private static function request( string $url, ?array $body = null ): array|WP_Error {
+	private static function request( string $url, ?array $body = null, ?int $timeout = null ): array|WP_Error {
 		$token = Google::token( self::SCOPE );
 		if ( $token instanceof WP_Error ) {
 			return $token;
@@ -357,10 +470,13 @@ final class Ai {
 			[
 				'method'  => null === $body ? 'GET' : 'POST',
 				// I modelli che ragionano possono metterci decine di secondi.
-				'timeout' => null === $body ? 15 : 60,
+				'timeout' => $timeout ?? ( null === $body ? 15 : 60 ),
 				'headers' => [
 					'Authorization' => "Bearer {$token}",
 					'Content-Type'  => 'application/json',
+					// Oltre 1 MB (le immagini di una conversazione) WordPress manderebbe Expect: 100-Continue, a cui
+					// Google risponde 417.
+					'Expect'        => '',
 				],
 				'body'    => null === $body ? '' : (string) wp_json_encode( $body ),
 			]

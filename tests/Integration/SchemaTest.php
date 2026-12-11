@@ -18,7 +18,7 @@ use WP_UnitTestCase;
 // Nel SQL {tabella} diventa il nome completo, {nome} l'id creato in set_up, {p} il prefisso.
 final class SchemaTest extends WP_UnitTestCase {
 
-	private const TABLES = [ 'forms', 'form_i18n', 'form_notifications', 'form_notifications_i18n', 'form_integrations', 'form_integrations_i18n', 'form_versions', 'form_fields', 'form_fields_i18n', 'entries', 'entry_values', 'entry_files', 'entry_notes', 'redirects', 'banners', 'banners_i18n', 'popups', 'popups_i18n', 'columns', 'agents_log', 'agents_chats' ];
+	private const TABLES = [ 'forms', 'form_i18n', 'form_notifications', 'form_notifications_i18n', 'form_integrations', 'form_integrations_i18n', 'form_versions', 'form_fields', 'form_fields_i18n', 'entries', 'entry_values', 'entry_files', 'entry_notes', 'redirects', 'banners', 'banners_i18n', 'popups', 'popups_i18n', 'columns', 'agents_log', 'agents_chats', 'agents_embeddings' ];
 
 	/** @var array<string, int> */
 	private array $id = [];
@@ -134,6 +134,26 @@ final class SchemaTest extends WP_UnitTestCase {
 				'title'    => 'Ciao',
 				'contents' => '[{"role": "user", "parts": [{"text": "Ciao"}]}]',
 				'messages' => '[{"role": "user", "text": "Ciao"}]',
+			]
+		);
+		$this->id['piece']    = $this->insert(
+			'agents_embeddings',
+			[
+				'chat_id'   => $this->id['chat'],
+				'message'   => 0,
+				'start'     => 0,
+				'length'    => 4,
+				'model'     => 'gemini-embedding-2',
+				'embedding' => 'abcd',
+			]
+		);
+		$this->id['missing']  = $this->insert(
+			'agents_embeddings',
+			[
+				'chat_id' => $this->id['chat'],
+				'message' => 1,
+				'start'   => 0,
+				'length'  => 2,
 			]
 		);
 	}
@@ -258,6 +278,15 @@ final class SchemaTest extends WP_UnitTestCase {
 			'conversation messages an object'        => [ "UPDATE {agents_chats} SET messages = '{}' WHERE id = {chat}", '{p}bac_messages_chk' ],
 			'conversation without messages'          => [ "UPDATE {agents_chats} SET messages = '[]' WHERE id = {chat}", '{p}bac_messages_chk' ],
 			'conversation updated before it started' => [ "UPDATE {agents_chats} SET updated_at = '2025-12-31' WHERE id = {chat}", '{p}bac_updated_chk' ],
+			'conversation of MCP'                    => [ "UPDATE {agents_chats} SET channel = 'mcp' WHERE id = {chat}", '{p}bac_channel_chk' ],
+			'conversation channel with uppercase'    => [ "UPDATE {agents_chats} SET channel = 'WhatsApp' WHERE id = {chat}", '{p}bac_channel_chk' ],
+			'empty piece of a message'               => [ 'UPDATE {agents_embeddings} SET length = 0 WHERE id = {piece}', '{p}bae_length_chk' ],
+			'embedding model with uppercase'         => [ "UPDATE {agents_embeddings} SET model = 'Gemini-embedding-2' WHERE id = {piece}", '{p}bae_model_chk' ],
+			'empty embedding model'                  => [ "UPDATE {agents_embeddings} SET model = '' WHERE id = {piece}", '{p}bae_model_chk' ],
+			'embedding of 5 bytes'                   => [ "UPDATE {agents_embeddings} SET embedding = 'abcde' WHERE id = {piece}", '{p}bae_bytes_chk' ],
+			'empty embedding'                        => [ "UPDATE {agents_embeddings} SET embedding = '' WHERE id = {piece}", '{p}bae_bytes_chk' ],
+			'embedding model without the embedding'  => [ 'UPDATE {agents_embeddings} SET embedding = NULL WHERE id = {piece}', '{p}bae_embedded_chk' ],
+			'embedding without its model'            => [ "UPDATE {agents_embeddings} SET embedding = 'abcd' WHERE id = {missing}", '{p}bae_embedded_chk' ],
 
 			// FOREIGN KEY: righe figlie senza padre.
 			'texts of a missing form'                => [ "INSERT INTO {form_i18n} (form_id, lang, submit_label) VALUES (999999, 'it', 'Invia')", '{p}bfi_form_fk' ],
@@ -276,6 +305,7 @@ final class SchemaTest extends WP_UnitTestCase {
 			'texts of a missing banner'              => [ "INSERT INTO {banners_i18n} (banner_id, lang, text) VALUES (999999, 'it', 'Saldi')", '{p}bbi_banner_fk' ],
 			'texts of a missing popup'               => [ "INSERT INTO {popups_i18n} (popup_id, lang, title) VALUES (999999, 'it', 'Newsletter')", '{p}bpi_popup_fk' ],
 			'note of a missing entry'                => [ "INSERT INTO {entry_notes} (entry_id, source, level, message, created_at) VALUES (999999, 'admin', 'info', 'x', '2026-01-01')", '{p}ben_entry_fk' ],
+			'piece of a missing conversation'        => [ "INSERT INTO {agents_embeddings} (chat_id, message, start, length, created_at) VALUES (999999, 0, 0, 1, '2026-01-01')", '{p}bae_chat_fk' ],
 
 			// FOREIGN KEY RESTRICT: i padri con dati storici o file non si cancellano.
 			'form with entries'                      => [ 'DELETE FROM {forms} WHERE id = {form}', $fk ],
@@ -302,6 +332,7 @@ final class SchemaTest extends WP_UnitTestCase {
 			'the same column twice in a list'        => [ "INSERT INTO {columns} (list_key, column_key) VALUES ('post/post', 'title')", 'PRIMARY' ],
 			'the same custom field twice in a list'  => [ "INSERT INTO {columns} (list_key, column_key, position, meta_key, format) VALUES ('post/post', CONCAT('barrio_meta_', MD5('_price')), 2, '_price', 'text')", 'PRIMARY' ],
 			'two columns in the same position'       => [ "INSERT INTO {columns} (list_key, column_key, position) VALUES ('post/post', 'date', 0)", 'list_position' ],
+			'the same piece of a message twice'      => [ "INSERT INTO {agents_embeddings} (chat_id, message, start, length, created_at) VALUES ({chat}, 0, 0, 9, '2026-01-01')", 'chunk' ],
 		];
 	}
 
@@ -356,6 +387,7 @@ final class SchemaTest extends WP_UnitTestCase {
 			'ability of the core'         => [ "UPDATE {agents_log} SET ability = 'core/content-query', object_type = NULL, object_id = NULL WHERE id = {log}" ],
 			'denied call without object'  => [ "INSERT INTO {agents_log} (user_id, channel, ability, status, summary, created_at) VALUES (1, 'chat', 'barrio-suite/seo-update-settings', 'denied', 'Sorry, you are not allowed to do that.', '2026-01-01')" ],
 			'call of a deleted user'      => [ 'UPDATE {agents_log} SET user_id = NULL WHERE id = {log}' ],
+			'call from WhatsApp'          => [ "UPDATE {agents_log} SET channel = 'whatsapp' WHERE id = {log}" ],
 			'object of every type'        => [ "INSERT INTO {agents_log} (channel, ability, status, object_type, object_id, summary, created_at) VALUES ('mcp', 'a/b', 'ok', 'redirect', 1, 'x', '2026-01-01'), ('mcp', 'a/b', 'ok', 'form', 1, 'x', '2026-01-01'), ('mcp', 'a/b', 'ok', 'popup', 1, 'x', '2026-01-01'), ('mcp', 'a/b', 'ok', 'banner', 1, 'x', '2026-01-01')" ],
 			'summary not in ASCII'        => [ "UPDATE {agents_log} SET summary = 'Bozza «Chi siamo» creata ✏️' WHERE id = {log}" ],
 			'undone once'                 => [ "UPDATE {agents_log} SET undone_at = '2026-01-01' WHERE id = {undo_log}" ],
@@ -363,6 +395,10 @@ final class SchemaTest extends WP_UnitTestCase {
 			'conversation title in emoji' => [ "UPDATE {agents_chats} SET title = '👋 Ciao' WHERE id = {chat}" ],
 			'two conversations of a user' => [ "INSERT INTO {agents_chats} (user_id, title, contents, messages, created_at, updated_at) VALUES (1, 'Ciao', '[1]', '[1]', '2026-01-01', '2026-01-01')" ],
 			'chat of a deleted user'      => [ 'UPDATE {agents_chats} SET user_id = 999999 WHERE id = {chat}' ],
+			'conversation from WhatsApp'  => [ "UPDATE {agents_chats} SET channel = 'whatsapp' WHERE id = {chat}" ],
+			'piece still without vector'  => [ "INSERT INTO {agents_embeddings} (chat_id, message, start, length, created_at) VALUES ({chat}, 0, 4, 9, '2026-01-01')" ],
+			'vector of another model'     => [ "UPDATE {agents_embeddings} SET model = 'text-multilingual-embedding-002' WHERE id = {piece}" ],
+			'vector of any bytes'         => [ "UPDATE {agents_embeddings} SET embedding = UNHEX('0000803F00000000') WHERE id = {piece}" ],
 		];
 	}
 
@@ -397,6 +433,18 @@ final class SchemaTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $this->rows( 'form_integrations_i18n', 'integration_id', $this->id['other_integ'] ) );
 	}
 
+	public function test_deleting_a_conversation_cascades_to_its_pieces(): void {
+		$this->query( 'DELETE FROM {agents_chats} WHERE id = {chat}' );
+
+		$this->assertSame( 0, $this->rows( 'agents_embeddings', 'chat_id', $this->id['chat'] ) );
+	}
+
+	public function test_a_conversation_is_of_the_page_by_default_and_listed_by_channel(): void {
+		$this->assertSame( 'chat', Db::var( $this->sql( 'SELECT channel FROM {agents_chats} WHERE id = {chat}' ) ) );
+		$this->assertSame( [ 'user_id', 'channel', 'updated_at' ], Db::col( $this->sql( "SELECT COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{agents_chats}' AND INDEX_NAME = 'user_channel_updated' ORDER BY SEQ_IN_INDEX" ) ) );
+		$this->assertSame( '0', Db::var( $this->sql( "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{agents_chats}' AND INDEX_NAME = 'user_updated'" ) ) );
+	}
+
 	public function test_deleting_a_popup_cascades_to_its_texts(): void {
 		$this->query( 'DELETE FROM {popups} WHERE id = {popup}' );
 
@@ -420,6 +468,7 @@ final class SchemaTest extends WP_UnitTestCase {
 			'LogStatus'    => [ 'bal_status_chk', array_column( LogStatus::cases(), 'value' ) ],
 			'ObjectType'   => [ 'bal_type_chk', array_column( ObjectType::cases(), 'value' ) ],
 			'Channel'      => [ 'bal_channel_chk', array_column( Channel::cases(), 'value' ) ],
+			'Chat channel' => [ 'bac_channel_chk', [ Channel::Chat->value, Channel::Whatsapp->value ] ],
 		];
 	}
 
@@ -468,16 +517,17 @@ final class SchemaTest extends WP_UnitTestCase {
 	/** @param array<string, scalar> $row */
 	private function insert( string $table, array $row ): int {
 		$dates = [
-			'forms'         => [ 'created_at', 'updated_at' ],
-			'form_versions' => [ 'created_at' ],
-			'entries'       => [ 'created_at' ],
-			'entry_files'   => [ 'created_at' ],
-			'entry_notes'   => [ 'created_at' ],
-			'redirects'     => [ 'created_at', 'updated_at' ],
-			'banners'       => [ 'created_at', 'updated_at' ],
-			'popups'        => [ 'created_at', 'updated_at' ],
-			'agents_log'    => [ 'created_at' ],
-			'agents_chats'  => [ 'created_at', 'updated_at' ],
+			'forms'             => [ 'created_at', 'updated_at' ],
+			'form_versions'     => [ 'created_at' ],
+			'entries'           => [ 'created_at' ],
+			'entry_files'       => [ 'created_at' ],
+			'entry_notes'       => [ 'created_at' ],
+			'redirects'         => [ 'created_at', 'updated_at' ],
+			'banners'           => [ 'created_at', 'updated_at' ],
+			'popups'            => [ 'created_at', 'updated_at' ],
+			'agents_log'        => [ 'created_at' ],
+			'agents_chats'      => [ 'created_at', 'updated_at' ],
+			'agents_embeddings' => [ 'created_at' ],
 		];
 		foreach ( $dates[ $table ] ?? [] as $column ) {
 			$row[ $column ] = '2026-01-01 00:00:00';

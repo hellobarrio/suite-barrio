@@ -55,7 +55,17 @@ final class AgentsTest extends WP_UnitTestCase {
 		}
 	}
 
-	public function test_every_switch_is_off_until_chosen_one_set_for_each_channel(): void {
+	public function test_the_capability_to_connect_of_the_first_release_leaves_every_role(): void {
+		get_role( 'administrator' )->add_cap( 'barrio_use_agents' );
+		get_role( 'editor' )->add_cap( 'barrio_use_agents' );
+
+		( require dirname( __DIR__, 2 ) . '/modules/agents/migrations/0008_drop_use_agents.php' )();
+
+		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_use_agents' ) );
+		$this->assertFalse( get_role( 'editor' )->has_cap( 'barrio_use_agents' ) );
+	}
+
+	public function test_every_switch_is_off_until_chosen_but_web_one_set_for_each_channel(): void {
 		$this->assertFalse( get_option( 'barrio_agents' ) );
 		$off = [
 			'content'   => [
@@ -101,9 +111,10 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertSame(
 			[
 				'mcp'  => $off,
-				'chat' => $off,
+				'chat' => $off + [ 'web' => [ 'search' => true ] ],
 			],
-			Module::settings()
+			Module::settings(),
+			'Web, the searches of the chat, is on until turned off.'
 		);
 
 		update_option(
@@ -127,6 +138,11 @@ final class AgentsTest extends WP_UnitTestCase {
 		);
 		$this->assertFalse( Module::settings()['chat']['media']['read'] );
 		$this->assertFalse( Module::settings()['mcp']['content']['read'], 'Each channel has its own switches.' );
+		$this->assertTrue( Module::settings()['chat']['web']['search'], 'On also where the switches were saved before it.' );
+
+		update_option( 'barrio_agents', [ 'chat' => [ 'web' => [ 'search' => false ] ] ] );
+		$this->assertFalse( Module::settings()['chat']['web']['search'] );
+		$this->assertTrue( rest_validate_value_from_schema( Module::settings(), Module::schema() ), 'What the page reads, it saves.' );
 	}
 
 	/** @return array<string, array{array<string, mixed>}> */
@@ -140,6 +156,8 @@ final class AgentsTest extends WP_UnitTestCase {
 			'switch not a boolean'    => [ [ 'chat' => [ 'seo' => [ 'read' => 'maybe' ] ] ] ],
 			'group not an object'     => [ [ 'mcp' => [ 'forms' => true ] ] ],
 			'channel not an object'   => [ [ 'chat' => true ] ],
+			'web for mcp'             => [ [ 'mcp' => [ 'web' => [ 'search' => true ] ] ] ],
+			'reading the web'         => [ [ 'chat' => [ 'web' => [ 'read' => true ] ] ] ],
 		];
 	}
 
@@ -154,6 +172,7 @@ final class AgentsTest extends WP_UnitTestCase {
 	public function test_the_schema_accepts_every_switch_and_any_subset(): void {
 		$this->assertTrue( rest_validate_value_from_schema( self::all(), Module::schema() ) );
 		$this->assertTrue( rest_validate_value_from_schema( [ 'chat' => [ 'content' => [ 'publish' => false ] ] ], Module::schema() ) );
+		$this->assertTrue( rest_validate_value_from_schema( [ 'chat' => [ 'web' => [ 'search' => false ] ] ], Module::schema() ) );
 		$this->assertTrue( rest_validate_value_from_schema( [ 'mcp' => [] ], Module::schema() ) );
 		$this->assertTrue( rest_validate_value_from_schema( [], Module::schema() ) );
 	}
@@ -199,8 +218,32 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertSame( 'ability_invalid_permissions', $this->run_ability( 'content-list', [ 'type' => 'page' ] )->get_error_code(), 'With the group off.' );
 		$site = $this->run_ability( 'site-get' );
 		$this->assertContains( 'agents', $site['modules'] );
+		$this->assertSame( wp_timezone_string(), $site['timezone'] );
 		$this->assertSame( [ wp_get_current_user()->roles, false ], [ $site['roles'], $site['publish'] ], 'Who the AI acts as, and whether Publish is on.' );
 		$this->assertSame( [ [ 'barrio-suite/site-get', 'ok', 'Get the site' ] ], $this->log( 'ability', 'status', 'summary' ), 'Calls stopped before running leave no row.' );
+
+		$home = self::factory()->post->create(
+			[
+				'post_type'  => 'page',
+				'post_title' => 'Benvenuti',
+			]
+		);
+		update_option( 'page_on_front', $home );
+		$this->assertSame( [ 'posts', null, null ], array_values( array_intersect_key( $this->run_ability( 'site-get' ), array_flip( [ 'show_on_front', 'page_on_front', 'page_for_posts' ] ) ) ), 'With the latest posts the pages do not count.' );
+		update_option( 'show_on_front', 'page' );
+		$site = $this->run_ability( 'site-get' );
+		$this->assertSame(
+			[
+				'page',
+				[
+					'id'    => $home,
+					'title' => 'Benvenuti',
+				],
+				null,
+			],
+			[ $site['show_on_front'], $site['page_on_front'], $site['page_for_posts'] ],
+			'The home page as in the Reading settings.'
+		);
 	}
 
 	public function test_each_channel_takes_its_capability_and_its_switches(): void {
@@ -358,6 +401,89 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'rendered', $content['content'] );
 		$this->assertArrayNotHasKey( '_links', $content );
 		$this->assertSame( [ 'post', (string) $id ], array_slice( $this->log( 'object_type', 'object_id' ), -1 )[0] );
+	}
+
+	// Con context=edit il core toglie da un elenco ciò che l'utente non può modificare, ma lo contava nel totale.
+	public function test_an_author_lists_only_their_contents_and_media_with_their_total(): void {
+		$editor = self::factory()->user->create( [ 'role' => 'editor' ] );
+		$author = self::factory()->user->create( [ 'role' => 'author' ] );
+		foreach ( [ 'publish', 'draft' ] as $status ) {
+			self::factory()->post->create_many(
+				2,
+				[
+					'post_author' => $editor,
+					'post_status' => $status,
+				]
+			);
+		}
+		$draft = self::factory()->post->create(
+			[
+				'post_author' => $author,
+				'post_status' => 'draft',
+			]
+		);
+		self::factory()->attachment->create(
+			[
+				'post_author' => $editor,
+				'file'        => 'altro.jpg',
+			]
+		);
+		$file = self::factory()->attachment->create(
+			[
+				'post_author' => $author,
+				'file'        => 'mio.jpg',
+			]
+		);
+		update_option( 'barrio_agents', [ 'mcp' => array_fill_keys( [ 'content', 'media' ], [ 'read' => true ] ) ] );
+		$drafts = [
+			'type'   => 'post',
+			'status' => [ 'draft' ],
+		];
+		wp_set_current_user( $author );
+
+		$list = $this->run_ability( 'content-list', $drafts );
+		$this->assertSame( [ [ $draft ], 1, 1 ], [ array_column( $list['items'], 'id' ), $list['total'], $list['pages'] ], 'Not the drafts of others.' );
+		$this->assertSame( 0, $this->run_ability( 'content-list', [ 'type' => 'post' ] )['total'], 'Nor what others published.' );
+		$media = $this->run_ability( 'media-list' );
+		$this->assertSame( [ [ $file ], 1 ], [ array_column( $media['items'], 'id' ), $media['total'] ] );
+
+		wp_set_current_user( $editor );
+		$this->assertSame( 3, $this->run_ability( 'content-list', $drafts )['total'], 'Who edits the contents of others lists them all.' );
+	}
+
+	public function test_title_content_and_excerpt_go_as_text_too_as_in_the_rest_api(): void {
+		$this->admin();
+		$text = '<!-- wp:paragraph --><p>Chi siamo</p><!-- /wp:paragraph -->';
+		$page = $this->run_ability(
+			'content-create',
+			[
+				'type'    => 'page',
+				'title'   => 'Chi siamo',
+				'content' => $text,
+				'excerpt' => 'Una libreria',
+			]
+		);
+		$this->assertSame( [ 'Chi siamo', $text, 'Una libreria' ], [ $page['title']['raw'], $page['content']['raw'], $page['excerpt']['raw'] ] );
+
+		$this->assertSame( 'Noi', $this->run_ability( 'content-update', $this->page( $page['id'] ) + [ 'title' => 'Noi' ] )['title']['raw'] );
+		$this->undo_last( 'content-update' );
+		$this->assertSame( 'Chi siamo', get_post_field( 'post_title', $page['id'] ) );
+		$this->assertSame( 'Noi', $this->run_ability( 'content-update', $this->page( $page['id'] ) + [ 'title' => [ 'raw' => 'Noi' ] ] )['title']['raw'], 'Still as raw.' );
+		$this->assertSame( 'ability_invalid_input', $this->run_ability( 'content-update', $this->page( $page['id'] ) + [ 'title' => 5 ] )->get_error_code() );
+	}
+
+	// Su WhatsApp la chat passa alla lingua dell'utente: la lingua principale, in cui si salvano popup e banner, resta del sito.
+	public function test_the_language_of_the_site_stays_when_the_chat_takes_the_user_language(): void {
+		$site              = $GLOBALS['locale'];
+		$GLOBALS['locale'] = 'it_IT'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- il sito in italiano.
+		switch_to_locale( 'en_US' );
+
+		$this->assertSame( 'en_US', get_locale() );
+		$this->assertSame( [ 'it' ], I18n::languages() );
+		$this->assertSame( 'it_IT', I18n::locale( 'it' ) );
+
+		restore_previous_locale();
+		$GLOBALS['locale'] = $site; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- il locale di prima.
 	}
 
 	public function test_with_more_languages_contents_and_menus_take_one(): void {
@@ -738,7 +864,9 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'barrio-suite/shop-list-orders' ], Abilities::enabled( Channel::Mcp ) );
 
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
-		$this->assertSame( 'Shop', $this->rest( 'GET', '/barrio/v1/agents' )->get_data()['labels']['shop'] );
+		$data = $this->rest( 'GET', '/barrio/v1/agents' )->get_data();
+		$this->assertSame( 'Shop', $data['labels']['shop'] );
+		$this->assertSame( [ 'search' => [] ], $data['tools']['web'], 'Web of the chat has its functions, not tools.' );
 	}
 
 	public function test_media_come_from_a_public_address_and_only_with_the_types_of_wordpress(): void {
@@ -1147,6 +1275,19 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertSame( 'ability_invalid_input', $this->run_ability( 'seo-update-meta', $post + [ 'title' => [ 'raw' => 'Altro' ] ] )->get_error_code() );
 	}
 
+	// Da WP-CLI il server MCP nasce su init, prima dei meta del SEO: un server REST nato lì li perderebbe.
+	public function test_the_rest_server_is_not_born_on_init(): void {
+		$server                         = $GLOBALS['wp_rest_server'] ?? null;
+		$GLOBALS['wp_rest_server']      = null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- il server REST di WordPress.
+		$GLOBALS['wp_current_filter'][] = 'init'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- simula init.
+
+		$this->assertSame( [], Abilities::route_args( '/wp/v2/posts/(?P<id>[\d]+)', 'POST' ) );
+		$this->assertNull( $GLOBALS['wp_rest_server'] );
+
+		array_pop( $GLOBALS['wp_current_filter'] );
+		$GLOBALS['wp_rest_server'] = $server; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- il server REST di WordPress.
+	}
+
 	public function test_redirects_are_created_changed_and_deleted(): void {
 		$this->admin();
 		$redirect = [
@@ -1177,7 +1318,7 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->undo_last();
 		$this->assertSame( 'Campagna', $this->run_ability( 'seo-list-redirects' )['rows'][0]['note'], 'The note too, which the AI did not send.' );
 		$created = $this->log_id( 'seo-create-redirect' );
-		$this->assertSame( 404, $this->undo( $created )->get_status(), 'The redirect it created is gone: it came back with another id.' );
+		$this->assertSame( 410, $this->undo( $created )->get_status(), 'The redirect it created is gone: it came back with another id.' );
 		$this->assertNull( Db::var( 'SELECT undone_at FROM ' . Db::table( 'agents_log' ) . " WHERE id = {$created}" ), 'Nothing undone: the row can be tried again.' );
 	}
 
@@ -1262,6 +1403,7 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->run_ability( 'popups-turn-off', [ 'ids' => [ $created['id'] ] ] );
 		$this->assertSame( 'off', $this->run_ability( 'popups-get', [ 'id' => $created['id'] ] )['status'] );
 		$this->assertSame( [ 'popup', (string) $created['id'] ], $this->log( 'object_type', 'object_id' )[0] );
+		$this->assertStringEndsWith( "admin.php?page=barrio-popups&popup={$created['id']}", (string) $this->rest( 'GET', '/barrio/v1/agents/log' )->get_data()['rows'][0]['edit'], 'The name opens the popup.' );
 		$this->assertNotWPError( $this->run_ability( 'popups-turn-on', [ 'ids' => [ $created['id'] + 1000 ] ] ), 'A popup that is not there has nothing to undo.' );
 
 		$enabled = fn( int $id ): bool => $this->rest( 'GET', "/barrio/v1/popups/{$id}" )->get_data()['is_enabled'];
@@ -1277,6 +1419,7 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertSame( 'Aperti a Natale', ( (array) $this->run_ability( 'popups-get', [ 'id' => $other ] )['i18n'] )[ I18n::languages()[0] ]['title'] );
 		$this->undo_last( 'popups-create' );
 		$this->assertSame( 404, $this->rest( 'GET', "/barrio/v1/popups/{$other}" )->get_status() );
+		$this->assertNull( $this->rest( 'GET', '/barrio/v1/agents/log' )->get_data()['rows'][0]['edit'], 'Not a popup that is gone.' );
 	}
 
 	public function test_banners_are_undone_like_popups(): void {
@@ -1311,6 +1454,35 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertNull( Db::var( 'SELECT revert FROM ' . Db::table( 'agents_log' ) . ' ORDER BY id DESC LIMIT 1' ), 'On already: nothing to undo.' );
 		$this->undo_last( 'banners-create' );
 		$this->assertSame( 404, $this->rest( 'GET', "/barrio/v1/banners/{$id}" )->get_status() );
+	}
+
+	public function test_undoing_a_change_to_what_is_no_longer_there_says_so_in_plain_words(): void {
+		$this->admin();
+		$page = self::factory()->post->create( [ 'post_type' => 'page' ] );
+		$this->run_ability( 'content-update', $this->page( $page ) + [ 'title' => [ 'raw' => 'Chi siamo' ] ] );
+		$title = $this->log_id();
+		wp_delete_post( $page, true );
+		$banner = [
+			'is_enabled' => false,
+			'new_tab'    => false,
+			'starts_at'  => null,
+			'ends_at'    => null,
+			'i18n'       => [
+				I18n::languages()[0] => [
+					'text'     => 'Saldi',
+					'link_url' => null,
+				],
+			],
+		];
+		$id     = $this->run_ability( 'banners-create', $banner )['id'];
+		$this->run_ability( 'banners-update', [ 'id' => $id ] + array_replace( $banner, [ 'new_tab' => true ] ) );
+		$update = $this->log_id();
+		$this->undo_last( 'banners-create' );
+
+		foreach ( [ $title, $update ] as $row ) {
+			$error = $this->undo( $row )->as_error();
+			$this->assertSame( [ 410, 'What this change touched is no longer there: there is nothing to undo.' ], [ $error?->get_error_data()['status'] ?? null, $error?->get_error_message() ], 'Not "Invalid post ID.", also for what is not a post.' );
+		}
 	}
 
 	public function test_the_analytics_are_read_with_the_permission_of_their_module(): void {

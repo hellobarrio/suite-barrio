@@ -12,7 +12,7 @@ use WP_REST_Response;
 /**
  * Agenti AI: un client MCP, come Claude Code, o la chat della pagina con Gemini legge e modifica il sito con le abilità
  * di WordPress e i permessi di chi lo usa. Gli strumenti sono a gruppi, ognuno con i suoi interruttori, una serie per
- * canale (Channel), tutti spenti finché non si accendono.
+ * canale (Channel), tutti spenti finché non si accendono, tranne quello delle ricerche della chat (WEB).
  */
 final class Module {
 
@@ -23,6 +23,9 @@ final class Module {
 	public const CHAT_CAP = 'barrio_use_chat';
 
 	private const CAPS = [ self::CAP, self::CHAT_CAP ];
+
+	// I canali con i loro interruttori: WhatsApp ha quelli della chat (Channel::switches()).
+	private const CHANNELS = [ Channel::Mcp, Channel::Chat ];
 
 	// Non in autoload: la leggono solo l'admin, il server MCP e la chat. Per canale, per gruppo, gli interruttori.
 	private const OPTION = 'barrio_agents';
@@ -41,6 +44,9 @@ final class Module {
 		'analytics' => [ 'read' ],
 		'site'      => [ 'read' ],
 	];
+
+	// Della sola chat, acceso finché non si spegne: Cerca sul web e Cerca foto libere, funzioni della chat (Chat::own()).
+	private const WEB = [ 'web' => [ 'search' ] ];
 
 	/**
 	 * I gruppi e i loro interruttori, con dopo quelli delle estensioni, che non cambiano quelli del modulo.
@@ -63,6 +69,8 @@ final class Module {
 		add_action( Log::CRON, [ Log::class, 'purge' ] );
 		add_action( Log::CRON, [ Conversations::class, 'purge' ] );
 		add_action( Log::CRON, [ Library::class, 'purge' ] );
+		add_action( Embeddings::CRON, [ Embeddings::class, 'cron' ] );
+		add_action( 'update_option_' . Ai::OPTION, [ Embeddings::class, 'changed' ] );
 		add_action( 'deleted_user', [ Conversations::class, 'forget_user' ] );
 		add_action( 'rest_api_init', [ self::class, 'register' ] );
 		add_action( 'admin_menu', [ self::class, 'menu' ] );
@@ -73,6 +81,7 @@ final class Module {
 
 	public static function deactivate(): void {
 		wp_clear_scheduled_hook( Log::CRON );
+		wp_clear_scheduled_hook( Embeddings::CRON );
 	}
 
 	// Tabella e opzione le elimina il core (src/Uninstall.php).
@@ -260,7 +269,8 @@ final class Module {
 	public static function get(): WP_REST_Response {
 		$data = [
 			'settings'  => self::settings(),
-			'tools'     => Abilities::tools(),
+			// WEB ha le funzioni della chat, non degli strumenti.
+			'tools'     => Abilities::tools() + [ 'web' => [ 'search' => [] ] ],
 			'labels'    => array_map( static fn( array $group ): string => $group['label'], self::extension_groups() ),
 			'passwords' => wp_is_application_passwords_available(),
 		];
@@ -285,36 +295,48 @@ final class Module {
 
 	/** @return array<string, mixed> */
 	public static function schema(): array {
-		$groups = [
-			'type'                 => 'object',
-			'properties'           => array_map(
-				static fn( array $switches ): array => [
-					'type'                 => 'object',
-					'properties'           => array_fill_keys( $switches, [ 'type' => 'boolean' ] ),
-					'additionalProperties' => false,
-				],
-				self::groups()
-			),
-			'additionalProperties' => false,
-		];
+		$schema = [];
+		foreach ( self::CHANNELS as $channel ) {
+			$schema[ $channel->value ] = [
+				'type'                 => 'object',
+				'properties'           => array_map(
+					static fn( array $switches ): array => [
+						'type'                 => 'object',
+						'properties'           => array_fill_keys( $switches, [ 'type' => 'boolean' ] ),
+						'additionalProperties' => false,
+					],
+					self::switches( $channel )
+				),
+				'additionalProperties' => false,
+			];
+		}
 		return [
 			'type'                 => 'object',
-			'properties'           => array_fill_keys( array_column( Channel::cases(), 'value' ), $groups ),
+			'properties'           => $schema,
 			'additionalProperties' => false,
 		];
 	}
 
-	/** @return array<value-of<Channel>, array<string, array<string, bool>>> */
+	/**
+	 * Gli interruttori, spenti se non salvati, tranne WEB: acceso anche nei siti che li hanno salvati prima che ci fosse.
+	 *
+	 * @return array<value-of<Channel>, array<string, array<string, bool>>>
+	 */
 	public static function settings(): array {
 		$saved    = (array) get_option( self::OPTION, [] );
 		$settings = [];
-		foreach ( Channel::cases() as $channel ) {
-			foreach ( self::groups() as $group => $switches ) {
+		foreach ( self::CHANNELS as $channel ) {
+			foreach ( self::switches( $channel ) as $group => $switches ) {
 				foreach ( $switches as $switch ) {
-					$settings[ $channel->value ][ $group ][ $switch ] = (bool) ( $saved[ $channel->value ][ $group ][ $switch ] ?? false );
+					$settings[ $channel->value ][ $group ][ $switch ] = (bool) ( $saved[ $channel->value ][ $group ][ $switch ] ?? isset( self::WEB[ $group ] ) );
 				}
 			}
 		}
 		return $settings;
+	}
+
+	/** @return array<string, list<string>> I gruppi e i loro interruttori in un canale: la chat ha anche WEB. */
+	private static function switches( Channel $channel ): array {
+		return Channel::Chat === $channel ? self::groups() + self::WEB : self::groups();
 	}
 }

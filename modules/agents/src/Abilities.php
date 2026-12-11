@@ -9,6 +9,7 @@ use BarrioSuite\Period;
 use BarrioSuite\Popups\PopupRepository;
 use WP_Block_Editor_Context;
 use WP_Error;
+use WP_Post_Type;
 use WP_REST_Request;
 
 /**
@@ -629,7 +630,8 @@ final class Abilities {
 				'group'       => 'hours',
 				'module'      => 'hours',
 				'label'       => __( 'Update the opening hours', 'barrio-suite' ),
-				'description' => __( 'Changes the parts given of the opening hours (week, special days), the others stay as they are. Hours from Google change only by going back to manual, a choice for administrators.', 'barrio-suite' ),
+				/* translators: %s: the language codes of the site, like it, en. */
+				'description' => sprintf( __( 'Changes the parts given of the opening hours (week, special days), the others stay as they are. Write the note of a special day in the languages of the site (%s), at least the first: a note in another language shows nowhere. Hours from Google change only by going back to manual, a choice for administrators.', 'barrio-suite' ), implode( ', ', I18n::languages() ) ),
 				'route'       => '/barrio/v1/hours',
 				'method'      => 'PUT',
 				'destructive' => true,
@@ -653,7 +655,7 @@ final class Abilities {
 			'site-get'             => [
 				'group'       => 'site',
 				'label'       => __( 'Get the site', 'barrio-suite' ),
-				'description' => __( 'Returns the name, tagline and address of the site, its languages (the main one first), the Barrio Suite modules that are on, the roles of the user you act as and whether the Publish switch is on.', 'barrio-suite' ),
+				'description' => __( 'Returns the name, tagline and address of the site, its languages (the main one first), its time zone, what its home page shows as in the Reading settings (show_on_front: posts for the latest posts, page for the page in page_on_front, with the latest posts in page_for_posts; each page with id and title, null if none), the Barrio Suite modules that are on, the roles of the user you act as and whether the Publish switch is on.', 'barrio-suite' ),
 				'execute'     => [ self::class, 'site' ],
 			],
 		];
@@ -701,7 +703,7 @@ final class Abilities {
 	// Chi usa il canale della chiamata, con il gruppo acceso per quel canale. I permessi del modulo li controlla la sua
 	// rotta.
 	public static function can( string $group, string $toggle ): bool {
-		return current_user_can( self::$channel->cap() ) && ( Module::settings()[ self::$channel->value ][ $group ][ $toggle ] ?? false );
+		return current_user_can( self::$channel->cap() ) && ( Module::settings()[ self::$channel->switches()->value ][ $group ][ $toggle ] ?? false );
 	}
 
 	/**
@@ -774,7 +776,7 @@ final class Abilities {
 
 	/** @return list<string> I nomi delle abilità con il loro interruttore acceso per un canale: gli strumenti del server MCP o della chat. */
 	public static function enabled( Channel $channel ): array {
-		$settings = Module::settings()[ $channel->value ];
+		$settings = Module::settings()[ $channel->switches()->value ];
 		$names    = [];
 		foreach ( self::rows() as $name => $row ) {
 			if ( $settings[ $row['group'] ][ self::toggle( $row ) ] ?? false ) {
@@ -814,9 +816,17 @@ final class Abilities {
 		$keywords   = array_flip( [ ...rest_get_allowed_schema_keywords(), 'required' ] );
 		$properties = [];
 		foreach ( isset( $row['schema'] ) ? ( $row['schema'] )( $args ) : $args as $name => $arg ) {
-			if ( 'roles' !== $name && ! isset( $row['query'][ $name ] ) ) {
-				$properties[ $name ] = array_intersect_key( $arg, $keywords );
+			if ( 'roles' === $name || isset( $row['query'][ $name ] ) ) {
+				continue;
 			}
+			$property = array_intersect_key( $arg, $keywords );
+			// Un testo con raw che la rotta non valida (titolo, contenuto, riassunto, didascalia, descrizione) il core lo
+			// prende anche come stringa.
+			if ( 'object' === ( $property['type'] ?? null ) && array_key_exists( 'validate_callback', $arg ) && null === $arg['validate_callback'] ) {
+				$top      = array_intersect_key( $property, array_flip( [ 'description', 'required' ] ) );
+				$property = $top + [ 'anyOf' => [ [ 'type' => 'string' ], array_diff_key( $property, $top ) ] ];
+			}
+			$properties[ $name ] = $property;
 		}
 		foreach ( self::params( $row['route'] ?? '' ) as $name ) {
 			$properties[ $name ] = [
@@ -909,6 +919,17 @@ final class Abilities {
 	}
 
 	/**
+	 * Se una chiamata mette qualcosa online subito: live sempre, o con il nome di un argomento solo se nasce acceso.
+	 *
+	 * @param Row                  $row
+	 * @param array<string, mixed> $input
+	 */
+	public static function live( array $row, array $input ): bool {
+		$live = $row['live'] ?? false;
+		return true === $live || ( $live && ! empty( $input[ $live ] ) );
+	}
+
+	/**
 	 * Il titolo di ciò che una chiamata tocca, come lo legge chi chiama: la chat lo mostra accanto alla funzione, anche
 	 * prima della Conferma. Vuoto per ciò che si crea e per le impostazioni.
 	 *
@@ -926,12 +947,13 @@ final class Abilities {
 		return implode( ', ', array_filter( array_map( static fn( string $path ): string => self::name( self::current( $path ) ), $paths ) ) );
 	}
 
-	// Il titolo di un record della REST: un contenuto, un media, un termine, un form, un redirect, un popup, un banner o,
-	// nelle sue impostazioni, quello di un'estensione.
+	// Il titolo di un record della REST: un contenuto, un media, un termine, un form, un redirect (da dove parte), un
+	// popup, il testo di un banner o, nelle sue impostazioni, quello di un'estensione.
 	public static function name( mixed $record ): string {
 		$record = is_array( $record ) ? $record : [];
+		$i18n   = (array) current( (array) ( $record['i18n'] ?? [] ) );
 		// source è anche la fonte degli orari: quello di un redirect ha accanto target.
-		$title = $record['title']['raw'] ?? $record['title'] ?? $record['name'] ?? ( isset( $record['target'] ) ? $record['source'] ?? null : null ) ?? ( (array) current( (array) ( $record['i18n'] ?? [] ) ) )['title'] ?? $record['settings']['title'] ?? '';
+		$title = $record['title']['raw'] ?? $record['title'] ?? $record['name'] ?? ( isset( $record['target'] ) ? $record['source'] ?? null : null ) ?? $i18n['title'] ?? $i18n['text'] ?? $record['settings']['title'] ?? '';
 		return is_string( $title ) ? $title : '';
 	}
 
@@ -986,14 +1008,31 @@ final class Abilities {
 	/** @return array<string, mixed> */
 	public static function site(): array {
 		return [
-			'name'        => get_bloginfo( 'name' ),
-			'description' => get_bloginfo( 'description' ),
-			'url'         => home_url( '/' ),
-			'languages'   => I18n::languages(),
-			'modules'     => array_values( array_filter( array_keys( Modules::ALL ), [ Modules::class, 'is_enabled' ] ) ),
-			'roles'       => array_values( wp_get_current_user()->roles ),
-			'publish'     => self::can( 'content', 'publish' ),
+			'name'           => get_bloginfo( 'name' ),
+			'description'    => get_bloginfo( 'description' ),
+			'url'            => home_url( '/' ),
+			'languages'      => I18n::languages(),
+			'timezone'       => wp_timezone_string(),
+			'show_on_front'  => 'page' === get_option( 'show_on_front' ) ? 'page' : 'posts',
+			'page_on_front'  => self::reading( 'page_on_front' ),
+			'page_for_posts' => self::reading( 'page_for_posts' ),
+			'modules'        => array_values( array_filter( array_keys( Modules::ALL ), [ Modules::class, 'is_enabled' ] ) ),
+			'roles'          => array_values( wp_get_current_user()->roles ),
+			'publish'        => self::can( 'content', 'publish' ),
 		];
+	}
+
+	/**
+	 * Una pagina delle impostazioni di Lettura, che conta solo con una pagina come home, come nell'admin.
+	 *
+	 * @return array{id: int, title: string}|null
+	 */
+	private static function reading( string $option ): ?array {
+		$id = 'page' === get_option( 'show_on_front' ) ? (int) get_option( $option ) : 0;
+		return $id && current_user_can( 'read_post', $id ) ? [
+			'id'    => $id,
+			'title' => (string) get_post_field( 'post_title', $id ),
+		] : null;
 	}
 
 	/**
@@ -1135,7 +1174,30 @@ final class Abilities {
 		$request = new WP_REST_Request( $row['method'] ?? 'GET', $path );
 		$request->set_query_params( array_merge( $data, $row['query'] ?? [] ) );
 		$call = static fn(): mixed => self::call( $request, $row['then'] ?? null );
-		return is_string( $lang ) ? I18n::in( $lang, $call ) : $call();
+		// Con context=edit il core toglie da un elenco ciò che l'utente non può modificare, ma lo conta in X-WP-Total:
+		// chi non modifica i contenuti degli altri di quel tipo, come un autore, chiede solo i suoi.
+		$type = 'edit' === $request['context'] && $request->is_method( 'GET' ) ? self::listed( $path ) : null;
+		$hook = $type && ! current_user_can( $type->cap->edit_others_posts ) ? "rest_{$type->name}_query" : null; // phpcs:ignore WordPress.WP.Capabilities.Undetermined -- la capability del tipo.
+		$mine = static fn( array $args ): array => [ 'author' => get_current_user_id() ] + $args;
+		if ( $hook ) {
+			add_filter( $hook, $mine );
+		}
+		try {
+			return is_string( $lang ) ? I18n::in( $lang, $call ) : $call();
+		} finally {
+			if ( $hook ) {
+				remove_filter( $hook, $mine );
+			}
+		}
+	}
+
+	private static function listed( string $path ): ?WP_Post_Type {
+		foreach ( get_post_types( [ 'show_in_rest' => true ], 'objects' ) as $type ) {
+			if ( rest_get_route_for_post_type_items( $type->name ) === $path ) {
+				return $type;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -1145,7 +1207,7 @@ final class Abilities {
 	 * @param Row                  $row
 	 * @param array<string, mixed> $input
 	 */
-	private static function target( array $row, array $input ): string {
+	public static function target( array $row, array $input ): string {
 		$route = $row['route'] ?? '';
 		$path  = (string) preg_replace_callback( '/\(\?P<(\w+)>[^)]*\)/', static fn( array $param ): string => (string) (int) ( $input[ $param[1] ] ?? 0 ), $route );
 		return isset( $row['typed'] ) ? self::path( $row['typed'], (string) $input[ $row['typed'] ], $path ) : $path;
@@ -1167,10 +1229,12 @@ final class Abilities {
 		$response = rest_do_request( $request );
 		$error    = $response->as_error();
 		if ( $error ) {
-			// "Parametri non validi: barrio_acf" non dice all'AI cosa correggere: il messaggio di ogni parametro sì.
-			$data   = (array) $error->get_error_data();
-			$params = 'rest_invalid_param' === $error->get_error_code() ? (array) ( $data['params'] ?? [] ) : [];
-			return $params ? new WP_Error( 'rest_invalid_param', implode( ' ', $params ), $data ) : $error;
+			// "Parametri non validi: barrio_acf" non dice all'AI cosa correggere: il messaggio di ogni parametro sì. Un
+			// valore che l'utente non può chiedere (le bozze delle pagine, per un autore) è un permesso che manca.
+			$data     = (array) $error->get_error_data();
+			$params   = 'rest_invalid_param' === $error->get_error_code() ? (array) ( $data['params'] ?? [] ) : [];
+			$statuses = array_column( array_column( (array) ( $data['details'] ?? [] ), 'data' ), 'status' );
+			return $params ? new WP_Error( 'rest_invalid_param', implode( ' ', $params ), [ 'status' => array_intersect( $statuses, [ 401, 403 ] ) ? 403 : 400 ] + $data ) : $error;
 		}
 		$data = self::raw( rest_get_server()->response_to_data( $response, false ) );
 		// La password di un contenuto protetto è un segreto: resta fuori, da un record e da un elenco.
@@ -1217,6 +1281,11 @@ final class Abilities {
 
 	/** @return Args Gli args di una rotta per un metodo. */
 	public static function route_args( string $route, string $method ): array {
+		// Su init il server REST nascerebbe prima dei meta e dei tipi registrati dopo, con gli schemi incompleti per
+		// tutto il processo: succede da WP-CLI, dove il server MCP nasce su init.
+		if ( doing_action( 'init' ) ) {
+			return [];
+		}
 		$args = [];
 		foreach ( rest_get_server()->get_routes()[ $route ] ?? [] as $endpoint ) {
 			if ( ! empty( $endpoint['methods'][ $method ] ) ) {
@@ -1275,7 +1344,7 @@ final class Abilities {
 	 *
 	 * @return array<string, string>
 	 */
-	private static function taxonomies(): array {
+	public static function taxonomies(): array {
 		$taxonomies = [];
 		foreach ( get_object_taxonomies( self::types(), 'objects' ) as $taxonomy ) {
 			if ( $taxonomy->show_in_rest ) {
