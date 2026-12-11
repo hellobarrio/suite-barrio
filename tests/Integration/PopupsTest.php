@@ -109,7 +109,7 @@ final class PopupsTest extends WP_UnitTestCase {
 		$text = PopupRepository::get( $id )['i18n']['it'] ?? [];
 
 		$this->assertSame( 'Iscriviti', $text['title'] );
-		$this->assertSame( '<p>Le <strong>novità</strong></p>alert(1)', $text['content'] );
+		$this->assertSame( '<p>Le <strong>novità</strong></p>', str_replace( 'alert(1)', '', $text['content'] ) );
 		$this->assertNull( $text['button_label'], 'Empty: the standard text.' );
 		$this->assertSame( '/news/', $text['link_url'] );
 

@@ -4,6 +4,7 @@ namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Banners\BannerRepository;
 use BarrioSuite\Banners\Module;
+use WP_HTML_Tag_Processor;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_UnitTestCase;
@@ -147,7 +148,9 @@ final class BannersTest extends WP_UnitTestCase {
 				]
 			)
 		);
-		$this->assertMatchesRegularExpression( '/<section id="barrio-banner" class="barrio-banner" data-end="\d+" aria-label="Announcement"/', $this->page( $page ), 'The end for the script, with page caching: what is printed has already started.' );
+		$section = $this->attributes( $this->page( $page ), 'section' );
+		$this->assertMatchesRegularExpression( '/^\d+$/', $section['data-end'] ?? '', 'The end for the script, with page caching: what is printed has already started.' );
+		$this->assertSame( [ 'aria-label', 'class', 'data-end', 'id' ], array_keys( $section ) );
 		BannerRepository::set_enabled( false, $id );
 		$this->assertSame( '', $this->page( $page ), 'Off.' );
 	}
@@ -158,7 +161,7 @@ final class BannersTest extends WP_UnitTestCase {
 		Module::enqueue();
 		ob_start();
 		Module::render( true );
-		$this->assertStringContainsString( '<section id="barrio-banner" class="barrio-banner" data-late ', (string) ob_get_clean(), 'The script moves it to the top.' );
+		$this->assertTrue( $this->attributes( (string) ob_get_clean(), 'section' )['data-late'] ?? false, 'The script moves it to the top.' );
 
 		$this->assertStringNotContainsString( 'data-late', $this->page( home_url( '/' ) ) );
 		ob_start();
@@ -207,9 +210,23 @@ final class BannersTest extends WP_UnitTestCase {
 		);
 		$html = $this->page( home_url( '/' ) );
 
-		$this->assertStringContainsString( '<section id="barrio-banner" class="barrio-banner" aria-label="Announcement">', $html );
-		// wp_kses() riscrive in &amp; il &#038; di esc_url(), ma non in WordPress 6.9.
-		$this->assertMatchesRegularExpression( '~href="https://example\.org/saldi\?a=1&(amp|#038);b=2" target="_blank" rel="noopener"~', $html );
+		$this->assertSame(
+			[
+				'aria-label' => 'Announcement',
+				'class'      => 'barrio-banner',
+				'id'         => 'barrio-banner',
+			],
+			$this->attributes( $html, 'section' )
+		);
+		$this->assertSame(
+			[
+				'class'  => 'barrio-banner__body',
+				'href'   => 'https://example.org/saldi?a=1&b=2',
+				'rel'    => 'noopener',
+				'target' => '_blank',
+			],
+			$this->attributes( $html, 'a' )
+		);
 		$this->assertSame( 1, substr_count( $html, 'Saldi estivi' ), 'The copies of the scrolling text are added by the script, hidden from screen readers.' );
 	}
 
@@ -248,6 +265,14 @@ final class BannersTest extends WP_UnitTestCase {
 		$id = BannerRepository::save( null, $this->banner( $changes ) );
 		$this->assertIsInt( $id );
 		return $id;
+	}
+
+	private function attributes( string $html, string $tag ): array {
+		$processor = new WP_HTML_Tag_Processor( $html );
+		$processor->next_tag( $tag );
+		$names = $processor->get_attribute_names_with_prefix( '' ) ?? [];
+		sort( $names );
+		return array_combine( $names, array_map( [ $processor, 'get_attribute' ], $names ) );
 	}
 
 	// Ciò che il sito stampa in cima alla pagina.

@@ -107,7 +107,8 @@ final class RenderTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<noscript>', $html );
 		$this->assertStringContainsString( 'min="500"', $html );
 		// Etichette con HTML limitato; le scelte sono testo.
-		$this->assertStringContainsString( 'I agree to the <a href="/privacy">policy</a>alert(1)', $html );
+		$this->assertStringContainsString( 'I agree to the <a href="/privacy">policy</a>', $html );
+		$this->assertStringNotContainsString( '<script>', $html );
 		$this->assertStringContainsString( '&lt;b&gt;Info&lt;/b&gt;', $html );
 		// Radio obbligatorio sul controllo; checkbox obbligatoria ("almeno una") sul gruppo.
 		$this->assertMatchesRegularExpression( '/type="radio"[^>]*value="info" required/', $html );

@@ -403,7 +403,7 @@ final class OrderingTest extends WP_UnitTestCase {
 			wp_deregister_script( 'barrio-reorder' );
 			set_current_screen( $screen );
 			Module::list_screen();
-			return wp_script_is( 'barrio-reorder' ) ? (string) wp_scripts()->get_data( 'barrio-reorder', 'before' )[1] : null;
+			return wp_script_is( 'barrio-reorder' ) ? wp_scripts()->get_inline_script_data( 'barrio-reorder', 'before' ) : null;
 		};
 
 		foreach ( [ 'administrator', 'editor', 'author' ] as $role ) {
