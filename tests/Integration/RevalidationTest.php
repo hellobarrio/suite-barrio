@@ -17,7 +17,7 @@ use WP_UnitTestCase;
 // pre_http_request. Gira solo con WPGraphQL, come WpGraphqlTest: i contenuti del frontend sono quelli show_in_graphql.
 final class RevalidationTest extends WP_UnitTestCase {
 
-	/** @var list<array{url: string, headers: array<string, string>}> */
+	/** @var list<array{url: string, headers: array<string, string>, safe: bool}> */
 	private array $requests = [];
 
 	// Il codice HTTP della risposta del frontend; 0 se non risponde.
@@ -44,6 +44,7 @@ final class RevalidationTest extends WP_UnitTestCase {
 				$this->requests[] = [
 					'url'     => $url,
 					'headers' => $args['headers'],
+					'safe'    => $args['reject_unsafe_urls'],
 				];
 				if ( 0 === $this->code ) {
 					return new WP_Error( 'http_request_failed', 'cURL error 6: Could not resolve host' );
@@ -227,6 +228,12 @@ final class RevalidationTest extends WP_UnitTestCase {
 		do_action( 'barrio_hours_changed' );
 		$this->sent();
 		$this->assertSame( [], $this->requests[0]['headers'] );
+	}
+
+	public function test_only_on_a_network_the_call_refuses_private_hosts(): void {
+		do_action( 'barrio_hours_changed' );
+		$this->sent();
+		$this->assertSame( is_multisite(), $this->requests[0]['safe'] );
 	}
 
 	public function test_many_tags_go_in_calls_of_100(): void {

@@ -219,9 +219,12 @@ function barrio_wpgraphql_revalidate_send(): array|WP_Error|null {
 		return null;
 	}
 	$response = null;
+	// In una rete di siti chi scrive l'indirizzo non è il super admin: niente host privati. Su un sito singolo sì, per
+	// il frontend in sviluppo su localhost.
+	$get = is_multisite() ? 'wp_safe_remote_get' : 'wp_remote_get';
 	// Una chiamata ogni 100 tag: con una modifica in blocco di molti contenuti un URL oltre gli 8 KB si può rifiutare.
 	foreach ( array_chunk( $tags, 100 ) as $chunk ) {
-		$response = wp_remote_get(
+		$response = $get(
 			"{$frontend['url']}/api/revalidate/?" . http_build_query( [ 'tag' => implode( ',', $chunk ) ] ),
 			[ 'headers' => '' === $frontend['token'] ? [] : [ 'Authorization' => "Bearer {$frontend['token']}" ] ]
 		);
