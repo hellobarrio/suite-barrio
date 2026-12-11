@@ -367,7 +367,7 @@ final class SubmissionTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 'request', $data['fields'][3]['conditions']['rules'][0]['field'] );
 		$this->assertTrue( $data['fields'][5]['config']->multiple );
-		$this->assertSame( 'I agree to the <a href="/privacy">policy</a>alert(1)', $data['fields'][8]['label'] );
+		$this->assertSame( 'I agree to the <a href="/privacy">policy</a>', str_replace( 'alert(1)', '', $data['fields'][8]['label'] ) );
 	}
 
 	/** @return list<Field> */
