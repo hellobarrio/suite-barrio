@@ -38,6 +38,23 @@ final class Db {
 		return (int) self::checked( $wpdb->update( $table, $row, $where ) );
 	}
 
+	/**
+	 * Rifà dei CHECK di una tabella, in un'istruzione sola. MariaDB non ha DROP CHECK, MySQL prima della 8.0.19 non ha
+	 * DROP CONSTRAINT.
+	 *
+	 * @param array<string, string> $checks Nome del vincolo senza il prefisso => espressione.
+	 */
+	public static function recheck( string $table, array $checks ): void {
+		global $wpdb;
+		$drop  = str_contains( strtolower( (string) self::var( 'SELECT VERSION()' ) ), 'mariadb' ) ? 'DROP CONSTRAINT' : 'DROP CHECK';
+		$parts = [];
+		foreach ( $checks as $name => $check ) {
+			$parts[] = "{$drop} {$wpdb->prefix}{$name}";
+			$parts[] = "ADD CONSTRAINT {$wpdb->prefix}{$name} CHECK ({$check})";
+		}
+		self::query( 'ALTER TABLE ' . self::table( $table ) . ' ' . implode( ', ', $parts ) );
+	}
+
 	public static function var( string $sql ): ?string {
 		global $wpdb;
 		$value = self::checked( $wpdb->get_var( $sql ) );

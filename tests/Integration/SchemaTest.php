@@ -169,6 +169,17 @@ final class SchemaTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'InnoDB' ], array_values( array_unique( array_column( $engines, 'ENGINE' ) ) ) );
 	}
 
+	// MySQL salva REGEXP come regexp_like(), che MariaDB non ha: il dump di un sito non passerebbe dall'uno all'altro.
+	public function test_no_check_uses_regexp(): void {
+		global $wpdb;
+		$clauses = $wpdb->get_col(
+			$wpdb->prepare( 'SELECT CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'b' ) . '%' )
+		);
+
+		$this->assertNotEmpty( $clauses );
+		$this->assertSame( [], preg_grep( '/regexp_like|\b(regexp|rlike)\b/i', $clauses ) );
+	}
+
 	/** @return array<string, array{string, string}> */
 	public static function rejected_writes(): array {
 		$file = "INSERT INTO {entry_files} (entry_id, field_id, stored_path, original_name, mime_type, size_bytes, created_at) VALUES (%s, %s, '%s', 'cv.pdf', 'application/pdf', 1, '2026-01-01')";

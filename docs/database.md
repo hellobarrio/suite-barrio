@@ -33,7 +33,7 @@ erDiagram
 - **InnoDB, charset di WordPress**, date `DATETIME` in UTC scritte da PHP (`gmdate()`), mai `DEFAULT CURRENT_TIMESTAMP`.
 - **Identificatori in `utf8mb4_bin`** (`status`, `field_key`, `type`, `slug`, `lang`, `stored_path`, `source`, `level`): con la
   collation di WordPress, che ignora le maiuscole, `CHECK (status IN ('active', …))` accetterebbe `'Active'` e
-  `REGEXP '^[a-z]…'` accetterebbe `'Email'`. Non `ascii_bin`: con due charset nella stessa tabella `wpdb` la tratta
+  un'espressione regolare `'^[a-z]…'` accetterebbe `'Email'`. Non `ascii_bin`: con due charset nella stessa tabella `wpdb` la tratta
   come ASCII e rifiuta qualsiasi query scritta a mano che contenga testo non ASCII.
 - **Una colonna per ciò che si interroga, JSON (con `CHECK JSON_TYPE = 'OBJECT'`) per la configurazione** letta e
   scritta in blocco: `config` e `conditions` dei campi, `conditions` delle notifiche, `options` dei testi, `settings`
@@ -54,6 +54,12 @@ erDiagram
   Nessuna FK verso le tabelle di WordPress, che sui siti vecchi possono essere MyISAM e non conoscono i nostri
   vincoli: `entry_notes.user_id` si azzera sull'hook `deleted_user`.
 - **Insiemi chiusi due volte**: CHECK nel database ed `enum` PHP (`FormStatus`, `NoteLevel`, `RedirectCode`, `Format`, `DateStorage`, `LogStatus`, `Channel`, `ObjectType`); un test verifica che coincidano.
+- **Nei CHECK niente `REGEXP`**: si scrive `REGEXP_INSTR(colonna, '…') > 0` (`= 0` per `NOT REGEXP`). MySQL salva
+  `REGEXP` come `regexp_like()`, che MariaDB non ha: il dump di un sito su MySQL (un backup, Duplicator) non si
+  importava su MariaDB, e le tabelle con quei vincoli mancavano. `REGEXP_INSTR` c'è in tutti e due, come le altre
+  funzioni dei CHECK (`JSON_TYPE`, `JSON_LENGTH`, `CHAR_LENGTH`, `LENGTH`, `TRIM`). Le migrazioni `portable_checks` di
+  form, SEO, popup, banner, colonne e agenti AI rifanno i vincoli di prima con `Db::recheck()`, e un test rifiuta un
+  CHECK con `REGEXP`.
 - **Nomi dei vincoli con il prefisso delle tabelle** (`wp_bf_status_chk`), perché in MySQL sono unici per database.
   MySQL accetta nomi fino a 64 caratteri, e il più lungo è quello della tabella `{prefisso}barrio_form_notifications_i18n`:
   il prefisso può avere al massimo 34 caratteri.
@@ -184,7 +190,11 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
 - **Cambio di prefisso con `RENAME TABLE`** (lo fanno alcuni plugin): InnoDB aggiorna da solo i riferimenti delle FK,
   ma i nomi dei vincoli restano con il prefisso vecchio. Funziona; crea problemi solo se nello stesso database si
   installa un altro WordPress con il prefisso vecchio, perché i nomi dei vincoli andrebbero in conflitto.
-- **Plugin di migrazione** (WP Migrate, Duplicator): da provare a mano su un sito reale prima del passaggio in produzione.
+- **Da MySQL a MariaDB e ritorno**: il dump delle 22 tabelle con i dati fatto su MySQL 8.0 si importa su MariaDB 10.5
+  senza errori, e quello di MariaDB 10.5 su MySQL 8.0: 17 FK e 72 CHECK da tutte e due le parti (su MySQL, dal dump di
+  MariaDB, anche i suoi 11 `JSON_VALID`), stesse righe, vincoli funzionanti. Così passano anche i plugin di migrazione
+  (Duplicator, WP Migrate), che copiano lo schema com'è. Un modulo spento non migra il suo database: prima di
+  spostare un sito aggiornato da una versione con i CHECK `REGEXP`, i moduli con tabelle vanno accesi una volta.
 - **Multisite**: tabelle per sito con `$wpdb->prefix`; il Migrator parte su ogni sito alla prima richiesta.
   L'azzeramento degli utenti cancellati riguarda solo il sito corrente.
 - **Migrazioni che non toccano lo schema**: la `0002` assegna le capability ai ruoli (anche i ruoli sono dati del
