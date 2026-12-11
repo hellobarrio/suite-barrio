@@ -43,7 +43,6 @@ final class Ai {
 	}
 
 	public static function register(): void {
-		$admin = static fn(): bool => current_user_can( 'manage_options' );
 		register_rest_route(
 			'barrio/v1',
 			'/ai',
@@ -51,12 +50,12 @@ final class Ai {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ self::class, 'get' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				],
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'put' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 					'args'                => [
 						'model'        => [
 							'type'    => 'string',
@@ -85,7 +84,7 @@ final class Ai {
 			[
 				'methods'             => 'GET',
 				'callback'            => [ self::class, 'models' ],
-				'permission_callback' => $admin,
+				'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 			]
 		);
 		register_rest_route(
@@ -94,7 +93,7 @@ final class Ai {
 			[
 				'methods'             => 'GET',
 				'callback'            => [ self::class, 'locations' ],
-				'permission_callback' => $admin,
+				'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 			]
 		);
 	}

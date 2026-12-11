@@ -30,7 +30,6 @@ final class RestEntries {
 	public const PER_PAGE = 20;
 
 	public static function register(): void {
-		$manage  = static fn(): bool => current_user_can( 'barrio_manage_entries' );
 		$filters = [
 			'search' => [
 				'type'    => 'string',
@@ -50,7 +49,7 @@ final class RestEntries {
 			[
 				'methods'             => 'GET',
 				'callback'            => [ self::class, 'list' ],
-				'permission_callback' => $manage,
+				'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_entries' ),
 				'args'                => $filters + [
 					// field:chiave ordina sul valore di un campo.
 					'sort'  => [
@@ -77,7 +76,7 @@ final class RestEntries {
 			[
 				'methods'             => 'GET',
 				'callback'            => [ self::class, 'export' ],
-				'permission_callback' => $manage,
+				'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_entries' ),
 				'args'                => $filters,
 			]
 		);
@@ -87,7 +86,7 @@ final class RestEntries {
 			[
 				'methods'             => 'POST',
 				'callback'            => [ self::class, 'bulk' ],
-				'permission_callback' => $manage,
+				'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_entries' ),
 				'args'                => [
 					'action' => [
 						'type'     => 'string',
@@ -113,7 +112,7 @@ final class RestEntries {
 			[
 				'methods'             => 'GET',
 				'callback'            => [ self::class, 'entry' ],
-				'permission_callback' => $manage,
+				'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_entries' ),
 			]
 		);
 		register_rest_route(
@@ -122,7 +121,7 @@ final class RestEntries {
 			[
 				'methods'             => 'POST',
 				'callback'            => [ self::class, 'add_note' ],
-				'permission_callback' => $manage,
+				'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_entries' ),
 				'args'                => [
 					'message' => [
 						'type'      => 'string',
@@ -140,7 +139,7 @@ final class RestEntries {
 			[
 				'methods'             => 'GET',
 				'callback'            => [ self::class, 'download' ],
-				'permission_callback' => $manage,
+				'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_entries' ),
 			]
 		);
 		register_rest_route(
@@ -149,7 +148,7 @@ final class RestEntries {
 			[
 				'methods'             => 'POST',
 				'callback'            => [ self::class, 'resend' ],
-				'permission_callback' => $manage,
+				'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_entries' ),
 			]
 		);
 	}

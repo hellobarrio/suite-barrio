@@ -164,7 +164,6 @@ final class Smtp {
 	}
 
 	public static function register(): void {
-		$admin = static fn(): bool => current_user_can( 'manage_options' );
 		register_rest_route(
 			'barrio/v1',
 			'/smtp',
@@ -172,12 +171,12 @@ final class Smtp {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ self::class, 'get' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				],
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'put' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 					'args'                => [
 						'smtp'     => self::schema(),
 						// In sola scrittura: non torna mai indietro. Assente o vuota = resta quella salvata.
@@ -195,7 +194,7 @@ final class Smtp {
 			[
 				'methods'             => 'DELETE',
 				'callback'            => [ self::class, 'delete_password' ],
-				'permission_callback' => $admin,
+				'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 			]
 		);
 		register_rest_route(
@@ -204,7 +203,7 @@ final class Smtp {
 			[
 				'methods'             => 'POST',
 				'callback'            => [ self::class, 'test_email' ],
-				'permission_callback' => $admin,
+				'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				// Assente = all'indirizzo di chi la chiede.
 				'args'                => [
 					'to' => [

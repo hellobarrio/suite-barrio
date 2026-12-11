@@ -185,16 +185,16 @@ msgstr "Altro"
 msgid "Prefer not to say"
 msgstr "Preferisco non specificare"
 
-#: modules/forms/src/Api/RestEntries.php:219
+#: modules/forms/src/Api/RestEntries.php:218
 msgid "No entries selected."
 msgstr "Nessuna registrazione selezionata."
 
-#: modules/forms/src/Api/RestEntries.php:305
+#: modules/forms/src/Api/RestEntries.php:304
 msgid "File not found."
 msgstr "File non trovato."
 
 #: modules/columns/src/Format.php:27
-#: modules/forms/src/Api/RestEntries.php:351
+#: modules/forms/src/Api/RestEntries.php:350
 #: modules/forms/src/FieldTypes.php:45
 #: modules/forms/src/Privacy.php:71
 #: modules/seo/src/Llms.php:164
@@ -208,7 +208,7 @@ msgid "Date"
 msgstr "Data"
 
 #: modules/agents/src/Changes.php:523
-#: modules/forms/src/Api/RestEntries.php:351
+#: modules/forms/src/Api/RestEntries.php:350
 #: build/barrio-admin.js:1
 #: build/barrio-admin.js:27
 #: build/barrio-admin.js:54
@@ -220,35 +220,35 @@ msgstr "Data"
 msgid "Language"
 msgstr "Lingua"
 
-#: modules/forms/src/Api/RestEntries.php:351
+#: modules/forms/src/Api/RestEntries.php:350
 #: modules/forms/src/Privacy.php:75
 #: build/barrio-admin.js:56
 #: build/barrio-admin.js:88
 msgid "Page"
 msgstr "Pagina"
 
-#: modules/forms/src/Api/RestEntries.php:469
-#: modules/forms/src/Api/RestForms.php:417
+#: modules/forms/src/Api/RestEntries.php:468
+#: modules/forms/src/Api/RestForms.php:416
 #: modules/forms/src/Api/RestPublic.php:139
 #: modules/forms/src/Repository/FormRepository.php:71
 msgid "Form not found."
 msgstr "Form non trovato."
 
-#: modules/forms/src/Api/RestEntries.php:473
+#: modules/forms/src/Api/RestEntries.php:472
 msgid "Entry not found."
 msgstr "Registrazione non trovata."
 
 #. translators: %s: title of the original content.
 #. translators: %s: name of the original term.
 #. translators: %s: title of the copied form.
-#: modules/duplicate/src/Module.php:278
-#: modules/duplicate/src/Module.php:338
-#: modules/forms/src/Api/RestForms.php:153
+#: modules/duplicate/src/Module.php:277
+#: modules/duplicate/src/Module.php:337
+#: modules/forms/src/Api/RestForms.php:152
 #, php-format
 msgid "%s (copy)"
 msgstr "%s (copia)"
 
-#: modules/forms/src/Api/RestForms.php:182
+#: modules/forms/src/Api/RestForms.php:181
 msgid "Notification not found."
 msgstr "Notifica non trovata."
 
@@ -654,7 +654,7 @@ msgid "Page %d"
 msgstr "Pagina %d"
 
 #: modules/analytics/src/Module.php:101
-#: modules/analytics/src/Module.php:364
+#: modules/analytics/src/Module.php:363
 #: src/Admin.php:29
 #: build/barrio-admin.js:117
 msgid "Dashboard"
@@ -711,22 +711,22 @@ msgid "WordPress cannot write plugin files on this server. Download the zip of t
 msgstr "WordPress non può scrivere i file dei plugin su questo server. Scarica lo zip dell'estensione e caricalo da Plugin → Aggiungi nuovo plugin → Carica plugin."
 
 #. translators: %s: site name.
-#: src/Mail/Smtp.php:249
+#: src/Mail/Smtp.php:248
 #, php-format
 msgid "Test email from %s"
 msgstr "Email di prova da %s"
 
-#: src/Mail/Smtp.php:250
+#: src/Mail/Smtp.php:249
 msgid "If you are reading this, the site can send email."
 msgstr "Se stai leggendo questo messaggio, il sito può inviare email."
 
 #. translators: %s: email address.
-#: src/Mail/Smtp.php:256
+#: src/Mail/Smtp.php:255
 #, php-format
 msgid "Test email sent to %s."
 msgstr "Email di prova inviata a %s."
 
-#: src/Mail/Smtp.php:307
+#: src/Mail/Smtp.php:306
 msgid "The email could not be sent."
 msgstr "Non è stato possibile inviare l'email."
 
@@ -1255,7 +1255,6 @@ msgstr "Stai modificando i testi in %1$s: un testo vuoto mostra quello in %2$s. 
 
 #: modules/agents/src/Changes.php:517
 #: build/barrio-admin.js:51
-#: build/barrio-columns.js:9
 msgid "Fields"
 msgstr "Campi"
 
@@ -1824,10 +1823,10 @@ msgstr "Elimina definitivamente"
 msgid "Edit"
 msgstr "Modifica"
 
-#: modules/duplicate/src/Module.php:174
-#: modules/duplicate/src/Module.php:218
-#: modules/duplicate/src/Module.php:231
-#: modules/duplicate/src/Module.php:417
+#: modules/duplicate/src/Module.php:173
+#: modules/duplicate/src/Module.php:217
+#: modules/duplicate/src/Module.php:230
+#: modules/duplicate/src/Module.php:416
 #: build/barrio-admin.js:27
 #: build/barrio-admin.js:63
 #: build/barrio-admin.js:101
@@ -2675,24 +2674,24 @@ msgctxt "block keyword"
 msgid "barrio"
 msgstr "barrio"
 
-#: modules/seo/src/Api/RestContents.php:73
+#: modules/seo/src/Api/RestContents.php:72
 msgid "This content type does not exist."
 msgstr "Questo tipo di contenuto non esiste."
 
-#: modules/seo/src/Api/RestRedirects.php:235
+#: modules/seo/src/Api/RestRedirects.php:234
 msgid "Redirect not found."
 msgstr "Redirect non trovato."
 
-#: modules/seo/src/Api/RestRedirects.php:200
+#: modules/seo/src/Api/RestRedirects.php:199
 msgid "The destination must start with / or with http:// or https://."
 msgstr "La destinazione deve iniziare con / oppure con http:// o https://."
 
-#: modules/seo/src/Api/RestRedirects.php:203
+#: modules/seo/src/Api/RestRedirects.php:202
 msgid "The destination is the same as the source."
 msgstr "La destinazione è uguale all'origine."
 
 #. translators: %s: the source address of a redirect, such as /old-page.
-#: modules/seo/src/Api/RestRedirects.php:216
+#: modules/seo/src/Api/RestRedirects.php:215
 #, php-format
 msgid "There is already a redirect from %s."
 msgstr "Esiste già un redirect da %s."
@@ -3361,7 +3360,7 @@ msgstr "WordPress non la pubblica finché il sito chiede ai motori di ricerca di
 msgid "The folder of the site has a robots.txt file: the server sends it instead of the one of WordPress, which lists the sitemap. Add the line \"%s\" to it, or delete it."
 msgstr "Nella cartella del sito c'è un file robots.txt: il server manda quello al posto di quello di WordPress, che indica la sitemap. Aggiungigli la riga \"%s\" oppure eliminalo."
 
-#: modules/alt/src/Module.php:344
+#: modules/alt/src/Module.php:343
 #: build/barrio-admin.js:21
 #: build/barrio-admin.js:78
 #: build/barrio-admin.js:88
@@ -3378,44 +3377,44 @@ msgstr "Generazione in corso…"
 msgid "Generating %1$d of %2$d…"
 msgstr "Generazione %1$d di %2$d…"
 
-#: modules/alt/src/Module.php:382
+#: modules/alt/src/Module.php:381
 #: modules/seo/src/Api/RestGenerate.php:84
 msgid "The answer of Google is not valid. Try again, or choose another model."
 msgstr "La risposta di Google non è valida. Riprova o scegli un altro modello."
 
-#: src/Ai.php:317
-#: src/Ai.php:415
+#: src/Ai.php:316
+#: src/Ai.php:414
 msgid "Set up Google AI in Barrio → Settings: the service account and the model."
 msgstr "Configura l'AI di Google in Barrio → Impostazioni: il service account e il modello."
 
 #. translators: %s: reason given by Google, for example SAFETY or MAX_TOKENS.
-#: src/Ai.php:431
+#: src/Ai.php:430
 #, php-format
 msgid "Google returned no text (%s). Try again, or choose another model."
 msgstr "Google non ha restituito testo (%s). Riprova o scegli un altro modello."
 
 #. translators: 1: HTTP status code, 2: error message from Google.
-#: modules/analytics/src/Module.php:619
-#: src/Ai.php:494
+#: modules/analytics/src/Module.php:618
+#: src/Ai.php:493
 #, php-format
 msgid "Google answered with error %1$d. %2$s"
 msgstr "Google ha risposto con l'errore %1$d. %2$s"
 
-#: src/Google.php:104
+#: src/Google.php:103
 msgid "This is not the JSON key of a Google Cloud service account."
 msgstr "Questa non è la chiave JSON di un service account di Google Cloud."
 
-#: src/Google.php:107
+#: src/Google.php:106
 msgid "The private key of the file cannot be read: download a new JSON key, or ask the hosting to turn on the OpenSSL extension of PHP."
 msgstr "La chiave privata del file non si legge: scarica una nuova chiave JSON, o chiedi all'hosting di attivare l'estensione OpenSSL di PHP."
 
-#: modules/analytics/src/Module.php:262
-#: src/Google.php:128
+#: modules/analytics/src/Module.php:261
+#: src/Google.php:127
 msgid "Add the Google service account in Barrio → Settings."
 msgstr "Aggiungi il service account di Google in Barrio → Impostazioni."
 
 #. translators: %s: reason given by Google.
-#: src/Google.php:165
+#: src/Google.php:164
 #, php-format
 msgid "Google did not accept the service account. %s"
 msgstr "Google non ha accettato il service account. %s"
@@ -3428,7 +3427,7 @@ msgstr "Google non ha accettato il service account. %s"
 msgid "Generate with AI"
 msgstr "Genera con AI"
 
-#: modules/alt/src/Module.php:335
+#: modules/alt/src/Module.php:334
 #: build/barrio-admin.js:20
 #: build/barrio-admin.js:78
 #: build/seo-form.js:2
@@ -3660,7 +3659,7 @@ msgstr "Tag e file che WordPress aggiunge a ogni pagina e che alla maggior parte
 msgid "Removed from the head"
 msgstr "Rimossi dall'head"
 
-#: modules/seo/src/Api/RestRedirects.php:211
+#: modules/seo/src/Api/RestRedirects.php:210
 msgid "The destination leads back to the source through other redirects."
 msgstr "La destinazione riporta all'origine attraverso altri redirect."
 
@@ -3673,7 +3672,7 @@ msgid "WordPress does not publish them while the site asks search engines not to
 msgstr "WordPress non li pubblica finché il sito chiede ai motori di ricerca di non indicizzarlo (Impostazioni → Lettura) o usa i permalink semplici (Impostazioni → Permalink)."
 
 #. translators: %s: number of copies.
-#: modules/duplicate/src/Module.php:201
+#: modules/duplicate/src/Module.php:200
 #, php-format
 msgid "%s copy created as a draft."
 msgid_plural "%s copies created as drafts."
@@ -3681,7 +3680,7 @@ msgstr[0] "%s copia creata come bozza."
 msgstr[1] "%s copie create come bozze."
 
 #. translators: %s: number of contents.
-#: modules/duplicate/src/Module.php:204
+#: modules/duplicate/src/Module.php:203
 #, php-format
 msgid "%s content could not be duplicated."
 msgid_plural "%s contents could not be duplicated."
@@ -3689,22 +3688,22 @@ msgstr[0] "Non è stato possibile duplicare %s contenuto."
 msgstr[1] "Non è stato possibile duplicare %s contenuti."
 
 #. translators: 1: name of the original term, 2: number of the copy, from 2.
-#: modules/duplicate/src/Module.php:340
+#: modules/duplicate/src/Module.php:339
 #, php-format
 msgid "%1$s (copy %2$d)"
 msgstr "%1$s (copia %2$d)"
 
 #. translators: %s: title of the content or name of the term.
-#: modules/duplicate/src/Module.php:416
+#: modules/duplicate/src/Module.php:415
 #, php-format
 msgid "Duplicate &#8220;%s&#8221;"
 msgstr "Duplica &#8220;%s&#8221;"
 
-#: modules/duplicate/src/Module.php:422
+#: modules/duplicate/src/Module.php:421
 msgid "You are not allowed to duplicate this item."
 msgstr "Non hai il permesso di duplicare questo elemento."
 
-#: modules/duplicate/src/Module.php:426
+#: modules/duplicate/src/Module.php:425
 msgid "The copy could not be completed and has been deleted. Please try again."
 msgstr "Non è stato possibile completare la copia, che è stata eliminata. Riprova."
 
@@ -3734,11 +3733,11 @@ msgstr "Usata da %s"
 msgid "Tools for writing and managing the contents"
 msgstr "Strumenti per scrivere e gestire i contenuti"
 
-#: modules/ordering/src/Module.php:201
+#: modules/ordering/src/Module.php:199
 msgid "Some items are no longer in this list. Reload the page and try again."
 msgstr "Alcuni elementi non sono più in questo elenco. Ricarica la pagina e riprova."
 
-#: modules/ordering/src/Module.php:207
+#: modules/ordering/src/Module.php:205
 msgid "You are not allowed to move some of these contents."
 msgstr "Non puoi spostare alcuni di questi contenuti."
 
@@ -3913,19 +3912,19 @@ msgstr "Cosa offre l'inseritore dell'editor da altri servizi, per chiunque scriv
 msgid "What the users with the role chosen at the top find in the editor. Administrators always have everything, and nothing changes on the site."
 msgstr "Cosa trovano nell'editor gli utenti con il ruolo scelto in alto. Gli amministratori hanno sempre tutto, e nel sito non cambia niente."
 
-#: modules/alt/src/Module.php:334
+#: modules/alt/src/Module.php:333
 msgid "Generate alt text with AI"
 msgstr "Genera il testo alternativo con AI"
 
-#: modules/alt/src/Module.php:356
+#: modules/alt/src/Module.php:355
 msgid "This is not an image."
 msgstr "Questo non è un'immagine."
 
-#: src/Ai.php:392
+#: src/Ai.php:391
 msgid "The image file is missing."
 msgstr "Manca il file dell'immagine."
 
-#: src/Ai.php:402
+#: src/Ai.php:401
 msgid "This image format cannot be sent to Google."
 msgstr "Questo formato di immagine non si può mandare a Google."
 
@@ -4057,40 +4056,40 @@ msgstr "Con testo alternativo"
 msgid "Opening hours"
 msgstr "Orari"
 
-#: modules/hours/src/Module.php:329
+#: modules/hours/src/Module.php:328
 msgid "Only administrators can change the source and the permissions."
 msgstr "Solo gli amministratori possono cambiare la fonte e i permessi."
 
-#: modules/hours/src/Module.php:335
+#: modules/hours/src/Module.php:334
 msgid "Enter the Place ID of the business to take the opening hours from Google."
 msgstr "Inserisci il Place ID dell'attività per prendere gli orari da Google."
 
-#: modules/hours/src/Module.php:385
+#: modules/hours/src/Module.php:384
 msgid "Choose Google as the source first."
 msgstr "Prima scegli Google come fonte."
 
 #. translators: %s: reason given by Google.
-#: modules/hours/src/Module.php:554
+#: modules/hours/src/Module.php:553
 #, php-format
 msgid "Google did not return the opening hours. %s"
 msgstr "Google non ha restituito gli orari. %s"
 
-#: modules/hours/src/Module.php:558
+#: modules/hours/src/Module.php:557
 msgid "This place has no opening hours on Google: add them to its Google Business Profile, or write them here with the manual source."
 msgstr "Questo luogo non ha orari su Google: aggiungili al suo Profilo dell'attività su Google, oppure scrivili qui con la fonte manuale."
 
-#: modules/hours/src/Module.php:572
+#: modules/hours/src/Module.php:571
 msgid "The answer of Google is not valid. Try again later."
 msgstr "La risposta di Google non è valida. Riprova più tardi."
 
 #. translators: %s: a date as written, like 2026-02-30.
-#: modules/hours/src/Module.php:622
+#: modules/hours/src/Module.php:621
 #: src/Period.php:65
 #, php-format
 msgid "%s is not a date."
 msgstr "%s non è una data."
 
-#: modules/hours/src/Module.php:626
+#: modules/hours/src/Module.php:625
 #: build/barrio-admin.js:69
 msgid "A special period cannot end before it starts."
 msgstr "Un periodo speciale non può finire prima di iniziare."
@@ -4356,8 +4355,8 @@ msgid "The end must come after the start."
 msgstr "La fine deve venire dopo l'inizio."
 
 #: modules/banners/src/BannerRepository.php:126
-#: modules/banners/src/Module.php:238
-#: modules/banners/src/Module.php:264
+#: modules/banners/src/Module.php:236
+#: modules/banners/src/Module.php:262
 msgid "Banner not found."
 msgstr "Banner non trovato."
 
@@ -4549,13 +4548,13 @@ msgstr "Chiudi"
 msgid "Popups"
 msgstr "Popup"
 
-#: modules/popups/src/Module.php:278
-#: modules/popups/src/Module.php:343
+#: modules/popups/src/Module.php:276
+#: modules/popups/src/Module.php:341
 #: modules/popups/src/PopupRepository.php:181
 msgid "Popup not found."
 msgstr "Popup non trovato."
 
-#: modules/popups/src/Module.php:313
+#: modules/popups/src/Module.php:311
 msgid "The title of the popup"
 msgstr "Il titolo del popup"
 
@@ -4701,23 +4700,23 @@ msgid "It opens 2 seconds after the page loads; once saved, also from a link."
 msgstr "Si apre 2 secondi dopo il caricamento della pagina; una volta salvato, anche da un link."
 
 #: modules/analytics/src/Module.php:99
-#: modules/analytics/src/Module.php:331
+#: modules/analytics/src/Module.php:330
 #: build/barrio-admin.js:15
 #: build/barrio-admin.js:21
 #: build/barrio-analytics.js:1
 msgid "Analytics"
 msgstr "Statistiche"
 
-#: modules/analytics/src/Module.php:262
+#: modules/analytics/src/Module.php:261
 msgid "Choose the Google Analytics property in Barrio → Analytics → Settings."
 msgstr "Scegli la proprietà di Google Analytics in Barrio → Statistiche → Impostazioni."
 
-#: modules/analytics/src/Module.php:533
+#: modules/analytics/src/Module.php:532
 msgid "Home page"
 msgstr "Home page"
 
 #. translators: %s: email of the Google service account.
-#: modules/analytics/src/Module.php:614
+#: modules/analytics/src/Module.php:613
 #, php-format
 msgid "The service account has no access to this property: add %s as a Viewer in Google Analytics → Admin → Property access management."
 msgstr "Il service account non ha accesso a questa proprietà: aggiungi %s come Visualizzatore in Google Analytics → Amministrazione → Gestione dell'accesso alla proprietà."
@@ -5096,11 +5095,11 @@ msgstr "Sostituisci la Bacheca di WordPress"
 msgid "For who can see the analytics, the WordPress dashboard shows the overview of this page, without the settings and without the widgets, those of the other plugins too. The other roles keep the dashboard as it is."
 msgstr "Per chi può vedere le statistiche, la Bacheca di WordPress mostra la panoramica di questa pagina, senza le impostazioni e senza i widget, anche quelli degli altri plugin. Gli altri ruoli tengono la Bacheca com'è."
 
-#: src/Ai.php:389
+#: src/Ai.php:388
 msgid "The image is too large to send to Google."
 msgstr "L'immagine è troppo pesante per mandarla a Google."
 
-#: modules/analytics/src/Module.php:305
+#: modules/analytics/src/Module.php:304
 msgid "Choose a start and an end date from 2019 to yesterday, the end not before the start."
 msgstr "Scegli una data di inizio e una di fine tra il 2019 e ieri, la fine non prima dell'inizio."
 
@@ -5153,7 +5152,7 @@ msgid "Optional: with a link the popup has a button."
 msgstr "Facoltativo: con un link il popup ha un pulsante."
 
 #. translators: 1: field key, 2: what is wrong with the field.
-#: modules/forms/src/Api/RestForms.php:170
+#: modules/forms/src/Api/RestForms.php:169
 #: modules/forms/src/Repository/FormRepository.php:471
 #, php-format
 msgid "Field '%1$s': %2$s"
@@ -5185,11 +5184,11 @@ msgstr "Questo form è cambiato. Ricarica la pagina e riprova."
 msgid "Field key '%s' is used twice."
 msgstr "La chiave '%s' è usata da due campi."
 
-#: modules/hours/src/Module.php:283
+#: modules/hours/src/Module.php:282
 msgid "Write every opening and closing time, like 09:00."
 msgstr "Scrivi ogni ora di apertura e di chiusura, come 09:00."
 
-#: modules/seo/src/Api/RestRedirects.php:197
+#: modules/seo/src/Api/RestRedirects.php:196
 msgid "The source has characters that are not valid: write accented letters as they are, like é, not as percent codes."
 msgstr "La sorgente ha caratteri non validi: scrivi le lettere accentate così come sono, come é, non come codici con il simbolo di percentuale."
 
@@ -5499,7 +5498,7 @@ msgctxt "block keyword"
 msgid "legal"
 msgstr "legale"
 
-#: modules/agents/src/Module.php:285
+#: modules/agents/src/Module.php:284
 #: modules/company/src/Module.php:280
 #: modules/performance/src/Module.php:160
 msgid "Only administrators can change the permissions."
@@ -5884,12 +5883,12 @@ msgstr "Colonne: %s"
 msgid "In the list"
 msgstr "Nella lista"
 
-#: modules/columns/src/Module.php:194
+#: modules/columns/src/Module.php:200
 msgid "A column appears more than once."
 msgstr "Una colonna compare più di una volta."
 
 #. translators: %s: the key of a column.
-#: modules/columns/src/Module.php:206
+#: modules/columns/src/Module.php:212
 #, php-format
 msgid "The column %s cannot be added to this list."
 msgstr "La colonna %s non si può aggiungere a questa lista."
@@ -6023,7 +6022,7 @@ msgstr "Termini"
 msgid "Number of rows"
 msgstr "Numero di righe"
 
-#: modules/columns/src/Module.php:168
+#: modules/columns/src/Module.php:166
 msgid "Every column needs its key, and a custom field its meta key and format."
 msgstr "Ogni colonna ha bisogno della sua chiave, e un campo personalizzato della chiave del meta e del formato."
 
@@ -6034,10 +6033,6 @@ msgstr "Chiave del meta"
 #: build/barrio-columns.js:9
 msgid "Meta keys of the list"
 msgstr "Meta della lista"
-
-#: build/barrio-columns.js:9
-msgid "Hidden fields"
-msgstr "Campi nascosti"
 
 #: build/barrio-columns.js:9
 msgid "Format"
@@ -6916,7 +6911,7 @@ msgid "Another file of the media library has taken the name of this one: nothing
 msgstr "Un altro file della libreria media ha preso il nome di questo: non è stato rimesso niente."
 
 #. translators: %s: the technical error, like cURL error 28: Operation timed out.
-#: src/Ai.php:486
+#: src/Ai.php:485
 #, php-format
 msgid "Google AI did not answer: try again in a moment. (%s)"
 msgstr "Google AI non ha risposto: riprova tra poco. (%s)"
@@ -7303,6 +7298,12 @@ msgstr "Per esempio Claude Code, in un terminale, con il nome utente di chi si c
 #: build/barrio-admin.js:126
 msgid "An AI client through MCP, such as Claude Code, or Gemini in the chat, reads and changes the site with the permissions of its user and only with the tools turned on."
 msgstr "Un client AI tramite MCP, come Claude Code, o Gemini nella chat, legge e modifica il sito con i permessi del suo utente e solo con gli strumenti accesi."
+
+#. translators: %s: the key of a custom field.
+#: modules/columns/src/Module.php:179
+#, php-format
+msgid "The custom field %s is protected and cannot be shown in a column."
+msgstr "Il campo personalizzato %s è protetto e non può stare in una colonna."
 
 #: modules/agents/src/Abilities.php:658
 msgid "Returns the name, tagline and address of the site, its languages (the main one first), its time zone, what its home page shows as in the Reading settings (show_on_front: posts for the latest posts, page for the page in page_on_front, with the latest posts in page_for_posts; each page with id and title, null if none), the Barrio Suite modules that are on, the roles of the user you act as and whether the Publish switch is on."

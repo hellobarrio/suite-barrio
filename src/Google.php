@@ -26,7 +26,6 @@ final class Google {
 	}
 
 	public static function register(): void {
-		$admin = static fn(): bool => current_user_can( 'manage_options' );
 		register_rest_route(
 			'barrio/v1',
 			'/google',
@@ -34,12 +33,12 @@ final class Google {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ self::class, 'get' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				],
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'put' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 					'args'                => [
 						// Il contenuto del file JSON della chiave. In sola scrittura: torna solo email e progetto.
 						'service_account' => [
@@ -52,7 +51,7 @@ final class Google {
 				[
 					'methods'             => 'DELETE',
 					'callback'            => [ self::class, 'delete' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				],
 			]
 		);

@@ -118,7 +118,7 @@ final class Module {
 		$on       = array_filter( $groups, static fn( string $group ): bool => (bool) array_filter( $settings, static fn( array $channel ): bool => in_array( true, $channel[ $group ], true ) ) );
 		$last     = Log::last();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- solo quale pagina si carica.
-		$here = 'barrio-agents' === ( $_GET['page'] ?? '' );
+		$here = 'barrio-agents' === sanitize_key( wp_unslash( $_GET['page'] ?? '' ) );
 		return $data + [
 			'agents' => [
 				'on'     => count( $on ),
@@ -199,7 +199,6 @@ final class Module {
 				],
 			]
 		);
-		$chat = static fn(): bool => current_user_can( self::CHAT_CAP );
 		register_rest_route(
 			'barrio/v1',
 			'/agents/chats',
@@ -207,12 +206,12 @@ final class Module {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ Conversations::class, 'list' ],
-					'permission_callback' => $chat,
+					'permission_callback' => static fn(): bool => current_user_can( self::CHAT_CAP ),
 				],
 				[
 					'methods'             => 'POST',
 					'callback'            => [ Chat::class, 'step' ],
-					'permission_callback' => $chat,
+					'permission_callback' => static fn(): bool => current_user_can( self::CHAT_CAP ),
 					'args'                => Chat::args( true ),
 				],
 			]
@@ -224,18 +223,18 @@ final class Module {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ Chat::class, 'open' ],
-					'permission_callback' => $chat,
+					'permission_callback' => static fn(): bool => current_user_can( self::CHAT_CAP ),
 				],
 				[
 					'methods'             => 'POST',
 					'callback'            => [ Chat::class, 'step' ],
-					'permission_callback' => $chat,
+					'permission_callback' => static fn(): bool => current_user_can( self::CHAT_CAP ),
 					'args'                => Chat::args(),
 				],
 				[
 					'methods'             => 'DELETE',
 					'callback'            => [ Conversations::class, 'delete' ],
-					'permission_callback' => $chat,
+					'permission_callback' => static fn(): bool => current_user_can( self::CHAT_CAP ),
 				],
 			]
 		);

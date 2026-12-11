@@ -21,7 +21,6 @@ final class RestAdmin {
 	public const CAPS = [ 'barrio_manage_forms', 'barrio_manage_entries' ];
 
 	public static function register(): void {
-		$admin = static fn(): bool => current_user_can( 'manage_options' );
 		register_rest_route(
 			'barrio/v1',
 			'/settings',
@@ -29,12 +28,12 @@ final class RestAdmin {
 				[
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => [ self::class, 'settings' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				],
 				[
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => [ self::class, 'save_settings' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 					'args'                => [
 						'email'        => Notifications::schema(),
 						'privacy'      => Privacy::schema(),

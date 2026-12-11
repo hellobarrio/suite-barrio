@@ -420,6 +420,6 @@ final class Module {
 	// $html è già HTML, l'etichetta no.
 	private static function pair( string $label, string $html ): string {
 		/* translators: 1: name of a company detail, like VAT number; 2: its value. */
-		return sprintf( __( '%1$s: %2$s', 'barrio-suite' ), esc_html( $label ), $html );
+		return sprintf( esc_html__( '%1$s: %2$s', 'barrio-suite' ), esc_html( $label ), $html );
 	}
 }

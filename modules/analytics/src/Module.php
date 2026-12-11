@@ -131,8 +131,7 @@ final class Module {
 	}
 
 	public static function register(): void {
-		$admin = static fn(): bool => current_user_can( 'manage_options' );
-		$date  = [
+		$date = [
 			'type'    => 'string',
 			'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
 		];
@@ -168,12 +167,12 @@ final class Module {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ self::class, 'get' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				],
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'put' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 					'args'                => self::schema() + [ 'roles' => Roles::schema( [ self::CAP ] ) ],
 				],
 			]
@@ -184,7 +183,7 @@ final class Module {
 			[
 				'methods'             => 'GET',
 				'callback'            => [ self::class, 'properties' ],
-				'permission_callback' => $admin,
+				'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 			]
 		);
 	}

@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-11T14:25:47+00:00\n"
+"POT-Creation-Date: 2026-12-11T14:26:05+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite\n"
@@ -1065,7 +1065,6 @@ msgstr ""
 
 #: modules/agents/src/Changes.php:517
 #: build/barrio-admin.js:51
-#: build/barrio-columns.js:9
 msgid "Fields"
 msgstr ""
 
@@ -1092,7 +1091,7 @@ msgid "Value"
 msgstr ""
 
 #: modules/agents/src/Changes.php:523
-#: modules/forms/src/Api/RestEntries.php:351
+#: modules/forms/src/Api/RestEntries.php:350
 #: build/barrio-admin.js:1
 #: build/barrio-admin.js:27
 #: build/barrio-admin.js:54
@@ -1279,7 +1278,7 @@ msgstr ""
 msgid "AI agents"
 msgstr ""
 
-#: modules/agents/src/Module.php:285
+#: modules/agents/src/Module.php:284
 #: modules/company/src/Module.php:280
 #: modules/performance/src/Module.php:160
 msgid "Only administrators can change the permissions."
@@ -1313,11 +1312,11 @@ msgctxt "module name"
 msgid "Alt text"
 msgstr ""
 
-#: modules/alt/src/Module.php:334
+#: modules/alt/src/Module.php:333
 msgid "Generate alt text with AI"
 msgstr ""
 
-#: modules/alt/src/Module.php:335
+#: modules/alt/src/Module.php:334
 #: build/barrio-admin.js:20
 #: build/barrio-admin.js:78
 #: build/seo-form.js:2
@@ -1325,7 +1324,7 @@ msgstr ""
 msgid "To use it, set up Google AI in Barrio → Settings."
 msgstr ""
 
-#: modules/alt/src/Module.php:344
+#: modules/alt/src/Module.php:343
 #: build/barrio-admin.js:21
 #: build/barrio-admin.js:78
 #: build/barrio-admin.js:88
@@ -1334,17 +1333,17 @@ msgstr ""
 msgid "Generating…"
 msgstr ""
 
-#: modules/alt/src/Module.php:356
+#: modules/alt/src/Module.php:355
 msgid "This is not an image."
 msgstr ""
 
-#: modules/alt/src/Module.php:382
+#: modules/alt/src/Module.php:381
 #: modules/seo/src/Api/RestGenerate.php:84
 msgid "The answer of Google is not valid. Try again, or choose another model."
 msgstr ""
 
 #: modules/analytics/src/Module.php:99
-#: modules/analytics/src/Module.php:331
+#: modules/analytics/src/Module.php:330
 #: build/barrio-admin.js:15
 #: build/barrio-admin.js:21
 #: build/barrio-analytics.js:1
@@ -1352,38 +1351,38 @@ msgid "Analytics"
 msgstr ""
 
 #: modules/analytics/src/Module.php:101
-#: modules/analytics/src/Module.php:364
+#: modules/analytics/src/Module.php:363
 #: src/Admin.php:29
 #: build/barrio-admin.js:117
 msgid "Dashboard"
 msgstr ""
 
-#: modules/analytics/src/Module.php:262
-#: src/Google.php:128
+#: modules/analytics/src/Module.php:261
+#: src/Google.php:127
 msgid "Add the Google service account in Barrio → Settings."
 msgstr ""
 
-#: modules/analytics/src/Module.php:262
+#: modules/analytics/src/Module.php:261
 msgid "Choose the Google Analytics property in Barrio → Analytics → Settings."
 msgstr ""
 
-#: modules/analytics/src/Module.php:305
+#: modules/analytics/src/Module.php:304
 msgid "Choose a start and an end date from 2019 to yesterday, the end not before the start."
 msgstr ""
 
-#: modules/analytics/src/Module.php:533
+#: modules/analytics/src/Module.php:532
 msgid "Home page"
 msgstr ""
 
 #. translators: %s: email of the Google service account.
-#: modules/analytics/src/Module.php:614
+#: modules/analytics/src/Module.php:613
 #, php-format
 msgid "The service account has no access to this property: add %s as a Viewer in Google Analytics → Admin → Property access management."
 msgstr ""
 
 #. translators: 1: HTTP status code, 2: error message from Google.
-#: modules/analytics/src/Module.php:619
-#: src/Ai.php:494
+#: modules/analytics/src/Module.php:618
+#: src/Ai.php:493
 #, php-format
 msgid "Google answered with error %1$d. %2$s"
 msgstr ""
@@ -1398,8 +1397,8 @@ msgid "The end must come after the start."
 msgstr ""
 
 #: modules/banners/src/BannerRepository.php:126
-#: modules/banners/src/Module.php:238
-#: modules/banners/src/Module.php:264
+#: modules/banners/src/Module.php:236
+#: modules/banners/src/Module.php:262
 msgid "Banner not found."
 msgstr ""
 
@@ -1462,7 +1461,7 @@ msgid "Number"
 msgstr ""
 
 #: modules/columns/src/Format.php:27
-#: modules/forms/src/Api/RestEntries.php:351
+#: modules/forms/src/Api/RestEntries.php:350
 #: modules/forms/src/FieldTypes.php:45
 #: modules/forms/src/Privacy.php:71
 #: modules/seo/src/Llms.php:164
@@ -1526,16 +1525,22 @@ msgstr ""
 msgid "Taxonomies"
 msgstr ""
 
-#: modules/columns/src/Module.php:168
+#: modules/columns/src/Module.php:166
 msgid "Every column needs its key, and a custom field its meta key and format."
 msgstr ""
 
-#: modules/columns/src/Module.php:194
+#. translators: %s: the key of a custom field.
+#: modules/columns/src/Module.php:179
+#, php-format
+msgid "The custom field %s is protected and cannot be shown in a column."
+msgstr ""
+
+#: modules/columns/src/Module.php:200
 msgid "A column appears more than once."
 msgstr ""
 
 #. translators: %s: the key of a column.
-#: modules/columns/src/Module.php:206
+#: modules/columns/src/Module.php:212
 #, php-format
 msgid "The column %s cannot be added to this list."
 msgstr ""
@@ -1585,10 +1590,10 @@ msgstr ""
 msgid "%1$s: %2$s"
 msgstr ""
 
-#: modules/duplicate/src/Module.php:174
-#: modules/duplicate/src/Module.php:218
-#: modules/duplicate/src/Module.php:231
-#: modules/duplicate/src/Module.php:417
+#: modules/duplicate/src/Module.php:173
+#: modules/duplicate/src/Module.php:217
+#: modules/duplicate/src/Module.php:230
+#: modules/duplicate/src/Module.php:416
 #: build/barrio-admin.js:27
 #: build/barrio-admin.js:63
 #: build/barrio-admin.js:101
@@ -1596,7 +1601,7 @@ msgid "Duplicate"
 msgstr ""
 
 #. translators: %s: number of copies.
-#: modules/duplicate/src/Module.php:201
+#: modules/duplicate/src/Module.php:200
 #, php-format
 msgid "%s copy created as a draft."
 msgid_plural "%s copies created as drafts."
@@ -1604,7 +1609,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of contents.
-#: modules/duplicate/src/Module.php:204
+#: modules/duplicate/src/Module.php:203
 #, php-format
 msgid "%s content could not be duplicated."
 msgid_plural "%s contents could not be duplicated."
@@ -1614,30 +1619,30 @@ msgstr[1] ""
 #. translators: %s: title of the original content.
 #. translators: %s: name of the original term.
 #. translators: %s: title of the copied form.
-#: modules/duplicate/src/Module.php:278
-#: modules/duplicate/src/Module.php:338
-#: modules/forms/src/Api/RestForms.php:153
+#: modules/duplicate/src/Module.php:277
+#: modules/duplicate/src/Module.php:337
+#: modules/forms/src/Api/RestForms.php:152
 #, php-format
 msgid "%s (copy)"
 msgstr ""
 
 #. translators: 1: name of the original term, 2: number of the copy, from 2.
-#: modules/duplicate/src/Module.php:340
+#: modules/duplicate/src/Module.php:339
 #, php-format
 msgid "%1$s (copy %2$d)"
 msgstr ""
 
 #. translators: %s: title of the content or name of the term.
-#: modules/duplicate/src/Module.php:416
+#: modules/duplicate/src/Module.php:415
 #, php-format
 msgid "Duplicate &#8220;%s&#8221;"
 msgstr ""
 
-#: modules/duplicate/src/Module.php:422
+#: modules/duplicate/src/Module.php:421
 msgid "You are not allowed to duplicate this item."
 msgstr ""
 
-#: modules/duplicate/src/Module.php:426
+#: modules/duplicate/src/Module.php:425
 msgid "The copy could not be completed and has been deleted. Please try again."
 msgstr ""
 
@@ -1796,40 +1801,40 @@ msgstr ""
 msgid "Prefer not to say"
 msgstr ""
 
-#: modules/forms/src/Api/RestEntries.php:219
+#: modules/forms/src/Api/RestEntries.php:218
 msgid "No entries selected."
 msgstr ""
 
-#: modules/forms/src/Api/RestEntries.php:305
+#: modules/forms/src/Api/RestEntries.php:304
 msgid "File not found."
 msgstr ""
 
-#: modules/forms/src/Api/RestEntries.php:351
+#: modules/forms/src/Api/RestEntries.php:350
 #: modules/forms/src/Privacy.php:75
 #: build/barrio-admin.js:56
 #: build/barrio-admin.js:88
 msgid "Page"
 msgstr ""
 
-#: modules/forms/src/Api/RestEntries.php:469
-#: modules/forms/src/Api/RestForms.php:417
+#: modules/forms/src/Api/RestEntries.php:468
+#: modules/forms/src/Api/RestForms.php:416
 #: modules/forms/src/Api/RestPublic.php:139
 #: modules/forms/src/Repository/FormRepository.php:71
 msgid "Form not found."
 msgstr ""
 
-#: modules/forms/src/Api/RestEntries.php:473
+#: modules/forms/src/Api/RestEntries.php:472
 msgid "Entry not found."
 msgstr ""
 
 #. translators: 1: field key, 2: what is wrong with the field.
-#: modules/forms/src/Api/RestForms.php:170
+#: modules/forms/src/Api/RestForms.php:169
 #: modules/forms/src/Repository/FormRepository.php:471
 #, php-format
 msgid "Field '%1$s': %2$s"
 msgstr ""
 
-#: modules/forms/src/Api/RestForms.php:182
+#: modules/forms/src/Api/RestForms.php:181
 msgid "Notification not found."
 msgstr ""
 
@@ -2179,44 +2184,44 @@ msgstr ""
 msgid "Too many submissions. Please try again in a few minutes."
 msgstr ""
 
-#: modules/hours/src/Module.php:283
+#: modules/hours/src/Module.php:282
 msgid "Write every opening and closing time, like 09:00."
 msgstr ""
 
-#: modules/hours/src/Module.php:329
+#: modules/hours/src/Module.php:328
 msgid "Only administrators can change the source and the permissions."
 msgstr ""
 
-#: modules/hours/src/Module.php:335
+#: modules/hours/src/Module.php:334
 msgid "Enter the Place ID of the business to take the opening hours from Google."
 msgstr ""
 
-#: modules/hours/src/Module.php:385
+#: modules/hours/src/Module.php:384
 msgid "Choose Google as the source first."
 msgstr ""
 
 #. translators: %s: reason given by Google.
-#: modules/hours/src/Module.php:554
+#: modules/hours/src/Module.php:553
 #, php-format
 msgid "Google did not return the opening hours. %s"
 msgstr ""
 
-#: modules/hours/src/Module.php:558
+#: modules/hours/src/Module.php:557
 msgid "This place has no opening hours on Google: add them to its Google Business Profile, or write them here with the manual source."
 msgstr ""
 
-#: modules/hours/src/Module.php:572
+#: modules/hours/src/Module.php:571
 msgid "The answer of Google is not valid. Try again later."
 msgstr ""
 
 #. translators: %s: a date as written, like 2026-02-30.
-#: modules/hours/src/Module.php:622
+#: modules/hours/src/Module.php:621
 #: src/Period.php:65
 #, php-format
 msgid "%s is not a date."
 msgstr ""
 
-#: modules/hours/src/Module.php:626
+#: modules/hours/src/Module.php:625
 #: build/barrio-admin.js:69
 msgid "A special period cannot end before it starts."
 msgstr ""
@@ -2277,11 +2282,11 @@ msgstr ""
 msgid "Reorder %s"
 msgstr ""
 
-#: modules/ordering/src/Module.php:201
+#: modules/ordering/src/Module.php:199
 msgid "Some items are no longer in this list. Reload the page and try again."
 msgstr ""
 
-#: modules/ordering/src/Module.php:207
+#: modules/ordering/src/Module.php:205
 msgid "You are not allowed to move some of these contents."
 msgstr ""
 
@@ -2306,13 +2311,13 @@ msgstr ""
 msgid "Popups"
 msgstr ""
 
-#: modules/popups/src/Module.php:278
-#: modules/popups/src/Module.php:343
+#: modules/popups/src/Module.php:276
+#: modules/popups/src/Module.php:341
 #: modules/popups/src/PopupRepository.php:181
 msgid "Popup not found."
 msgstr ""
 
-#: modules/popups/src/Module.php:313
+#: modules/popups/src/Module.php:311
 msgid "The title of the popup"
 msgstr ""
 
@@ -2333,33 +2338,33 @@ msgstr ""
 msgid "SEO"
 msgstr ""
 
-#: modules/seo/src/Api/RestContents.php:73
+#: modules/seo/src/Api/RestContents.php:72
 msgid "This content type does not exist."
 msgstr ""
 
-#: modules/seo/src/Api/RestRedirects.php:197
+#: modules/seo/src/Api/RestRedirects.php:196
 msgid "The source has characters that are not valid: write accented letters as they are, like é, not as percent codes."
 msgstr ""
 
-#: modules/seo/src/Api/RestRedirects.php:200
+#: modules/seo/src/Api/RestRedirects.php:199
 msgid "The destination must start with / or with http:// or https://."
 msgstr ""
 
-#: modules/seo/src/Api/RestRedirects.php:203
+#: modules/seo/src/Api/RestRedirects.php:202
 msgid "The destination is the same as the source."
 msgstr ""
 
-#: modules/seo/src/Api/RestRedirects.php:211
+#: modules/seo/src/Api/RestRedirects.php:210
 msgid "The destination leads back to the source through other redirects."
 msgstr ""
 
 #. translators: %s: the source address of a redirect, such as /old-page.
-#: modules/seo/src/Api/RestRedirects.php:216
+#: modules/seo/src/Api/RestRedirects.php:215
 #, php-format
 msgid "There is already a redirect from %s."
 msgstr ""
 
-#: modules/seo/src/Api/RestRedirects.php:235
+#: modules/seo/src/Api/RestRedirects.php:234
 msgid "Redirect not found."
 msgstr ""
 
@@ -2406,31 +2411,31 @@ msgstr ""
 msgid "This page has not been built: run npm run build."
 msgstr ""
 
-#: src/Ai.php:317
-#: src/Ai.php:415
+#: src/Ai.php:316
+#: src/Ai.php:414
 msgid "Set up Google AI in Barrio → Settings: the service account and the model."
 msgstr ""
 
-#: src/Ai.php:389
+#: src/Ai.php:388
 msgid "The image is too large to send to Google."
 msgstr ""
 
-#: src/Ai.php:392
+#: src/Ai.php:391
 msgid "The image file is missing."
 msgstr ""
 
-#: src/Ai.php:402
+#: src/Ai.php:401
 msgid "This image format cannot be sent to Google."
 msgstr ""
 
 #. translators: %s: reason given by Google, for example SAFETY or MAX_TOKENS.
-#: src/Ai.php:431
+#: src/Ai.php:430
 #, php-format
 msgid "Google returned no text (%s). Try again, or choose another model."
 msgstr ""
 
 #. translators: %s: the technical error, like cURL error 28: Operation timed out.
-#: src/Ai.php:486
+#: src/Ai.php:485
 #, php-format
 msgid "Google AI did not answer: try again in a moment. (%s)"
 msgstr ""
@@ -2461,16 +2466,16 @@ msgstr ""
 msgid "WordPress cannot write plugin files on this server. Download the zip of the extension and upload it from Plugins → Add New Plugin → Upload Plugin."
 msgstr ""
 
-#: src/Google.php:104
+#: src/Google.php:103
 msgid "This is not the JSON key of a Google Cloud service account."
 msgstr ""
 
-#: src/Google.php:107
+#: src/Google.php:106
 msgid "The private key of the file cannot be read: download a new JSON key, or ask the hosting to turn on the OpenSSL extension of PHP."
 msgstr ""
 
 #. translators: %s: reason given by Google.
-#: src/Google.php:165
+#: src/Google.php:164
 #, php-format
 msgid "Google did not accept the service account. %s"
 msgstr ""
@@ -2482,22 +2487,22 @@ msgid "The last email of the site could not be sent: %s. Check SMTP in Barrio �
 msgstr ""
 
 #. translators: %s: site name.
-#: src/Mail/Smtp.php:249
+#: src/Mail/Smtp.php:248
 #, php-format
 msgid "Test email from %s"
 msgstr ""
 
-#: src/Mail/Smtp.php:250
+#: src/Mail/Smtp.php:249
 msgid "If you are reading this, the site can send email."
 msgstr ""
 
 #. translators: %s: email address.
-#: src/Mail/Smtp.php:256
+#: src/Mail/Smtp.php:255
 #, php-format
 msgid "Test email sent to %s."
 msgstr ""
 
-#: src/Mail/Smtp.php:307
+#: src/Mail/Smtp.php:306
 msgid "The email could not be sent."
 msgstr ""
 
@@ -7167,10 +7172,6 @@ msgstr ""
 
 #: build/barrio-columns.js:9
 msgid "Meta keys of the list"
-msgstr ""
-
-#: build/barrio-columns.js:9
-msgid "Hidden fields"
 msgstr ""
 
 #: build/barrio-columns.js:9

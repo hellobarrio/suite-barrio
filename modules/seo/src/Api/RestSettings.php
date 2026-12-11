@@ -17,7 +17,6 @@ use WP_REST_Server;
 final class RestSettings {
 
 	public static function register(): void {
-		$admin = static fn(): bool => current_user_can( 'manage_options' );
 		register_rest_route(
 			'barrio/v1',
 			'/seo/settings',
@@ -25,12 +24,12 @@ final class RestSettings {
 				[
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => [ self::class, 'get' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				],
 				[
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => [ self::class, 'save' ],
-					'permission_callback' => $admin,
+					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 					'args'                => Settings::schema() + [ 'roles' => Roles::schema( Module::CAPS ) ],
 				],
 			]
@@ -42,7 +41,7 @@ final class RestSettings {
 			[
 				'methods'             => 'POST',
 				'callback'            => [ self::class, 'schema' ],
-				'permission_callback' => $admin,
+				'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 				'args'                => [
 					'organization' => [ 'required' => true ] + Settings::schema()['organization'],
 					'description'  => [
@@ -58,7 +57,7 @@ final class RestSettings {
 			[
 				'methods'             => 'GET',
 				'callback'            => [ self::class, 'sitemap' ],
-				'permission_callback' => $admin,
+				'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 			]
 		);
 	}

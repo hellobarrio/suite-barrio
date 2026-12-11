@@ -21,7 +21,6 @@ final class RestRedirects {
 	public const PER_PAGE = 20;
 
 	public static function register(): void {
-		$manage   = static fn(): bool => current_user_can( 'barrio_manage_seo' );
 		$codes    = array_column( RedirectCode::cases(), 'value' );
 		$redirect = [
 			'source' => [
@@ -52,7 +51,7 @@ final class RestRedirects {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ self::class, 'list' ],
-					'permission_callback' => $manage,
+					'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_seo' ),
 					'args'                => [
 						'search' => [
 							'type'    => 'string',
@@ -84,7 +83,7 @@ final class RestRedirects {
 				[
 					'methods'             => 'POST',
 					'callback'            => [ self::class, 'create' ],
-					'permission_callback' => $manage,
+					'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_seo' ),
 					'args'                => $redirect,
 				],
 			]
@@ -96,18 +95,18 @@ final class RestRedirects {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ self::class, 'get' ],
-					'permission_callback' => $manage,
+					'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_seo' ),
 				],
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'update' ],
-					'permission_callback' => $manage,
+					'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_seo' ),
 					'args'                => $redirect,
 				],
 				[
 					'methods'             => 'DELETE',
 					'callback'            => [ self::class, 'delete' ],
-					'permission_callback' => $manage,
+					'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_seo' ),
 				],
 			]
 		);
@@ -117,7 +116,7 @@ final class RestRedirects {
 			[
 				'methods'             => 'POST',
 				'callback'            => [ self::class, 'bulk' ],
-				'permission_callback' => $manage,
+				'permission_callback' => static fn(): bool => current_user_can( 'barrio_manage_seo' ),
 				'args'                => [
 					'action' => [
 						'type'     => 'string',

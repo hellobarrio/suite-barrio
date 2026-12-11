@@ -140,7 +140,6 @@ final class Module {
 	}
 
 	public static function register(): void {
-		$admin  = static fn(): bool => current_user_can( 'manage_options' );
 		$schema = self::schema();
 		$args   = $schema + [ 'roles' => Roles::schema( [ self::CAP ] ) ];
 
@@ -169,7 +168,7 @@ final class Module {
 			[
 				'methods'             => 'POST',
 				'callback'            => [ self::class, 'sync_route' ],
-				'permission_callback' => $admin,
+				'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 			]
 		);
 		register_rest_route(

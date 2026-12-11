@@ -24,7 +24,7 @@ final class CustomFields {
 		$sources = [];
 		foreach ( $shown as $column ) {
 			$meta = $column['meta'];
-			if ( null === $meta || null === $column['format'] ) {
+			if ( null === $meta || null === $column['format'] || is_protected_meta( $meta, 'post' ) ) {
 				continue;
 			}
 			$sources[ $column['key'] ] = [
