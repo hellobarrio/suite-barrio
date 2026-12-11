@@ -149,24 +149,24 @@ msgstr "Le impostazioni, nel formato dell'esportazione di ACF."
 msgid "There is no ACF content type, taxonomy or field group with this id."
 msgstr "Non c'è un tipo di contenuto, una tassonomia o un gruppo di campi di ACF con questo id."
 
-#: agents.php:731
+#: agents.php:760
 msgid "The settings have no title."
 msgstr "Le impostazioni non hanno il titolo (title)."
 
 #. translators: 1: post_type or taxonomy, 2: the longest name allowed.
-#: agents.php:737
+#: agents.php:766
 #, php-format
 msgid "%1$s must be a new name of at most %2$d lowercase letters, digits, - and _, and not one that WordPress keeps for itself."
 msgstr "%1$s deve essere un nome nuovo di al più %2$d lettere minuscole, cifre, - e _, e non uno che WordPress tiene per sé."
 
 #. translators: %s: the type given.
-#: agents.php:748
+#: agents.php:777
 #, php-format
 msgid "Not an ACF field type: %s. Get the ACF field types gives them."
 msgstr "Non è un tipo di campo di ACF: %s. Leggi i tipi di campo di ACF li dà."
 
 #. translators: %s: the param of a location rule.
-#: agents.php:756
+#: agents.php:785
 #, php-format
 msgid "Not an ACF location rule: %s."
 msgstr "Non è una regola di posizione di ACF: %s."
@@ -185,16 +185,26 @@ msgstr "%1$s deve essere nel formato %2$s, come %3$s."
 msgid "Changes one content type, taxonomy or field group of ACF: read it first, then send only the settings to change. The settings left out stay as they are; to empty one send it empty, not null. Its key stays. In a field group fields is written whole: send every field that stays with its key and only its settings to change, as the others stay; a field without key is new and needs label and type, and a field left out is removed, its values staying in the database without it. The same for sub_fields and layouts. A content type or a taxonomy renamed (post_type, taxonomy) leaves its contents or terms under the old name."
 msgstr "Modifica un tipo di contenuto, una tassonomia o un gruppo di campi di ACF: leggilo prima, poi manda solo le impostazioni da cambiare. Le impostazioni lasciate fuori restano come sono; per svuotarne una mandala vuota, non null. La sua chiave resta. In un gruppo di campi fields si scrive per intero: manda ogni campo che resta con la sua chiave e solo le sue impostazioni da cambiare, perché le altre restano; un campo senza chiave è nuovo e vuole label e type, e un campo lasciato fuori si toglie, con i suoi valori che restano nel database senza di lui. Lo stesso per sub_fields e layouts. Un tipo di contenuto o una tassonomia rinominati (post_type, taxonomy) lasciano i loro contenuti o termini sotto il nome vecchio."
 
-#: agents.php:688
+#: agents.php:694
 msgid "Every item of fields, sub_fields and layouts must be an object, and every field needs a type and, when new, a label. Nothing was changed."
 msgstr "Ogni elemento di fields, sub_fields e layouts deve essere un oggetto, e ogni campo vuole un type e, se è nuovo, una label. Non è stato cambiato niente."
 
 #. translators: %s: keys of fields, separated by commas.
-#: agents.php:718
+#: agents.php:747
 #, php-format
 msgid "Field keys that are not of this group, or given twice: %s. Leave key out for a new field: a key is only for a field that stays in its group. Nothing was changed."
 msgstr "Chiavi di campi che non sono di questo gruppo, o date due volte: %s. Lascia fuori key per un campo nuovo: una chiave è solo per un campo che resta nel suo gruppo. Non è stato cambiato niente."
 
-#: agents.php:825
+#: agents.php:854
 msgid "You cannot manage the ACF structure."
 msgstr "Non puoi gestire la struttura di ACF."
+
+#. translators: %s: the name of a field.
+#: agents.php:627
+#, php-format
+msgid "More fields in the same list (fields, or the sub_fields of one field or layout) are named %s: give each its own name. Nothing was changed."
+msgstr "Più campi dello stesso elenco (fields, o i sub_fields di un campo o di un layout) si chiamano %s: dai a ognuno il suo nome. Non è stato cambiato niente."
+
+#: agents.php:73
+msgid "Password fields are left out, also inside groups, repeaters and layouts: their values are secrets you neither read nor write. Say so when one is asked for; the field group from Get an ACF content type, taxonomy or field group lists them."
+msgstr "I campi password restano fuori, anche dentro gruppi, ripetitori e layout: i loro valori sono segreti che non leggi né scrivi. Dillo quando ne viene chiesto uno; il gruppo di campi di Leggi un tipo, una tassonomia o un gruppo di campi di ACF li elenca."

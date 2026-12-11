@@ -106,6 +106,8 @@ final class McpTest extends WP_UnitTestCase {
 		$tools = array_column( $this->tools(), null, 'name' );
 
 		$this->assertCount( count( Abilities::rows() ), $tools );
+		$this->assertArrayNotHasKey( 'barrio-suite-list-changes', $tools, 'The functions of the chat are not abilities.' );
+		$this->assertArrayNotHasKey( 'barrio-suite-undo-change', $tools );
 		foreach ( $tools as $name => $tool ) {
 			$this->assertLessThanOrEqual( 64, strlen( $name ) );
 			$this->assertSame( 'object', $tool['inputSchema']['type'], $name );

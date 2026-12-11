@@ -70,7 +70,7 @@ function barrio_acf_agents_rows( array $rows ): array {
 		'content-fields' => [
 			'group'       => 'content',
 			'label'       => __( 'Get the fields of a type', 'barrio-suite-acf' ),
-			'description' => __( 'Returns the ACF fields of a content type (type), of one content (id: its fields can depend on its template, terms or parent) or of an ACF block (block), by group: name, label, type, whether required, instructions, choices and the format of the value (value). Their values go in barrio_acf of Create a content and Update a content, by name: an image or a file is the id of a media, a content, a term or a user its id; a group or a clone is an object of its fields, a repeater a list of rows, each an object of its fields, a flexible content a list of rows with acf_fc_layout and the fields of the layout. The values of a block go in the data of its comment by the key of the field, in the same format: <!-- wp:acf/name {"name":"acf/name","data":{"field_…":"…"}} /-->.', 'barrio-suite-acf' ),
+			'description' => __( 'Returns the ACF fields of a content type (type), of one content (id: its fields can depend on its template, terms or parent) or of an ACF block (block), by group: name, label, type, whether required, instructions, choices and the format of the value (value). Their values go in barrio_acf of Create a content and Update a content, by name: an image or a file is the id of a media, a content, a term or a user its id; a group or a clone is an object of its fields, a repeater a list of rows, each an object of its fields, a flexible content a list of rows with acf_fc_layout and the fields of the layout. The values of a block go in the data of its comment by the key of the field, in the same format: <!-- wp:acf/name {"name":"acf/name","data":{"field_…":"…"}} /-->.', 'barrio-suite-acf' ) . ' ' . __( 'Password fields are left out, also inside groups, repeaters and layouts: their values are secrets you neither read nor write. Say so when one is asked for; the field group from Get an ACF content type, taxonomy or field group lists them.', 'barrio-suite-acf' ),
 			'schema'      => 'barrio_acf_agents_input',
 			'execute'     => 'barrio_acf_agents_describe',
 		],
@@ -427,6 +427,7 @@ function barrio_acf_structure_rows( array $rows ): array {
 			'group'       => 'acf',
 			'label'       => __( 'Get the ACF field types', 'barrio-suite-acf' ),
 			'description' => __( 'Returns the settings of the ACF field types given (types), with their values, to write the fields of a field group.', 'barrio-suite-acf' ),
+			'route'       => '/barrio/v1/acf',
 			'schema'      => static fn(): array => [
 				'types' => [
 					'type'     => 'array',
@@ -453,7 +454,7 @@ function barrio_acf_structure_rows( array $rows ): array {
 		'acf-update'      => [
 			'group'       => 'acf',
 			'label'       => __( 'Update an ACF content type, taxonomy or field group', 'barrio-suite-acf' ),
-			'description' => __( 'Changes one content type, taxonomy or field group of ACF: read it first, then send only the settings to change. The settings left out stay as they are; to empty one send it empty, not null. Its key stays. In a field group fields is written whole: send every field that stays with its key and only its settings to change, as the others stay; a field without key is new and needs label and type, and a field left out is removed, its values staying in the database without it. The same for sub_fields and layouts. A content type or a taxonomy renamed (post_type, taxonomy) leaves its contents or terms under the old name.', 'barrio-suite-acf' ) . $graphql,
+			'description' => __( 'Changes one content type, taxonomy or field group of ACF: read it first, then send only the settings to change. The settings left out stay as they are; to empty one send it empty, not null. Its key stays. In a field group fields is written whole: send every field that stays with its key and only its settings to change, as the others stay; a field without key is new and needs label and type, and a field left out is removed, its values staying in the database without it. The same for sub_fields and layouts. A content type or a taxonomy renamed (post_type, taxonomy) leaves its contents or terms under the old name.', 'barrio-suite-acf' ),
 			'route'       => $item,
 			'method'      => 'PUT',
 			// Annulla riscrive l'esportazione di prima senza merge, per intero.
@@ -613,13 +614,19 @@ function barrio_acf_structure_save( WP_REST_Request $request ): array|WP_Error {
 		'key' => $item['settings']['key'] ?? uniqid( BARRIO_ACF_KINDS[ $kind ] ),
 	] + ( $merge ? barrio_acf_structure_merge( $given, $item['settings'] ) : $given );
 	if ( 'acf-field-group' === $kind ) {
-		// Annulla riscrive l'esportazione di prima, con le chiavi dei campi tolti dopo: lì non si chiedono.
+		// Annulla riscrive l'esportazione di prima, con le chiavi dei campi tolti dopo: lì non si chiedono, e restano i
+		// nomi doppi di un gruppo che li aveva già.
 		$own    = $item && ! $merge ? null : array_column( acf_prepare_fields_for_import( $item['settings']['fields'] ?? [] ), 'key' );
 		$broken = barrio_acf_structure_broken( $settings['fields'] ?? [], $own );
 		if ( null !== $broken ) {
 			return new WP_Error( 'rest_invalid_param', $broken, [ 'status' => 400 ] );
 		}
 		$settings['fields'] = barrio_acf_structure_fields( (array) ( $settings['fields'] ?? [] ) );
+		$twice              = null === $own ? null : barrio_acf_structure_twice( $settings['fields'] );
+		if ( null !== $twice ) {
+			/* translators: %s: the name of a field. */
+			return new WP_Error( 'rest_invalid_param', sprintf( __( 'More fields in the same list (fields, or the sub_fields of one field or layout) are named %s: give each its own name. Nothing was changed.', 'barrio-suite-acf' ), $twice ), [ 'status' => 400 ] );
+		}
 	}
 	$name  = BARRIO_ACF_NAMES[ $kind ][0] ?? '';
 	$error = barrio_acf_structure_check( $kind, $settings, (string) ( $item['settings'][ $name ] ?? '' ) );
@@ -706,6 +713,29 @@ function barrio_acf_structure_broken( mixed $fields, ?array $own ): ?string {
 			$broken = barrio_acf_structure_broken( $sub_fields, $own );
 			if ( null !== $broken ) {
 				return $broken;
+			}
+		}
+	}
+	return null;
+}
+
+/**
+ * Il primo nome ripetuto tra i campi di uno stesso elenco, anche dentro gruppi, ripetitori e layout, o null: due campi
+ * con lo stesso nome salvano lo stesso meta, e uno copre l'altro. Schede, messaggi e fisarmoniche non hanno valori.
+ *
+ * @param array<int|string, array<string, mixed>> $fields Con i nomi, da barrio_acf_structure_fields().
+ */
+function barrio_acf_structure_twice( array $fields ): ?string {
+	$names = array_column( array_filter( $fields, static fn( array $field ): bool => (bool) acf_get_field_type( (string) ( $field['type'] ?? '' ) )?->show_in_rest ), 'name' );
+	$twice = array_diff_assoc( $names, array_unique( $names ) );
+	if ( $twice ) {
+		return (string) current( $twice );
+	}
+	foreach ( $fields as $field ) {
+		foreach ( [ $field['sub_fields'] ?? [], ...array_column( (array) ( $field['layouts'] ?? [] ), 'sub_fields' ) ] as $inside ) {
+			$name = barrio_acf_structure_twice( (array) $inside );
+			if ( null !== $name ) {
+				return $name;
 			}
 		}
 	}

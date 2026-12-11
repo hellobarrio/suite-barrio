@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-03T14:46:12+00:00\n"
+"POT-Creation-Date: 2026-12-10T15:51:15+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite-acf\n"
@@ -43,6 +43,10 @@ msgstr ""
 
 #: agents.php:73
 msgid "Returns the ACF fields of a content type (type), of one content (id: its fields can depend on its template, terms or parent) or of an ACF block (block), by group: name, label, type, whether required, instructions, choices and the format of the value (value). Their values go in barrio_acf of Create a content and Update a content, by name: an image or a file is the id of a media, a content, a term or a user its id; a group or a clone is an object of its fields, a repeater a list of rows, each an object of its fields, a flexible content a list of rows with acf_fc_layout and the fields of the layout. The values of a block go in the data of its comment by the key of the field, in the same format: <!-- wp:acf/name {\"name\":\"acf/name\",\"data\":{\"field_…\":\"…\"}} /-->."
+msgstr ""
+
+#: agents.php:73
+msgid "Password fields are left out, also inside groups, repeaters and layouts: their values are secrets you neither read nor write. Say so when one is asked for; the field group from Get an ACF content type, taxonomy or field group lists them."
 msgstr ""
 
 #: agents.php:109
@@ -157,39 +161,45 @@ msgstr ""
 msgid "There is no ACF content type, taxonomy or field group with this id."
 msgstr ""
 
-#: agents.php:688
+#. translators: %s: the name of a field.
+#: agents.php:627
+#, php-format
+msgid "More fields in the same list (fields, or the sub_fields of one field or layout) are named %s: give each its own name. Nothing was changed."
+msgstr ""
+
+#: agents.php:694
 msgid "Every item of fields, sub_fields and layouts must be an object, and every field needs a type and, when new, a label. Nothing was changed."
 msgstr ""
 
 #. translators: %s: keys of fields, separated by commas.
-#: agents.php:718
+#: agents.php:747
 #, php-format
 msgid "Field keys that are not of this group, or given twice: %s. Leave key out for a new field: a key is only for a field that stays in its group. Nothing was changed."
 msgstr ""
 
-#: agents.php:731
+#: agents.php:760
 msgid "The settings have no title."
 msgstr ""
 
 #. translators: 1: post_type or taxonomy, 2: the longest name allowed.
-#: agents.php:737
+#: agents.php:766
 #, php-format
 msgid "%1$s must be a new name of at most %2$d lowercase letters, digits, - and _, and not one that WordPress keeps for itself."
 msgstr ""
 
 #. translators: %s: the type given.
-#: agents.php:748
+#: agents.php:777
 #, php-format
 msgid "Not an ACF field type: %s. Get the ACF field types gives them."
 msgstr ""
 
 #. translators: %s: the param of a location rule.
-#: agents.php:756
+#: agents.php:785
 #, php-format
 msgid "Not an ACF location rule: %s."
 msgstr ""
 
-#: agents.php:825
+#: agents.php:854
 msgid "You cannot manage the ACF structure."
 msgstr ""
 

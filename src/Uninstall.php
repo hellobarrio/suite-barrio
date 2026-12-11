@@ -7,7 +7,7 @@ use WP_REST_Response;
 
 /**
  * Eliminando Barrio Suite da Plugin (uninstall.php) i dati restano, a meno che il sito non abbia scelto
- * di eliminarli in Barrio → Impostazioni: tabelle, opzioni, file e capability dei moduli. Su un
+ * di eliminarli in Barrio → Impostazioni: tabelle, opzioni, meta degli utenti, file e capability dei moduli. Su un
  * multisite lo sceglie ogni sito per i suoi. Disattivare non elimina niente.
  */
 final class Uninstall {
@@ -91,6 +91,11 @@ final class Uninstall {
 		$options = $wpdb->get_col( $wpdb->prepare( 'SELECT option_name FROM %i WHERE option_name LIKE %s', $wpdb->options, $wpdb->esc_like( 'barrio_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		foreach ( $options as $name ) {
 			delete_option( $name );
+		}
+		// I meta degli utenti di questo sito (update_user_option).
+		$keys = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT meta_key FROM %i WHERE meta_key LIKE %s', $wpdb->usermeta, $wpdb->esc_like( $wpdb->get_blog_prefix() . 'barrio_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		foreach ( $keys as $key ) {
+			delete_metadata( 'user', 0, $key, '', true );
 		}
 	}
 }

@@ -974,6 +974,19 @@ html:has(.barrio-bar) {
 	margin: -8px -8px -8px 0;
 }
 
+/* Sui telefoni i bottoni vanno sotto il testo, larghi quanto l'avviso: accanto
+   lo stringerebbero, e due escono dalla pagina. */
+@media (max-width: 600px) {
+
+	.barrio-notice:has(> .barrio-buttons) {
+		flex-wrap: wrap;
+	}
+
+	.barrio-notice > .barrio-buttons {
+		flex: 1 1 100%;
+	}
+}
+
 /* 8px sotto la barra sticky. */
 .barrio-notice.is-sticky {
 	position: sticky;
@@ -2394,9 +2407,12 @@ a.barrio-badge {
  * La chat degli Agenti AI: l'AI a sinistra nel fumetto delle note, chi scrive
  * a destra in scuro; sotto le risposte, le funzioni chiamate. I messaggi
  * scorrono in un'altezza fissa, così il campo per scrivere resta in vista,
- * senza scrollbar; arrivati in fondo o in cima, scorre la pagina.
+ * senza scrollbar; arrivati in fondo o in cima, scorre la pagina. Relativa:
+ * i .screen-reader-text dei messaggi, assoluti, restano nello scorrimento e non
+ * allungano la pagina.
  */
 .barrio-chat {
+	position: relative;
 	display: grid;
 	gap: 12px;
 	max-height: 60vh;
@@ -2431,7 +2447,8 @@ a.barrio-badge {
 	margin: 0;
 }
 
-.barrio-chat__calls li {
+.barrio-chat__calls li,
+.barrio-chat__sources {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 4px 8px;
@@ -2451,6 +2468,28 @@ a.barrio-badge {
 .barrio-chat__calls small {
 	flex-basis: 100%;
 	color: var(--barrio-muted);
+}
+
+/* Le scelte sotto la domanda e le miniature delle immagini mostrate. */
+.barrio-chat__choices,
+.barrio-chat__images {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0;
+}
+
+.barrio-chat__images li {
+	margin: 0;
+}
+
+.barrio-chat__images img {
+	display: block;
+	width: 120px;
+	height: 120px;
+	border: 1px solid var(--barrio-line);
+	border-radius: var(--barrio-radius-small);
+	object-fit: cover;
 }
 
 /* L'attesa e, accanto, Interrompi. */
@@ -2490,8 +2529,8 @@ a.barrio-badge {
 	margin: 0;
 }
 
-/* Gli argomenti di una funzione da confermare: scorrono, come .barrio-code. */
-.barrio-chat__args {
+/* Ciò che cambia una funzione da confermare: scorre, come .barrio-code. */
+.barrio-chat__changes {
 	max-height: 320px;
 	padding: 12px;
 	border-radius: var(--barrio-radius-small);

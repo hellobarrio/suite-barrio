@@ -1,4 +1,4 @@
-// La pagina Barrio → Agenti AI (modules/agents/src/Module.php): il collegamento di Claude Code e gli interruttori
+// La pagina Barrio → Agenti AI (modules/agents/src/Module.php): il collegamento di un client MCP e gli interruttori
 // degli strumenti, con un solo Salva; la chat con Gemini, che è tutta la pagina per chi ha solo quella; il registro
 // delle chiamate; Impostazioni, agli amministratori: i Permessi. E la card della Bacheca.
 import { speak } from '@wordpress/a11y';
@@ -56,7 +56,7 @@ const CAPS = {
 	barrio_use_chat: __( 'Chat', 'barrio-suite' ),
 };
 
-// I gruppi di Module::GROUPS: quelli delle estensioni hanno il nome da GET /agents (labels).
+// I gruppi di Module::GROUPS e WEB: quelli delle estensioni hanno il nome da GET /agents (labels).
 const GROUPS = {
 	content: __( 'Contents', 'barrio-suite' ),
 	media: __( 'Media', 'barrio-suite' ),
@@ -69,18 +69,26 @@ const GROUPS = {
 	company: __( 'Company details', 'barrio-suite' ),
 	analytics: __( 'Analytics', 'barrio-suite' ),
 	site: __( 'Site', 'barrio-suite' ),
+	web: __( 'Web', 'barrio-suite' ),
 };
 
 const SWITCHES = {
 	read: _x( 'Read', 'switch of the AI agents', 'barrio-suite' ),
 	write: _x( 'Write', 'switch of the AI agents', 'barrio-suite' ),
 	publish: _x( 'Publish', 'switch of the AI agents', 'barrio-suite' ),
+	search: _x( 'Search', 'switch of the AI agents', 'barrio-suite' ),
 };
 
 // I canali di Channel.php, ognuno con i suoi interruttori: i client MCP, come Claude Code, e la chat.
 const CHANNELS = {
 	mcp: 'MCP',
 	chat: __( 'Chat', 'barrio-suite' ),
+};
+
+// Nel registro anche la chat da WhatsApp, che ha gli interruttori della chat.
+const LOG_CHANNELS = {
+	...CHANNELS,
+	whatsapp: __( 'WhatsApp', 'barrio-suite' ),
 };
 
 // Tutti gli interruttori accesi o spenti, in ogni canale, solo nei gruppi in vista (tools): quelli di un modulo spento
@@ -373,8 +381,9 @@ function ConnectionCard( { passwords, onNotice } ) {
 }
 
 /**
- * Per gruppo e azione un interruttore per canale, con gli strumenti sotto l'etichetta come l'Indicizzazione del SEO.
- * Scrivere chiede di leggere, e pubblicare di scrivere: spegnerne uno spegne quelli dopo, nello stesso canale.
+ * Per gruppo e azione un interruttore per canale, con gli strumenti sotto l'etichetta come l'Indicizzazione del SEO;
+ * Web è solo della chat. Scrivere chiede di leggere, e pubblicare di scrivere: spegnerne uno spegne quelli dopo, nello
+ * stesso canale.
  *
  * @param {Object}                     props
  * @param {Object}                     props.tools    Per gruppo dei moduli accesi, i nomi degli strumenti di ogni interruttore.
@@ -396,13 +405,21 @@ function ToolsCard( { tools, labels, settings, onChange } ) {
 			[ channel ]: { ...settings[ channel ], [ group ]: next },
 		} );
 	};
-	const help = ( group, name ) =>
-		'publish' === name
-			? __(
-					'Publish contents, and change or trash the ones that are already online.',
-					'barrio-suite'
-				)
-			: ( tools[ group ][ name ] ?? [] ).join( ', ' );
+	const help = ( group, name ) => {
+		if ( 'publish' === name ) {
+			return __(
+				'Publish contents, and change or trash the ones that are already online.',
+				'barrio-suite'
+			);
+		}
+		if ( 'search' === name ) {
+			return __(
+				'Search the web with Google and free photos on Openverse. Google bills each web search separately.',
+				'barrio-suite'
+			);
+		}
+		return ( tools[ group ][ name ] ?? [] ).join( ', ' );
+	};
 	return (
 		<Card
 			className="barrio-wide"
@@ -427,7 +444,7 @@ function ToolsCard( { tools, labels, settings, onChange } ) {
 						title={ GROUPS[ group ] ?? labels[ group ] }
 						level={ 3 }
 					/>
-					{ Object.keys( settings.mcp[ group ] ).map( ( name ) => (
+					{ Object.keys( settings.chat[ group ] ).map( ( name ) => (
 						<Group
 							key={ name }
 							label={
@@ -440,8 +457,12 @@ function ToolsCard( { tools, labels, settings, onChange } ) {
 							}
 						>
 							<div className="barrio-checks">
-								{ Object.entries( CHANNELS ).map(
-									( [ channel, label ] ) => {
+								{ Object.entries( CHANNELS )
+									.filter(
+										( [ channel ] ) =>
+											settings[ channel ][ group ]
+									)
+									.map( ( [ channel, label ] ) => {
 										const switches =
 											settings[ channel ][ group ];
 										return (
@@ -465,8 +486,7 @@ function ToolsCard( { tools, labels, settings, onChange } ) {
 												}
 											/>
 										);
-									}
-								) }
+									} ) }
 							</div>
 						</Group>
 					) ) }
@@ -520,8 +540,10 @@ export const agentsSettingsSection = {
 	),
 };
 
-// Una conversazione, come la dà il server (Chat.php): messages è ciò che si mostra, { role, text } o { calls };
-// confirm: le funzioni che aspettano Conferma o Annulla; next: model finché il modello deve rispondere.
+// Una conversazione, come la dà il server (Chat.php): messages è ciò che si mostra, { role, text } (con choices, le
+// risposte da toccare), { calls }, { images }, { sources } o { chats }, le conversazioni in cui la memoria ha trovato
+// qualcosa; confirm: le funzioni che aspettano Conferma o Annulla, con ciò che cambiano in parole (lines); next: model
+// finché il modello deve rispondere.
 const NEW_CHAT = { id: null, messages: [], confirm: [], next: 'user' };
 
 const ASKS = __(
@@ -558,26 +580,19 @@ const EXAMPLES = {
 	company: __( 'Which company details does the site show?', 'barrio-suite' ),
 };
 
-// Un argomento di una funzione da confermare: un testo com'è, anche quello che la REST vuole in { raw }; il resto in
-// JSON.
-const shown = ( value ) => {
-	const text =
-		value && 'object' === typeof value && 1 === Object.keys( value ).length
-			? value.raw
-			: value;
-	return 'string' === typeof text ? text : JSON.stringify( value );
-};
-
-// La conversazione aperta resta nell'indirizzo, così ricaricando si riapre.
-const chatUrl = ( id ) => {
+const chatLink = ( id ) => {
 	const url = new URL( window.location.href );
 	if ( id ) {
 		url.searchParams.set( 'chat', id );
 	} else {
 		url.searchParams.delete( 'chat' );
 	}
-	window.history.replaceState( null, '', url );
+	return url.href;
 };
+
+// La conversazione aperta resta nell'indirizzo, così ricaricando si riapre.
+const chatUrl = ( id ) =>
+	window.history.replaceState( null, '', chatLink( id ) );
 
 // La chat con Gemini e, nella freccia di Nuova chat, le proprie conversazioni. Ogni passo è una richiesta (POST /agents/chats), e il
 // browser chiede il passo dopo finché il modello risponde con un testo o chiede di confermare.
@@ -590,6 +605,8 @@ export function AgentsChat() {
 	const [ dragging, setDragging ] = useState( false );
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( null );
+	// Le funzioni tolte dalla Conferma, per la loro posizione nel turno (call).
+	const [ skip, setSkip ] = useState( [] );
 	const log = useRef();
 	const end = useRef();
 	const picker = useRef();
@@ -634,6 +651,7 @@ export function AgentsChat() {
 
 	// La conferma compare fuori dal log dei messaggi: senza, uno screen reader non la sente.
 	useEffect( () => {
+		setSkip( [] );
 		if ( chat.confirm.length ) {
 			speak(
 				[ ASKS, ...chat.confirm.map( ( call ) => call.label ) ].join(
@@ -668,8 +686,9 @@ export function AgentsChat() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [] );
 
-	// Con dei file la richiesta è multipart, come i caricamenti dell'editor.
-	const step = ( chatId, data = {}, attached = [] ) => {
+	// Con dei file la richiesta è multipart, come i caricamenti dell'editor. Dopo un annullamento dalla chat le righe
+	// annullate perdono il loro Annulla solo rilette dal server, a fine turno.
+	const step = ( chatId, data = {}, attached = [], undid = false ) => {
 		setBusy( true );
 		setError( null );
 		const form = new FormData();
@@ -691,11 +710,28 @@ export function AgentsChat() {
 					id: result.id,
 					messages: [ ...current.messages, ...result.messages ],
 					confirm: result.confirm,
+					wait: result.wait,
 					next: result.next,
 				} ) );
 				chatUrl( result.id );
+				const again =
+					undid ||
+					result.messages.some( ( message ) =>
+						message.calls?.some(
+							( call ) =>
+								'undo-change' === call.name &&
+								'ok' === call.status
+						)
+					);
 				if ( 'model' === result.next && ! stop.current ) {
-					step( result.id );
+					step( result.id, {}, [], again );
+				} else if ( again ) {
+					apiFetch( {
+						path: `/barrio/v1/agents/chats/${ result.id }`,
+					} )
+						.then( setChat )
+						.catch( fail )
+						.finally( () => setBusy( false ) );
 				} else {
 					setBusy( false );
 				}
@@ -732,10 +768,21 @@ export function AgentsChat() {
 			} );
 	};
 
-	// Il focus al campo del messaggio: i pulsanti appena usati si spengono o spariscono, e da tastiera si ripartirebbe
-	// dall'inizio della pagina.
+	const toggle = ( position ) =>
+		setSkip( ( current ) =>
+			current.includes( position )
+				? current.filter( ( other ) => other !== position )
+				: [ ...current, position ]
+		);
+
+	// Con wait un'attesa già passata, come in un'altra scheda, è rifiutata. Il focus al campo del messaggio: i pulsanti
+	// appena usati si spengono o spariscono, e da tastiera si ripartirebbe dall'inizio della pagina.
 	const answer = ( confirm ) => {
-		step( chat.id, { confirm } );
+		step( chat.id, {
+			confirm,
+			wait: chat.wait,
+			...( confirm && skip.length ? { skip } : {} ),
+		} );
 		field.current.focus();
 	};
 
@@ -816,9 +863,17 @@ export function AgentsChat() {
 		}
 	};
 
-	// Il trascinamento vale solo per i file, e solo per chi può allegarli.
+	// Il trascinamento e l'incolla valgono solo per i file, e solo per chi può allegarli. Un testo copiato da un foglio
+	// di calcolo porta con sé anche un'immagine: lì si incolla il testo.
 	const drop = max
 		? {
+				onPaste: ( event ) => {
+					const { files: pasted, types } = event.clipboardData;
+					if ( pasted.length && ! types.includes( 'text/plain' ) ) {
+						event.preventDefault();
+						attach( [ ...pasted ] );
+					}
+				},
 				onDragOver: ( event ) => {
 					if ( event.dataTransfer.types.includes( 'Files' ) ) {
 						event.preventDefault();
@@ -836,16 +891,31 @@ export function AgentsChat() {
 			}
 		: {};
 
-	const ready =
-		!! text.trim() && ! busy && ! chat.confirm.length && agentsData.chat.ai;
+	const ready = !! text.trim() && ! busy && agentsData.chat.ai;
 	const send = ( event ) => {
 		event.preventDefault();
 		if ( ready ) {
 			setText( '' );
 			setFiles( [] );
-			step( chat.id, { message: text.trim() }, files );
+			// Un sì scritto conferma come il pulsante: le caselle tolte valgono anche per lui, con la loro attesa.
+			step(
+				chat.id,
+				{
+					message: text.trim(),
+					...( skip.length ? { skip, wait: chat.wait } : {} ),
+				},
+				files
+			);
 			field.current.focus();
 		}
+	};
+	// Una scelta toccata parte come messaggio; si può anche scrivere un'altra risposta nel campo. Si tocca solo
+	// nell'ultima domanda: a una passata si è già risposto.
+	const choosable =
+		! busy && agentsData.chat.ai ? chat.messages.length - 1 : -1;
+	const choose = ( choice ) => {
+		step( chat.id, { message: choice } );
+		field.current.focus();
 	};
 
 	// Un passo fallito, o interrotto lasciando la pagina: il modello deve ancora rispondere.
@@ -978,109 +1048,217 @@ export function AgentsChat() {
 						// Scorre: senza il focus da tastiera si leggerebbero solo gli ultimi messaggi.
 						tabIndex="0"
 					>
-						{ chat.messages.map( ( message, index ) =>
-							message.calls ? (
-								<ul
-									key={ index }
-									className="barrio-chat__calls"
-								>
-									{ message.calls.map( ( call, i ) => (
-										<li key={ i }>
-											<Badge
-												status={
-													call.undone
-														? 'undone'
-														: call.status
-												}
-											/>
-											{ call.label }
-											{ call.link && ! call.undone && (
-												<a
-													href={ call.link }
-													aria-label={ sprintf(
-														/* translators: %s: what the AI did, such as "Update a content: Home". */
-														__(
-															'Edit: %s',
-															'barrio-suite'
-														),
-														call.label
-													) }
-												>
-													{ __(
-														'Edit',
-														'barrio-suite'
-													) }
-												</a>
-											) }
-											{ call.undo && ! call.undone && (
-												<button
-													type="button"
-													className="button-link"
-													aria-label={ sprintf(
-														/* translators: %s: what the AI did, such as "Update a content: Home". */
-														__(
-															'Undo: %s',
-															'barrio-suite'
-														),
-														call.label
-													) }
-													onClick={ () =>
-														undo( index, i )
+						{ chat.messages.map( ( message, index ) => (
+							<Fragment key={ index }>
+								{ message.calls && (
+									<ul className="barrio-chat__calls">
+										{ message.calls.map( ( call, i ) => (
+											<li key={ i }>
+												<Badge
+													status={
+														call.undone
+															? 'undone'
+															: call.status
 													}
-												>
-													{ __(
-														'Undo',
-														'barrio-suite'
+												/>
+												{ call.label }
+												{ call.link &&
+													! call.undone && (
+														<a
+															href={ call.link }
+															aria-label={ sprintf(
+																/* translators: %s: what the AI did, such as "Update a content: Home". */
+																__(
+																	'Edit: %s',
+																	'barrio-suite'
+																),
+																call.label
+															) }
+														>
+															{ __(
+																'Edit',
+																'barrio-suite'
+															) }
+														</a>
 													) }
-												</button>
+												{ call.undo &&
+													! call.undone && (
+														<button
+															type="button"
+															className="button-link"
+															aria-label={ sprintf(
+																/* translators: %s: what the AI did, such as "Update a content: Home". */
+																__(
+																	'Undo: %s',
+																	'barrio-suite'
+																),
+																call.label
+															) }
+															onClick={ () =>
+																undo( index, i )
+															}
+														>
+															{ __(
+																'Undo',
+																'barrio-suite'
+															) }
+														</button>
+													) }
+												{ call.message &&
+													'cancelled' !==
+														call.status && (
+														<small>
+															{ call.message }
+														</small>
+													) }
+											</li>
+										) ) }
+									</ul>
+								) }
+								{ message.chats && (
+									<ul className="barrio-chat__calls">
+										<li>
+											<Badge status="ok" />
+											{ __(
+												'Searched the conversations:',
+												'barrio-suite'
 											) }
-											{ call.message &&
-												'cancelled' !== call.status && (
-													<small>
-														{ call.message }
-													</small>
-												) }
-										</li>
-									) ) }
-								</ul>
-							) : (
-								<p
-									key={ index }
-									className={ `barrio-chat__message is-${ message.role }` }
-								>
-									<span className="screen-reader-text">
-										{ 'user' === message.role
-											? _x(
-													'You:',
-													'before a message of the chat',
-													'barrio-suite'
-												)
-											: _x(
-													'AI:',
-													'before a message of the chat',
-													'barrio-suite'
-												) }{ ' ' }
-									</span>
-									{ 'user' === message.role
-										? message.text
-										: links(
-												message.text,
-												window.location.origin
-											).map( ( part, i ) =>
-												part.href ? (
-													<a
-														key={ i }
-														href={ part.href }
-													>
-														{ part.href }
-													</a>
+											{ /* Quelle di WhatsApp la pagina non le apre. */ }
+											{ message.chats.map( ( found ) =>
+												'whatsapp' === found.channel ? (
+													<span key={ found.id }>
+														{ found.title }{ ' ' }
+														<span className="barrio-badge">
+															{
+																LOG_CHANNELS.whatsapp
+															}
+														</span>
+													</span>
 												) : (
-													part
+													<a
+														key={ found.id }
+														href={ chatLink(
+															found.id
+														) }
+													>
+														{ found.title }
+													</a>
 												)
 											) }
-								</p>
-							)
-						) }
+										</li>
+									</ul>
+								) }
+								{ message.images && (
+									<ul className="barrio-chat__images">
+										{ message.images.map( ( image ) => (
+											<li key={ image.id }>
+												<a
+													href={ image.url }
+													target="_blank"
+													rel="noreferrer"
+												>
+													<img
+														src={ image.thumb }
+														alt={
+															image.alt ||
+															image.title
+														}
+													/>
+												</a>
+											</li>
+										) ) }
+									</ul>
+								) }
+								{ message.sources && (
+									<p className="barrio-chat__sources">
+										{ __(
+											'Sources of the web search:',
+											'barrio-suite'
+										) }
+										{ message.sources.map(
+											( source, i ) => (
+												<a
+													key={ i }
+													href={ source.url }
+													target="_blank"
+													rel="noreferrer"
+												>
+													{ source.title }
+												</a>
+											)
+										) }
+									</p>
+								) }
+								{ message.role && (
+									<>
+										<p
+											className={ `barrio-chat__message is-${ message.role }` }
+										>
+											<span className="screen-reader-text">
+												{ 'user' === message.role
+													? _x(
+															'You:',
+															'before a message of the chat',
+															'barrio-suite'
+														)
+													: _x(
+															'AI:',
+															'before a message of the chat',
+															'barrio-suite'
+														) }{ ' ' }
+											</span>
+											{ 'user' === message.role
+												? message.text
+												: links(
+														message.text,
+														window.location.origin
+													).map( ( part, i ) =>
+														part.href ? (
+															<a
+																key={ i }
+																href={
+																	part.href
+																}
+															>
+																{ part.href }
+															</a>
+														) : (
+															part
+														)
+													) }
+										</p>
+										{ message.choices && (
+											<div
+												className="barrio-chat__choices"
+												role="group"
+												aria-label={ message.text }
+											>
+												{ message.choices.map(
+													( choice ) => (
+														<button
+															key={ choice }
+															type="button"
+															className="barrio-button"
+															disabled={
+																index !==
+																choosable
+															}
+															onClick={ () =>
+																choose( choice )
+															}
+														>
+															<span className="barrio-button__text">
+																{ choice }
+															</span>
+														</button>
+													)
+												) }
+											</div>
+										) }
+									</>
+								) }
+							</Fragment>
+						) ) }
 						{ busy && (
 							<div className="barrio-chat__wait">
 								<Loading />
@@ -1135,26 +1313,43 @@ export function AgentsChat() {
 						<p>{ ASKS }</p>
 						{ chat.confirm.map( ( call, index ) => (
 							<Fragment key={ index }>
-								<strong>{ call.label }</strong>
-								{ Object.keys( call.args ).length > 0 && (
+								{ chat.confirm.length > 1 ? (
+									<div className="barrio-choice">
+										<input
+											type="checkbox"
+											id={ `${ id }-call-${ call.call }` }
+											checked={
+												! skip.includes( call.call )
+											}
+											disabled={ busy }
+											onChange={ () =>
+												toggle( call.call )
+											}
+										/>
+										<label
+											htmlFor={ `${ id }-call-${ call.call }` }
+										>
+											<strong>{ call.label }</strong>
+										</label>
+									</div>
+								) : (
+									<strong>{ call.label }</strong>
+								) }
+								{ call.lines.length > 0 && (
 									// Scorre: senza il focus da tastiera se ne leggono solo le prime righe.
 									<div
-										className="barrio-chat__args"
+										className="barrio-chat__changes"
 										tabIndex="0"
 										role="region"
 										aria-label={ call.label }
 									>
 										<dl className="barrio-dl">
-											{ Object.entries( call.args ).map(
-												( [ name, value ] ) => (
-													<Fragment key={ name }>
-														<dt>{ name }</dt>
-														<dd>
-															{ shown( value ) }
-														</dd>
-													</Fragment>
-												)
-											) }
+											{ call.lines.map( ( line, i ) => (
+												<Fragment key={ i }>
+													<dt>{ line.label }</dt>
+													<dd>{ line.value }</dd>
+												</Fragment>
+											) ) }
 										</dl>
 									</div>
 								) }
@@ -1168,7 +1363,9 @@ export function AgentsChat() {
 							<button
 								type="button"
 								className="barrio-button is-primary"
-								disabled={ busy }
+								disabled={
+									busy || skip.length === chat.confirm.length
+								}
 								onClick={ () => answer( true ) }
 							>
 								<Icon name="yes" />
@@ -1177,6 +1374,12 @@ export function AgentsChat() {
 								</span>
 							</button>
 						</Buttons>
+						<p className="barrio-field__help">
+							{ __(
+								'You can also write yes, or what to change instead.',
+								'barrio-suite'
+							) }
+						</p>
 					</div>
 				) }
 				<Notice notice={ notice } />
@@ -1377,7 +1580,7 @@ export function AgentsLog() {
 			label: __( 'Channel', 'barrio-suite' ),
 			sort: 'channel',
 			hideable: true,
-			render: ( row ) => CHANNELS[ row.channel ],
+			render: ( row ) => LOG_CHANNELS[ row.channel ],
 		},
 		{
 			key: 'summary',
@@ -1499,7 +1702,7 @@ export function AgentsLog() {
 						key: 'channel',
 						label: __( 'Channel', 'barrio-suite' ),
 						options: choices(
-							Object.entries( CHANNELS ).map(
+							Object.entries( LOG_CHANNELS ).map(
 								( [ value, label ] ) => ( {
 									value,
 									label,

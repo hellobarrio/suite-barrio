@@ -134,7 +134,7 @@ function useChoices( google, onNotice ) {
 		] )
 			.then(
 				( [ locations, models ] ) =>
-					current && setChoices( { locations, models } )
+					current && setChoices( { locations, ...models } )
 			)
 			.catch( ( error ) => {
 				onNotice( { status: 'error', message: errorMessage( error ) } );
@@ -208,6 +208,25 @@ function AiFields( { google, ai, setAi, onNotice } ) {
 				] }
 				onChange={ setAi( 'model' ) }
 			/>
+			{ window.barrioAdmin.agents && (
+				<Select
+					label={ __( 'Embedding model', 'barrio-suite' ) }
+					help={
+						loading ||
+						__(
+							'Used by the chat to search the past conversations. Changing it recomputes the vectors of all the saved conversations in the background, with one billed request to Google for each piece of a message; until then, the search in the past conversations finds less.',
+							'barrio-suite'
+						)
+					}
+					value={ ai.embedding }
+					options={ withSaved(
+						choices?.embeddings,
+						ai.embedding,
+						ai.embedding.split( '/' ).pop()
+					) }
+					onChange={ setAi( 'embedding' ) }
+				/>
+			) }
 			<Text
 				multiline
 				rows={ 4 }

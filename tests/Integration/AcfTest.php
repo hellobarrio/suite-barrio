@@ -3,6 +3,7 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Agents\Abilities;
+use BarrioSuite\Agents\Changes;
 use BarrioSuite\Agents\Log;
 use BarrioSuite\Agents\Module;
 use BarrioSuite\Columns\Cells;
@@ -627,6 +628,37 @@ final class AcfTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'tagline', 'extra_details' ], array_column( $fields, 'name' ), 'Names from the labels.' );
 		$this->assertMatchesRegularExpression( '/^field_\w+$/', $fields[1]['sub_fields'][0]['key'] ?? '', 'Keys inside too.' );
 		$this->assertSame( [ $group['id'] ], array_column( $this->ability( 'acf-list', [ 'kind' => 'acf-field-group' ] ), 'id' ), 'Only the ones in the database, not the ones in code.' );
+		$this->assertSame(
+			[
+				[ 'Fields › Extra details (extra_details) › Instructions', 'Short' ],
+				[ 'Fields › Pages', 'Added; Type: number' ],
+				[ 'Fields › Tagline (tagline)', 'Removed' ],
+			],
+			array_map(
+				'array_values',
+				Changes::lines(
+					Abilities::rows()['acf-update'],
+					[
+						'id'       => $group['id'],
+						'settings' => [
+							'fields' => [
+								[
+									'key'          => $fields[1]['key'],
+									'instructions' => 'Short',
+									'required'     => false,
+									'sub_fields'   => [ [ 'key' => $fields[1]['sub_fields'][0]['key'] ?? '' ] ],
+								],
+								[
+									'label' => 'Pages',
+									'type'  => 'number',
+								],
+							],
+						],
+					]
+				)
+			),
+			'The Confirm card has only the fields added, removed or changed, by their label.'
+		);
 
 		$errors = [
 			'No title'                          => [ 'title' => '' ],
@@ -652,6 +684,30 @@ final class AcfTest extends WP_UnitTestCase {
 			'A field that is not an object'     => [ 'fields' => [ $fields[0], null ] ],
 			'A new field without a label'       => [ 'fields' => [ $fields[0], [ 'type' => 'text' ] ] ],
 			'The key of a field twice'          => [ 'fields' => [ $fields[0], $fields[0] ] ],
+			'A new field with the name of one'  => [
+				'fields' => [
+					...$fields,
+					[
+						'label' => 'Tagline',
+						'type'  => 'text',
+					],
+				],
+			],
+			'The same name inside'              => [
+				'fields' => [
+					$fields[0],
+					[
+						'sub_fields' => [
+							...$fields[1]['sub_fields'],
+							[
+								'name'  => 'notes',
+								'label' => 'More notes',
+								'type'  => 'text',
+							],
+						],
+					] + $fields[1],
+				],
+			],
 			'The key of another group'          => [
 				'fields' => [
 					[
@@ -673,6 +729,30 @@ final class AcfTest extends WP_UnitTestCase {
 			$this->assertSame( 'rest_invalid_param', $this->status( $error, 'code' ), $case );
 		}
 		$this->assertSame( $keys( $fields ), $keys( $this->ability( 'acf-get', [ 'id' => $group['id'] ] )['settings']['fields'] ), 'Refused before anything is written.' );
+		$create = fn( array $fields ): mixed => $this->ability(
+			'acf-create',
+			[
+				'kind'     => 'acf-field-group',
+				'settings' => [
+					'title'    => 'Prices',
+					'fields'   => $fields,
+					'location' => $group['settings']['location'],
+				],
+			]
+		);
+		$price  = [
+			'label' => 'Price',
+			'type'  => 'number',
+		];
+		$twice  = $create( [ $price, [ 'name' => 'price' ] + $price ] );
+		$this->assertSame( 'rest_invalid_param', $this->status( $twice, 'code' ) );
+		$this->assertStringContainsString( 'are named price: give each its own name', $twice->get_error_message(), 'What the model fixes.' );
+		$sale = [
+			'label'      => 'Sale',
+			'type'       => 'group',
+			'sub_fields' => [ $price ],
+		];
+		$this->assertSame( [ 'price', 'sale' ], array_column( $create( [ $price, $sale ] )['settings']['fields'], 'name' ), 'The same name one level down.' );
 
 		$page   = self::factory()->post->create(
 			[
@@ -786,6 +866,7 @@ final class AcfTest extends WP_UnitTestCase {
 		$this->assertNotEmpty( $this->ability( 'acf-field-types', [ 'types' => [ 'text' ] ] )['text'] ?? null );
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
 		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/acf' ) )->get_status(), 'Only with the capability of ACF.' );
+		$this->assertFalse( Abilities::usable( Abilities::rows()['acf-field-types'] ), 'Not among the tools of who cannot use it.' );
 		$this->assertSame( 403, $this->status( $this->ability( 'acf-field-types', [ 'types' => [ 'text' ] ] ) ) );
 	}
 

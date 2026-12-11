@@ -28,7 +28,22 @@ final class Log {
 
 	public const DAYS = 90;
 
+	// Le rotte che leggono gli oggetti che non sono post, per il loro nome.
+	private const PATHS = [
+		'redirect' => '/barrio/v1/seo/redirects/',
+		'form'     => '/barrio/v1/forms/',
+		'popup'    => '/barrio/v1/popups/',
+		'banner'   => '/barrio/v1/banners/',
+	];
+
 	private const PER_PAGE = 20;
+
+	// Gli editor di popup, banner e form: la pagina, il parametro con l'id e chi la apre.
+	private const EDITORS = [
+		'popup'  => [ 'barrio-popups', 'popup', \BarrioSuite\Popups\Module::CAP ],
+		'banner' => [ 'barrio-banners', 'banner', \BarrioSuite\Banners\Module::CAP ],
+		'form'   => [ 'barrio-forms', 'form', 'barrio_manage_forms' ],
+	];
 
 	// L'ultima riga annullabile scritta in questa richiesta, finché la chat non la prende (undoable()).
 	private static ?int $undoable = null;
@@ -91,6 +106,71 @@ final class Log {
 		);
 	}
 
+	/**
+	 * Le modifiche dell'utente corrente, di ogni canale, dalla più recente: le chiamate con Annulla (revert), le sole
+	 * riuscite che hanno cambiato qualcosa. Quelle con questi id, o al più $limit tra $from e $to (Y-m-d nel fuso del
+	 * sito, inclusi, facoltativi). change è il riassunto con ciò che la chiamata ha toccato (object()).
+	 *
+	 * @param list<int> $ids
+	 * @return list<array{id: int, created_at: string, change: string, channel: string, undone: bool, ability: string, object: string, revert: Revert}>
+	 */
+	public static function changes( array $ids, string $from = '', string $to = '', int $limit = 20 ): array {
+		global $wpdb;
+		$sql = $wpdb->prepare(
+			'%i l LEFT JOIN %i p ON l.object_type = %s AND p.ID = l.object_id WHERE l.user_id = %d AND l.revert IS NOT NULL AND l.created_at BETWEEN %s AND %s',
+			Db::table( 'agents_log' ),
+			$wpdb->posts,
+			ObjectType::Post->value,
+			get_current_user_id(),
+			'' === $from ? '1000-01-01' : get_gmt_from_date( "{$from} 00:00:00" ),
+			'' === $to ? '9999-12-31' : get_gmt_from_date( "{$to} 23:59:59" )
+		);
+		if ( $ids ) {
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- un %d per ogni id.
+			$sql .= $wpdb->prepare( ' AND l.id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')', ...$ids );
+		}
+		$labels = self::labels();
+		return array_map(
+			static function ( array $row ) use ( $labels ): array {
+				$object = self::object( $row );
+				/** @var Revert $revert Le modifiche hanno sempre revert. */
+				$revert = json_decode( (string) $row['revert'], true );
+				return [
+					'id'         => (int) $row['id'],
+					'created_at' => (string) $row['created_at'],
+					'change'     => self::change( $row, $labels, $object ),
+					'channel'    => (string) $row['channel'],
+					'undone'     => '1' === $row['undone'],
+					'ability'    => (string) $row['ability'],
+					'object'     => $object,
+					'revert'     => $revert,
+				];
+			},
+			Db::rows( "SELECT l.id, l.channel, l.ability, l.status, l.summary, l.object_type, l.object_id, l.revert, l.undone_at IS NOT NULL AS undone, l.created_at, p.post_title FROM {$sql} ORDER BY l.created_at DESC, l.id DESC" . $wpdb->prepare( ' LIMIT %d', $ids ? count( $ids ) : $limit ) )
+		);
+	}
+
+	/**
+	 * Le modifiche venute dopo una riga ancora da annullare allo stesso oggetto, riuscite e non annullate, di ogni utente
+	 * e canale: annullarla perde anche loro. Ciò che non ha un oggetto, come gli orari o un termine, si riconosce dalla
+	 * rotta della prima richiesta del revert.
+	 *
+	 * @return list<array{id: int, created_at: string, change: string}>
+	 */
+	public static function later( int $id ): array {
+		global $wpdb;
+		$table  = Db::table( 'agents_log' );
+		$labels = self::labels();
+		return array_map(
+			static fn( array $row ): array => [
+				'id'         => (int) $row['id'],
+				'created_at' => (string) $row['created_at'],
+				'change'     => self::change( $row, $labels ),
+			],
+			Db::rows( $wpdb->prepare( "SELECT l.id, l.ability, l.status, l.summary, l.object_type, l.object_id, l.created_at, p.post_title FROM %i x JOIN %i l ON l.id > x.id AND l.revert IS NOT NULL AND l.undone_at IS NULL AND (l.object_type = x.object_type AND l.object_id = x.object_id OR x.object_type IS NULL AND l.object_type IS NULL AND JSON_UNQUOTE(JSON_EXTRACT(l.revert, '$[0][1]')) = JSON_UNQUOTE(JSON_EXTRACT(x.revert, '$[0][1]'))) LEFT JOIN %i p ON l.object_type = %s AND p.ID = l.object_id WHERE x.id = %d AND x.revert IS NOT NULL AND x.undone_at IS NULL ORDER BY l.id", $table, $table, $wpdb->posts, ObjectType::Post->value, $id ) )
+		);
+	}
+
 	// Chi ha fatto la chiamata: può annullarla anche senza gestire gli agenti.
 	public static function author( int $id ): ?int {
 		global $wpdb;
@@ -135,10 +215,10 @@ final class Log {
 		$page = min( (int) $request['page'], max( 1, (int) ceil( $total / self::PER_PAGE ) ) );
 		$rows = Db::rows( "SELECT l.id, l.channel, l.ability, l.status, l.object_type, l.object_id, l.summary, l.revert IS NOT NULL AND l.undone_at IS NULL AS can_undo, l.undone_at IS NOT NULL AS undone, l.created_at, l.user_id, u.display_name, p.post_title, p.post_type FROM {$from} WHERE {$where} ORDER BY {$order}" . $wpdb->prepare( ' LIMIT %d OFFSET %d', self::PER_PAGE, ( $page - 1 ) * self::PER_PAGE ) );
 
-		$labels = array_map( static fn( array $row ): string => $row['label'], Abilities::rows() );
+		$labels = self::labels();
 		return new WP_REST_Response(
 			[
-				'rows'      => array_map( [ self::class, 'format' ], $rows ),
+				'rows'      => array_map( static fn( array $row ): array => self::format( $row, $labels ), $rows ),
 				'total'     => $total,
 				'counts'    => $counts,
 				'users'     => array_map(
@@ -162,13 +242,14 @@ final class Log {
 	/**
 	 * Annulla una scrittura: ripete le richieste del registro con le rotte e i permessi di chi annulla, una volta
 	 * sola. Le modifiche venute dopo allo stesso oggetto si perdono. Se nessuna richiesta riesce, la riga resta da
-	 * annullare.
+	 * annullare. change è la modifica annullata, letta prima: dopo, ciò che era nato non c'è più.
 	 */
 	public static function undo( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		global $wpdb;
 		$table  = Db::table( 'agents_log' );
 		$id     = (int) $request['id'];
-		$revert = Db::var( $wpdb->prepare( 'SELECT revert FROM %i WHERE id = %d', $table, $id ) );
+		$row    = Db::rows( $wpdb->prepare( 'SELECT l.ability, l.status, l.summary, l.object_type, l.object_id, l.revert, p.post_title FROM %i l LEFT JOIN %i p ON l.object_type = %s AND p.ID = l.object_id WHERE l.id = %d', $table, $wpdb->posts, ObjectType::Post->value, $id ) )[0] ?? [];
+		$revert = $row['revert'] ?? null;
 		if ( null === $revert ) {
 			return new WP_Error( 'barrio_agents_undo', __( 'This call changed nothing that can be undone.', 'barrio-suite' ), [ 'status' => 400 ] );
 		}
@@ -176,8 +257,9 @@ final class Log {
 		if ( ! Db::query( $wpdb->prepare( 'UPDATE %i SET undone_at = %s WHERE id = %d AND undone_at IS NULL', $table, gmdate( 'Y-m-d H:i:s' ), $id ) ) ) {
 			return new WP_Error( 'barrio_agents_undone', __( 'This change is already undone.', 'barrio-suite' ), [ 'status' => 409 ] );
 		}
-		$done  = 0;
-		$error = null;
+		$change = self::change( $row, self::labels() );
+		$done   = 0;
+		$error  = null;
 		try {
 			foreach ( (array) json_decode( $revert, true ) as [ $method, $path, $params ] ) {
 				$call = new WP_REST_Request( $method, $path );
@@ -192,7 +274,17 @@ final class Log {
 				Db::query( $wpdb->prepare( 'UPDATE %i SET undone_at = NULL WHERE id = %d', $table, $id ) );
 			}
 		}
-		return $error ?? new WP_REST_Response( [ 'undone' => true ] );
+		// Il 404 dell'oggetto, tolto dopo (anche da un altro annullamento): la rotta direbbe "ID articolo non valido." anche
+		// per un'immagine. Non quello di una rotta che manca o della copia di un media.
+		if ( $error && ! $done && 404 === ( ( (array) $error->get_error_data() )['status'] ?? 0 ) && ! in_array( $error->get_error_code(), [ 'rest_no_route', 'barrio_agents_copy_missing' ], true ) ) {
+			$error = new WP_Error( 'barrio_agents_undo_gone', __( 'What this change touched is no longer there: there is nothing to undo.', 'barrio-suite' ), [ 'status' => 410 ] );
+		}
+		return $error ?? new WP_REST_Response(
+			[
+				'undone' => true,
+				'change' => $change,
+			]
+		);
 	}
 
 	// L'ultima chiamata, per la Bacheca.
@@ -207,35 +299,92 @@ final class Log {
 	}
 
 	/**
-	 * Una riga per l'admin: un contenuto con il suo titolo, il link per modificarlo e quello alle sue revisioni, se chi
-	 * guarda può; gli altri oggetti con il tipo e il numero.
+	 * Una riga per l'admin, con il nome di ciò che ha toccato (object()), il link per modificarlo e, per un contenuto,
+	 * quello alle sue revisioni, se chi guarda può.
 	 *
 	 * @param array<string, string|null> $row
+	 * @param array<string, string>      $labels
 	 * @return array<string, mixed>
 	 */
-	private static function format( array $row ): array {
-		$id   = (int) $row['object_id'];
-		$type = ObjectType::tryFrom( (string) $row['object_type'] );
-		$post = ObjectType::Post === $type && null !== $row['post_type'] && current_user_can( 'edit_post', $id );
-		$last = $post && post_type_supports( (string) $row['post_type'], 'revisions' ) ? wp_get_latest_revision_id_and_total_count( $id ) : null;
+	private static function format( array $row, array $labels ): array {
+		$id     = (int) $row['object_id'];
+		$type   = ObjectType::tryFrom( (string) $row['object_type'] );
+		$post   = ObjectType::Post === $type && null !== $row['post_type'] && current_user_can( 'edit_post', $id );
+		$last   = $post && post_type_supports( (string) $row['post_type'], 'revisions' ) ? wp_get_latest_revision_id_and_total_count( $id ) : null;
+		$object = self::object( $row );
+		$editor = self::EDITORS[ (string) $row['object_type'] ] ?? null;
 		return [
 			'id'        => (int) $row['id'],
 			'date'      => self::date( (string) $row['created_at'] ),
 			// Chi non c'è più, con il numero: come nel filtro.
 			'user'      => $row['display_name'] ?? ( null === $row['user_id'] ? '' : "#{$row['user_id']}" ),
 			'channel'   => (string) $row['channel'],
-			'summary'   => (string) $row['summary'],
+			'summary'   => self::summary( $row, $labels ),
 			'status'    => (string) $row['status'],
-			'object'    => match ( true ) {
-				null === $type => '',
-				ObjectType::Post === $type && '' !== (string) $row['post_title'] => (string) $row['post_title'],
-				default => "{$type->label()} #{$id}",
+			'object'    => $object,
+			'edit'      => match ( true ) {
+				$post => get_post_type_object( (string) $row['post_type'] )?->show_ui ? get_edit_post_link( $id, 'raw' ) : null,
+				// Senza il nome, object() non l'ha trovato: non c'è più o il modulo è spento.
+				$editor && $type && "{$type->label()} #{$id}" !== $object && current_user_can( $editor[2] ) => admin_url( "admin.php?page={$editor[0]}&{$editor[1]}={$id}" ),
+				default => null,
 			},
-			'edit'      => $post && get_post_type_object( (string) $row['post_type'] )?->show_ui ? get_edit_post_link( $id, 'raw' ) : null,
 			'revisions' => is_array( $last ) && $last['latest_id'] ? admin_url( "revision.php?revision={$last['latest_id']}" ) : null,
 			'undo'      => '1' === $row['can_undo'],
 			'undone'    => '1' === $row['undone'],
 		];
+	}
+
+	/** @return array<string, string> Per nome senza il namespace, le etichette delle funzioni nella lingua di chi legge. */
+	private static function labels(): array {
+		return array_map( static fn( array $row ): string => $row['label'], Abilities::rows() );
+	}
+
+	/**
+	 * Una modifica in parole: il riassunto con ciò che ha toccato.
+	 *
+	 * @param array<string, string|null> $row
+	 * @param array<string, string>      $labels
+	 */
+	private static function change( array $row, array $labels, ?string $name = null ): string {
+		$name  ??= self::object( $row );
+		$summary = self::summary( $row, $labels );
+		return '' === $name ? $summary : "{$summary}: {$name}";
+	}
+
+	/**
+	 * Il riassunto nella lingua di chi legge, non in quella di quando è stato scritto: di una chiamata riuscita è
+	 * l'etichetta della sua funzione, se c'è ancora. Un errore resta com'è, con il messaggio della rotta.
+	 *
+	 * @param array<string, string|null> $row
+	 * @param array<string, string>      $labels
+	 */
+	private static function summary( array $row, array $labels ): string {
+		$label = $labels[ explode( '/', (string) $row['ability'], 2 )[1] ?? '' ] ?? null;
+		return LogStatus::Ok->value === $row['status'] && null !== $label ? $label : (string) $row['summary'];
+	}
+
+	/**
+	 * Ciò che una riga ha toccato, come lo chiama l'admin: il titolo di un contenuto, di un media (senza, il nome del
+	 * file) o di una voce di menu (senza, quello di ciò a cui porta); il titolo di un form o di un popup, il testo di
+	 * un banner e l'indirizzo da cui parte un redirect, letti dalla loro rotta con i permessi di chi guarda. Ciò che
+	 * non c'è più o non si può leggere, con il tipo e il numero.
+	 *
+	 * @param array<string, string|null> $row
+	 */
+	private static function object( array $row ): string {
+		$type = ObjectType::tryFrom( (string) $row['object_type'] );
+		if ( null === $type ) {
+			return '';
+		}
+		$id   = (int) $row['object_id'];
+		$post = ObjectType::Post === $type && '' === (string) $row['post_title'] ? get_post( $id ) : null;
+		$name = match ( true ) {
+			ObjectType::Post !== $type => Abilities::name( Abilities::current( self::PATHS[ $type->value ] . $id ) ),
+			'attachment' === $post?->post_type => wp_basename( (string) get_attached_file( $id ) ),
+			'nav_menu_item' === $post?->post_type => (string) ( wp_setup_nav_menu_item( $post )->title ?? '' ),
+			default => (string) $row['post_title'],
+		};
+		return '' === $name ? "{$type->label()} #{$id}" : $name;
 	}
 
 	// Su init, come WordPress per i suoi eventi: arriva anche agli altri siti di un multisite.

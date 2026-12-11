@@ -71,6 +71,7 @@ final class AiTest extends WP_UnitTestCase {
 			'method' => $args['method'],
 			'url'    => $url,
 			'auth'   => $args['headers']['Authorization'],
+			'expect' => $args['headers']['Expect'] ?? null,
 			'body'   => json_decode( $args['body'], true ),
 		];
 		$response         = array_shift( $this->responses ) ?? [
@@ -175,7 +176,10 @@ final class AiTest extends WP_UnitTestCase {
 		$this->assertSame( 400, $this->request( 'PUT', '/barrio/v1/ai', [ 'model' => 'gemini-test' ] )->get_status() );
 		// La regione finisce nel nome dell'host.
 		$this->assertSame( 400, $this->request( 'PUT', '/barrio/v1/ai', [ 'location' => 'example.com/x' ] )->get_status() );
-		$this->assertSame( [ '', '' ], [ Ai::settings()['model'], Ai::settings()['location'] ] );
+		// Vuole il task_type, o usa :predict.
+		$this->assertSame( 400, $this->request( 'PUT', '/barrio/v1/ai', [ 'embedding' => 'publishers/google/models/gemini-embedding-001' ] )->get_status() );
+		$this->assertSame( 400, $this->request( 'PUT', '/barrio/v1/ai', [ 'embedding' => 'publishers/google/models/text-embedding-005' ] )->get_status() );
+		$this->assertSame( [ '', '', 'publishers/google/models/gemini-embedding-2' ], [ Ai::settings()['model'], Ai::settings()['location'], Ai::settings()['embedding'] ] );
 	}
 
 	public function test_the_regions_are_those_of_vertex_ai_for_the_project(): void {
@@ -224,6 +228,98 @@ final class AiTest extends WP_UnitTestCase {
 		$this->assertSame( 'https://europe-west8-aiplatform.googleapis.com/v1/projects/hotel-lago/locations/europe-west8/publishers/google/models/gemini-test:generateContent', $this->requests[0]['url'] );
 	}
 
+	public function test_the_embeddings_go_to_global_or_to_the_multi_region_of_the_region(): void {
+		$this->configure();
+		$this->responses = array_fill(
+			0,
+			4,
+			[
+				'code' => 200,
+				'body' => [ 'embedding' => [ 'values' => array_fill( 0, 768, 0.5 ) ] ],
+			]
+		);
+
+		$this->assertSame( array_fill( 0, 768, 0.5 ), Ai::embed( 'Camere con vista lago' ) );
+		$this->request( 'PUT', '/barrio/v1/ai', [ 'location' => 'europe-west8' ] );
+		Ai::embed( 'camere vista lago', true );
+		$this->request( 'PUT', '/barrio/v1/ai', [ 'location' => 'us-central1' ] );
+		Ai::embed( 'Camere' );
+		$this->request( 'PUT', '/barrio/v1/ai', [ 'location' => 'asia-northeast1' ] );
+		Ai::embed( 'Camere' );
+
+		$this->assertSame(
+			[
+				'https://aiplatform.googleapis.com/v1/projects/hotel-lago/locations/global/publishers/google/models/gemini-embedding-2:embedContent',
+				'https://aiplatform.eu.rep.googleapis.com/v1/projects/hotel-lago/locations/eu/publishers/google/models/gemini-embedding-2:embedContent',
+				'https://aiplatform.us.rep.googleapis.com/v1/projects/hotel-lago/locations/us/publishers/google/models/gemini-embedding-2:embedContent',
+				'https://aiplatform.googleapis.com/v1/projects/hotel-lago/locations/global/publishers/google/models/gemini-embedding-2:embedContent',
+			],
+			array_column( $this->requests, 'url' )
+		);
+		$this->assertSame(
+			[
+				'content'            => [ 'parts' => [ [ 'text' => 'title: none | text: Camere con vista lago' ] ] ],
+				'embedContentConfig' => [ 'outputDimensionality' => 768 ],
+			],
+			$this->requests[0]['body']
+		);
+		$this->assertSame( 'task: search result | query: camere vista lago', $this->requests[1]['body']['content']['parts'][0]['text'] );
+	}
+
+	public function test_the_embedding_model_is_the_one_chosen_or_gemini_embedding_2(): void {
+		$this->configure();
+		$this->responses = array_fill(
+			0,
+			3,
+			[
+				'code' => 200,
+				'body' => [ 'embedding' => [ 'values' => array_fill( 0, 768, 0.5 ) ] ],
+			]
+		);
+		$this->assertSame( 'publishers/google/models/gemini-embedding-2', $this->request( 'GET', '/barrio/v1/ai' )->get_data()['embedding'] );
+
+		$this->request(
+			'PUT',
+			'/barrio/v1/ai',
+			[
+				'location'  => 'europe-west8',
+				'embedding' => 'publishers/google/models/gemini-embedding-3-preview',
+			]
+		);
+		Ai::embed( 'Camere' );
+		$this->assertSame( 'gemini-embedding-3-preview', Ai::embedding() );
+		$this->request( 'PUT', '/barrio/v1/ai', [ 'embedding' => '' ] );
+		Ai::embed( 'Camere' );
+
+		$this->assertSame(
+			[
+				'https://aiplatform.eu.rep.googleapis.com/v1/projects/hotel-lago/locations/eu/publishers/google/models/gemini-embedding-3-preview:embedContent',
+				'https://aiplatform.eu.rep.googleapis.com/v1/projects/hotel-lago/locations/eu/publishers/google/models/gemini-embedding-2:embedContent',
+			],
+			array_column( $this->requests, 'url' )
+		);
+		$this->assertSame( 'Family hotel, warm tone.', Ai::settings()['instructions'], 'The other settings stay.' );
+	}
+
+	public function test_an_embedding_that_is_missing_or_of_another_size_is_an_error(): void {
+		$this->assertSame( 'barrio_ai_setup', Ai::embed( 'Camere' )->get_error_code() );
+		$this->configure();
+		$this->responses = [
+			[
+				'code' => 200,
+				'body' => [ 'embedding' => [ 'values' => [ 0.1, 0.2 ] ] ],
+			],
+			[
+				'code' => 200,
+				'body' => [],
+			],
+		];
+
+		$this->assertSame( 'barrio_ai_embedding', Ai::embed( 'Camere' )->get_error_code() );
+		$this->assertSame( 'barrio_ai_embedding', Ai::embed( 'Camere' )->get_error_code() );
+		$this->assertSame( 'barrio_ai_http', Ai::embed( 'Camere' )->get_error_code(), 'Google answers 500.' );
+	}
+
 	public function test_the_models_are_those_of_google_in_vertex_ai(): void {
 		$this->request( 'PUT', '/barrio/v1/google', [ 'service_account' => $this->file() ] );
 		$this->responses = [
@@ -234,14 +330,23 @@ final class AiTest extends WP_UnitTestCase {
 						[ 'name' => 'publishers/google/models/gemini-b' ],
 						[ 'name' => 'publishers/other/models/x' ],
 						[ 'name' => 'publishers/google/models/imagen-4.0-generate-001' ],
+						[ 'name' => 'publishers/google/models/gemini-embedding-2' ],
 						[ 'name' => 'publishers/google/models/gemini-embedding-001' ],
+						[ 'name' => 'publishers/google/models/text-embedding-005' ],
+						[ 'name' => 'publishers/google/models/text-multilingual-embedding-002' ],
+						[ 'name' => 'publishers/google/models/multimodalembedding' ],
 					],
 					'nextPageToken'   => 'two',
 				],
 			],
 			[
 				'code' => 200,
-				'body' => [ 'publisherModels' => [ [ 'name' => 'publishers/google/models/gemini-a' ] ] ],
+				'body' => [
+					'publisherModels' => [
+						[ 'name' => 'publishers/google/models/gemini-a' ],
+						[ 'name' => 'publishers/google/models/gemini-embedding-2-preview' ],
+					],
+				],
 			],
 		];
 
@@ -249,22 +354,36 @@ final class AiTest extends WP_UnitTestCase {
 
 		$this->assertSame(
 			[
-				[
-					'value' => 'publishers/google/models/gemini-a',
-					'label' => 'gemini-a',
+				'models'     => [
+					[
+						'value' => 'publishers/google/models/gemini-a',
+						'label' => 'gemini-a',
+					],
+					[
+						'value' => 'publishers/google/models/gemini-b',
+						'label' => 'gemini-b',
+					],
 				],
-				[
-					'value' => 'publishers/google/models/gemini-b',
-					'label' => 'gemini-b',
+				'embeddings' => [
+					[
+						'value' => 'publishers/google/models/gemini-embedding-2',
+						'label' => 'gemini-embedding-2',
+					],
+					[
+						'value' => 'publishers/google/models/gemini-embedding-2-preview',
+						'label' => 'gemini-embedding-2-preview',
+					],
 				],
 			],
-			$models
+			$models,
+			'Only the embedding models with :embedContent and the task in the text.'
 		);
 		$this->assertSame(
 			[ 'https://aiplatform.googleapis.com/v1beta1/publishers/google/models?pageSize=100', 'https://aiplatform.googleapis.com/v1beta1/publishers/google/models?pageSize=100&pageToken=two' ],
 			array_column( $this->requests, 'url' )
 		);
 		$this->assertSame( 'Bearer ya29.test', $this->requests[0]['auth'] );
+		$this->assertSame( '', $this->requests[0]['expect'], 'Google answers 417 to Expect: 100-Continue.' );
 	}
 
 	public function test_the_seo_of_a_page_is_generated_from_its_text(): void {

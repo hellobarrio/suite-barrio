@@ -255,7 +255,7 @@ final class Library {
 	}
 
 	/** @return Copy|null */
-	private static function data( string $name ): ?array {
+	public static function data( string $name ): ?array {
 		$data = preg_match( '/^[0-9a-f]{32}$/', $name ) && is_file( self::dir() . "/{$name}/data.json" ) ? wp_json_file_decode( self::dir() . "/{$name}/data.json", [ 'associative' => true ] ) : null;
 		/** @var Copy|null */
 		return is_array( $data ) ? $data : null;

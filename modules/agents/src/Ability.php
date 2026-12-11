@@ -18,7 +18,7 @@ final class Ability extends WP_Ability {
 		}
 		/** @phpstan-ignore argument.type (la riga arriva da Abilities::rows()) */
 		$schema = Abilities::input( $this->row );
-		if ( ! doing_action( 'rest_api_init' ) ) {
+		if ( ! doing_action( 'rest_api_init' ) && ! doing_action( 'init' ) ) {
 			$this->input_schema = $schema;
 		}
 		return $schema;
