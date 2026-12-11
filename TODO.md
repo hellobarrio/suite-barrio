@@ -1,22 +1,9 @@
 # Barrio Suite: cosa resta aperto
 
-Aggiornato il 2 dicembre 2026. Tutte le fasi dei piani (Forms, SEO, gli otto moduli, lo schema GraphQL e Dati aziendali,
-le aggiunte dal primo sito, il modulo Colonne) sono nel codice, e gli audit sono chiusi. Qui resta solo ciò che chiede
-un sito o un servizio vero, una scelta, o un lavoro nuovo. Le regole del progetto sono in
+Aggiornato l'11 dicembre 2026. Tutte le fasi dei piani (Forms, SEO, gli otto moduli, lo schema GraphQL e Dati aziendali,
+le aggiunte dal primo sito, il modulo Colonne) sono nel codice, e gli audit sono chiusi con le loro scelte. Qui resta
+solo ciò che chiede un sito o un servizio vero, o un lavoro nuovo. Le regole del progetto sono in
 [docs/development.md](docs/development.md).
-
-## Da decidere
-
-| Area | Com'è oggi | La scelta |
-|---|---|---|
-| Pacchetto | Lo zip contiene i sorgenti JavaScript (`assets/src` e `modules/*/assets/src`): circa 0,6 MB che WordPress non usa | Toglierli se per WordPress.org basta il link al repository nel readme. Dopo la revisione in corso |
-| reCAPTCHA | Con un form dentro il popup, lo script di Google è in tutte le pagine | Caricarlo al primo `focusin` su un form. Può abbassare i punteggi: si prova con una chiave vera |
-| Estensioni su WordPress.org | Plugin Check segnala gli slug `barrio-suite-wpml` e `barrio-suite-wpgraphql` (il termine "wp") e `$barrio_module` nell'estensione WPGraphQL. Lo slug di `barrio-suite-acf` passa Plugin Check, ma la revisione umana può fermarsi sul marchio ACF | Prima di mandarle, dopo l'approvazione del core |
-| Token di revalidation | È salvato in chiaro e la card lo mostra, perché va copiato nel frontend ([hooks.md](docs/hooks.md#graphql)) | Cifrarlo come gli altri segreti, in sola scrittura: cambiano rotta, card e test |
-| Chiamata al frontend | `wp_remote_get()` verso l'indirizzo scritto da un amministratore: raggiunge anche host privati (conta su un multisite) | `wp_safe_remote_get()`, che però blocca `localhost:3000` in sviluppo senza i filtri `http_allowed_safe_ports` e `http_request_host_is_external` |
-| Card della Bacheca | L'azione principale di Testi alternativi è "Images", il nome della scheda: quello della pagina in italiano ("Testi alternativi") non entra nel bottone e viene troncato | Un nome più corto per il modulo, un bottone che va a capo, o l'eccezione nella regola Bottoni di [development.md](docs/development.md) |
-| Numeri della card Funzionalità | `ModuleCard` ne mostra al massimo tre: con Blocchi, Ordinamento e Duplicazione accesi, "Lists with custom columns" di Colonne è il quarto e non compare | Un numero per modulo scelto, o una card che ne mostra di più |
-| Moduli del prototipo non portati | Accessibilità, generatore di campi ACF (`auto-fields`), generatore di Privacy e Cookie Policy. Il cookie banner no: si fa con Google Tag Manager e CookieScript | Quali portare. Accessibilità usa rotte in `barrio/v1` come Barrio Suite: andrebbero scelte rotte diverse |
 
 ## Da provare su un sito o un servizio vero
 
@@ -76,6 +63,9 @@ Safari e gli screen reader veri.
 - **Browser e accessibilità**: il `<dialog>` del popup su Safari e con VoiceOver; Firefox; il builder dei form dal
   telefono (sotto i 1100 px ogni tocco su un campo porta al pannello delle proprietà); a 360px, con una chiave Google
   collegata, "Sostituisci chiave" e "Rimuovi chiave" uno sotto l'altro dentro la card.
+- **Estensioni su WordPress.org**: si mandano dopo l'approvazione del core, con i nomi di oggi. Plugin Check segnala
+  il termine "wp" negli slug `barrio-suite-wpml` e `barrio-suite-wpgraphql` e `$barrio_module` nell'estensione
+  WPGraphQL, e la revisione può fermarsi sul marchio ACF di `barrio-suite-acf`: si rinominano solo se lo chiede.
 - **Altro**: PageSpeed Insights su un sito pubblico con Prestazioni acceso; il CSV delle registrazioni con l'Excel dei
   clienti; `legalName` e `taxID` al validatore di schema.org e al Rich Results Test; le tre proprietà sperimentali di
   `FormTokenField` nel blocco Dati aziendali, a ogni versione di WordPress.
@@ -116,4 +106,6 @@ e successivo nell'ordine manuale, "una volta per visita" per i popup, `fullHead`
 aziendali. Da Admin Columns Pro: la modifica in linea e di massa (WordPress ha Modifica rapida e Modifica di massa), le
 viste per ruolo o per utente (ognuno nasconde ciò che non vuole da Impostazioni schermata), l'ordine predefinito della
 lista (si scontrerebbe con Ordinamento), lo scorrimento orizzontale, importare ed esportare le impostazioni, le
-integrazioni oltre ACF (i meta di WooCommerce sono campi personalizzati, le sue colonne colonne della lista).
+integrazioni oltre ACF (i meta di WooCommerce sono campi personalizzati, le sue colonne colonne della lista). Dal
+prototipo non si portano Accessibilità, il generatore di campi ACF (i campi li crea la chat degli agenti AI) e quello
+di Privacy e Cookie Policy.

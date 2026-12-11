@@ -794,7 +794,7 @@ export const Details = ( { title, children } ) => (
  *
  * @param {Object}                          props
  * @param {Object}                          props.module   icon, title, description e color del modulo.
- * @param {Array<[string, number]>|null}    props.stats    [ etichetta, numero ]; null mentre si caricano. Oltre il terzo non si mostrano.
+ * @param {Array<[string, number]>|null}    props.stats    [ etichetta, numero ]; null mentre si caricano. Oltre il quarto non si mostrano.
  * @param {Array<[string, string, string]>} props.actions  [ testo, link, icona ], la prima è la principale.
  * @param {Object}                          [props.notice] Un errore nel caricare i numeri.
  */
@@ -816,7 +816,7 @@ export const ModuleCard = ( { module, stats, actions, notice } ) => (
 			<Notice notice={ notice } />
 			{ stats ? (
 				<dl className="barrio-module__stats">
-					{ stats.slice( 0, 3 ).map( ( [ label, value ] ) => (
+					{ stats.slice( 0, 4 ).map( ( [ label, value ] ) => (
 						<div key={ label }>
 							<dt>{ label }</dt>
 							<dd title={ value.toLocaleString() }>
