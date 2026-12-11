@@ -1,0 +1,535 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Barrio WhatsApp Router 0.1.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/barrio-whatsapp-router\n"
+"Last-Translator: Hellobarrio\n"
+"Language-Team: Italian\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-04T17:32:41+00:00\n"
+"PO-Revision-Date: 2026-12-04 18:00+0000\n"
+"Language: it_IT\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: barrio-whatsapp-router\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+#. Plugin Name of the plugin
+#: barrio-whatsapp-router.php
+msgid "Barrio WhatsApp Router"
+msgstr "Barrio WhatsApp Router"
+
+#. Description of the plugin
+#: barrio-whatsapp-router.php
+msgid "One WhatsApp number for many WordPress sites: each message goes to the site and user its number is linked to."
+msgstr "Un numero WhatsApp per tanti siti WordPress: ogni messaggio va al sito e all'utente a cui il suo numero è collegato."
+
+#. Author of the plugin
+#: barrio-whatsapp-router.php
+msgid "Hellobarrio"
+msgstr "Hellobarrio"
+
+#: src/Admin.php:44
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#: src/Admin.php:58
+msgid "Sorry, you are not allowed to do this."
+msgstr "Non hai i permessi per farlo."
+
+#: src/Admin.php:76
+msgid "This number is no longer linked."
+msgstr "Questo numero non è più collegato."
+
+#: src/Admin.php:77
+msgid "Unknown action."
+msgstr "Azione sconosciuta."
+
+#: src/Admin.php:235
+msgid "The phone number ID is made of digits only."
+msgstr "L'ID del numero di telefono ha solo cifre."
+
+#: src/Admin.php:236
+msgid "The name of a template has only lowercase letters, digits and underscores."
+msgstr "Il nome di un modello ha solo lettere minuscole, cifre e trattini bassi."
+
+#: src/Admin.php:237
+msgid "The language of the template is a code such as it or en_US."
+msgstr "La lingua del modello è un codice come it o en_US."
+
+#: src/Admin.php:106
+msgid "Settings saved."
+msgstr "Impostazioni salvate."
+
+#: src/Admin.php:113
+msgid "Write the number with its country code, like +39 347 123 4567."
+msgstr "Scrivi il numero con il prefisso internazionale, come +39 347 123 4567."
+
+#. translators: %s: phone number
+#: src/Admin.php:126
+#, php-format
+msgid "WhatsApp took the message for %s."
+msgstr "WhatsApp ha preso il messaggio per %s."
+
+#. translators: %s: name of the site
+#: src/Admin.php:137
+#, php-format
+msgid "%s added."
+msgstr "%s aggiunto."
+
+#: src/Admin.php:145
+msgid "This site is no longer there."
+msgstr "Questo sito non c'è più."
+
+#. translators: %s: name of the site
+#: src/Admin.php:152
+#, php-format
+msgid "%s deleted."
+msgstr "%s eliminato."
+
+#: src/Admin.php:352
+msgid "One WhatsApp number for many WordPress sites with Barrio Suite WhatsApp: each message goes to the site and the user its number is linked to."
+msgstr "Un numero WhatsApp per tanti siti WordPress con Barrio Suite WhatsApp: ogni messaggio va al sito e all'utente a cui il suo numero è collegato."
+
+#: src/Admin.php:384
+msgid "The tables of the router are missing: WordPress could not create them. Check that the database user can create tables, then load this page again."
+msgstr "Mancano le tabelle dell'instradatore: WordPress non le ha potute creare. Controlla che l'utente del database possa creare tabelle, poi ricarica questa pagina."
+
+#: src/Admin.php:399
+msgid "The connection key of the site, shown only now: paste it in the WhatsApp card of Barrio → AI agents, on that site."
+msgstr "La chiave di collegamento del sito, mostrata solo ora: incollala nella card WhatsApp di Barrio → Agenti AI, su quel sito."
+
+#: src/Admin.php:399
+#: src/Admin.php:402
+msgid "Connection key"
+msgstr "Chiave di collegamento"
+
+#: src/Admin.php:721
+msgid "Meta"
+msgstr "Meta"
+
+#: src/Admin.php:721
+msgid "From the app of the WhatsApp Business Platform in Meta for Developers, with the permanent token of a system user."
+msgstr "Dall'app della WhatsApp Business Platform in Meta for Developers, con il token permanente di un utente di sistema."
+
+#: src/Admin.php:702
+msgid "Phone number ID"
+msgstr "ID del numero di telefono"
+
+#: src/Admin.php:540
+#: src/Admin.php:645
+#: src/Admin.php:703
+msgid "Number"
+msgstr "Numero"
+
+#: src/Admin.php:703
+msgid "As the sites show it, like +39 347 123 4567."
+msgstr "Come lo mostrano i siti, per esempio +39 347 123 4567."
+
+#: src/Admin.php:704
+msgid "Access token"
+msgstr "Token d'accesso"
+
+#: src/Admin.php:705
+msgid "App secret"
+msgstr "Chiave segreta dell'app"
+
+#: src/Admin.php:706
+msgid "Link template"
+msgstr "Modello del collegamento"
+
+#: src/Admin.php:706
+msgid "The name of the approved utility template with the name of the user and of the site and the buttons Link and Not me."
+msgstr "Il nome del modello di utilità approvato, con il nome dell'utente e del sito e i pulsanti Collega e Non sono io."
+
+#: src/Admin.php:707
+msgid "Template language"
+msgstr "Lingua del modello"
+
+#: src/Admin.php:736
+msgid "Saved: leave empty to keep it"
+msgstr "Salvato: lascia vuoto per tenerlo"
+
+#: src/Admin.php:744
+msgid "Webhook"
+msgstr "Webhook"
+
+#: src/Admin.php:744
+msgid "Copy both in the WhatsApp configuration of the app, and subscribe the webhook to messages."
+msgstr "Copiali tutti e due nella configurazione di WhatsApp dell'app, e iscrivi il webhook a messages."
+
+#: src/Admin.php:778
+msgid "Test"
+msgstr "Prova"
+
+#: src/Admin.php:780
+msgid "Send the hello_world template of Meta to"
+msgstr "Manda il modello hello_world di Meta a"
+
+#: src/Admin.php:793
+msgid "Send"
+msgstr "Manda"
+
+#: src/Admin.php:339
+#: src/Admin.php:521
+#: src/Queue.php:428
+msgid "Sites"
+msgstr "Siti"
+
+#: src/Admin.php:538
+#: src/Admin.php:586
+msgid "Name"
+msgstr "Nome"
+
+#: src/Admin.php:539
+#: src/Admin.php:598
+msgid "Address"
+msgstr "Indirizzo"
+
+#: src/Admin.php:541
+msgid "Added"
+msgstr "Aggiunto"
+
+#: src/Admin.php:542
+#: src/Admin.php:650
+msgid "Actions"
+msgstr "Azioni"
+
+#: src/Admin.php:569
+msgid "No sites yet."
+msgstr "Ancora nessun sito."
+
+#: src/Admin.php:525
+#: src/Admin.php:580
+#: src/Admin.php:619
+msgid "Add site"
+msgstr "Aggiungi sito"
+
+#: src/Admin.php:607
+msgid "The https address of the WordPress site, with its folder if it has one."
+msgstr "L'indirizzo https del sito WordPress, con la sua cartella se ne ha una."
+
+#: src/Admin.php:340
+#: src/Admin.php:632
+msgid "Numbers"
+msgstr "Numeri"
+
+#: src/Admin.php:646
+msgid "Site"
+msgstr "Sito"
+
+#: src/Admin.php:647
+msgid "User"
+msgstr "Utente"
+
+#: src/Admin.php:648
+msgid "Status"
+msgstr "Stato"
+
+#: src/Admin.php:649
+msgid "Last used"
+msgstr "Ultimo uso"
+
+#: src/Admin.php:688
+msgid "No numbers yet: they are linked from the sites."
+msgstr "Ancora nessun numero: si collegano dai siti."
+
+#: src/Admin.php:664
+msgid "Linked"
+msgstr "Collegato"
+
+#. translators: %s: date and time
+#: src/Admin.php:669
+#, php-format
+msgid "Waiting for Link until %s"
+msgstr "In attesa di Collega (scade: %s)"
+
+#: src/Links.php:185
+msgid "This request is no longer valid. If you have already linked this number, just write here."
+msgstr "Questa richiesta non vale più. Se hai già collegato questo numero, scrivi pure qui."
+
+#: src/Links.php:194
+msgid "Fine, nothing has been linked. If someone asks again, you can ignore the message."
+msgstr "Va bene, non è stato collegato niente. Se qualcuno lo chiede di nuovo, puoi ignorare il messaggio."
+
+#. translators: 1: name of the site, 2-4: the commands, which stay in Italian
+#: src/Links.php:224
+#, php-format
+msgid "Linked to %1$s. Write here what you want to do on the site, as in the chat of the AI agents. Write %2$s to start a new conversation, %3$s to switch site, %4$s to unlink this number."
+msgstr "Collegato a %1$s. Scrivi qui cosa vuoi fare sul sito, come nella chat degli Agenti AI. Scrivi %2$s per iniziare una conversazione nuova, %3$s per cambiare sito, %4$s per scollegare questo numero."
+
+#. translators: %s: name of the site
+#: src/Links.php:238
+#, php-format
+msgid "This number is no longer linked to %s."
+msgstr "Questo numero non è più collegato a %s."
+
+#. translators: %s: name of the site
+#: src/Links.php:241
+#: src/Queue.php:214
+#: src/Queue.php:415
+#, php-format
+msgid "Now you are writing to %s."
+msgstr "Ora scrivi a %s."
+
+#: src/Queue.php:210
+msgid "This button is for a site this number is no longer linked to."
+msgstr "Questo pulsante è di un sito a cui questo numero non è più collegato."
+
+#. translators: %s: name of the site
+#: src/Queue.php:242
+#, php-format
+msgid "New conversation with %s: write what you want to do."
+msgstr "Conversazione nuova con %s: scrivi cosa vuoi fare."
+
+#. translators: %s: name of the site
+#: src/Queue.php:403
+#, php-format
+msgid "This number is linked only to %s."
+msgstr "Questo numero è collegato solo a %s."
+
+#. translators: %s: name of the site
+#: src/Queue.php:423
+#, php-format
+msgid "You are writing to %s. Which site do you want to write to?"
+msgstr "Stai scrivendo a %s. A quale sito vuoi scrivere?"
+
+#: src/Reply.php:80
+msgid "Confirm what the AI asks?"
+msgstr "Confermi ciò che chiede l'AI?"
+
+#: src/Reply.php:83
+msgid "Confirm"
+msgstr "Conferma"
+
+#: src/Admin.php:615
+#: src/Reply.php:84
+msgid "Cancel"
+msgstr "Annulla"
+
+#: src/Reply.php:272
+msgid "Choose"
+msgstr "Scegli"
+
+#. translators: %s: what the AI was asked to do
+#: src/Reply.php:302
+#, php-format
+msgid "%s: cancelled"
+msgstr "%s: annullata"
+
+#: src/Reply.php:312
+msgid "Undo a change"
+msgstr "Annulla una modifica"
+
+#: src/Reply.php:314
+msgid "Undo"
+msgstr "Annulla"
+
+#: src/Reply.php:357
+msgid "The images from the site:"
+msgstr "Le immagini dal sito:"
+
+#: src/Reply.php:371
+msgid "Open"
+msgstr "Apri"
+
+#: src/Sites.php:28
+msgid "The name of the site is missing or longer than 100 characters."
+msgstr "Il nome del sito manca o è più lungo di 100 caratteri."
+
+#: src/Sites.php:31
+msgid "The address of the site must be a https address."
+msgstr "L'indirizzo del sito deve essere un indirizzo https."
+
+#: src/Sites.php:34
+msgid "A site with this address is already there."
+msgstr "C'è già un sito con questo indirizzo."
+
+#: src/Sites.php:50
+msgid "The site could not be saved."
+msgstr "Il sito non si è potuto salvare."
+
+#: src/Admin.php:100
+msgid "The support contact is an email address or a link, like https://example.com/support."
+msgstr "Il contatto dell'assistenza è un indirizzo email o un link, come https://example.com/support."
+
+#: src/Admin.php:708
+msgid "Support contact"
+msgstr "Contatto dell'assistenza"
+
+#: src/Admin.php:708
+msgid "An email address or a link, optional. When a site has an error or does not answer, WhatsApp says to write there; without it, to who manages the site."
+msgstr "Un indirizzo email o un link, facoltativo. Quando un sito ha un errore o non risponde, WhatsApp dice di scrivere lì; senza, a chi gestisce il sito."
+
+#. translators: %d: number of files
+#: src/Queue.php:378
+#, php-format
+msgid "%d file did not arrive: send it again, up to 20 MB at a time."
+msgid_plural "%d files did not arrive: send them again, up to 20 MB at a time."
+msgstr[0] "%d file non è arrivato: mandalo di nuovo, fino a 20 MB alla volta."
+msgstr[1] "%d file non sono arrivati: mandali di nuovo, fino a 20 MB alla volta."
+
+#: src/Queue.php:479
+msgid "It did not work: try again in a few minutes. If it happens again, write to who manages the site."
+msgstr "Non è andata: riprova tra qualche minuto. Se succede ancora, scrivi a chi gestisce il sito."
+
+#. translators: %s: email address or link of the support
+#: src/Queue.php:481
+#, php-format
+msgid "It did not work: try again in a few minutes. If it happens again, write to %s."
+msgstr "Non è andata: riprova tra qualche minuto. Se succede ancora, scrivi a %s."
+
+#: src/Admin.php:595
+msgid "As WhatsApp shows it to the users, in the link message and in the list of /cambia-sito."
+msgstr "Come WhatsApp lo mostra agli utenti, nel messaggio del collegamento e nella lista di /cambia-sito."
+
+#. translators: %s: what the user wrote after the command
+#: src/Queue.php:409
+#, php-format
+msgid "No site of this number has \"%s\" in its name."
+msgstr "Nessun sito di questo numero ha \"%s\" nel nome."
+
+#. translators: %s: the command, which stays in Italian
+#: src/Queue.php:426
+#, php-format
+msgid "If it is not in the list, write %s and a part of its name."
+msgstr "Se non è nella lista, scrivi %s e una parte del suo nome."
+
+#. translators: %s: names of the sites found by a web search, separated by commas
+#: src/Reply.php:396
+#, php-format
+msgid "Sources: %s"
+msgstr "Fonti: %s"
+
+#: src/Admin.php:326
+msgid "Copied"
+msgstr "Copiato"
+
+#: src/Admin.php:328
+msgid "Copy"
+msgstr "Copia"
+
+#: src/Admin.php:341
+#: src/Admin.php:710
+msgid "Settings"
+msgstr "Impostazioni"
+
+#: src/Admin.php:355
+msgid "Sections"
+msgstr "Sezioni"
+
+#. translators: 1: first row shown; 2: last row shown; 3: number of rows found.
+#: src/Admin.php:502
+#, php-format
+msgid "%1$d–%2$d of %3$d"
+msgstr "%1$d–%2$d di %3$d"
+
+#: src/Admin.php:505
+msgid "Previous page"
+msgstr "Pagina precedente"
+
+#. translators: 1: current page; 2: number of pages.
+#: src/Admin.php:509
+#, php-format
+msgid "Page %1$d of %2$d"
+msgstr "Pagina %1$d di %2$d"
+
+#: src/Admin.php:512
+msgid "Next page"
+msgstr "Pagina successiva"
+
+#: src/Admin.php:521
+msgid "Search sites"
+msgstr "Cerca siti"
+
+#. translators: %s: name of the site
+#: src/Admin.php:561
+#, php-format
+msgid "Delete %s"
+msgstr "Elimina %s"
+
+#: src/Admin.php:569
+#: src/Admin.php:688
+msgid "No results."
+msgstr "Nessun risultato."
+
+#: src/Admin.php:581
+msgid "Close"
+msgstr "Chiudi"
+
+#: src/Admin.php:632
+msgid "Search numbers"
+msgstr "Cerca numeri"
+
+#. translators: %s: phone number
+#: src/Admin.php:680
+#, php-format
+msgid "Unlink %s"
+msgstr "Scollega %s"
+
+#: src/Admin.php:714
+msgid "Save"
+msgstr "Salva"
+
+#: src/Admin.php:746
+msgid "Callback URL"
+msgstr "URL di callback"
+
+#: src/Admin.php:747
+msgid "Verify token"
+msgstr "Token di verifica"
+
+#: src/Admin.php:788
+msgid "With the test number of Meta, only to a number verified in the app."
+msgstr "Con il numero di prova di Meta, solo a un numero verificato nell'app."
+
+#: src/Queue.php:249
+msgid "Sorry, voice messages, places, contacts and stickers do not reach the site. Just write, or send photos, videos and documents."
+msgstr "Mi spiace, vocali, posizioni, contatti e sticker non arrivano al sito. Scrivi pure, o manda foto, video e documenti."
+
+#. translators: Link is the first button of the link template, as WhatsApp shows it
+#: src/Queue.php:461
+msgid "Just one step left: tap Link in the message above."
+msgstr "Manca solo un passo: tocca Collega nel messaggio qui sopra."
+
+#: src/Queue.php:462
+msgid "Hi! Your number is not linked to any site yet. Link it from your site, in Barrio → AI agents → Chat, then write to me here."
+msgstr "Ciao! Il tuo numero non è ancora collegato a nessun sito. Collegalo dal tuo sito, in Barrio → Agenti AI → Chat, e poi scrivimi pure qui."
+
+#: src/Reply.php:228
+msgid "and more"
+msgstr "e altro"
+
+#. translators: %s: the change undone, such as "Create a banner: Sale"
+#: src/Queue.php:274
+#, php-format
+msgid "Done: \"%s\" is undone."
+msgstr "Fatto, annullata la modifica «%s»."
+
+#: src/Admin.php:76
+msgid "Number unlinked."
+msgstr "Numero scollegato."
+
+#. translators: %s: name of the site
+#: src/Admin.php:556
+#, php-format
+msgid "Delete %s? Its number is unlinked, and its key stops working."
+msgstr "Eliminare %s? Il suo numero viene scollegato, e la sua chiave smette di funzionare."
+
+#: src/Admin.php:676
+msgid "Unlink this number? The user can link it again from the site."
+msgstr "Scollegare questo numero? L'utente potrà collegarlo di nuovo dal sito."
+
+#. translators: %s: date and time
+#: src/Admin.php:770
+#, php-format
+msgid "Last message received: %s."
+msgstr "Ultimo messaggio ricevuto: %s."
+
+#: src/Admin.php:771
+msgid "No message received in the last 24 hours."
+msgstr "Nessun messaggio ricevuto nelle ultime 24 ore."
+
+#: src/Admin.php:390
+msgid "WhatsApp is not set up yet: no message arrives or leaves until the Settings tab has the phone number ID, the access token, the app secret and the link template."
+msgstr "WhatsApp non è ancora configurato: nessun messaggio arriva o parte finché nella scheda Impostazioni mancano l'ID del numero di telefono, il token d'accesso, la chiave segreta dell'app o il modello del collegamento."

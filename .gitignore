@@ -3,5 +3,6 @@
 /build/
 /.phpunit.result.cache
 /barrio-suite*.zip
+/barrio-whatsapp-router.zip
 /catalog.json
 .DS_Store

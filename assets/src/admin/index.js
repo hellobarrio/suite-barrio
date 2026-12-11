@@ -12,6 +12,7 @@ import {
 	agentsSection,
 	agentsSettingsSection,
 } from '../../../modules/agents/assets/src/Agents.js';
+import { whatsappSection } from '../../../modules/agents/assets/src/Whatsapp.js';
 import {
 	ALT,
 	AltText,
@@ -64,7 +65,10 @@ const params = new URLSearchParams( window.location.search );
 const HOURS_SECTIONS = [ hoursSection ];
 const COMPANY_SECTIONS = [ companySection ];
 const PERFORMANCE_SECTIONS = [ performanceSection ];
-const AGENTS_SECTIONS = [ agentsSection ];
+const AGENTS_SECTIONS = [
+	agentsSection,
+	...( window.barrioAdmin.whatsapp ? [ whatsappSection ] : [] ),
+];
 
 // La scheda Impostazioni di un modulo. Si chiama una volta per pagina, qui sotto: le sezioni restano lo stesso array.
 const settingsTab = ( ...sections ) =>

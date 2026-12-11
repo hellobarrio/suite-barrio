@@ -5,6 +5,9 @@ parameters:
 		- src
 		- modules
 		- extensions
+		- whatsapp-router
+	excludePaths:
+		- whatsapp-router/tests
 	scanFiles:
 		- tests/wpgraphql.stub
 		- tests/acf.stub

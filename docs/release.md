@@ -13,17 +13,20 @@ file non si toccano):
 - l'header `Update URI` di Barrio Suite e delle estensioni (solo in `con-updater`), la sezione "External
   services" del readme e questo file;
 - `tests/Integration/ExtensionsTest.php`, che prova la pagina Estensioni di ognuno dei due branch;
-- le traduzioni: qui solo quelle della migrazione, che non va nella directory. Per WordPress.org le
-  traduzioni arrivano da translate.wordpress.org, quindi il core e le altre estensioni non hanno `languages/`,
-  `Domain Path` e `load_plugin_textdomain()` (richiesta della revisione). In `con-updater` restano: senza
-  directory WordPress non scarica i language pack. Dopo un cherry-pick che tocca `languages/` qui si toglie
-  (`git rm`); la migrazione si rigenera in tutti e due i branch.
+- le traduzioni: qui solo quelle della migrazione e di `barrio-suite-whatsapp`, che non vanno nella directory, e
+  dell'instradatore WhatsApp. Per WordPress.org le traduzioni arrivano da translate.wordpress.org, quindi il core e
+  le altre estensioni non hanno `languages/`, `Domain Path` e `load_plugin_textdomain()` (richiesta della
+  revisione). In `con-updater` restano: senza directory WordPress non scarica i language pack. Dopo un cherry-pick
+  che tocca `languages/` qui si toglie (`git rm`); la migrazione e WhatsApp si rigenerano in tutti e due i branch.
 
 ## Pubblicazione
 
 `npm run zip` prepara lo zip di Barrio Suite (con `readme.txt` e sorgenti JS) e
-`npm run zip:extensions` quelli delle estensioni. Tutte, tranne la migrazione, si pubblicano nella directory
-di WordPress.org con l'account `hellobarrio`. La migrazione resta uno zip da caricare da Plugin → Carica plugin.
+`npm run zip:extensions` quelli delle estensioni. Tutte, tranne la migrazione e WhatsApp, si pubblicano nella
+directory di WordPress.org con l'account `hellobarrio`. La migrazione e WhatsApp restano zip da caricare da Plugin →
+Carica plugin. L'instradatore WhatsApp (`whatsapp-router/`) non è un'estensione: uno zip suo (`npm run zip:router`)
+da caricare a mano sul sito che lo ospita, alzando prima la sua `Version`. Si aggiorna prima l'instradatore e poi i
+siti: un sito nuovo con un instradatore vecchio direbbe "Fatto" a un Annulla che chiede Conferma.
 
 ## Estensioni nel sito
 

@@ -33,6 +33,7 @@ import {
 	errorMessage,
 } from '../../../../assets/src/admin/ui.js';
 import { claudeCode, links } from './links.js';
+import { WhatsappChat } from './Whatsapp.js';
 
 // Anche nella card Moduli di Barrio → Impostazioni.
 export const AGENTS = {
@@ -982,6 +983,7 @@ export function AgentsChat() {
 					} }
 				/>
 			) }
+			<WhatsappChat onError={ fail } />
 			<Card
 				className="barrio-wide"
 				icon="format-chat"

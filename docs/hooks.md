@@ -1,7 +1,7 @@
 # API per le estensioni
 
 Le estensioni sono plugin separati che usano solo l'API qui sotto: il core non contiene codice per
-plugin o servizi di terzi. Otto esempi completi, in `extensions/`:
+plugin o servizi di terzi. Nove esempi completi, in `extensions/`:
 
 | Estensione | Cosa mostra |
 |---|---|
@@ -13,9 +13,10 @@ plugin o servizi di terzi. Otto esempi completi, in `extensions/`:
 | [`barrio-suite-mcp`](../extensions/barrio-suite-mcp/barrio-suite-mcp.php) | Un server di un altro plugin: il server MCP degli Agenti AI su MCP Adapter, a `/wp-json/barrio/mcp`, con gli strumenti di `Agents\Abilities::enabled()` che l'utente può usare (`Abilities::usable()`), a cui si collega ogni utente con i suoi permessi (`Agents\Channel::Mcp->cap()`, `read`); lo schema di input si rilegge a ogni elenco (`mcp_adapter_tools_list`), perché il server nasce prima delle rotte di `wp/v2`. Alla pagina Barrio → Agenti AI dà `mcp` in `barrio_admin_data`: l'indirizzo del server e se c'è l'adapter |
 | [`barrio-suite-acf`](../extensions/barrio-suite-acf/barrio-suite-acf.php) | Le colonne di un altro plugin: i campi di ACF nelle liste del modulo Colonne con `barrio_columns_sources`, un formato per tipo di campo. Negli Agenti AI, con `barrio_agents_rows`: "Leggi i campi di un tipo", il campo REST `barrio_acf` dei contenuti (solo nel contesto `edit` e per chi può modificarli) in Crea e Modifica un contenuto, e il `check` che rifiuta di pubblicare con un obbligatorio vuoto; con `barrio_agents_groups` il gruppo ACF (tipi di contenuto, tassonomie e gruppi di campi salvati nel database, nel formato dell'esportazione di ACF), con le rotte `barrio/v1/acf` per la capability di ACF |
 | [`barrio-suite-migration`](../extensions/barrio-suite-migration/barrio-suite-migration.php) | Un'importazione: legge le tabelle e le opzioni di un altro plugin e scrive con `FormRepository::create()` (con l'ID), `EntryRepository::create()` (con data e stato di lettura), `Seo\Settings::save()`, `RedirectRepository::create()`, `PopupRepository::save()`, `BannerRepository::save()`, `ColumnRepository::save()` e le opzioni dei moduli, da Barrio → Migration (rotte `barrio/v1/migration`); tiene spento un modulo finché i dati non sono migrati (vedi [Migrazione dal prototipo](#migrazione-dal-prototipo)) |
+| [`barrio-suite-whatsapp`](../extensions/barrio-suite-whatsapp/barrio-suite-whatsapp.php) | Un altro client della chat degli Agenti AI: riceve le richieste firmate di un instradatore WhatsApp (`POST barrio/v1/whatsapp`) e chiama con `rest_do_request()` le rotte della chat e di Annulla come l'utente collegato (o `Chat::ask_undo()`, se Annulla perde anche delle modifiche venute dopo), con `barrio_agents_chat_instructions` e `barrio_agents_chat_channel` solo nelle sue richieste. Alla pagina Barrio → Agenti AI dà `whatsapp` in `barrio_admin_data` (vedi [WhatsApp](#whatsapp)) |
 
 I test delle estensioni sono in `tests/Integration/` (`MailchimpTest`, `HubspotTest`, `RecaptchaTest`, `WpmlTest`,
-`WpGraphqlTest`, `McpTest`, `SeoGraphqlTest`, `ModulesGraphqlTest`, `AcfTest`, `MigrationTest`, `SeoMigrationTest`, `ModulesMigrationTest`): le risposte dei servizi si simulano con `pre_http_request`. I test GraphQL, MCP e ACF
+`WpGraphqlTest`, `McpTest`, `SeoGraphqlTest`, `ModulesGraphqlTest`, `AcfTest`, `MigrationTest`, `SeoMigrationTest`, `ModulesMigrationTest`, `WhatsappTest`): le risposte dei servizi si simulano con `pre_http_request`. I test GraphQL, MCP e ACF
 girano solo con il loro plugin, come nelle righe della CI con i plugin di terzi: in locale si installano una volta
 nell'ambiente dei test (`npx wp-env run tests-cli wp plugin install wp-graphql mcp-adapter advanced-custom-fields`) e
 si lanciano `npm run test:php:graphql`, `npm run test:php:mcp` e `npm run test:php:acf`.
@@ -527,6 +528,42 @@ processo, le copie restano in `uploads/barrio-suite/forms/AAAA/MM` senza una reg
 - **Dopo**: il modulo del prototipo è spento (`suite_barrio_tools_modules`) e quello di Barrio Suite acceso; i Dati
   aziendali fanno partire `barrio_company_changed`, popup e banner il loro `_changed`. Le tabelle `wpb_popups*` e
   `wpb_banners*` e le opzioni del prototipo restano: si eliminano a mano dopo la verifica.
+
+## WhatsApp
+
+`barrio-suite-whatsapp` porta la chat degli Agenti AI su WhatsApp attraverso un instradatore, il plugin
+`barrio-whatsapp-router` in `whatsapp-router/`, con un solo numero per tutti i siti. L'instradatore è un plugin a sé,
+che non usa niente del core e gira anche senza Barrio Suite: le sue tabelle `{prefix}hb_whatsapp_*`, la sua pagina in
+PHP (Impostazioni → WhatsApp), le sue traduzioni e i suoi test (`npm run test:php:router`), fuori dal catalogo delle
+estensioni, con uno zip suo (`npm run zip:router`) da aggiornare a mano. Il protocollo completo è nel
+[readme dell'instradatore](../whatsapp-router/readme.txt); in breve:
+
+- Tra i due solo HTTP firmato: HMAC-SHA256, con il segreto del sito, di metodo, rotta REST, ora, nonce e corpo (header
+  `X-Barrio-Site`, `X-Barrio-Time`, `X-Barrio-Nonce` e `X-Barrio-Signature`), rifiutato fuori da https, oltre 5 minuti
+  o con un nonce già visto. La chiave di collegamento è il JSON `{router, site, secret}` in base64url: la crea
+  l'instradatore e la si incolla nel sito.
+- Il sito chiama `POST` e `DELETE barrio-whatsapp/v1/links` dell'instradatore: chiede un collegamento, per cui
+  l'instradatore manda il modello di Meta con Collega e Non sono io, e scollega. Un sito ha un numero solo: chiederne un
+  altro quando il sito ne ha uno collegato o in attesa (non scaduta) è un 409 `hb_whatsapp_taken`. Il sito non lo
+  chiede: con un numero già collegato o in attesa, di chiunque sia, rifiuta lui il collegamento (409
+  `barrio_whatsapp_taken`: prima si scollega quello di adesso), tranne Manda di nuovo, la propria attesa con lo stesso
+  numero. Se il 409 arriva lo stesso, l'instradatore ha un numero che il sito non ha più (uno scollegamento che non gli
+  è arrivato): il sito scollega `all` e chiede di nuovo. L'instradatore chiama `POST barrio/v1/whatsapp` del sito con un
+  evento per un utente collegato (`message`, `continue`, `confirm`, `undo`, `new`, `linked`, `unlinked`), e il sito
+  risponde il passo della chat. `undo` annulla subito, o, se si perdono anche delle modifiche venute dopo agli stessi
+  oggetti (`Log::later()`), risponde il passo con Annulla le tue modifiche che aspetta Conferma. Un `message` porta un
+  testo e i file: foto, video e documenti mandati insieme arrivano all'instradatore uno per messaggio, e lui li manda in
+  un `message` solo, con le didascalie e i testi di fila a capo e fino a 10 file e 20 MB. Un 410
+  `barrio_whatsapp_unlinked` toglie il collegamento anche nell'instradatore; un errore sotto il 500 con un codice
+  `barrio_*` arriva su WhatsApp con il suo testo (non la firma né una richiesta non valida), gli altri con un testo
+  fisso.
+- Il token di Meta resta all'instradatore: i siti non parlano mai con Meta. Il sito accetta solo un utente con quel
+  numero collegato e `barrio_use_chat`.
+
+Nel sito, React nel core e solo con `whatsapp` in `barrio_admin_data`: la sezione `whatsappSection`, la card WhatsApp
+della prima scheda di Barrio → Agenti AI per chi gestisce gli agenti (la chiave: `barrio/v1/whatsapp/settings`), e la
+card WhatsApp in cima alla Chat, l'unico posto in cui si vede il numero del sito: chi usa la chat collega il suo se il
+sito non ne ha, e scollega anche quello di un altro utente (`barrio/v1/whatsapp/link`, che dice anche chi ha il numero).
 
 ## Database
 
