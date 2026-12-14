@@ -1,8 +1,9 @@
 // Il frontend headless in Barrio → Impostazioni: indirizzo, token e cache da svuotare a mano. Dati e rotte
 // (/barrio/v1/frontend) sono di un'estensione, barrio-suite-wpgraphql, che accende la sezione con barrioAdmin.frontend.
 import apiFetch from '@wordpress/api-fetch';
+import { dateI18n, getSettings } from '@wordpress/date';
 import { useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 import {
 	Card,
@@ -13,33 +14,38 @@ import {
 	errorMessage,
 } from '../admin/ui.js';
 
+// Senza tag rimanda quelli in sospeso. Poi la card rilegge quanti ne restano.
+const send = ( tags, { onNotice, onData } ) => {
+	onNotice( null );
+	return apiFetch( {
+		path: '/barrio/v1/frontend/clear',
+		method: 'POST',
+		data: { tags },
+	} )
+		.then( ( data ) =>
+			onNotice( { status: 'success', message: data.message } )
+		)
+		.catch( ( error ) =>
+			onNotice( { status: 'error', message: errorMessage( error ) } )
+		)
+		.then( () => apiFetch( { path: '/barrio/v1/frontend' } ) )
+		.then( onData, () => {} );
+};
+
 /**
  * Con l'indirizzo e il token salvati: con modifiche in sospeso è spento.
  *
  * @param {Object}                   props
  * @param {boolean}                  props.dirty    Ci sono modifiche non salvate.
  * @param {(notice: Object) => void} props.onNotice L'esito, come avviso della pagina.
- * @param {() => void}               props.onDone   Il frontend ha risposto: l'ultimo errore non vale più.
+ * @param {(data: Object) => void}   props.onData   I dati della card, riletti dopo la chiamata.
  */
-function Clear( { dirty, onNotice, onDone } ) {
+function Clear( { dirty, onNotice, onData } ) {
 	const [ tags, setTags ] = useState( '' );
 	const [ busy, setBusy ] = useState( false );
 	const clear = () => {
 		setBusy( true );
-		onNotice( null );
-		apiFetch( {
-			path: '/barrio/v1/frontend/clear',
-			method: 'POST',
-			data: { tags },
-		} )
-			.then( ( data ) => {
-				onNotice( { status: 'success', message: data.message } );
-				onDone();
-			} )
-			.catch( ( error ) =>
-				onNotice( { status: 'error', message: errorMessage( error ) } )
-			)
-			.finally( () => setBusy( false ) );
+		send( tags, { onNotice, onData } ).finally( () => setBusy( false ) );
 	};
 	return (
 		<Text
@@ -77,10 +83,34 @@ function Clear( { dirty, onNotice, onDone } ) {
 	);
 }
 
+function Retry( { dirty, onNotice, onData } ) {
+	const [ busy, setBusy ] = useState( false );
+	return (
+		<button
+			type="button"
+			className="barrio-button"
+			disabled={ busy || dirty }
+			onClick={ () => {
+				setBusy( true );
+				send( '', { onNotice, onData } ).finally( () =>
+					setBusy( false )
+				);
+			} }
+		>
+			<Icon name="update" />
+			<span className="barrio-button__text">
+				{ busy
+					? __( 'Retrying…', 'barrio-suite' )
+					: __( 'Retry', 'barrio-suite' ) }
+			</span>
+		</button>
+	);
+}
+
 export const frontendSection = {
 	id: 'frontend',
 	load: () => apiFetch( { path: '/barrio/v1/frontend' } ),
-	// error è l'ultima revalidation non riuscita: si mostra, non si salva.
+	// error, pending e failed dicono quali tag il frontend non ha ricevuto: si mostrano, non si salvano.
 	value: ( { url, token } ) => ( { url, token } ),
 	save: ( draft ) =>
 		apiFetch( { path: '/barrio/v1/frontend', method: 'PUT', data: draft } ),
@@ -113,17 +143,31 @@ export const frontendSection = {
 				value={ draft.token }
 				onChange={ ( token ) => set( { ...draft, token } ) }
 			/>
-			{ data.error && (
+			{ data.pending > 0 && (
 				<Notice
 					notice={ {
 						status: 'error',
 						message: sprintf(
-							/* translators: %s: error message, for example "The frontend answered with the error 401". */
-							__(
-								'The last request to clear the cache of the frontend failed. %s',
+							/* translators: 1: number of cache tags, 2: date and time, 3: error message, for example "The frontend answered with the error 401". */
+							_n(
+								'%1$d cache tag did not reach the frontend (%2$s): it goes with the next change, or now with Retry. %3$s',
+								'%1$d cache tags did not reach the frontend (%2$s): they go with the next change, or now with Retry. %3$s',
+								data.pending,
 								'barrio-suite'
 							),
+							data.pending,
+							dateI18n(
+								getSettings().formats.datetimeAbbreviated,
+								new Date( data.failed * 1000 )
+							),
 							data.error
+						),
+						action: (
+							<Retry
+								dirty={ dirty }
+								onNotice={ onNotice }
+								onData={ onData }
+							/>
 						),
 					} }
 				/>
@@ -132,7 +176,7 @@ export const frontendSection = {
 				<Clear
 					dirty={ dirty }
 					onNotice={ onNotice }
-					onDone={ () => onData( { ...data, error: '' } ) }
+					onData={ onData }
 				/>
 			</Details>
 		</Card>

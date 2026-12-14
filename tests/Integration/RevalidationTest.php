@@ -20,8 +20,11 @@ final class RevalidationTest extends WP_UnitTestCase {
 	/** @var list<array{url: string, headers: array<string, string>, safe: bool}> */
 	private array $requests = [];
 
-	// Il codice HTTP della risposta del frontend; 0 se non risponde.
+	// Il codice HTTP della risposta del frontend; 0 se non risponde. $codes, se c'è, vale per le prime chiamate.
 	private int $code = 200;
+
+	/** @var list<int> */
+	private array $codes = [];
 
 	public function set_up(): void {
 		parent::set_up();
@@ -46,14 +49,16 @@ final class RevalidationTest extends WP_UnitTestCase {
 					'headers' => $args['headers'],
 					'safe'    => $args['reject_unsafe_urls'],
 				];
-				if ( 0 === $this->code ) {
+
+				$code = $this->codes ? array_shift( $this->codes ) : $this->code;
+				if ( 0 === $code ) {
 					return new WP_Error( 'http_request_failed', 'cURL error 6: Could not resolve host' );
 				}
 				return [
 					'headers'  => [],
 					'body'     => '{"revalidated":true}',
 					'response' => [
-						'code'    => $this->code,
+						'code'    => $code,
 						'message' => '',
 					],
 					'cookies'  => [],
@@ -202,6 +207,7 @@ final class RevalidationTest extends WP_UnitTestCase {
 		barrio_wpgraphql_revalidate_shutdown();
 		$this->assertCount( 1, $this->requests );
 		$this->assertStringContainsString( 'Could not resolve host', $error() );
+		$this->assertSame( 150, $this->request( 'GET', '/barrio/v1/frontend' )->get_data()['pending'] );
 
 		$refused = $this->request( 'POST', '/barrio/v1/frontend/clear', [ 'tags' => 'wp:menu' ] );
 		$this->assertSame( 502, $refused->get_status() );
@@ -216,6 +222,65 @@ final class RevalidationTest extends WP_UnitTestCase {
 		do_action( 'barrio_hours_changed' );
 		barrio_wpgraphql_revalidate_shutdown();
 		$this->assertSame( '', $error() );
+	}
+
+	// Il gruppo rifiutato resta in sospeso con il primo errore e parte con la chiamata successiva. Un solo tentativo
+	// automatico, 5 minuti dopo; poi Riprova.
+	public function test_the_tags_that_did_not_arrive_go_with_the_next_call(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$frontend    = fn(): array => $this->request( 'GET', '/barrio/v1/frontend' )->get_data();
+		$pages       = static fn( int $last ): array => array_map( static fn( int $id ): string => "page_{$id}", range( 1, $last ) );
+		$nothing     = [
+			'error'   => '',
+			'pending' => 0,
+			'failed'  => 0,
+		];
+		$this->codes = [ 503, 200 ];
+
+		barrio_wpgraphql_revalidate( ...$pages( 150 ) );
+		$this->assertStringContainsString( '503', barrio_wpgraphql_frontend_error( barrio_wpgraphql_revalidate_send() ) );
+		$this->assertCount( 2, $this->requests );
+		$data = $frontend();
+		$this->assertSame( 100, $data['pending'] );
+		$this->assertStringContainsString( '503', $data['error'] );
+		$this->assertEqualsWithDelta( time(), $data['failed'], 5 );
+		$this->assertEqualsWithDelta( time() + 5 * MINUTE_IN_SECONDS, wp_next_scheduled( 'barrio_wpgraphql_revalidate_retry' ), 5 );
+
+		do_action( 'barrio_hours_changed' );
+		barrio_wpgraphql_revalidate_send();
+		$this->assertSame( [ ...$pages( 100 ), 'wp:orari' ], array_merge( ...array_map( fn( array $request ): array => $this->tags( $request['url'] ), $this->requests ) ) );
+		$this->assertSame( $nothing, array_diff_key( $frontend(), array_flip( [ 'url', 'token' ] ) ) );
+
+		// Come wp-cron, che toglie l'evento prima di eseguirlo: se fallisce anche il tentativo, non ne parte un altro.
+		$this->code = 500;
+		do_action( 'barrio_hours_changed' );
+		barrio_wpgraphql_revalidate_send();
+		wp_clear_scheduled_hook( 'barrio_wpgraphql_revalidate_retry' );
+		do_action( 'barrio_wpgraphql_revalidate_retry' );
+		$this->assertSame( [ 'wp:orari' ], $this->tags( $this->requests[1]['url'] ) );
+		$this->assertFalse( wp_next_scheduled( 'barrio_wpgraphql_revalidate_retry' ) );
+		$this->assertSame( 1, $frontend()['pending'] );
+
+		$this->code = 200;
+		$retried    = $this->request( 'POST', '/barrio/v1/frontend/clear' );
+		$this->assertSame( 200, $retried->get_status() );
+		$this->assertSame( [ 'wp:orari' ], $this->tags( $this->requests[0]['url'] ) );
+		$this->assertSame( 0, $frontend()['pending'] );
+		$this->assertSame( 400, $this->request( 'POST', '/barrio/v1/frontend/clear' )->get_status() );
+
+		// Senza indirizzo non partirebbero più: l'errore non resta.
+		$this->code = 401;
+		do_action( 'barrio_hours_changed' );
+		barrio_wpgraphql_revalidate_send();
+		$this->request(
+			'PUT',
+			'/barrio/v1/frontend',
+			[
+				'url'   => '',
+				'token' => '',
+			]
+		);
+		$this->assertSame( $nothing, array_diff_key( $frontend(), array_flip( [ 'url', 'token' ] ) ) );
 	}
 
 	public function test_without_the_frontend_address_nothing_is_sent_and_without_the_token_no_header(): void {
@@ -234,6 +299,18 @@ final class RevalidationTest extends WP_UnitTestCase {
 		do_action( 'barrio_hours_changed' );
 		$this->sent();
 		$this->assertSame( is_multisite(), $this->requests[0]['safe'] );
+	}
+
+	// Un token sbagliato o una rotta che non c'è valgono per ogni gruppo: un salvataggio non fa una chiamata per gruppo.
+	public function test_a_refused_token_or_a_missing_route_stops_at_the_first_call(): void {
+		foreach ( [ 401, 404 ] as $code ) {
+			$this->requests = [];
+			$this->code     = $code;
+			barrio_wpgraphql_revalidate( ...array_map( static fn( int $id ): string => "page_{$id}", range( 1, 150 ) ) );
+			barrio_wpgraphql_revalidate_send();
+			$this->assertCount( 1, $this->requests, (string) $code );
+			$this->assertCount( 150, barrio_wpgraphql_pending()['tags'] );
+		}
 	}
 
 	public function test_many_tags_go_in_calls_of_100(): void {
@@ -332,9 +409,11 @@ final class RevalidationTest extends WP_UnitTestCase {
 		);
 		$this->assertSame(
 			[
-				'url'   => 'https://www.trattoria.it',
-				'token' => 'Nu0vo.+/=_~-',
-				'error' => '',
+				'url'     => 'https://www.trattoria.it',
+				'token'   => 'Nu0vo.+/=_~-',
+				'error'   => '',
+				'pending' => 0,
+				'failed'  => 0,
 			],
 			$saved->get_data()
 		);

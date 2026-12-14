@@ -20,6 +20,12 @@ function barrio_wpgraphql_frontend_boot(): void {
 	add_filter( 'barrio_admin_data', static fn( array $data ): array => $data + [ 'frontend' => current_user_can( 'manage_options' ) ] );
 	// Per ultima: con PHP-FPM chiude la risposta, e dopo gli altri callback di shutdown non potrebbero più stampare.
 	add_action( 'shutdown', 'barrio_wpgraphql_revalidate_shutdown', PHP_INT_MAX );
+	add_action(
+		'barrio_wpgraphql_revalidate_retry',
+		static function (): void {
+			barrio_wpgraphql_revalidate_send( true );
+		}
+	);
 
 	add_action( 'wp_after_insert_post', static fn( int $id, WP_Post $post, bool $update, ?WP_Post $before ) => barrio_wpgraphql_revalidate( ...barrio_wpgraphql_post_tags( $post, $before ) ), 10, 4 );
 	add_action( 'before_delete_post', static fn( int $id, WP_Post $post ) => barrio_wpgraphql_revalidate( ...barrio_wpgraphql_post_tags( $post ) ), 10, 2 );
@@ -73,12 +79,27 @@ function barrio_wpgraphql_frontend(): array {
 }
 
 /**
- * Per la card: error è l'ultima revalidation non riuscita, finché una non riesce.
+ * Per la card: i tag che il frontend non ha ancora ricevuto, con l'errore e l'ora dell'ultima chiamata non riuscita.
  *
- * @return array{url: string, token: string, error: string}
+ * @return array{url: string, token: string, error: string, pending: int, failed: int}
  */
 function barrio_wpgraphql_frontend_get(): array {
-	return barrio_wpgraphql_frontend() + [ 'error' => (string) get_transient( 'barrio_frontend_error' ) ];
+	$pending = barrio_wpgraphql_pending();
+	return barrio_wpgraphql_frontend() + [
+		'error'   => $pending['error'],
+		'pending' => count( $pending['tags'] ),
+		'failed'  => $pending['time'],
+	];
+}
+
+/** @return array{tags: list<string>, error: string, time: int} */
+function barrio_wpgraphql_pending(): array {
+	$pending = (array) get_option( 'barrio_frontend_pending', [] );
+	return [
+		'tags'  => array_values( array_map( 'strval', (array) ( $pending['tags'] ?? [] ) ) ),
+		'error' => (string) ( $pending['error'] ?? '' ),
+		'time'  => (int) ( $pending['time'] ?? 0 ),
+	];
 }
 
 function barrio_wpgraphql_frontend_rest(): void {
@@ -117,16 +138,17 @@ function barrio_wpgraphql_frontend_rest(): void {
 			'callback'            => 'barrio_wpgraphql_frontend_clear',
 			'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 			'args'                => [
+				// Senza: rimanda i tag in sospeso (Riprova).
 				'tags' => [
-					'type'     => 'string',
-					'required' => true,
+					'type'    => 'string',
+					'default' => '',
 				],
 			],
 		]
 	);
 }
 
-/** @return array{url: string, token: string, error: string}|WP_Error */
+/** @return array{url: string, token: string, error: string, pending: int, failed: int}|WP_Error */
 function barrio_wpgraphql_frontend_put( WP_REST_Request $request ): array|WP_Error {
 	$url = trim( (string) $request['url'] );
 	// https per primo: è il protocollo che esc_url_raw() mette a un indirizzo scritto senza.
@@ -150,21 +172,26 @@ function barrio_wpgraphql_frontend_put( WP_REST_Request $request ): array|WP_Err
 		],
 		true
 	);
+	// Senza indirizzo non si manda più niente: l'errore resterebbe per sempre.
+	if ( '' === $clean ) {
+		delete_option( 'barrio_frontend_pending' );
+	}
 	return barrio_wpgraphql_frontend_get();
 }
 
 /**
- * Svuota a mano la cache di alcuni tag, come il pulsante del prototipo, con l'indirizzo e il token salvati.
+ * Svuota a mano la cache di alcuni tag, come il pulsante del prototipo, con l'indirizzo e il token salvati; senza tag
+ * rimanda quelli in sospeso.
  *
  * @return array{message: string}|WP_Error
  */
 function barrio_wpgraphql_frontend_clear( WP_REST_Request $request ): array|WP_Error {
 	$tags = array_filter( array_map( 'trim', explode( ',', sanitize_text_field( (string) $request['tags'] ) ) ) );
-	if ( ! $tags || '' === barrio_wpgraphql_frontend()['url'] ) {
+	if ( '' === barrio_wpgraphql_frontend()['url'] || ( ! $tags && ! barrio_wpgraphql_pending()['tags'] ) ) {
 		return new WP_Error( 'barrio_frontend_clear', __( 'Write the address of the frontend and at least one tag.', 'barrio-suite-wpgraphql' ), [ 'status' => 400 ] );
 	}
 	barrio_wpgraphql_revalidate( ...$tags );
-	$error = barrio_wpgraphql_frontend_error( barrio_wpgraphql_revalidate_send() );
+	$error = barrio_wpgraphql_frontend_error( barrio_wpgraphql_revalidate_send( ! $tags ) );
 	return '' === $error ? [ 'message' => __( 'The frontend cleared its cache.', 'barrio-suite-wpgraphql' ) ] : new WP_Error( 'barrio_frontend_clear', $error, [ 'status' => 502 ] );
 }
 
@@ -202,46 +229,74 @@ function barrio_wpgraphql_revalidate_shutdown(): void {
 
 /**
  * La chiamata del prototipo, GET {frontend}/api/revalidate/?tag=a,b, con il token al posto del suo "Bearer YOUR_TOKEN".
- * Svuota la coda e dà l'ultima risposta; null se non c'era niente o manca l'indirizzo.
+ * Svuota la coda, con i tag rimasti in sospeso, e dà il primo fallimento o l'ultima risposta; null se non c'era niente
+ * o manca l'indirizzo. $retry rimanda quelli in sospeso anche senza tag nuovi, e se fallisce non ritenta più da solo.
  *
  * @return array<string, mixed>|WP_Error|null
  */
-function barrio_wpgraphql_revalidate_send(): array|WP_Error|null {
+function barrio_wpgraphql_revalidate_send( bool $retry = false ): array|WP_Error|null {
 	global $barrio_wpgraphql_tags;
-	$tags                  = array_keys( (array) $barrio_wpgraphql_tags );
+	$tags                  = (array) $barrio_wpgraphql_tags;
 	$barrio_wpgraphql_tags = [];
 	// Prima di leggere l'opzione: finché nessuno la salva non esiste, e costerebbe una query a ogni richiesta.
-	if ( ! $tags ) {
+	if ( ! $tags && ! $retry ) {
 		return null;
 	}
 	$frontend = barrio_wpgraphql_frontend();
 	if ( '' === $frontend['url'] ) {
 		return null;
 	}
+	$pending = barrio_wpgraphql_pending();
+	$tags    = array_keys( array_fill_keys( $pending['tags'], true ) + $tags );
+	if ( ! $tags ) {
+		return null;
+	}
 	$response = null;
+	$failure  = null;
+	$failed   = [];
 	// In una rete di siti chi scrive l'indirizzo non è il super admin: niente host privati. Su un sito singolo sì, per
 	// il frontend in sviluppo su localhost.
 	$get = is_multisite() ? 'wp_safe_remote_get' : 'wp_remote_get';
 	// Una chiamata ogni 100 tag: con una modifica in blocco di molti contenuti un URL oltre gli 8 KB si può rifiutare.
-	foreach ( array_chunk( $tags, 100 ) as $chunk ) {
+	$chunks = array_chunk( $tags, 100 );
+	while ( $chunks ) {
+		$chunk    = array_shift( $chunks );
 		$response = $get(
 			"{$frontend['url']}/api/revalidate/?" . http_build_query( [ 'tag' => implode( ',', $chunk ) ] ),
 			[ 'headers' => '' === $frontend['token'] ? [] : [ 'Authorization' => "Bearer {$frontend['token']}" ] ]
 		);
-		// Un frontend che non risponde non si aspetta una volta per blocco.
-		if ( is_wp_error( $response ) ) {
+		if ( '' === barrio_wpgraphql_frontend_error( $response ) ) {
+			continue;
+		}
+		$failure ??= $response;
+		$failed    = [ ...$failed, ...$chunk ];
+		// Un frontend che non risponde, un token rifiutato o una rotta che non c'è valgono per ogni blocco: non si
+		// chiama una volta per blocco, e i tag che restano aspettano con questi. Un 403 no: un WAF può rifiutare un
+		// blocco solo, che in testa ai sospesi fermerebbe tutto.
+		if ( is_wp_error( $response ) || in_array( (int) wp_remote_retrieve_response_code( $response ), [ 401, 404 ], true ) ) {
+			$failed = array_merge( $failed, ...$chunks );
 			break;
 		}
 	}
-	// L'ultimo errore resta per la card finché una chiamata non riesce: altrimenti il sito smette di aggiornarsi e
-	// in WordPress non lo dice niente.
-	$error = barrio_wpgraphql_frontend_error( $response );
-	if ( '' === $error ) {
-		delete_transient( 'barrio_frontend_error' );
-	} else {
-		set_transient( 'barrio_frontend_error', $error, WEEK_IN_SECONDS );
+	// I tag non arrivati restano per la chiamata successiva, e l'errore per la card finché non arrivano: altrimenti
+	// il sito smette di aggiornarsi e in WordPress non lo dice niente.
+	if ( $failed ) {
+		update_option(
+			'barrio_frontend_pending',
+			[
+				'tags'  => $failed,
+				'error' => barrio_wpgraphql_frontend_error( $failure ),
+				'time'  => time(),
+			],
+			false
+		);
+		if ( ! $retry && ! wp_next_scheduled( 'barrio_wpgraphql_revalidate_retry' ) ) {
+			wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, 'barrio_wpgraphql_revalidate_retry' );
+		}
+	} elseif ( $pending['tags'] ) {
+		delete_option( 'barrio_frontend_pending' );
 	}
-	return $response;
+	return $failure ?? $response;
 }
 
 /**
