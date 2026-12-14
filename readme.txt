@@ -23,7 +23,7 @@ Barrio Suite starts with a Forms module:
 * A block and the `[barrio_form id="…"]` shortcode, both cache friendly (no nonce in the page).
 * Translations of every text when an extension provides the languages (for example WPML).
 
-And an SEO module: titles and meta descriptions, Open Graph, JSON-LD (organization, website, page and breadcrumbs), the WordPress sitemap with only indexable content, redirects (also created when the URL of a content changes) and llms.txt, with an SEO panel in the editors and the term pages that shows the Google and social previews and a score with the checks to improve. If the site already uses another SEO plugin, turn the SEO module off.
+And an SEO module: titles and meta descriptions, Open Graph, JSON-LD (organization, website, page and breadcrumbs), the WordPress sitemap with only indexable content, redirects (also created when the URL of a content changes, and imported or exported as CSV) and llms.txt, with an SEO panel in the editors and the term pages that shows the Google and social previews and a score with the checks to improve. If the site already uses another SEO plugin, turn the SEO module off.
 
 And a Performance module, with what WordPress already provides and no external services: new JPEG images in WebP or AVIF, speculative loading of the next page, and a lighter page head, without the emoji script and styles, the generator tag, the RSD link and the shortlink.
 
