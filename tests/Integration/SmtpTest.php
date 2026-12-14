@@ -3,6 +3,7 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Mail\Smtp;
+use BarrioSuite\Outbound;
 use PHPMailer\PHPMailer\PHPMailer;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -175,10 +176,24 @@ final class SmtpTest extends WP_UnitTestCase {
 		$this->assertSame( '', self::notice() );
 	}
 
-	private static function notice( string $screen = 'dashboard' ): string {
+	public function test_a_test_copy_says_that_emails_are_stopped(): void {
+		$this->assertStringNotContainsString( 'test copy', self::notice( 'dashboard', Outbound::class ) );
+		add_filter( 'barrio_outbound', '__return_false' );
+
+		$response = $this->test_email( 'ada@example.com' );
+		$this->assertSame( [ 502, 'Emails are not sent from a test copy of the site.' ], [ $response->get_status(), $response->get_data()['message'] ] );
+		$this->assertFalse( tests_retrieve_phpmailer_instance()->get_sent() );
+		$this->assertStringContainsString( 'This is a test copy of the site', self::notice( 'toplevel_page_barrio', Outbound::class ) );
+		$this->assertSame( '', self::notice( 'edit-post', Outbound::class ) );
+		$this->assertSame( '', self::notice( 'dashboard', Outbound::class ), 'Only in the pages of Barrio: elsewhere it could not be dismissed.' );
+		$this->assertSame( '', self::notice( 'plugins', Outbound::class ) );
+	}
+
+	/** @param class-string<Smtp|Outbound> $source */
+	private static function notice( string $screen = 'dashboard', string $source = Smtp::class ): string {
 		set_current_screen( $screen );
 		ob_start();
-		Smtp::notice();
+		$source::notice();
 		return (string) ob_get_clean();
 	}
 

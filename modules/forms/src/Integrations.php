@@ -9,6 +9,7 @@ use BarrioSuite\Forms\Model\Integration;
 use BarrioSuite\Forms\Model\NoteLevel;
 use BarrioSuite\Forms\Repository\EntryRepository;
 use BarrioSuite\I18n;
+use BarrioSuite\Outbound;
 use Throwable;
 use WP_Error;
 
@@ -104,7 +105,9 @@ final class Integrations {
 						continue;
 					}
 					try {
-						$result = ( $definition['process'] )( $entry, $form, I18n::pick( $integration->i18n, $entry->lang ) + $integration->settings, self::settings( $integration->slug ), $input );
+						$result = Outbound::allowed()
+							? ( $definition['process'] )( $entry, $form, I18n::pick( $integration->i18n, $entry->lang ) + $integration->settings, self::settings( $integration->slug ), $input )
+							: new WP_Error( 'barrio_outbound', '' );
 					} catch ( Throwable $e ) {
 						$result = new WP_Error( 'barrio_integration_failed', $e->getMessage() );
 					}
@@ -242,12 +245,19 @@ final class Integrations {
 			static fn() => EntryRepository::add_note(
 				$entry_id,
 				$slug,
-				null === $error ? NoteLevel::Success : NoteLevel::Error,
-				null === $error
+				match ( $error?->get_error_code() ) {
+					null => NoteLevel::Success,
+					'barrio_outbound' => NoteLevel::Info,
+					default => NoteLevel::Error,
+				},
+				match ( $error?->get_error_code() ) {
 					/* translators: %s: integration name, for example Mailchimp. */
-					? sprintf( __( 'Sent to %s.', 'barrio-suite' ), $label )
+					null => sprintf( __( 'Sent to %s.', 'barrio-suite' ), $label ),
+					/* translators: %s: integration name, for example Mailchimp. */
+					'barrio_outbound' => sprintf( __( 'Not sent to %s: this is a test copy of the site.', 'barrio-suite' ), $label ),
 					/* translators: 1: integration name, for example Mailchimp; 2: error message. */
-					: sprintf( __( 'Could not send to %1$s: %2$s', 'barrio-suite' ), $label, $error->get_error_message() )
+					default => sprintf( __( 'Could not send to %1$s: %2$s', 'barrio-suite' ), $label, $error->get_error_message() ),
+				}
 			)
 		);
 	}

@@ -1,6 +1,6 @@
 # Barrio Suite: cosa resta aperto
 
-Aggiornato l'11 dicembre 2026. Tutte le fasi dei piani (Forms, SEO, gli otto moduli, lo schema GraphQL e Dati aziendali,
+Aggiornato il 14 dicembre 2026. Tutte le fasi dei piani (Forms, SEO, gli otto moduli, lo schema GraphQL e Dati aziendali,
 le aggiunte dal primo sito, il modulo Colonne) sono nel codice, e gli audit sono chiusi con le loro scelte. Qui resta
 solo ciò che chiede un sito o un servizio vero, o un lavoro nuovo. Le regole del progetto sono in
 [docs/development.md](docs/development.md).
@@ -45,7 +45,9 @@ Safari e gli screen reader veri.
 - **Hosting dei clienti**: versione di MySQL o MariaDB e InnoDB all'attivazione; dietro un proxy che non riscrive
   `REMOTE_ADDR` (Cloudflare senza `mod_remoteip`) il limite di invii per IP vale per tutto il sito (filtro
   `barrio_forms_rate_limit`); su Nginx la cartella protetta dei file senza `.htaccess`; `llms-full.txt` deve stare in
-  `max_allowed_packet`, altrimenti si rigenera a ogni richiesta.
+  `max_allowed_packet`, altrimenti si rigenera a ogni richiesta. Lo staging di SiteGround: se imposta
+  `WP_ENVIRONMENT_TYPE` (altrimenti va scritto in `wp-config.php` della copia) e se il push verso la produzione porta
+  con sé `wp-config.php`: in quel caso la produzione smetterebbe di mandare email, con l'avviso "test copy" in Barrio.
 - **Temi dei clienti**: un tema senza `title-tag` stampa il suo `<title>`; nei temi classici senza `wp_body_open` il
   banner arriva da `wp_footer` e non deve coprire l'header; con la cache di pagina un popup o un banner nuovo si vede
   quando la cache scade.
@@ -83,7 +85,6 @@ e quanto costano.
 |---|---|---|---|---|
 | F-1 | URL canonico per contenuto | Yoast SEO, Rank Math | Per i contenuti doppi o ripubblicati; senza, la migrazione da Yoast perde quei valori | Un meta, `Meta`, il filtro `get_canonical_url` e un campo nel pannello: circa 25 righe. Da decidere se un contenuto con il canonico altrove esce dalla sitemap |
 | F-2 | Importare ed esportare i redirect in CSV | Redirection | Alla messa online di un sito rifatto la mappa dei vecchi indirizzi arriva come foglio di calcolo | Esportazione circa 15 righe, importazione circa 40, con la validazione che c'è |
-| F-4 | "Non inviare email" per i siti di prova | WP Mail SMTP | Un sito copiato in staging con l'SMTP del cliente scrive ai clienti veri | Un `Toggle` nella card SMTP e un filtro `pre_wp_mail`: circa 12 righe |
 | F-5 | "Passaggio 2 di 3" nei form a più passaggi | Gravity Forms, WPForms Pro | Chi compila sa quanto manca, e gli screen reader sentono il cambio di passaggio | Un `<p aria-live="polite">` in `Render::html()`, una stringa e una riga in `form.js`: circa 10 righe |
 | F-6 | Precompilare un campo visibile da un parametro dell'URL | Gravity Forms, WPForms | Link da newsletter o pagine prodotto che aprono il form già compilato | `param`, oggi solo del tipo `hidden`, nello schema di `text`, `email`, `tel` e `number`: circa 8 righe |
 | F-7 | Dati `Article` per gli articoli | Yoast SEO | Data e autore degli articoli per Google | 2 righe in `Head.php` e circa 12 in `Schema::graph()` |

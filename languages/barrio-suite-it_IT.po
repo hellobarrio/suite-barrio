@@ -523,13 +523,13 @@ msgid "To send this form, please enable JavaScript in your browser."
 msgstr "Per inviare questo form, attiva JavaScript nel tuo browser."
 
 #. translators: %s: integration name, for example Mailchimp.
-#: modules/forms/src/Integrations.php:248
+#: modules/forms/src/Integrations.php:255
 #, php-format
 msgid "Sent to %s."
 msgstr "Inviata a %s."
 
 #. translators: 1: integration name, for example Mailchimp; 2: error message.
-#: modules/forms/src/Integrations.php:250
+#: modules/forms/src/Integrations.php:259
 #, php-format
 msgid "Could not send to %1$s: %2$s"
 msgstr "Invio a %1$s non riuscito: %2$s"
@@ -553,13 +553,13 @@ msgid "no valid recipient."
 msgstr "nessun destinatario valido."
 
 #. translators: 1: notification name; 2: recipients.
-#: modules/forms/src/Notifications.php:217
+#: modules/forms/src/Notifications.php:221
 #, php-format
 msgid "Notification \"%1$s\" sent to %2$s."
 msgstr "Notifica \"%1$s\" inviata a %2$s."
 
 #. translators: 1: notification name; 2: error message.
-#: modules/forms/src/Notifications.php:219
+#: modules/forms/src/Notifications.php:225
 #, php-format
 msgid "Notification \"%1$s\" could not be sent: %2$s"
 msgstr "Non è stato possibile inviare la notifica \"%1$s\": %2$s"
@@ -711,22 +711,22 @@ msgid "WordPress cannot write plugin files on this server. Download the zip of t
 msgstr "WordPress non può scrivere i file dei plugin su questo server. Scarica lo zip dell'estensione e caricalo da Plugin → Aggiungi nuovo plugin → Carica plugin."
 
 #. translators: %s: site name.
-#: src/Mail/Smtp.php:248
+#: src/Mail/Smtp.php:249
 #, php-format
 msgid "Test email from %s"
 msgstr "Email di prova da %s"
 
-#: src/Mail/Smtp.php:249
+#: src/Mail/Smtp.php:250
 msgid "If you are reading this, the site can send email."
 msgstr "Se stai leggendo questo messaggio, il sito può inviare email."
 
 #. translators: %s: email address.
-#: src/Mail/Smtp.php:255
+#: src/Mail/Smtp.php:256
 #, php-format
 msgid "Test email sent to %s."
 msgstr "Email di prova inviata a %s."
 
-#: src/Mail/Smtp.php:306
+#: src/Mail/Smtp.php:310
 msgid "The email could not be sent."
 msgstr "Non è stato possibile inviare l'email."
 
@@ -5201,7 +5201,7 @@ msgid "The link must be a path like /contacts/ or an address that starts with ht
 msgstr "Il link deve essere un percorso come /contatti/ o un indirizzo che inizia con http:// o https://."
 
 #. translators: %s: database error message.
-#: src/Plugin.php:49
+#: src/Plugin.php:50
 #, php-format
 msgid "Barrio Suite could not update its database tables: %s. It will try again in a minute."
 msgstr "Barrio Suite non è riuscito ad aggiornare le sue tabelle del database: %s. Riproverà tra un minuto."
@@ -5756,7 +5756,7 @@ msgid "Clear the cache"
 msgstr "Svuota la cache"
 
 #. translators: %s: error message, for example "SMTP Error: Could not authenticate."
-#: src/Mail/Smtp.php:153
+#: src/Mail/Smtp.php:154
 #, php-format
 msgid "The last email of the site could not be sent: %s. Check SMTP in Barrio → Settings and send a test email."
 msgstr "Non è stato possibile inviare l'ultima email del sito: %s. Controlla l'SMTP in Barrio → Impostazioni e invia un'email di prova."
@@ -7330,3 +7330,23 @@ msgid "Everything in the launch guide is configured except %d skipped step:"
 msgid_plural "Everything in the launch guide is configured except %d skipped steps:"
 msgstr[0] "Tutti i passaggi della guida alla messa online sono configurati tranne %d passaggio saltato:"
 msgstr[1] "Tutti i passaggi della guida alla messa online sono configurati tranne %d passaggi saltati:"
+
+#. translators: %s: integration name, for example Mailchimp.
+#: modules/forms/src/Integrations.php:257
+#, php-format
+msgid "Not sent to %s: this is a test copy of the site."
+msgstr "Non inviata a %s: questa è una copia di prova del sito."
+
+#. translators: 1: notification name; 2: recipients.
+#: modules/forms/src/Notifications.php:223
+#, php-format
+msgid "Notification \"%1$s\" not sent to %2$s: this is a test copy of the site."
+msgstr "Notifica \"%1$s\" non inviata a %2$s: questa è una copia di prova del sito."
+
+#: src/Mail/Smtp.php:298
+msgid "Emails are not sent from a test copy of the site."
+msgstr "Una copia di prova del sito non manda email."
+
+#: src/Outbound.php:29
+msgid "This is a test copy of the site: emails and form integrations are not sent."
+msgstr "Questa è una copia di prova del sito: email e integrazioni dei form non partono."

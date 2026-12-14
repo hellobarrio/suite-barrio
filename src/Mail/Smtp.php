@@ -4,6 +4,7 @@ namespace BarrioSuite\Mail;
 
 use BarrioSuite\Admin;
 use BarrioSuite\Crypto;
+use BarrioSuite\Outbound;
 use PHPMailer\PHPMailer\PHPMailer;
 use WP_Error;
 use WP_REST_Request;
@@ -293,6 +294,9 @@ final class Smtp {
 	 * @param array<string, string> $attachments Nome del file nell'email => percorso sul disco.
 	 */
 	public static function send( string|array $to, string $subject, string $html, array $headers = [], array $attachments = [] ): ?WP_Error {
+		if ( ! Outbound::allowed() ) {
+			return new WP_Error( 'barrio_outbound', __( 'Emails are not sent from a test copy of the site.', 'barrio-suite' ) );
+		}
 		$error = null;
 		$catch = static function ( WP_Error $failure ) use ( &$error ): void {
 			$error = $failure;

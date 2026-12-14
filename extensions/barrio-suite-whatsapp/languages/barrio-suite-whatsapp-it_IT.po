@@ -29,66 +29,70 @@ msgstr "Scrivi alla chat degli Agenti AI di Barrio Suite da WhatsApp, con i perm
 msgid "Hellobarrio"
 msgstr "Hellobarrio"
 
-#: barrio-suite-whatsapp.php:176
+#: barrio-suite-whatsapp.php:177
 msgid "This is not a key of a WhatsApp router: copy it again, whole."
 msgstr "Questa non è una chiave di un instradatore WhatsApp: copiala di nuovo, intera."
 
-#: barrio-suite-whatsapp.php:219
-#: barrio-suite-whatsapp.php:395
+#: barrio-suite-whatsapp.php:220
+#: barrio-suite-whatsapp.php:400
 msgid "WhatsApp is not set up on this site."
 msgstr "WhatsApp non è configurato su questo sito."
 
-#: barrio-suite-whatsapp.php:220
+#: barrio-suite-whatsapp.php:221
 msgid "The request is not in https."
 msgstr "La richiesta non è in https."
 
-#: barrio-suite-whatsapp.php:221
+#: barrio-suite-whatsapp.php:222
 msgid "The request is for another site."
 msgstr "La richiesta è per un altro sito."
 
-#: barrio-suite-whatsapp.php:222
+#: barrio-suite-whatsapp.php:223
 msgid "The request is too old, or a clock is wrong."
 msgstr "La richiesta è troppo vecchia, o un orologio è sbagliato."
 
-#: barrio-suite-whatsapp.php:223
+#: barrio-suite-whatsapp.php:224
 msgid "The signature is wrong."
 msgstr "La firma è sbagliata."
 
-#: barrio-suite-whatsapp.php:224
+#: barrio-suite-whatsapp.php:225
 msgid "The request has already been received."
 msgstr "La richiesta è già arrivata."
 
-#: barrio-suite-whatsapp.php:225
+#: barrio-suite-whatsapp.php:226
 msgid "The files do not match the signature."
 msgstr "I file non corrispondono alla firma."
 
-#: barrio-suite-whatsapp.php:309
+#: barrio-suite-whatsapp.php:310
 msgid "This number is not linked to a user of this site who can use the chat."
 msgstr "Questo numero non è collegato a un utente di questo sito che può usare la chat."
 
-#: barrio-suite-whatsapp.php:334
+#: barrio-suite-whatsapp.php:335
 msgid "Attached files"
 msgstr "File allegati"
 
-#: barrio-suite-whatsapp.php:420
 #: barrio-suite-whatsapp.php:425
+#: barrio-suite-whatsapp.php:430
 msgid "The WhatsApp router does not answer."
 msgstr "L'instradatore WhatsApp non risponde."
 
-#: barrio-suite-whatsapp.php:434
+#: barrio-suite-whatsapp.php:439
 msgid "This number is not waiting to be linked to this user: ask again from the site."
 msgstr "Questo numero non aspetta di essere collegato a questo utente: chiedilo di nuovo dal sito."
 
-#: barrio-suite-whatsapp.php:490
+#: barrio-suite-whatsapp.php:495
 msgid "Write the number with its country code, like +39 347 123 4567."
 msgstr "Scrivi il numero con il prefisso internazionale, come +39 347 123 4567."
 
-#: barrio-suite-whatsapp.php:494
+#: barrio-suite-whatsapp.php:499
 msgid "This site already has a WhatsApp number: unlink it first."
 msgstr "Questo sito ha già un numero WhatsApp: scollegalo prima."
 
 #. translators: %s: the largest size of a file, like 8 MB
-#: barrio-suite-whatsapp.php:211
+#: barrio-suite-whatsapp.php:212
 #, php-format
 msgid "This site takes files up to %s: send a smaller one."
 msgstr "Questo sito accetta file fino a %s: mandane uno più piccolo."
+
+#: barrio-suite-whatsapp.php:396
+msgid "This is a test copy of the site: it does not write to the WhatsApp router."
+msgstr "Questa è una copia di prova del sito: non scrive all'instradatore WhatsApp."

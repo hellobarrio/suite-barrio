@@ -232,6 +232,19 @@ final class NotificationsTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_a_test_copy_saves_the_entry_and_sends_no_email(): void {
+		add_filter( 'barrio_outbound', '__return_false' );
+
+		$this->assertSame( 201, $this->post( self::VALID )->get_status() );
+
+		$this->assertFalse( tests_retrieve_phpmailer_instance()->get_sent() );
+		$this->assertSame( [ [ 'notification', 'info', 'Notification "Admin" not sent to team@example.org, admin@example.org: this is a test copy of the site.', null ] ], $this->notes() );
+		// Neanche le email di WordPress, e senza l'avviso dell'invio fallito.
+		$this->assertFalse( wp_mail( 'ada@example.com', 'Hello', 'Hello' ) );
+		$this->assertFalse( tests_retrieve_phpmailer_instance()->get_sent() );
+		$this->assertFalse( get_transient( 'barrio_mail_error' ) );
+	}
+
 	// Il criterio della fase 3: email ricevute via SMTP. Gira se c'è un Mailpit (in CI sempre).
 	public function test_a_notification_reaches_a_real_smtp_server(): void {
 		$host = (string) getenv( 'MAILPIT' );

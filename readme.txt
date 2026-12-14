@@ -73,6 +73,10 @@ No, unless you choose so in Barrio → Settings before deleting it.
 
 The form is shown, but it is sent only with JavaScript enabled: part of the spam protection runs in the browser.
 
+= Does a staging copy of the site send emails? =
+
+No. With WP_ENVIRONMENT_TYPE set to staging or development in wp-config.php, the site sends no email and the forms send nothing to Mailchimp, HubSpot or the other integrations: each entry is saved with a note for what was not sent. The barrio_outbound filter changes this.
+
 == External services ==
 
 Emails are sent through the SMTP server you configure in Barrio → Settings, if any.

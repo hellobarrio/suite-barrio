@@ -489,6 +489,18 @@ final class WhatsappTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_a_test_copy_neither_links_nor_unlinks_the_numbers_of_the_site(): void {
+		$this->router( 200, [ 'unlinked' => 1 ] );
+		add_filter( 'barrio_outbound', '__return_false' );
+		delete_user_option( $this->user, 'barrio_whatsapp_phone' );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		$this->assertSame( [ 'barrio_whatsapp_outbound', 409 ], $this->code( $this->page( 'POST', [ 'phone' => '+393330000000' ] ) ) );
+		$request = new WP_REST_Request( 'DELETE', '/barrio/v1/whatsapp/settings' );
+		$this->assertNull( rest_do_request( $request )->get_data()['router'], 'The copy forgets the key.' );
+		$this->assertSame( [], $this->routed, 'The router keeps the numbers of the site.' );
+	}
+
 	public function test_who_manages_the_agents_pastes_and_removes_the_key(): void {
 		$this->router( 200, [ 'unlinked' => 1 ] );
 		$settings = static function ( string $method, array $params = [] ): WP_REST_Response {

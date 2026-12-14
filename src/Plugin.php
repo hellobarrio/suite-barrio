@@ -29,6 +29,7 @@ final class Plugin {
 		}
 		// Per tutte le email del sito, anche con un modulo spento.
 		Smtp::boot();
+		Outbound::boot();
 		Google::boot();
 		Ai::boot();
 		Admin::boot();
