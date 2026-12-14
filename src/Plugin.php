@@ -38,11 +38,9 @@ final class Plugin {
 		Uninstall::boot();
 		$requirements = null;
 		foreach ( Modules::ALL as $module => $module_class ) {
-			if ( ! Modules::is_enabled( $module ) ) {
-				continue;
-			}
 			$migrator = Modules::migrator( $module );
-			// Lo schema chiede MySQL o MariaDB recenti: i requisiti si controllano solo prima di migrare.
+			// Anche di un modulo spento: le sue tabelle restano nei dump del sito, e con lo schema vecchio un dump può
+			// non importarsi. Lo schema chiede MySQL o MariaDB recenti: i requisiti si controllano solo prima di migrare.
 			if ( ! $migrator->is_current() ) {
 				$requirements ??= Requirements::errors();
 				$error          = $requirements ? null : $migrator->run();
@@ -52,7 +50,7 @@ final class Plugin {
 				}
 			}
 			// Finché lo schema non è aggiornato il modulo resta spento: per esempio non accetta invii.
-			if ( $migrator->is_current() ) {
+			if ( Modules::is_enabled( $module ) && $migrator->is_current() ) {
 				$module_class::boot();
 			}
 		}

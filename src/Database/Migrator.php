@@ -2,6 +2,7 @@
 
 namespace BarrioSuite\Database;
 
+use RuntimeException;
 use Throwable;
 use WP_Error;
 
@@ -12,6 +13,8 @@ use WP_Error;
  */
 // phpcs:disable WordPress.DB.DirectDatabaseQuery -- il lock di MySQL e la versione letta senza cache sono il punto.
 final class Migrator {
+
+	private const NO_SUCH_TABLE = 1146;
 
 	// Dal database, sotto il lock: la cache delle opzioni può essere vecchia.
 	private ?int $current = null;
@@ -62,7 +65,7 @@ final class Migrator {
 					continue;
 				}
 				try {
-					( require $file )( $wpdb );
+					$this->migrate( $file );
 				} catch ( Throwable $e ) {
 					$message = basename( $file ) . ': ' . $e->getMessage();
 					set_transient( $this->option() . '_failed', $message, MINUTE_IN_SECONDS );
@@ -76,6 +79,29 @@ final class Migrator {
 		}
 
 		return null;
+	}
+
+	// Una tabella che manca (1146) con la versione che dice che c'è: il database arriva da un'importazione che non
+	// l'ha creata, come il dump di MySQL con un CHECK che MariaDB rifiuta. Le migrazioni già fatte la ricreano, vuota,
+	// senza ridare ai ruoli le capability che il sito ha tolto dopo.
+	private function migrate( string $file ): void {
+		global $wpdb;
+		try {
+			( require $file )( $wpdb );
+		} catch ( RuntimeException $e ) {
+			if ( self::NO_SUCH_TABLE !== $e->getCode() ) {
+				throw $e;
+			}
+			$roles = get_option( wp_roles()->role_key );
+			foreach ( $this->files() as $version => $done ) {
+				if ( $version <= $this->current ) {
+					( require $done )( $wpdb );
+				}
+			}
+			update_option( wp_roles()->role_key, $roles );
+			wp_roles()->for_site();
+			( require $file )( $wpdb );
+		}
 	}
 
 	private function option(): string {

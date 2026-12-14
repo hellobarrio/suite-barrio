@@ -104,6 +104,19 @@ final class ModulesTest extends WP_UnitTestCase {
 		$this->assertSame( 'Contact', FormRepository::get( $form->id )?->title );
 	}
 
+	// Le tabelle di un modulo spento restano nei dump del sito: con lo schema vecchio un dump può non importarsi.
+	public function test_a_module_turned_off_still_updates_its_database(): void {
+		$this->put( [ 'hours' => false ] );
+		delete_option( 'barrio_hours' );
+		update_option( 'barrio_hours_db_version', 1 );
+
+		$this->boot();
+
+		$this->assertSame( 2, (int) get_option( 'barrio_hours_db_version' ) );
+		$this->assertSame( [], get_option( 'barrio_hours' ) );
+		$this->assertSame( [], $this->callbacks( 'hours' ) );
+	}
+
 	// In una richiesta nuova, dove nessuno ha ancora registrato gli shortcode.
 	public function test_without_its_module_a_shortcode_leaves_no_text(): void {
 		$form  = FormRepository::create( 'Contact', [], [], new FormVersion( [] ) );

@@ -365,7 +365,7 @@ function barrio_migration_module_run( string $module, bool $dry_run ): array|WP_
 }
 
 /**
- * Crea le tabelle di un modulo anche spento: le crea la sua prima accensione, ma qui si scrive prima.
+ * Le tabelle di un modulo, prima di scriverci: se all'avvio non sono state create, l'errore arriva qui.
  *
  * @param key-of<BARRIO_MIGRATION_MODULES> $module
  */

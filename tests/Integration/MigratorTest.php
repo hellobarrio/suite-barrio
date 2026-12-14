@@ -2,6 +2,7 @@
 
 namespace BarrioSuite\Tests\Integration;
 
+use BarrioSuite\Database\Db;
 use BarrioSuite\Database\Migrator;
 use WP_UnitTestCase;
 use wpdb;
@@ -52,6 +53,21 @@ final class MigratorTest extends WP_UnitTestCase {
 		delete_transient( 'barrio_test_db_version_failed' );
 		$this->assertNotNull( $migrator->run() );
 		$this->assertSame( 1, $locks, 'Then it tries again.' );
+	}
+
+	// Il database importato senza una tabella, che il dump non è riuscito a creare: la versione dice che c'è.
+	public function test_recreates_a_table_the_version_says_exists(): void {
+		global $wpdb;
+		update_option( 'barrio_test_db_version', 1 );
+		$migrator = new Migrator( 'test', self::FIXTURES . '/table' );
+
+		$suppress = $wpdb->suppress_errors();
+		$this->assertNull( $migrator->run() );
+		$wpdb->suppress_errors( $suppress );
+
+		$this->assertSame( 2, $migrator->version() );
+		$this->assertSame( [], Db::rows( 'SELECT id, name FROM ' . Db::table( 'test_repair' ) ) );
+		$this->assertFalse( get_role( 'editor' )?->has_cap( 'barrio_test_repair' ), 'The capabilities stay as the site left them.' );
 	}
 
 	public function test_does_nothing_while_another_connection_holds_the_lock(): void {

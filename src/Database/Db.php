@@ -2,6 +2,7 @@
 
 namespace BarrioSuite\Database;
 
+use mysqli;
 use RuntimeException;
 use Throwable;
 
@@ -107,7 +108,8 @@ final class Db {
 	private static function checked( mixed $result ): mixed {
 		global $wpdb;
 		if ( false === $result || '' !== $wpdb->last_error ) {
-			throw new RuntimeException( esc_html( $wpdb->last_error ?: 'Unknown database error.' ) );
+			// Il codice è quello di MySQL: il Migrator riconosce la tabella che manca (1146) anche con i messaggi tradotti.
+			throw new RuntimeException( esc_html( $wpdb->last_error ?: 'Unknown database error.' ), (int) ( $wpdb->dbh instanceof mysqli ? $wpdb->dbh->errno : 0 ) );
 		}
 		return $result;
 	}

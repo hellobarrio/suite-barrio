@@ -9,7 +9,7 @@ use WP_REST_Response;
 /**
  * I moduli si accendono e si spengono in Barrio → Impostazioni. Sono tutti accesi di default, anche
  * quelli che arriveranno con gli aggiornamenti: l'opzione salva solo quelli spenti. Un modulo spento
- * non registra niente e non migra il suo database, ma i suoi dati restano, come disattivando il plugin.
+ * non registra niente, ma i suoi dati restano, come disattivando il plugin, e il suo database si aggiorna lo stesso.
  */
 final class Modules {
 
@@ -81,7 +81,7 @@ final class Modules {
 	}
 
 	/**
-	 * Un modulo appena spento toglie i suoi eventi di WP-Cron; riacceso, migra e riparte dalla richiesta successiva.
+	 * Un modulo appena spento toglie i suoi eventi di WP-Cron; riacceso, riparte dalla richiesta successiva.
 	 *
 	 * @param key-of<self::ALL> $module
 	 */

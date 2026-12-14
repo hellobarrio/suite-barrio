@@ -62,7 +62,7 @@ function barrio_migration_seo_run( bool $dry_run ): array|WP_Error {
 	}
 	barrio_migration_seo_unknown( $report['warnings'] );
 
-	// Le tabelle del modulo, anche spento: le crea la sua prima accensione, ma qui si scrive prima.
+	// Le tabelle del modulo, prima di scriverci: se all'avvio non sono state create, l'errore arriva qui.
 	$migrator = Modules::migrator( 'seo' );
 	$error    = $dry_run ? null : $migrator->run();
 	if ( $error || ( ! $dry_run && ! $migrator->is_current() ) ) {
