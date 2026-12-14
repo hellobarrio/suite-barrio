@@ -12,7 +12,10 @@ namespace BarrioSuite\Agents;
  * - restore, il cestino: il contenuto torna nel suo stato;
  * - add, un'eliminazione per sempre: i record tornano, con un id nuovo;
  * - toggle, accendere o spegnere: tornano come prima quelli che sono cambiati;
- * - copy, sostituire o eliminare un media: torna dalla sua copia (Library), con lo stesso id.
+ * - copy, sostituire o eliminare un media: torna dalla sua copia (Library), con lo stesso id;
+ * - template, un template o una parte: uno nuovo si elimina, uno che c'era torna come prima e, alla prima modifica di
+ *   uno che veniva da un file del tema, si toglie la modifica, come Ripristina dell'Editor del sito;
+ * - file, un file del tema: uno nuovo si elimina, uno modificato o eliminato torna com'era, con gli stessi controlli.
  *
  * Ogni richiesta è metodo, percorso e parametri.
  *
@@ -30,24 +33,24 @@ final class Undo {
 	public static function before( array $row, string $path, array $input ): mixed {
 		$collection = dirname( $row['route'] ?? '' );
 		return match ( self::kind( $row ) ) {
-			'write'   => self::fields( $row, $path, $input ),
+			'write'    => self::fields( $row, $path, $input ),
 			// Con lo slug: a una bozza senza indirizzo WordPress lascia quello del cestino (__trashed).
-			'restore' => self::pick(
+			'restore'  => self::pick(
 				Abilities::current( $path ),
 				[
 					'status' => true,
 					'slug'   => true,
 				]
 			),
-			'copy'    => Library::copy( (int) $input['id'], $row['method'] ?? '' ),
+			'copy'     => Library::copy( (int) $input['id'], $row['method'] ?? '' ),
 			// Quelli che non ci sono non si eliminano: non tornano.
-			'add'     => array_values(
+			'add'      => array_values(
 				array_filter(
 					array_map( static fn( int $id ): mixed => Abilities::current( "{$collection}/{$id}" ), (array) ( $input['ids'] ?? [ $input['id'] ] ) ),
 					'is_array'
 				)
 			),
-			'toggle'  => array_values(
+			'toggle'   => array_values(
 				array_filter(
 					(array) $input['ids'],
 					static function ( int $id ) use ( $collection, $row ): bool {
@@ -56,7 +59,11 @@ final class Undo {
 					}
 				)
 			),
-			default   => null,
+			// true: c'era solo il file del tema. Niente per un template nuovo.
+			'template' => isset( $input['id'] ) ? self::template( $path, $input ) : null,
+			// Il file intero, anche oltre il pezzo che l'AI legge. Niente per un file nuovo.
+			'file'     => 'POST' === ( $row['method'] ?? '' ) ? null : Abilities::current( $path ),
+			default    => null,
 		};
 	}
 
@@ -80,19 +87,19 @@ final class Undo {
 		// Un form si riscrive dalla versione salvata ora: se qualcuno lo salva dopo, la rotta rifiuta (409).
 		$version = in_array( 'base_version', $row['args'] ?? [], true ) ? [ 'base_version' => $result['version'] ?? 0 ] : [];
 		$revert  = match ( self::kind( $row ) ) {
-			'write'   => $before ? [ [ (string) ( $row['method'] ?? '' ), $path, $version + (array) $before ] ] : [],
-			'restore' => [ [ 'POST', $path, (array) $before ] ],
+			'write'    => $before ? [ [ (string) ( $row['method'] ?? '' ), $path, $version + (array) $before ] ] : [],
+			'restore'  => [ [ 'POST', $path, (array) $before ] ],
 			// Un post fuori dalla REST di WordPress (un tipo di ACF) con la rotta della riga.
-			'trash'   => [ [ 'DELETE', rest_get_route_for_post( $id ) ?: "{$path}/{$id}", [] ] ],
+			'trash'    => [ [ 'DELETE', rest_get_route_for_post( $id ) ?: "{$path}/{$id}", [] ] ],
 			// Media, voci dei menu e termini non hanno il cestino.
-			'delete'  => [ ObjectType::Post === ( $row['object'] ?? null ) ? [ 'DELETE', rest_get_route_for_post( $id ), [ 'force' => true ] ] : [ 'DELETE', "{$path}/{$id}", 'taxonomy' === ( $row['typed'] ?? null ) ? [ 'force' => true ] : [] ] ],
-			'add'     => array_values(
+			'delete'   => [ ObjectType::Post === ( $row['object'] ?? null ) ? [ 'DELETE', rest_get_route_for_post( $id ), [ 'force' => true ] ] : [ 'DELETE', "{$path}/{$id}", 'taxonomy' === ( $row['typed'] ?? null ) ? [ 'force' => true ] : [] ] ],
+			'add'      => array_values(
 				array_map(
 					static fn( array $record ): array => [ 'POST', $collection, array_intersect_key( $record, Abilities::route_args( $collection, 'POST' ) ) ],
 					(array) $before
 				)
 			),
-			'toggle'  => $before ? [
+			'toggle'   => $before ? [
 				[
 					'POST',
 					$route,
@@ -102,8 +109,18 @@ final class Undo {
 					],
 				],
 			] : [],
-			'copy'    => [ [ 'POST', '/barrio/v1/agents/copies/' . (string) $before, [] ] ],
-			default   => [],
+			'copy'     => [ [ 'POST', '/barrio/v1/agents/copies/' . (string) $before, [] ] ],
+			'template' => match ( true ) {
+				null === $before => [ [ 'DELETE', "{$path}/{$result['id']}", [ 'force' => true ] ] ],
+				true === $before => [ [ 'DELETE', $path, [ 'force' => true ] ] ],
+				default          => $before ? [ [ 'POST', $path, (array) $before ] ] : [],
+			},
+			'file'     => match ( $row['method'] ?? '' ) {
+				'POST'  => [ [ 'DELETE', $path, [] ] ],
+				'PUT'   => [ [ 'PUT', $path, [ 'content' => $before['content'] ] ] ],
+				default => [ [ 'POST', $path, [ 'content' => $before['content'] ] ] ],
+			},
+			default    => [],
 		};
 		return $revert ?: null;
 	}
@@ -132,6 +149,16 @@ final class Undo {
 			return array_diff_key( array_intersect_key( $current, ( Abilities::input( $row )['properties'] ?? [] ) + array_flip( $row['keep'] ?? [] ) ), $path_params );
 		}
 		return self::pick( $current, array_diff_key( $input + ( $row['query'] ?? [] ), $path_params ) );
+	}
+
+	/**
+	 * Un template prima di una modifica: true se c'è solo il file del tema (wp_id 0, nessun post), o i campi scritti.
+	 *
+	 * @param array<string, mixed> $input
+	 */
+	private static function template( string $path, array $input ): mixed {
+		$current = Abilities::current( $path );
+		return is_array( $current ) && empty( $current['wp_id'] ) ? true : self::pick( $current, array_diff_key( $input, [ 'id' => true ] ) );
 	}
 
 	/**

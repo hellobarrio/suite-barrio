@@ -61,7 +61,10 @@ Si lavora su `con-updater`, e ogni commit si porta su `senza-updater` con un che
 l'updater da GitHub (i file elencati in [release.md](release.md)) e, dalla revisione di WordPress.org, le traduzioni
 incluse: `senza-updater` non ha `languages/`, `Domain Path` e `load_plugin_textdomain()` nel core e nelle estensioni
 che vanno su WordPress.org; `barrio-suite-migration` e `barrio-suite-whatsapp`, che non ci vanno, le tengono in tutti e
-due, come l'instradatore WhatsApp (`whatsapp-router/`). Dopo ogni cherry-pick
+due, come l'instradatore WhatsApp (`whatsapp-router/`). Le funzioni che WordPress.org non accetta restano solo in
+`con-updater`, in file loro, così in `senza-updater` mancano file interi e le poche righe che li chiamano: oggi Codice
+del tema degli agenti AI, perché la directory non accetta gli strumenti AI che scrivono codice eseguito sul sito
+([release.md](release.md)). Dopo ogni cherry-pick
 `git diff con-updater senza-updater --stat -- . ':!languages'` deve mostrare solo quelle differenze. Un commit già
 portato non si modifica senza portare anche la modifica.
 

@@ -46,10 +46,14 @@ final class Changes {
 		}
 		// Com'è adesso ciò che la chiamata cambia, tutto in array (la REST dà anche oggetti, come i18n): niente per ciò
 		// che si crea, un POST senza id.
-		$before    = ( str_contains( $row['route'] ?? '', '(?P<' ) || 'PUT' === ( $row['method'] ?? '' ) ) && ( '' === $typed || is_string( $args[ $typed ] ?? null ) )
+		$before = ( str_contains( $row['route'] ?? '', '(?P<' ) || 'PUT' === ( $row['method'] ?? '' ) ) && ( '' === $typed || is_string( $args[ $typed ] ?? null ) )
 			? Abilities::current( Abilities::target( $row, $args ) )
 			: null;
-		$before    = is_wp_error( $before ) ? null : json_decode( (string) wp_json_encode( $before ), true );
+		$before = is_wp_error( $before ) ? null : json_decode( (string) wp_json_encode( $before ), true );
+		if ( 'code' === $row['group'] ) {
+			// Il codice di un file del tema si mostra com'è: plain() toglierebbe i tag PHP e l'HTML.
+			$args = map_deep( $args, static fn( mixed $value ): mixed => is_string( $value ) ? esc_html( $value ) : $value );
+		}
 		$lines     = self::walk( array_diff_key( $args, array_flip( self::SKIP ) ), '', $typed, '', $before );
 		$published = 'type' === $typed && 'publish' === get_post_status( (int) ( $args['id'] ?? 0 ) );
 		if ( $published || Abilities::live( $row, $args ) ) {
@@ -109,15 +113,15 @@ final class Changes {
 	/**
 	 * Ciò che l'annullamento di una modifica rimette, dalle richieste del suo revert e dal tipo di Annulla della sua
 	 * funzione (Undo): ciò che si toglie, ciò che torna, i popup e i banner che si accendono o si spengono, o i campi
-	 * che cambiano, com'è adesso → come torna, solo quelli diversi. Niente se non si sa dire (un file sostituito, una
-	 * funzione che non c'è più): resta la riga della modifica.
+	 * che cambiano, com'è adesso → come torna, solo quelli diversi. Niente se non si sa dire (un file sostituito, un
+	 * file del tema, un template che torna al file del tema, una funzione che non c'è più): resta la riga della modifica.
 	 *
 	 * @param array{ability: string, object: string, revert: list<array{string, string, array<string, mixed>}>} $change
 	 * @return list<Line>
 	 */
 	private static function back( array $change ): array {
 		$row = Abilities::rows()[ explode( '/', $change['ability'], 2 )[1] ?? '' ] ?? null;
-		if ( null === $row ) {
+		if ( null === $row || 'file' === ( $row['undo'] ?? null ) || ( 'template' === ( $row['undo'] ?? null ) && 'DELETE' === $change['revert'][0][0] ) ) {
 			return [];
 		}
 		$back = static fn( string $name ): array => [

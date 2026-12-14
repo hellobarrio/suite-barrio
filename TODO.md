@@ -48,6 +48,9 @@ Safari e gli screen reader veri.
   `max_allowed_packet`, altrimenti si rigenera a ogni richiesta. Lo staging di SiteGround: se imposta
   `WP_ENVIRONMENT_TYPE` (altrimenti va scritto in `wp-config.php` della copia) e se il push verso la produzione porta
   con sé `wp-config.php`: in quel caso la produzione smetterebbe di mandare email, con l'avviso "test copy" in Barrio.
+  Per Codice del tema degli agenti AI: il sito deve poter chiamare se stesso (Salute del sito), altrimenti i file PHP
+  non si scrivono; "Disabilita l'editor di temi e plugin" di SiteGround Security accende `DISALLOW_FILE_EDIT` e il
+  gruppo sparisce, con l'avviso nella card Strumenti.
 - **Temi dei clienti**: un tema senza `title-tag` stampa il suo `<title>`; nei temi classici senza `wp_body_open` il
   banner arriva da `wp_footer` e non deve coprire l'header; con la cache di pagina un popup o un banner nuovo si vede
   quando la cache scade.

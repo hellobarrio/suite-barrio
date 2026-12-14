@@ -13,6 +13,12 @@ file non si toccano):
 - l'header `Update URI` di Barrio Suite e delle estensioni (solo in `con-updater`), la sezione "External
   services" del readme e questo file;
 - `tests/Integration/ExtensionsTest.php`, che prova la pagina Estensioni di ognuno dei due branch;
+- solo in `con-updater`: Codice del tema degli agenti AI, che la directory non accetta ("AI tools that generate code
+  intended to be executed on the site", FAQ di WordPress.org per gli sviluppatori), cioè
+  `modules/agents/src/ThemeFiles.php` e `tests/Integration/AgentsThemeFilesTest.php`; qui mancano anche le righe che
+  li chiamano (`Abilities.php`, `Module.php`, con il gruppo `code` e la chiave `files`), `code` nei gruppi di
+  `docs/database.md` e negli elenchi esatti di `AgentsTest`, e i file del tema nella frase degli agenti del readme. Un
+  sito installato da WordPress.org che vuole il gruppo carica lo zip di GitHub da Plugin → Aggiungi;
 - le traduzioni: qui solo quelle della migrazione e di `barrio-suite-whatsapp`, che non vanno nella directory, e
   dell'instradatore WhatsApp. Per WordPress.org le traduzioni arrivano da translate.wordpress.org, quindi il core e
   le altre estensioni non hanno `languages/`, `Domain Path` e `load_plugin_textdomain()` (richiesta della
