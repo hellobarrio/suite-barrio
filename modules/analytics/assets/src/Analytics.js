@@ -320,8 +320,9 @@ const TOP = 8;
 const BOTTOM = 24;
 
 /**
- * L'andamento: due curve in un SVG scritto a mano, con la legenda. Il punto si sceglie col mouse o, dopo il Tab, con le
- * frecce, Home e Fine: è uno slider, e dice data e valori. La tabella nascosta ha tutti i punti per gli screen reader.
+ * L'andamento: due curve in un SVG scritto a mano, con la legenda; le visualizzazioni hanno l'area sotto, gli utenti
+ * sono tratteggiati. Il punto si sceglie col mouse o, dopo il Tab, con le frecce, Home e Fine: è uno slider, e dice data
+ * e valori. La tabella nascosta ha tutti i punti per gli screen reader.
  * ponytail: grafico a mano; una libreria se servono altri tipi di grafico.
  *
  * @param {Object} props
@@ -343,6 +344,10 @@ function Chart( { trend, height = 240 } ) {
 	const x = ( index ) => LEFT + ( last ? ( index * plot ) / last : plot / 2 );
 	const y = ( value ) =>
 		TOP + ( height - TOP - BOTTOM ) * ( 1 - value / top );
+	const line = ( key ) =>
+		curve(
+			points.map( ( point, index ) => [ x( index ), y( point[ key ] ) ] )
+		);
 	// Una data ogni 80px circa.
 	const every = Math.ceil( points.length / Math.max( 1, plot / 80 ) );
 	const values = ( point ) =>
@@ -438,16 +443,17 @@ function Chart( { trend, height = 240 } ) {
 								</text>
 							)
 					) }
+					<path
+						className="barrio-chart__area is-views"
+						d={ `${ line( 'views' ) }L${ x( last ) },${ y(
+							0
+						) }L${ x( 0 ) },${ y( 0 ) }Z` }
+					/>
 					{ SERIES.map( ( [ key ] ) => (
 						<path
 							key={ key }
 							className={ `barrio-chart__line is-${ key }` }
-							d={ curve(
-								points.map( ( point, index ) => [
-									x( index ),
-									y( point[ key ] ),
-								] )
-							) }
+							d={ line( key ) }
 						/>
 					) ) }
 					{ null !== active && (
