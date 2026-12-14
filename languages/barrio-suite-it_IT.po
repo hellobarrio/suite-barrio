@@ -5777,12 +5777,6 @@ msgstr "Una sede compare nel sito solo se ha un indirizzo."
 msgid "Only headless frontends show it."
 msgstr "Lo mostrano solo i frontend headless."
 
-#. translators: %s: error message, for example "The frontend answered with the error 401".
-#: build/barrio-admin.js:115
-#, js-format
-msgid "The last request to clear the cache of the frontend failed. %s"
-msgstr "L'ultima richiesta di svuotare la cache del frontend non è riuscita. %s"
-
 #: build/barrio-admin.js:118
 msgid "Not everything was migrated: see the report."
 msgstr "Non tutto è stato migrato: guarda il resoconto."
@@ -7312,3 +7306,19 @@ msgstr "Restituisce nome, motto e indirizzo del sito, le sue lingue (prima la pr
 #: build/barrio-admin.js:10
 msgid "Remove the key from this site? Its number is unlinked, and WhatsApp no longer reaches this site until you paste a key again."
 msgstr "Togliere la chiave da questo sito? Il suo numero viene scollegato, e WhatsApp non arriva più a questo sito finché non incolli di nuovo una chiave."
+
+#: build/barrio-admin.js:114
+msgid "Retrying…"
+msgstr "Riprovo…"
+
+#: build/barrio-admin.js:114
+msgid "Retry"
+msgstr "Riprova"
+
+#. translators: 1: number of cache tags, 2: date and time, 3: error message, for example "The frontend answered with the error 401".
+#: build/barrio-admin.js:115
+#, js-format
+msgid "%1$d cache tag did not reach the frontend (%2$s): it goes with the next change, or now with Retry. %3$s"
+msgid_plural "%1$d cache tags did not reach the frontend (%2$s): they go with the next change, or now with Retry. %3$s"
+msgstr[0] "%1$d tag della cache non è arrivato al frontend (%2$s): parte con la prossima modifica, o subito con Riprova. %3$s"
+msgstr[1] "%1$d tag della cache non sono arrivati al frontend (%2$s): partono con la prossima modifica, o subito con Riprova. %3$s"

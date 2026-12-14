@@ -627,6 +627,7 @@ con `Crypto` e la REST non li restituisce.
 | `barrio_launch_skipped` | No | I passaggi saltati della messa online |
 | `barrio_delete_data` | No | Se la disinstallazione elimina i dati: la legge solo `uninstall.php` |
 | `barrio_frontend` | Sì | Estensione WPGraphQL: indirizzo e token del frontend headless, letti dalle richieste GraphQL e dalla revalidation. La crea vuota l'estensione, come `barrio_disabled_modules` |
+| `barrio_frontend_pending` | No | Estensione WPGraphQL: i tag di revalidation che il frontend non ha ricevuto, con l'errore e l'ora dell'ultima chiamata non riuscita. C'è solo finché ne resta qualcuno ([hooks.md](hooks.md#graphql)) |
 | `barrio_migration_*` | Gli stati sì, le mappe no | Estensione di migrazione: lo stato di ogni modulo trattenuto (`held`, `migrated`) e le mappe degli ID di popup e banner ([hooks.md](hooks.md#migrazione-dal-prototipo)) |
 | `barrio_whatsapp` | No | Estensione WhatsApp: l'indirizzo dell'instradatore, l'id e il segreto del sito (cifrato con `Crypto`), il numero da mostrare. La toglie Rimuovi chiave, che scollega il numero del sito |
 

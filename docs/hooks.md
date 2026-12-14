@@ -227,7 +227,8 @@ query si provano in `WpGraphqlTest`.
 - **Lingua**: `language` è una lingua attiva, altrimenti la principale.
 - **Frontend headless** (`frontend.php`, collegato sempre, anche con i moduli spenti): l'indirizzo del frontend e il
   token nell'opzione `barrio_frontend` (`url`, `token`), con le rotte `GET` e `PUT /barrio/v1/frontend` e
-  `POST /barrio/v1/frontend/clear` (`tags`, svuota a mano la cache di alcuni tag), tutte con `manage_options`. Le usa
+  `POST /barrio/v1/frontend/clear` (`tags`, svuota a mano la cache di alcuni tag; senza, rimanda quelli in
+  sospeso), tutte con `manage_options`. Le usa
   la card Frontend headless di Barrio → Impostazioni (`assets/src/general/Frontend.js`, nel core), che compare solo
   con `frontend` in `barrio_admin_data`, come la pagina Migrazione con `migration`. L'indirizzo è `https://` o
   `http://` con un host, anche con un percorso (il `basePath` di Next.js), senza query; scritto senza protocollo
@@ -237,9 +238,13 @@ query si provano in `WpGraphqlTest`.
   di Next.js è quella del prototipo, con la stessa chiamata e gli stessi tag, così i frontend non cambiano: alla fine
   della richiesta, in una chiamata ogni 100 tag (quasi sempre una sola), `GET {frontend}/api/revalidate/?tag=a,b` con
   `Authorization: Bearer {token}` se c'è il token. Senza indirizzo nessuna chiamata. Con PHP-FPM la risposta a chi
-  salva parte prima della chiamata (`fastcgi_finish_request()`), e un frontend che non risponde ferma le chiamate
-  della richiesta. L'ultimo errore (il frontend non risponde, o risponde con un codice da 300 in su) resta in un
-  transient (`barrio_frontend_error`) finché una chiamata non riesce: lo dà la `GET` in `error` e lo mostra la card.
+  salva parte prima della chiamata (`fastcgi_finish_request()`), e un frontend che non risponde, o che risponde 401
+  (token) o 404 (indirizzo o rotta), ferma le chiamate della richiesta. I tag di una chiamata non riuscita (il frontend non risponde, o risponde con un codice da 300 in
+  su), e quelli che dopo non sono partiti, restano nell'opzione `barrio_frontend_pending` con il primo errore e
+  l'ora: partono con la chiamata successiva, con un solo tentativo automatico 5 minuti dopo (l'evento
+  `barrio_wpgraphql_revalidate_retry`), oppure con Riprova. La `GET` dà `error`, `pending` (quanti tag) e `failed`
+  (il timestamp), e la card li mostra con Riprova. L'opzione si toglie quando non resta niente in sospeso, o quando
+  l'indirizzo si svuota.
   I tag:
   - un contenuto di un tipo `show_in_graphql` (non le immagini), se era o è pubblico:
     `wp:uri:{percorso con _ al posto di /},wp:type:{tipo},page_{id}`, la home `wp:uri:`; anche l'URI di prima, se uno

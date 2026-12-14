@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-15T16:08:47+00:00\n"
+"POT-Creation-Date: 2026-12-15T16:09:13+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite\n"
@@ -6572,6 +6572,14 @@ msgid "Clear cache"
 msgstr ""
 
 #: build/barrio-admin.js:114
+msgid "Retrying…"
+msgstr ""
+
+#: build/barrio-admin.js:114
+msgid "Retry"
+msgstr ""
+
+#: build/barrio-admin.js:114
 msgid "Headless frontend"
 msgstr ""
 
@@ -6595,11 +6603,13 @@ msgstr ""
 msgid "Sent with each request to clear the cache. Write the same in the REVALIDATE_TOKEN variable of the frontend: then it refuses the requests without it."
 msgstr ""
 
-#. translators: %s: error message, for example "The frontend answered with the error 401".
+#. translators: 1: number of cache tags, 2: date and time, 3: error message, for example "The frontend answered with the error 401".
 #: build/barrio-admin.js:115
 #, js-format
-msgid "The last request to clear the cache of the frontend failed. %s"
-msgstr ""
+msgid "%1$d cache tag did not reach the frontend (%2$s): it goes with the next change, or now with Retry. %3$s"
+msgid_plural "%1$d cache tags did not reach the frontend (%2$s): they go with the next change, or now with Retry. %3$s"
+msgstr[0] ""
+msgstr[1] ""
 
 #: build/barrio-admin.js:115
 msgid "Clear the cache"

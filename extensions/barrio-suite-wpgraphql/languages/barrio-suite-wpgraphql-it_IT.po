@@ -41,28 +41,28 @@ msgstr "Grazie, abbiamo ricevuto il tuo messaggio."
 msgid "The Barrio Suite forms, SEO, popups, banners, opening hours and company details in WPGraphQL, for headless frontends."
 msgstr "I form, il SEO, i popup, i banner, gli orari e i dati aziendali di Barrio Suite in WPGraphQL, per i frontend headless."
 
-#: frontend.php:182
+#: frontend.php:209
 msgid "The frontend did not answer: check its address."
 msgstr "Il frontend non ha risposto: controlla il suo indirizzo."
 
-#: frontend.php:168
+#: frontend.php:195
 msgid "The frontend cleared its cache."
 msgstr "Il frontend ha svuotato la cache."
 
 #. translators: %d: HTTP status code, like 401.
-#: frontend.php:185
+#: frontend.php:212
 #, php-format
 msgid "The frontend answered with the error %d: with 401, the token is not the one of the frontend."
 msgstr "Il frontend ha risposto con l'errore %d: con 401, il token non è quello del frontend."
 
-#: frontend.php:137
+#: frontend.php:159
 msgid "The address of the frontend must start with https:// or http://."
 msgstr "L'indirizzo del frontend deve iniziare con https:// o http://."
 
-#: frontend.php:164
+#: frontend.php:191
 msgid "Write the address of the frontend and at least one tag."
 msgstr "Scrivi l'indirizzo del frontend e almeno un tag."
 
-#: frontend.php:143
+#: frontend.php:165
 msgid "The token can only have letters, numbers and the characters . _ ~ + / = - without spaces."
 msgstr "Il token può avere solo lettere, numeri e i caratteri . _ ~ + / = - senza spazi."
