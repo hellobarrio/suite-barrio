@@ -58,7 +58,8 @@
 }
 
 .barrio-form__error,
-.barrio-form__hint {
+.barrio-form__hint,
+.barrio-form__progress {
 	margin: 0;
 	font-size: 0.875em;
 }

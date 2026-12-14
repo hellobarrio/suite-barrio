@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-15T16:09:43+00:00\n"
+"POT-Creation-Date: 2026-12-15T16:10:12+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite\n"
@@ -1989,7 +1989,7 @@ msgid "These file types cannot be uploaded: %s."
 msgstr ""
 
 #: modules/forms/src/FieldTypes.php:239
-#: modules/forms/src/Frontend/Render.php:106
+#: modules/forms/src/Frontend/Render.php:114
 msgid "This field is required."
 msgstr ""
 
@@ -2056,33 +2056,40 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
-#: modules/forms/src/Frontend/Render.php:85
+#. translators: 1: current step number; 2: total number of steps.
+#: modules/forms/src/Frontend/Render.php:86
+#: build/barrio-admin.js:119
+#, php-format,js-format
+msgid "Step %1$d of %2$d"
+msgstr ""
+
+#: modules/forms/src/Frontend/Render.php:88
 msgid "Back"
 msgstr ""
 
-#: modules/forms/src/Frontend/Render.php:101
+#: modules/forms/src/Frontend/Render.php:109
 msgid "Leave this field empty"
 msgstr ""
 
-#: modules/forms/src/Frontend/Render.php:105
+#: modules/forms/src/Frontend/Render.php:113
 msgid "The form could not be sent. Please try again."
 msgstr ""
 
-#: modules/forms/src/Frontend/Render.php:107
+#: modules/forms/src/Frontend/Render.php:115
 msgid "The file is too large."
 msgstr ""
 
-#: modules/forms/src/Frontend/Render.php:108
+#: modules/forms/src/Frontend/Render.php:116
 msgid "Preview: the form is valid, but nothing has been sent."
 msgstr ""
 
-#: modules/forms/src/Frontend/Render.php:109
+#: modules/forms/src/Frontend/Render.php:117
 #: build/barrio-admin.js:57
 #: build/barrio-admin.js:116
 msgid "Sending…"
 msgstr ""
 
-#: modules/forms/src/Frontend/Render.php:118
+#: modules/forms/src/Frontend/Render.php:126
 msgid "To send this form, please enable JavaScript in your browser."
 msgstr ""
 
@@ -6948,12 +6955,6 @@ msgstr ""
 #: build/barrio-admin.js:118
 #: build/barrio-admin.js:119
 msgid "Skipped"
-msgstr ""
-
-#. translators: 1: current step number; 2: total number of steps.
-#: build/barrio-admin.js:119
-#, js-format
-msgid "Step %1$d of %2$d"
 msgstr ""
 
 #: build/barrio-admin.js:119

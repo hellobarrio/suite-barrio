@@ -435,7 +435,7 @@ msgid "Takes the value from this parameter of the page URL, for example utm_camp
 msgstr "Prende il valore da questo parametro dell'URL della pagina, per esempio utm_campaign, invece del valore fisso."
 
 #: modules/forms/src/FieldTypes.php:239
-#: modules/forms/src/Frontend/Render.php:106
+#: modules/forms/src/Frontend/Render.php:114
 msgid "This field is required."
 msgstr "Questo campo è obbligatorio."
 
@@ -498,27 +498,27 @@ msgstr "Questo form non accetta più invii."
 msgid "Next"
 msgstr "Avanti"
 
-#: modules/forms/src/Frontend/Render.php:85
+#: modules/forms/src/Frontend/Render.php:88
 msgid "Back"
 msgstr "Indietro"
 
-#: modules/forms/src/Frontend/Render.php:101
+#: modules/forms/src/Frontend/Render.php:109
 msgid "Leave this field empty"
 msgstr "Lascia vuoto questo campo"
 
-#: modules/forms/src/Frontend/Render.php:105
+#: modules/forms/src/Frontend/Render.php:113
 msgid "The form could not be sent. Please try again."
 msgstr "Non è stato possibile inviare il form. Riprova."
 
-#: modules/forms/src/Frontend/Render.php:107
+#: modules/forms/src/Frontend/Render.php:115
 msgid "The file is too large."
 msgstr "Il file è troppo grande."
 
-#: modules/forms/src/Frontend/Render.php:108
+#: modules/forms/src/Frontend/Render.php:116
 msgid "Preview: the form is valid, but nothing has been sent."
 msgstr "Anteprima: il form è valido, ma non è stato inviato nulla."
 
-#: modules/forms/src/Frontend/Render.php:118
+#: modules/forms/src/Frontend/Render.php:126
 msgid "To send this form, please enable JavaScript in your browser."
 msgstr "Per inviare questo form, attiva JavaScript nel tuo browser."
 
@@ -1595,7 +1595,7 @@ msgstr "Invia di nuovo con le impostazioni attuali della notifica."
 msgid "Notification \"%s\" sent."
 msgstr "Notifica \"%s\" inviata."
 
-#: modules/forms/src/Frontend/Render.php:109
+#: modules/forms/src/Frontend/Render.php:117
 #: build/barrio-admin.js:57
 #: build/barrio-admin.js:116
 msgid "Sending…"
@@ -2259,8 +2259,9 @@ msgid "Skipped"
 msgstr "Saltato"
 
 #. translators: 1: current step number; 2: total number of steps.
+#: modules/forms/src/Frontend/Render.php:86
 #: build/barrio-admin.js:119
-#, js-format
+#, js-format,php-format
 msgid "Step %1$d of %2$d"
 msgstr "Passaggio %1$d di %2$d"
 

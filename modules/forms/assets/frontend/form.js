@@ -32,6 +32,7 @@ function init( form ) {
 		} )
 	);
 	const steps = [ ...form.querySelectorAll( '[data-barrio-step]' ) ];
+	const progress = form.querySelector( '.barrio-form__progress' );
 	const status = form.querySelector( '.barrio-form__message' );
 	// Non form.dataset: un campo con chiave "dataset" lo sostituirebbe (come per action, più sotto).
 	const messages = JSON.parse( form.getAttribute( 'data-messages' ) );
@@ -149,6 +150,11 @@ function init( form ) {
 		steps.forEach( ( step, i ) => {
 			step.hidden = i !== index;
 		} );
+		// Solo se cambia: all'avvio è già giusto, e non c'è niente da annunciare.
+		const text = steps[ index ].dataset.barrioStep;
+		if ( progress && progress.textContent !== text ) {
+			progress.textContent = text;
+		}
 		if ( focus ) {
 			controls( steps[ index ] )
 				.find( ( c ) => ! c.disabled && c.type !== 'hidden' )
@@ -225,6 +231,7 @@ function init( form ) {
 			steps.forEach( ( step ) => {
 				step.hidden = true;
 			} );
+			progress?.remove();
 			status.textContent = body.message;
 			// Il campo che aveva il focus è nascosto.
 			status.tabIndex = -1;

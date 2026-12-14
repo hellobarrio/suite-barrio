@@ -85,7 +85,6 @@ e quanto costano.
 |---|---|---|---|---|
 | F-1 | URL canonico per contenuto | Yoast SEO, Rank Math | Per i contenuti doppi o ripubblicati; senza, la migrazione da Yoast perde quei valori | Un meta, `Meta`, il filtro `get_canonical_url` e un campo nel pannello: circa 25 righe. Da decidere se un contenuto con il canonico altrove esce dalla sitemap |
 | F-2 | Importare ed esportare i redirect in CSV | Redirection | Alla messa online di un sito rifatto la mappa dei vecchi indirizzi arriva come foglio di calcolo | Esportazione circa 15 righe, importazione circa 40, con la validazione che c'è |
-| F-5 | "Passaggio 2 di 3" nei form a più passaggi | Gravity Forms, WPForms Pro | Chi compila sa quanto manca, e gli screen reader sentono il cambio di passaggio | Un `<p aria-live="polite">` in `Render::html()`, una stringa e una riga in `form.js`: circa 10 righe |
 | F-6 | Precompilare un campo visibile da un parametro dell'URL | Gravity Forms, WPForms | Link da newsletter o pagine prodotto che aprono il form già compilato | `param`, oggi solo del tipo `hidden`, nello schema di `text`, `email`, `tel` e `number`: circa 8 righe |
 | F-7 | Dati `Article` per gli articoli | Yoast SEO | Data e autore degli articoli per Google | 2 righe in `Head.php` e circa 12 in `Schema::graph()` |
 | F-8 | I file nell'esportazione dei dati personali | WordPress | Oggi l'esportazione ha solo il nome del file, che si scarica dal dettaglio della registrazione | Nello ZIP con l'azione `wp_privacy_personal_data_export_file_created`, se un cliente lo chiede |
