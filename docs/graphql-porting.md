@@ -45,6 +45,7 @@ variabili (`{ language: lang }`). I tag della cache non cambiano (§9).
 query getForm($id: Int!, $language: String = "it") {
   hbForm(id: $id, language: $language) {
     databaseId
+    versionId
     title
     steps {
       fields {
@@ -81,6 +82,7 @@ query getForm($id: Int!, $language: String = "it") {
 |---|---|---|
 | `hbForm(id, lang)` | `hbForm(id, language)`, `id` obbligatorio | Variabili `{ id, language: lang }`. `null` se il form non c'è o è nel cestino |
 | `id` del form | `databaseId` | `form.id` → `form.databaseId`: gli `id` HTML (`hbform${form.id}`) e `formId` dell'invio |
+| | `versionId`, nuovo: la versione dei campi e dei loro testi | Si tiene con il form e si rimanda nell'invio (§3.2) |
 | `fields { id }` | Tolto: era uguale a `name` | `field.name` |
 | `required` | `isRequired` | `field.required` → `field.isRequired`, nei campi e nelle regole di validazione |
 | `multiple` (solo in un prototipo modificato sul server) | `isMultiple`: `true` per una select multipla, `false` per tutti gli altri campi | `field.multiple` → `field.isMultiple`, nel tipo e nella scelta del componente (`MultiSelectCombobox`) |
@@ -110,15 +112,16 @@ mutation submitForm($input: HbSubmitFormInput!) {
 }
 ```
 
-L'input: `{ formId, fields: [{ name, value }], language, pageUrl }`.
+L'input: `{ formId, fields: [{ name, value }], language, pageUrl, versionId }`.
 
 | Prima | Dopo | Nel codice |
 |---|---|---|
 | Input `lang` | `language` | `...(lang && { lang })` → `...(lang && { language: lang })` |
 | Input `pageTitle`, `pageReferrer` | Tolti: il server li ignorava | Non si inviano: un campo che l'input non ha è un errore GraphQL e il form non parte |
 | `submissionId` | `entryId` | Nella mutation, nella risposta della route e nel tipo del risultato |
-| `errors: [String]`, come `"Email: non valida"` | `errors { name message }`: uno per campo, con `name` la chiave del campo e `message` senza l'etichetta. Un errore del form intero (non trovato, chiuso, troppi invii) ha `name: null`. Vuota con successo | Un errore sotto il suo campo: `errors.forEach(e => e.name ? setError(e.name, { message: e.message }) : …)` |
+| `errors: [String]`, come `"Email: non valida"` | `errors { name message }`: uno per campo, con `name` la chiave del campo e `message` senza l'etichetta. Un errore del form intero (non trovato, chiuso, cambiato, troppi invii) ha `name: null`. Vuota con successo | Un errore sotto il suo campo: `errors.forEach(e => e.name ? setError(e.name, { message: e.message }) : …)` |
 | `debug` | Tolto: era sempre `null` | |
+| | Input `versionId`, nuovo e facoltativo: il `versionId` letto con il form | La registrazione prova i testi che il visitatore ha letto, come quello del consenso, anche se il form è cambiato nel frattempo. Senza, vale la versione corrente. Con una versione che non vale più (eliminata, sostituita da più di una settimana o più vecchia della precedente) l'invio torna con `success: false` e un errore del form: si mostra `message` e si rilegge il form |
 
 `message` resta com'era: il messaggio di successo, oppure il primo errore con la sua etichetta. Un invio rifiutato
 torna con `success: false`, non come errore GraphQL. I valori si inviano come prima: checkbox come

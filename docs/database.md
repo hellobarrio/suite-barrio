@@ -99,10 +99,11 @@ quando la si riattiva.
 
 La versione appena sostituita resta fino al salvataggio successivo anche senza registrazioni: una pagina in cache la
 mostra ancora, e l'invio la usa se l'ultimo salvataggio del form ha meno di una settimana (`_barrio_version`,
-`Submission::process()`), così chi
+`Submission::version()`), così chi
 compilava non deve ricaricare la pagina, che dalla cache tornerebbe uguale. Finché non ha registrazioni non dà
-colonne a Registrazioni (`FormRepository::versions()`). Un invio con una versione già eliminata vale per la versione
-corrente.
+colonne a Registrazioni (`FormRepository::versions()`). Un invio con una versione già eliminata, sostituita da più
+di una settimana o più vecchia della precedente, si rifiuta (409, `barrio_form_outdated`) e non salva niente: la registrazione proverebbe testi che il
+visitatore non ha letto, come quello di un consenso.
 
 `field_key` identifica lo stesso campo tra le versioni (HTML, GraphQL, merge tag, export); l'`id` cambia a ogni versione.
 

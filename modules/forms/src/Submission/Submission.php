@@ -7,6 +7,7 @@ use BarrioSuite\Forms\FieldTypes;
 use BarrioSuite\Forms\Model\Entry;
 use BarrioSuite\Forms\Model\Form;
 use BarrioSuite\Forms\Model\FormStatus;
+use BarrioSuite\Forms\Model\FormVersion;
 use BarrioSuite\Forms\Model\NoteLevel;
 use BarrioSuite\Forms\Repository\EntryRepository;
 use BarrioSuite\Forms\Repository\FormRepository;
@@ -19,7 +20,8 @@ use WP_Error;
  * servizio che il form aggiunge da sé (un frontend headless deve inviarli):
  *
  * - _barrio_lang     lingua in cui il visitatore ha letto il form;
- * - _barrio_version  id della versione mostrata: con la cache di pagina può non essere più la corrente;
+ * - _barrio_version  id della versione mostrata: con la cache di pagina può non essere più la corrente.
+ *                    Senza, vale la corrente; con una versione che non vale più l'invio si rifiuta (version());
  * - _barrio_url      pagina di invio;
  * - _barrio_js       "1", impostato dal JavaScript: un bot che invia l'HTML così com'è non lo ha;
  * - _barrio_hp       honeypot: un campo nascosto che solo un bot compila.
@@ -41,13 +43,9 @@ final class Submission {
 		}
 
 		$lang    = I18n::resolve( $input['_barrio_lang'] ?? null );
-		$version = $form->current;
-		$shown   = (int) self::scalar( $input['_barrio_version'] ?? null );
-		// La versione che il visitatore ha letto, se esiste ancora: è quella che la registrazione deve
-		// provare. Solo per la settimana di una cache di pagina, così una regola nuova non si aggira.
-		// ponytail: la finestra parte dall'ultimo salvataggio, non da quando quella versione è stata sostituita.
-		if ( $shown && $shown !== $version->id && strtotime( $version->created_at . ' UTC' ) > time() - WEEK_IN_SECONDS ) {
-			$version = FormRepository::version( $shown, $form->id ) ?? $version;
+		$version = self::version( $form, (int) self::scalar( $input['_barrio_version'] ?? null ) );
+		if ( $version instanceof WP_Error ) {
+			return $version;
 		}
 
 		$spam = apply_filters( 'barrio_forms_spam_check', self::spam( $input, $ip ), $input, $form );
@@ -138,6 +136,21 @@ final class Submission {
 			EntryRepository::add_note( (int) $entry->id, 'system', NoteLevel::Error, $e->getMessage() );
 		}
 		return $entry;
+	}
+
+	/**
+	 * La versione che il visitatore ha letto: è quella che la registrazione deve provare, consenso compreso.
+	 * La versione appena sostituita vale solo per la settimana di una cache di pagina, così una regola nuova non
+	 * si aggira; eliminata o più vecchia, l'invio si rifiuta invece di finire su un testo che nessuno ha letto.
+	 *
+	 * @param int $shown L'id della versione mostrata; 0 se il client non lo manda: la corrente.
+	 */
+	public static function version( Form $form, int $shown ): FormVersion|WP_Error {
+		if ( 0 === $shown || $shown === $form->current->id ) {
+			return $form->current;
+		}
+		$version = strtotime( $form->current->created_at . ' UTC' ) > time() - WEEK_IN_SECONDS ? FormRepository::version( $shown, $form->id ) : null;
+		return $version?->version === $form->current->version - 1 ? $version : new WP_Error( 'barrio_form_outdated', __( 'This form has changed. Please reload the page and try again.', 'barrio-suite' ), [ 'status' => 409 ] );
 	}
 
 	/** @param array<string, mixed> $input */

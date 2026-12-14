@@ -32,6 +32,7 @@ type HbForm {
   steps: [HbFormStep!]!
   title: String
   updatedAt: String!
+  versionId: Int!
 }
 
 enum HbFormAfterSubmitEnum {
@@ -94,6 +95,7 @@ input HbSubmitFormInput {
   formId: Int!
   language: String
   pageUrl: String
+  versionId: Int
 }
 
 type HbSubmitFormPayload {

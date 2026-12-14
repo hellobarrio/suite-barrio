@@ -30,6 +30,7 @@ final class WpGraphqlTest extends WP_UnitTestCase {
 	private const GET_FORM = 'query getForm($id: Int!, $language: String = "it") {
 		hbForm(id: $id, language: $language) {
 			databaseId
+			versionId
 			title
 			createdAt
 			updatedAt
@@ -169,7 +170,7 @@ final class WpGraphqlTest extends WP_UnitTestCase {
 			]
 		)['data']['hbForm'];
 
-		$this->assertSame( $this->form->id, $form['databaseId'] );
+		$this->assertSame( [ $this->form->id, $this->form->current->id ], [ $form['databaseId'], $form['versionId'] ] );
 		// Il titolo è interno: non agli anonimi.
 		$this->assertNull( $form['title'] );
 		$this->assertSame( Period::iso( $this->form->created_at ), $form['createdAt'] );
@@ -454,6 +455,72 @@ final class WpGraphqlTest extends WP_UnitTestCase {
 		$this->assertSame( $temp, glob( get_temp_dir() . '*' ) );
 	}
 
+	// I valori si leggono con i campi della versione che il frontend ha mostrato, e la registrazione la prova.
+	public function test_the_entry_proves_the_version_the_frontend_showed(): void {
+		$a      = $this->form->current->id;
+		$topics = new Field(
+			'topics',
+			'checkbox',
+			[
+				'en' => [
+					'label'   => 'Topics',
+					'options' => [
+						'news'   => 'News',
+						'events' => 'Events',
+					],
+				],
+			],
+			false,
+			[ 'choices' => [ 'news', 'events' ] ]
+		);
+		// B: la scelta "Events, talks" ora si chiama "Events".
+		FormRepository::save( $this->form->id, 1, 'Contact', $this->form->i18n, [], new FormVersion( array_map( static fn( Field $field ): Field => 'topics' === $field->key ? $topics : $field, $this->form->current->fields ) ) );
+		$valid = [
+			'name'   => 'Ada',
+			'email'  => 'ada@example.com',
+			'topics' => 'News: false | Events, talks: true',
+		];
+
+		$payload = $this->submit( $valid, $a );
+		$this->assertTrue( $payload['success'] );
+		$entry = EntryRepository::get( $payload['entryId'] );
+		$this->assertSame( $a, $entry->version_id );
+		$this->assertSame( [ 'events' ], $entry->values[ (int) $this->form->current->fields[2]->id ] );
+		// Senza versione vale la corrente, che quella scelta non la ha più.
+		$this->assertSame( 'topics', $this->submit( $valid )['errors'][0]['name'] );
+	}
+
+	public function test_a_version_that_is_no_longer_accepted_is_an_error_of_the_form(): void {
+		$a = (int) $this->form->current->id;
+		// A→B→C: A non ha registrazioni e non c'è più.
+		foreach ( [ 1, 2 ] as $base ) {
+			FormRepository::save( $this->form->id, $base, 'Contact', $this->form->i18n, [], new FormVersion( $this->form->current->fields ) );
+		}
+		$this->assertNull( FormRepository::version( $a ) );
+		$valid = [
+			'name'  => 'Ada',
+			'email' => 'ada@example.com',
+		];
+
+		$this->assertSame(
+			[
+				'success' => false,
+				'message' => 'This form has changed. Please reload the page and try again.',
+				'entryId' => null,
+				'errors'  => [
+					[
+						'name'    => null,
+						'message' => 'This form has changed. Please reload the page and try again.',
+					],
+				],
+			],
+			$this->submit( $valid, $a )
+		);
+
+		FormRepository::set_status( $this->form->id, FormStatus::Closed );
+		$this->assertSame( 'This form is no longer accepting submissions.', $this->submit( $valid, $a )['message'] );
+	}
+
 	public function test_a_closed_form_is_rejected_in_the_payload(): void {
 		FormRepository::set_status( $this->form->id, FormStatus::Closed );
 
@@ -534,9 +601,10 @@ final class WpGraphqlTest extends WP_UnitTestCase {
 	 * Il body della mutation come lo costruisce l'API route di hello_standard.
 	 *
 	 * @param array<string, string> $fields
+	 * @param int|null              $version Il versionId letto; senza, come un frontend che non lo manda.
 	 * @return array<string, mixed>
 	 */
-	private function submit( array $fields ): array {
+	private function submit( array $fields, ?int $version = null ): array {
 		$list = [];
 		foreach ( $fields as $name => $value ) {
 			$list[] = [
@@ -553,7 +621,7 @@ final class WpGraphqlTest extends WP_UnitTestCase {
 						'fields'   => $list,
 						'pageUrl'  => 'https://example.org/contatti/?utm_source=x#form',
 						'language' => 'it',
-					],
+					] + array_filter( [ 'versionId' => $version ] ),
 				],
 			]
 		);

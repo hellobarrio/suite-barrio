@@ -317,25 +317,78 @@ final class SubmissionTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_entry_proves_the_version_the_visitor_saw(): void {
-		$seen   = (int) $this->form->current->id;
-		$fields = [ ...self::fields(), new Field( 'phone', 'tel', [ 'en' => [ 'label' => 'Phone' ] ], true ) ];
-		$form   = FormRepository::save( $this->form->id, 1, 'Contact', $this->form->i18n, [], new FormVersion( $fields ) );
-		$this->assertInstanceOf( Form::class, $form );
-		$other = FormRepository::create( 'Other', [], [], new FormVersion( self::fields() ) );
+		$a = (int) $this->form->current->id;
+		// B: il consenso ha un altro testo, con la stessa chiave.
+		$fields = self::replace( self::fields(), new Field( 'privacy', 'consent', [ 'en' => [ 'label' => 'I agree to share my data with partners' ] ], true ) );
+		$b      = (int) $this->save( $fields )->current->id;
 
-		// Pagina in cache con la versione 1: il nuovo campo obbligatorio non c'era.
-		$this->assertSame( 201, $this->post( [ '_barrio_version' => $seen ] + self::VALID )->get_status() );
-		$this->assertSame( (string) $seen, $this->last_entry()['version_id'] );
-		// Versione corrente, inesistente o di un altro form: vale la corrente.
-		foreach ( [ $form->current->id, 999999, $other->current->id ] as $version ) {
-			$this->assertSame( [ 'phone' => 'This field is required.' ], $this->errors( $this->post( [ '_barrio_version' => $version ] + self::VALID ) ), (string) $version );
+		// Pagina in cache con A: la registrazione prova il testo che il visitatore ha letto.
+		$this->assertSame( 201, $this->post( [ '_barrio_version' => $a ] + self::VALID )->get_status() );
+		$this->assertSame( (string) $a, $this->last_entry()['version_id'] );
+
+		// C: solo una traduzione nuova.
+		$name = new Field(
+			'name',
+			'text',
+			[
+				'en' => [ 'label' => 'Name' ],
+				'it' => [ 'label' => 'Nome' ],
+			],
+			true
+		);
+		$c    = (int) $this->save( self::replace( $fields, $name ) )->current->id;
+		$this->assertSame( 201, $this->post( [ '_barrio_version' => $b ] + self::VALID )->get_status() );
+		$this->assertSame( (string) $b, $this->last_entry()['version_id'] );
+
+		// Senza versione, o con la corrente: la corrente.
+		foreach ( [ [], [ '_barrio_version' => $c ] ] as $version ) {
+			$this->assertSame( 201, $this->post( $version + self::VALID )->get_status() );
+			$this->assertSame( (string) $c, $this->last_entry()['version_id'] );
 		}
 
-		// Una settimana dopo l'ultimo salvataggio nessuna cache di pagina mostra più la versione 1.
+		// A resta per la sua registrazione, ma è più vecchia della precedente.
+		$this->assertSame( 409, $this->post( [ '_barrio_version' => $a ] + self::VALID )->get_status() );
+	}
+
+	public function test_a_version_that_is_no_longer_accepted_saves_nothing(): void {
 		global $wpdb;
-		$wpdb->update( Db::table( 'form_versions' ), [ 'created_at' => gmdate( 'Y-m-d H:i:s', time() - WEEK_IN_SECONDS - 60 ) ], [ 'id' => $form->current->id ] );
+		$a = (int) $this->form->current->id;
+		// A→B→C: A non ha registrazioni e non c'è più.
+		$this->save( self::fields() );
+		$this->save( self::fields() );
+		$this->assertNull( FormRepository::version( $a ) );
+		$other = FormRepository::create( 'Other', [], [], new FormVersion( self::fields() ) );
+
+		// Eliminata, inesistente o di un altro form.
+		foreach ( [ $a, 999999, $other->current->id ] as $version ) {
+			$response = $this->post( [ '_barrio_version' => $version ] + self::VALID );
+			$this->assertSame(
+				[ 409, 'barrio_form_outdated', 'This form has changed. Please reload the page and try again.' ],
+				[ $response->get_status(), $response->get_data()['code'], $response->get_data()['message'] ],
+				(string) $version
+			);
+		}
+		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Db::table( 'entries' ) ) ) );
+
+		// Un form chiuso lo dice prima di tutto.
+		$this->set_status( 'closed' );
+		$this->assertSame( 403, $this->post( [ '_barrio_version' => $a ] + self::VALID )->get_status() );
+	}
+
+	public function test_a_replaced_version_is_accepted_for_a_week_after_the_last_save(): void {
+		$a = (int) $this->form->current->id;
+		// B: un campo obbligatorio nuovo, che la pagina in cache con A non ha.
+		$b = (int) $this->save( [ ...self::fields(), new Field( 'phone', 'tel', [ 'en' => [ 'label' => 'Phone' ] ], true ) ] )->current->id;
+
+		$this->assertSame( 201, $this->post( [ '_barrio_version' => $a ] + self::VALID )->get_status() );
+		$this->assertSame( (string) $a, $this->last_entry()['version_id'] );
+		$this->assertSame( [ 'phone' => 'This field is required.' ], $this->errors( $this->post( [ '_barrio_version' => $b ] + self::VALID ) ) );
+
+		// Una settimana dopo l'ultimo salvataggio nessuna cache di pagina mostra più A, che resta per la sua registrazione.
+		global $wpdb;
+		$wpdb->update( Db::table( 'form_versions' ), [ 'created_at' => gmdate( 'Y-m-d H:i:s', time() - WEEK_IN_SECONDS - 60 ) ], [ 'id' => $b ] );
 		wp_cache_delete( $this->form->id, FormRepository::CACHE_GROUP );
-		$this->assertSame( [ 'phone' => 'This field is required.' ], $this->errors( $this->post( [ '_barrio_version' => $seen ] + self::VALID ) ) );
+		$this->assertSame( 409, $this->post( [ '_barrio_version' => $a ] + self::VALID )->get_status() );
 	}
 
 	public function test_the_language_is_the_submitted_one_when_active(): void {
@@ -463,6 +516,22 @@ final class SubmissionTest extends WP_UnitTestCase {
 			new Field( 'privacy', 'consent', [ 'en' => [ 'label' => 'I agree to the <a href="/privacy">policy</a><script>alert(1)</script>' ] ], true ),
 			new Field( 'source', 'hidden', [ 'en' => [ 'label' => 'Source' ] ], false, [ 'value' => 'landing' ] ),
 		];
+	}
+
+	/**
+	 * @param list<Field> $fields
+	 * @return list<Field>
+	 */
+	private static function replace( array $fields, Field $with ): array {
+		return array_map( static fn( Field $field ): Field => $field->key === $with->key ? $with : $field, $fields );
+	}
+
+	/** @param list<Field> $fields La versione nuova, che diventa la corrente. */
+	private function save( array $fields ): Form {
+		$form = FormRepository::save( $this->form->id, $this->form->current->version, 'Contact', $this->form->i18n, [], new FormVersion( $fields ) );
+		$this->assertInstanceOf( Form::class, $form );
+		$this->form = $form;
+		return $form;
 	}
 
 	/**

@@ -120,6 +120,7 @@ function barrio_wpgraphql_register(): void {
 			'description' => 'A form in the requested language.',
 			'fields'      => [
 				'databaseId' => barrio_wpgraphql_required( 'Int' ),
+				'versionId'  => barrio_wpgraphql_required( 'Int', 'The version of the fields and their texts: to submit with the form, so the entry records what the visitor read.' ),
 				'title'      => barrio_wpgraphql_string( 'Internal: only for users who can list the forms.' ),
 				'createdAt'  => barrio_wpgraphql_required( 'String', 'ISO 8601 in UTC.' ),
 				'updatedAt'  => barrio_wpgraphql_required( 'String', 'ISO 8601 in UTC.' ),
@@ -192,10 +193,14 @@ function barrio_wpgraphql_register(): void {
 		[
 			'description'         => 'Submits a form. A rejected submission comes back with success false, not as a GraphQL error.',
 			'inputFields'         => [
-				'formId'   => barrio_wpgraphql_required( 'Int' ),
-				'fields'   => barrio_wpgraphql_list( 'HbFormFieldInput' ),
-				'language' => barrio_wpgraphql_string( 'The language the form was shown in.' ),
-				'pageUrl'  => barrio_wpgraphql_string( 'The page of the form: saved without query string and fragment.' ),
+				'formId'    => barrio_wpgraphql_required( 'Int' ),
+				'fields'    => barrio_wpgraphql_list( 'HbFormFieldInput' ),
+				'language'  => barrio_wpgraphql_string( 'The language the form was shown in.' ),
+				'pageUrl'   => barrio_wpgraphql_string( 'The page of the form: saved without query string and fragment.' ),
+				'versionId' => [
+					'type'        => 'Int',
+					'description' => 'The versionId of the form that was shown. Without it, the current version. If that version is no longer accepted the submission is rejected: reload the form.',
+				],
 			],
 			'outputFields'        => [
 				'success' => barrio_wpgraphql_required( 'Boolean' ),
@@ -226,6 +231,7 @@ function barrio_wpgraphql_form( int $id, mixed $lang ): ?array {
 	}
 	return [
 		'databaseId' => $form->id,
+		'versionId'  => $form->current->id,
 		// Il titolo è interno, come in hbForms.
 		'title'      => current_user_can( 'edit_posts' ) || current_user_can( 'barrio_manage_entries' ) ? $form->title : null,
 		'createdAt'  => Period::iso( $form->created_at ),
@@ -308,7 +314,7 @@ function barrio_wpgraphql_forms(): array {
  * La pipeline di invio del core, come la REST. Un invio rifiutato torna con success false; un'eccezione la
  * gestisce WPGraphQL (il messaggio solo con il suo debug attivo).
  *
- * @param array{formId: int, fields: list<array{name: string, value?: string|null}>, language?: string|null, pageUrl?: string|null} $input
+ * @param array{formId: int, fields: list<array{name: string, value?: string|null}>, language?: string|null, pageUrl?: string|null, versionId?: int|null} $input
  * @return array<string, mixed>
  */
 function barrio_wpgraphql_submit( array $input ): array {
@@ -318,8 +324,11 @@ function barrio_wpgraphql_submit( array $input ): array {
 		return barrio_wpgraphql_failure( I18n::in( $lang, static fn(): string => __( 'Form not found.', 'barrio-suite-wpgraphql' ) ) );
 	}
 
-	$fields = [];
-	foreach ( $form->current->fields as $field ) {
+	// I valori si leggono con i campi della versione mostrata. Se non vale più, la pipeline rifiuta l'invio (dopo
+	// un form chiuso), quindi qui bastano i campi della corrente.
+	$version = Submission::version( $form, (int) ( $input['versionId'] ?? 0 ) );
+	$fields  = [];
+	foreach ( ( $version instanceof WP_Error ? $form->current : $version )->fields as $field ) {
 		$fields[ $field->key ] = $field;
 	}
 	$values = [];
@@ -343,8 +352,9 @@ function barrio_wpgraphql_submit( array $input ): array {
 			$values[ $key ] = $value;
 		}
 	}
-	$values['_barrio_lang'] = $lang;
-	$values['_barrio_url']  = $input['pageUrl'] ?? null;
+	$values['_barrio_lang']    = $lang;
+	$values['_barrio_url']     = $input['pageUrl'] ?? null;
+	$values['_barrio_version'] = $input['versionId'] ?? null;
 	// Il segno del JavaScript serve contro i bot che inviano l'HTML: un client GraphQL non ne ha. Restano
 	// il limite per IP e i captcha delle estensioni (_barrio_recaptcha tra i campi).
 	$values['_barrio_js'] = '1';
@@ -374,7 +384,7 @@ function barrio_wpgraphql_submit( array $input ): array {
 		if ( ! $errors ) {
 			return barrio_wpgraphql_failure( $entry->get_error_message() );
 		}
-		// L'errore può riguardare un campo che la versione corrente non ha più (_barrio_version) o quello di un filtro.
+		// L'errore può riguardare un nome che il form non ha, come quello di un filtro.
 		$field = $fields[ $errors[0]['name'] ] ?? null;
 		$label = $field ? wp_strip_all_tags( I18n::pick( $field->i18n, $lang )['label'] ?? '' ) : '';
 		return barrio_wpgraphql_failure( '' === $label ? $errors[0]['message'] : "{$label}: {$errors[0]['message']}", $errors );
