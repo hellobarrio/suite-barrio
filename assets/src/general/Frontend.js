@@ -107,23 +107,10 @@ function Retry( { dirty, onNotice, onData } ) {
 	);
 }
 
-export const frontendSection = {
-	id: 'frontend',
-	load: () => apiFetch( { path: '/barrio/v1/frontend' } ),
-	// error, pending e failed dicono quali tag il frontend non ha ricevuto: si mostrano, non si salvano.
-	value: ( { url, token } ) => ( { url, token } ),
-	save: ( draft ) =>
-		apiFetch( { path: '/barrio/v1/frontend', method: 'PUT', data: draft } ),
-	Cards: ( { data, draft, set, dirty, onData, onNotice } ) => (
-		<Card
-			className="barrio-wide"
-			icon="cloud"
-			title={ __( 'Headless frontend', 'barrio-suite' ) }
-			description={ __(
-				'The site that shows the contents of WordPress through GraphQL. When something it shows changes, WordPress asks it to clear its cache at /api/revalidate/.',
-				'barrio-suite'
-			) }
-		>
+// Indirizzo, token e i tag in sospeso, nella card e nella messa online.
+function Fields( { data, draft, set, dirty, onData, onNotice } ) {
+	return (
+		<>
 			<Text
 				label={ __( 'Address', 'barrio-suite' ) }
 				help={ __(
@@ -172,13 +159,47 @@ export const frontendSection = {
 					} }
 				/>
 			) }
+		</>
+	);
+}
+
+const title = __( 'Headless frontend', 'barrio-suite' );
+const description = __(
+	'The site that shows the contents of WordPress through GraphQL. When something it shows changes, WordPress asks it to clear its cache at /api/revalidate/.',
+	'barrio-suite'
+);
+
+const frontend = {
+	id: 'frontend',
+	load: () => apiFetch( { path: '/barrio/v1/frontend' } ),
+	// error, pending e failed dicono quali tag il frontend non ha ricevuto: si mostrano, non si salvano.
+	value: ( { url, token } ) => ( { url, token } ),
+	save: ( draft ) =>
+		apiFetch( { path: '/barrio/v1/frontend', method: 'PUT', data: draft } ),
+};
+
+export const frontendSection = {
+	...frontend,
+	Cards: ( props ) => (
+		<Card
+			className="barrio-wide"
+			icon="cloud"
+			title={ title }
+			description={ description }
+		>
+			<Fields { ...props } />
 			<Details title={ __( 'Clear the cache', 'barrio-suite' ) }>
-				<Clear
-					dirty={ dirty }
-					onNotice={ onNotice }
-					onData={ onData }
-				/>
+				<Clear { ...props } />
 			</Details>
 		</Card>
 	),
+};
+
+// Fatto con l'indirizzo salvato e nessun tag in sospeso (barrio-suite-wpgraphql): c'è solo con l'estensione.
+export const frontendStep = {
+	...frontend,
+	icon: 'cloud',
+	title,
+	description,
+	Fields,
 };

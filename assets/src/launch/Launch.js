@@ -2,7 +2,7 @@
 // impostazioni. Fatto o no lo dice il server secondo le impostazioni vere (GET /barrio/v1/launch,
 // src/Launch.php); un passaggio si può saltare, e uno saltato non blocca la messa online.
 import apiFetch from '@wordpress/api-fetch';
-import { useEffect, useState } from '@wordpress/element';
+import { Fragment, useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { formsStep } from '../../../modules/forms/assets/src/settings/Sections.js';
@@ -21,6 +21,7 @@ import {
 	useUnsavedWarning,
 } from '../admin/ui.js';
 import { launchSteps } from '../extensions/Extensions.js';
+import { frontendStep } from '../general/Frontend.js';
 import { smtpStep } from '../general/Smtp.js';
 
 export const launchUrl = ( step ) =>
@@ -41,7 +42,8 @@ const zones = ( saved ) =>
 /*
  * Un passaggio: id (la chiave di Launch::steps()), icon, title, description, load() per i suoi dati
  * (facoltativo), value( data, launch ) per i valori salvati nella forma dei campi, initial() se la
- * guida propone altro, save( draft ) e Fields, i campi, con draft, set, data, launch, dirty e onNotice.
+ * guida propone altro, save( draft ) e Fields, i campi, con draft, set, data, launch, dirty, onNotice e
+ * onData, che rilegge la guida dopo una chiamata che non salva i campi.
  */
 const timezoneStep = {
 	id: 'timezone',
@@ -97,12 +99,13 @@ const searchStep = {
 };
 
 // L'ordine della guida: le email, un passaggio per modulo, poi il sito. Quelli che il server non
-// restituisce (di un modulo spento) non compaiono. launchSteps dipende dal branch
-// (extensions/Extensions.js).
+// restituisce (di un modulo spento o di un'estensione assente) non compaiono. launchSteps dipende dal
+// branch (extensions/Extensions.js).
 const STEPS = [
 	smtpStep,
 	formsStep,
 	seoStep,
+	frontendStep,
 	timezoneStep,
 	searchStep,
 	...launchSteps,
@@ -126,6 +129,11 @@ export const pending = ( launch ) =>
 export function LaunchBanner( { launch, href } ) {
 	const left = pending( launch );
 	if ( ! left.length ) {
+		// Non bloccano la messa online, ma il banner non deve dire che è tutto configurato.
+		const skipped = STEPS.filter(
+			( { id } ) =>
+				false === launch.steps[ id ] && launch.skipped.includes( id )
+		);
 		return (
 			<section className="barrio-launch is-done">
 				<span className="barrio-launch__icon">
@@ -139,10 +147,27 @@ export function LaunchBanner( { launch, href } ) {
 						) }
 					</h2>
 					<p>
-						{ __(
-							'Everything in the launch guide is configured.',
-							'barrio-suite'
-						) }
+						{ skipped.length
+							? sprintf(
+									/* translators: %d: number of skipped steps, listed after the colon. */
+									_n(
+										'Everything in the launch guide is configured except %d skipped step:',
+										'Everything in the launch guide is configured except %d skipped steps:',
+										skipped.length,
+										'barrio-suite'
+									),
+									skipped.length
+								)
+							: __(
+									'Everything in the launch guide is configured.',
+									'barrio-suite'
+								) }
+						{ skipped.map( ( { id, title }, index ) => (
+							<Fragment key={ id }>
+								{ index ? ', ' : ' ' }
+								<a href={ launchUrl( id ) }>{ title }</a>
+							</Fragment>
+						) ) }
 					</p>
 				</div>
 				<a className="barrio-button" href={ href }>
@@ -449,6 +474,7 @@ export function Launch() {
 						launch={ launch }
 						dirty={ dirty }
 						onNotice={ setNotice }
+						onData={ () => load().catch( () => {} ) }
 					/>
 				</Card>
 			) : (

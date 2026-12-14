@@ -18,6 +18,8 @@ function barrio_wpgraphql_frontend_boot(): void {
 	}
 	add_action( 'rest_api_init', 'barrio_wpgraphql_frontend_rest' );
 	add_filter( 'barrio_admin_data', static fn( array $data ): array => $data + [ 'frontend' => current_user_can( 'manage_options' ) ] );
+	// Messa online (src/Launch.php del core, che ha anche i campi): fatto con l'indirizzo e niente in sospeso.
+	add_filter( 'barrio_launch_steps', static fn( array $steps ): array => $steps + [ 'frontend' => '' !== barrio_wpgraphql_frontend()['url'] && ! barrio_wpgraphql_pending()['tags'] ] );
 	// Per ultima: con PHP-FPM chiude la risposta, e dopo gli altri callback di shutdown non potrebbero più stampare.
 	add_action( 'shutdown', 'barrio_wpgraphql_revalidate_shutdown', PHP_INT_MAX );
 	add_action(

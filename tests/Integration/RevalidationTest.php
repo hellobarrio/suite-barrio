@@ -7,6 +7,7 @@ use BarrioSuite\Forms\Model\Field;
 use BarrioSuite\Forms\Model\FormStatus;
 use BarrioSuite\Forms\Model\FormVersion;
 use BarrioSuite\Forms\Repository\FormRepository;
+use BarrioSuite\Launch;
 use BarrioSuite\Popups\PopupRepository;
 use WP_Error;
 use WP_REST_Request;
@@ -459,6 +460,23 @@ final class RevalidationTest extends WP_UnitTestCase {
 		$this->assertFalse( apply_filters( 'barrio_admin_data', [] )['frontend'] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- filtro del core.
 		$this->assertSame( 403, $this->request( 'GET', '/barrio/v1/frontend' )->get_status() );
 		$this->assertSame( 403, $this->request( 'POST', '/barrio/v1/frontend/clear', [ 'tags' => 'wp:menu' ] )->get_status() );
+	}
+
+	public function test_the_launch_step_is_done_with_the_address_and_nothing_pending(): void {
+		$done = static fn(): bool => Launch::steps()['frontend'];
+		$this->assertTrue( $done() );
+
+		$this->code = 503;
+		barrio_wpgraphql_revalidate( 'wp:menu' );
+		barrio_wpgraphql_revalidate_send();
+		$this->assertFalse( $done() );
+
+		$this->code = 200;
+		barrio_wpgraphql_revalidate_send( true );
+		$this->assertTrue( $done() );
+
+		update_option( 'barrio_frontend', [ 'token' => 's3greto' ] );
+		$this->assertFalse( $done() );
 	}
 
 	public function test_the_cache_of_some_tags_is_cleared_by_hand(): void {
