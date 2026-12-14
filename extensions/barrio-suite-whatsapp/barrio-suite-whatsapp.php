@@ -22,6 +22,7 @@ use BarrioSuite\Agents\Conversations;
 use BarrioSuite\Agents\Log;
 use BarrioSuite\Agents\Module;
 use BarrioSuite\Crypto;
+use BarrioSuite\Outbound;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -389,6 +390,10 @@ function barrio_whatsapp_instructions(): string {
  * @return array<string, mixed>|WP_Error
  */
 function barrio_whatsapp_send( string $method, string $route, array $data ): array|WP_Error {
+	// Una copia di prova firma come la produzione: collegherebbe e scollegherebbe i suoi numeri.
+	if ( class_exists( Outbound::class ) && ! Outbound::allowed() ) {
+		return new WP_Error( 'barrio_whatsapp_outbound', __( 'This is a test copy of the site: it does not write to the WhatsApp router.', 'barrio-suite-whatsapp' ), [ 'status' => 409 ] );
+	}
 	$settings = barrio_whatsapp_settings();
 	if ( ! $settings ) {
 		return new WP_Error( 'barrio_whatsapp_settings', __( 'WhatsApp is not set up on this site.', 'barrio-suite-whatsapp' ), [ 'status' => 400 ] );

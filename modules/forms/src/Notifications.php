@@ -211,12 +211,19 @@ final class Notifications {
 			static fn() => EntryRepository::add_note(
 				(int) $entry->id,
 				'notification',
-				null === $error ? NoteLevel::Success : NoteLevel::Error,
-				null === $error
+				match ( $error?->get_error_code() ) {
+					null => NoteLevel::Success,
+					'barrio_outbound' => NoteLevel::Info,
+					default => NoteLevel::Error,
+				},
+				match ( $error?->get_error_code() ) {
 					/* translators: 1: notification name; 2: recipients. */
-					? sprintf( __( 'Notification "%1$s" sent to %2$s.', 'barrio-suite' ), $notification->name, implode( ', ', $to ) )
+					null => sprintf( __( 'Notification "%1$s" sent to %2$s.', 'barrio-suite' ), $notification->name, implode( ', ', $to ) ),
+					/* translators: 1: notification name; 2: recipients. */
+					'barrio_outbound' => sprintf( __( 'Notification "%1$s" not sent to %2$s: this is a test copy of the site.', 'barrio-suite' ), $notification->name, implode( ', ', $to ) ),
 					/* translators: 1: notification name; 2: error message. */
-					: sprintf( __( 'Notification "%1$s" could not be sent: %2$s', 'barrio-suite' ), $notification->name, $error->get_error_message() ),
+					default => sprintf( __( 'Notification "%1$s" could not be sent: %2$s', 'barrio-suite' ), $notification->name, $error->get_error_message() ),
+				},
 				$user_id
 			)
 		);

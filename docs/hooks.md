@@ -128,6 +128,9 @@ Gira nella lingua di chi ha compilato (`switch_to_locale()`), come le email. I v
 Le note sono nella lingua del sito. Le chiamate HTTP devono avere un timeout breve (10 secondi): l'invio
 le aspetta.
 
+Su una copia di prova (`barrio_outbound`) `process()` non parte, e la nota è "Not sent to Mailchimp: this is a
+test copy of the site.".
+
 ### Dove finiscono le impostazioni
 
 - Globali: nell'opzione `barrio_forms_integrations` (`[slug => [nome => valore]]`), scritta solo da
@@ -149,6 +152,7 @@ le aspetta.
 | `barrio_forms_rate_limit` | filtro | `int $limit`, `string $ip` | Invii per IP ogni 10 minuti (10), compresi quelli respinti dall'antispam; 0 toglie il limite, per esempio dietro un proxy che non ripristina l'IP del visitatore |
 | `barrio_forms_entry_data` | filtro | `Entry`, `Form` | La registrazione prima del salvataggio (senza `id`) |
 | `barrio_forms_after_submission` | azione | `Entry`, `Form`, `array $input` | Dopo il salvataggio: notifiche (10) e integrazioni (20). Un'eccezione finisce nelle note |
+| `barrio_outbound` | filtro | `bool $allowed` | Se il sito può scrivere fuori: le email (`pre_wp_mail`, comprese quelle di WordPress), le integrazioni dei form e le richieste all'instradatore WhatsApp, che firmerebbero come la produzione e ne scollegherebbero i numeri. Falso su una copia di prova, cioè con `WP_ENVIRONMENT_TYPE` uguale a `staging` o `development` in `wp-config.php` (`local` no: lo usano wp-env e i test). Le registrazioni si salvano lo stesso, con una nota per ogni notifica e integrazione non inviata, e la revalidation del frontend headless parte comunque |
 | `barrio_forms_notification` | filtro | `array $email`, `Notification`, `Entry` | `to`, `subject`, `heading`, `body` (HTML), `reply_to`, `attachments` prima dell'invio |
 | `barrio_forms_presets` | filtro | `array $presets` | Scelte pronte del builder: `'id' => [ 'label' => …, 'choices' => [ [ 'valore', 'Etichetta' ], … ] ]`; con `'intl' => 'region'` (o `language`, `weekday`, `month`) le etichette vuote le scrive il builder con `Intl`, nella lingua principale del form |
 | `barrio_languages` | filtro | `list<string>` | Codici delle lingue attive, la principale per prima. Valgono per tutti i moduli (`src/I18n.php`) |

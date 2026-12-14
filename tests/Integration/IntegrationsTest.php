@@ -199,6 +199,15 @@ final class IntegrationsTest extends WP_UnitTestCase {
 		$this->assertSame( [ [ 'crm', 'error', 'Could not send to CRM: Unexpected answer.' ] ], $this->notes( $this->last_entry() ) );
 	}
 
+	public function test_a_test_copy_does_not_call_process(): void {
+		add_filter( 'barrio_outbound', '__return_false' );
+
+		$this->assertSame( 201, $this->submit( $this->create() )->get_status() );
+
+		$this->assertSame( [], self::$calls );
+		$this->assertSame( [ [ 'crm', 'info', 'Not sent to CRM: this is a test copy of the site.' ] ], $this->notes( $this->last_entry() ) );
+	}
+
 	public function test_global_secrets_are_encrypted_and_never_come_back(): void {
 		$put = $this->request(
 			'PUT',
