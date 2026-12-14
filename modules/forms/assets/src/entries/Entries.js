@@ -8,9 +8,9 @@ import {
 	Icon,
 	Lang,
 	Loading,
-	Menu,
 	Notice,
 	Picker,
+	RowActions,
 	Table,
 	errorMessage,
 	langOption,
@@ -234,18 +234,14 @@ export function Entries( { form: requested } ) {
 			),
 			className: 'is-narrow is-end',
 			render: ( row ) => (
-				<Menu
+				<RowActions
 					label={ sprintf(
 						/* translators: %d: entry number. */
 						__( 'Actions for entry #%d', 'barrio-suite' ),
 						row.id
 					) }
-					items={ [
-						{
-							label: __( 'View', 'barrio-suite' ),
-							icon: 'visibility',
-							href: entriesUrl( { entry: row.id } ),
-						},
+					name={ `#${ row.id }` }
+					main={
 						row.is_read
 							? {
 									label: __(
@@ -259,7 +255,14 @@ export function Entries( { form: requested } ) {
 									label: __( 'Mark as read', 'barrio-suite' ),
 									icon: 'yes',
 									onClick: () => read( [ row.id ], true ),
-								},
+								}
+					}
+					items={ [
+						{
+							label: __( 'View', 'barrio-suite' ),
+							icon: 'visibility',
+							href: entriesUrl( { entry: row.id } ),
+						},
 						{
 							label: __( 'Delete', 'barrio-suite' ),
 							icon: 'trash',
