@@ -174,11 +174,7 @@ function init( form ) {
 			go( step, false );
 		}
 		failed[ 0 ]?.el.querySelector( CONTROLS )?.focus();
-		// Errori per campi che questa pagina non ha: è una copia vecchia del form, da una cache di pagina.
-		const outdated = Object.keys( errors ).length > failed.length;
-		status.textContent = outdated
-			? messages.outdated
-			: ( body.message ?? messages.error );
+		status.textContent = body.message ?? messages.error;
 		form.dispatchEvent(
 			new CustomEvent( 'barrio:error', { bubbles: true, detail: body } )
 		);

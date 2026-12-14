@@ -489,7 +489,7 @@ msgid "Please match the requested format."
 msgstr "Rispetta il formato richiesto."
 
 #: modules/forms/src/Frontend/Render.php:37
-#: modules/forms/src/Submission/Submission.php:40
+#: modules/forms/src/Submission/Submission.php:42
 msgid "This form is no longer accepting submissions."
 msgstr "Questo form non accetta più invii."
 
@@ -518,7 +518,7 @@ msgstr "Il file è troppo grande."
 msgid "Preview: the form is valid, but nothing has been sent."
 msgstr "Anteprima: il form è valido, ma non è stato inviato nulla."
 
-#: modules/forms/src/Frontend/Render.php:119
+#: modules/forms/src/Frontend/Render.php:118
 msgid "To send this form, please enable JavaScript in your browser."
 msgstr "Per inviare questo form, attiva JavaScript nel tuo browser."
 
@@ -618,15 +618,15 @@ msgstr "Questo tipo di file non è consentito. Formati accettati: %s."
 msgid "The file is too large. Maximum size: %s."
 msgstr "Il file è troppo grande. Dimensione massima: %s."
 
-#: modules/forms/src/Submission/Submission.php:92
+#: modules/forms/src/Submission/Submission.php:90
 msgid "Please correct the highlighted fields."
 msgstr "Correggi i campi evidenziati."
 
-#: modules/forms/src/Submission/Submission.php:146
+#: modules/forms/src/Submission/Submission.php:159
 msgid "Your submission could not be accepted."
 msgstr "Non è stato possibile accettare il tuo invio."
 
-#: modules/forms/src/Submission/Submission.php:150
+#: modules/forms/src/Submission/Submission.php:163
 msgid "Too many submissions. Please try again in a few minutes."
 msgstr "Troppi invii. Riprova tra qualche minuto."
 
@@ -5174,7 +5174,7 @@ msgstr "Il pattern non è un'espressione regolare valida."
 msgid "The choice \"%s\" has spaces at the start, at the end or doubled."
 msgstr "La scelta \"%s\" ha spazi all'inizio, alla fine o doppi."
 
-#: modules/forms/src/Frontend/Render.php:110
+#: modules/forms/src/Submission/Submission.php:153
 msgid "This form has changed. Please reload the page and try again."
 msgstr "Questo form è cambiato. Ricarica la pagina e riprova."
 
@@ -5201,7 +5201,7 @@ msgid "The link must be a path like /contacts/ or an address that starts with ht
 msgstr "Il link deve essere un percorso come /contatti/ o un indirizzo che inizia con http:// o https://."
 
 #. translators: %s: database error message.
-#: src/Plugin.php:51
+#: src/Plugin.php:49
 #, php-format
 msgid "Barrio Suite could not update its database tables: %s. It will try again in a minute."
 msgstr "Barrio Suite non è riuscito ad aggiornare le sue tabelle del database: %s. Riproverà tra un minuto."

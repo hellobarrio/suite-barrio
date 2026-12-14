@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-11T14:26:05+00:00\n"
+"POT-Creation-Date: 2026-12-15T16:08:47+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite\n"
@@ -2047,7 +2047,7 @@ msgid "Please match the requested format."
 msgstr ""
 
 #: modules/forms/src/Frontend/Render.php:37
-#: modules/forms/src/Submission/Submission.php:40
+#: modules/forms/src/Submission/Submission.php:42
 msgid "This form is no longer accepting submissions."
 msgstr ""
 
@@ -2082,11 +2082,7 @@ msgstr ""
 msgid "Sending…"
 msgstr ""
 
-#: modules/forms/src/Frontend/Render.php:110
-msgid "This form has changed. Please reload the page and try again."
-msgstr ""
-
-#: modules/forms/src/Frontend/Render.php:119
+#: modules/forms/src/Frontend/Render.php:118
 msgid "To send this form, please enable JavaScript in your browser."
 msgstr ""
 
@@ -2172,15 +2168,19 @@ msgstr ""
 msgid "The file is too large. Maximum size: %s."
 msgstr ""
 
-#: modules/forms/src/Submission/Submission.php:92
+#: modules/forms/src/Submission/Submission.php:90
 msgid "Please correct the highlighted fields."
 msgstr ""
 
-#: modules/forms/src/Submission/Submission.php:146
+#: modules/forms/src/Submission/Submission.php:153
+msgid "This form has changed. Please reload the page and try again."
+msgstr ""
+
+#: modules/forms/src/Submission/Submission.php:159
 msgid "Your submission could not be accepted."
 msgstr ""
 
-#: modules/forms/src/Submission/Submission.php:150
+#: modules/forms/src/Submission/Submission.php:163
 msgid "Too many submissions. Please try again in a few minutes."
 msgstr ""
 
@@ -2507,7 +2507,7 @@ msgid "The email could not be sent."
 msgstr ""
 
 #. translators: %s: database error message.
-#: src/Plugin.php:51
+#: src/Plugin.php:49
 #, php-format
 msgid "Barrio Suite could not update its database tables: %s. It will try again in a minute."
 msgstr ""

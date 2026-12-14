@@ -107,7 +107,6 @@ final class Render {
 			'fileSize' => __( 'The file is too large.', 'barrio-suite' ),
 			'preview'  => __( 'Preview: the form is valid, but nothing has been sent.', 'barrio-suite' ),
 			'sending'  => __( 'Sending…', 'barrio-suite' ),
-			'outdated' => __( 'This form has changed. Please reload the page and try again.', 'barrio-suite' ),
 		];
 
 		return sprintf(
