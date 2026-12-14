@@ -206,6 +206,106 @@ final class SeoAdminTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $this->redirect( 'PUT', "/barrio/v1/seo/redirects/{$swap->get_data()['id']}", '/solo-y', '/solo-x', 301 )->get_status(), 'The saved version of the same redirect does not count.' );
 	}
 
+	public function test_redirects_go_out_and_come_back_in_csv(): void {
+		$changed = 0;
+		add_action(
+			'barrio_seo_changed',
+			static function () use ( &$changed ): void {
+				++$changed;
+			}
+		);
+		$this->redirect( 'POST', '/barrio/v1/seo/redirects', '/vecchio', '/nuovo', 301, '=SUM(A1)' );
+
+		$export = $this->rest( 'GET', '/barrio/v1/seo/redirects/export' )->get_data();
+		$this->assertSame( 'redirects-' . wp_date( 'Y-m-d' ) . '.csv', $export['name'] );
+		$this->assertSame( "\u{FEFF}From,To,Type,Note\n/vecchio,/nuovo,301,'=SUM(A1)\n", $export['csv'], 'With the BOM for Excel, and no formula.' );
+
+		// Da Excel in italiano: punto e virgola, un URL intero, celle tra virgolette, una nota su due righe.
+		$csv      = "\u{FEFF}Da;A;Tipo;Nota\r\n"
+			. "/vecchio;/nuovissimo;;\r\n"
+			. "https://vecchio-sito.example/chi-siamo/;/about/;308;\"Dal vecchio sito; pagina 2\"\r\n"
+			. ";;;\r\n"
+			. "/chiuso;;410;'=1+1\r\n"
+			. "/chi-siamo;/altro;301;\r\n"
+			. "/a;/b;303;\r\n"
+			. "/giro-a;/giro-b;301;\"riga 1\r\nriga 2\"\r\n"
+			. "/giro-b;/giro-a;301;\r\n"
+			. "/senza;nuova;301;\r\n";
+		$expected = [
+			'created' => 3,
+			'updated' => 1,
+			'errors'  => [
+				[ 6, '/chi-siamo', 'Same source as row 3.' ],
+				[ 7, '/a', 'Type is not one of 301, 302, 307, 308, and 410.' ],
+				[ 9, '/giro-b', 'The destination leads back to the source through other redirects.' ],
+				[ 10, '/senza', 'The destination must start with / or with http:// or https://.' ],
+			],
+		];
+		$report   = static fn( array $data ): array => [
+			'created' => $data['created'],
+			'updated' => $data['updated'],
+			'errors'  => array_map( static fn( array $error ): array => array_values( $error ), $data['errors'] ),
+		];
+
+		$preview = $this->rest( 'POST', '/barrio/v1/seo/redirects/import', [ 'csv' => $csv ] );
+		$this->assertSame( $expected, $report( $preview->get_data() ), 'Rows count as in the spreadsheet, the empty one too.' );
+		$this->assertSame( [ 1, '/nuovo', 1 ], [ RedirectRepository::count(), RedirectRepository::find( '/vecchio' )['target'] ?? null, $changed ], 'The preview writes nothing.' );
+
+		$import = $this->rest(
+			'POST',
+			'/barrio/v1/seo/redirects/import',
+			[
+				'csv'   => $csv,
+				'apply' => true,
+			]
+		);
+		$this->assertSame( $expected, $report( $import->get_data() ) );
+		$this->assertSame( 2, $changed, 'Once for the whole file.' );
+		$saved = static function ( string $source ): array {
+			$redirect = RedirectRepository::find( $source );
+			return [ $redirect['target'], $redirect['code']->value, $redirect['note'] ];
+		};
+		$this->assertSame( [ '/nuovissimo', 301, null ], $saved( '/vecchio' ), 'The row replaces the whole redirect; without a type, a 301.' );
+		$this->assertSame( [ '/about/', 308, 'Dal vecchio sito; pagina 2' ], $saved( '/chi-siamo' ) );
+		$this->assertSame( [ null, 410, '=1+1' ], $saved( '/chiuso' ) );
+		$this->assertSame( [ '/giro-b', 301, "riga 1\r\nriga 2" ], $saved( '/giro-a' ) );
+		$this->assertSame( 4, RedirectRepository::count() );
+
+		// Un'esportazione si reimporta uguale.
+		$again = $this->rest(
+			'POST',
+			'/barrio/v1/seo/redirects/import',
+			[
+				'csv'   => $this->rest( 'GET', '/barrio/v1/seo/redirects/export' )->get_data()['csv'],
+				'apply' => true,
+			]
+		)->get_data();
+		$this->assertSame( [ 0, 4, [] ], [ $again['created'], $again['updated'], $again['errors'] ] );
+		$this->assertSame( [ '/giro-b', 301, "riga 1\r\nriga 2" ], $saved( '/giro-a' ) );
+		$this->assertSame( [ null, 410, '=1+1' ], $saved( '/chiuso' ) );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		$this->assertSame( 403, $this->rest( 'GET', '/barrio/v1/seo/redirects/export' )->get_status() );
+		$this->assertSame( 403, $this->rest( 'POST', '/barrio/v1/seo/redirects/import', [ 'csv' => $csv ] )->get_status() );
+	}
+
+	// Ogni riga sono alcune query, due volte con l'anteprima: un file più lungo si divide.
+	public function test_a_csv_of_more_than_5000_redirects_is_refused_before_reading_them(): void {
+		$csv = static fn( int $rows ): string => "Source,Destination,Type,Note\n" . str_repeat( "/a,/b,999,\n", $rows );
+		// Al tetto si legge: righe non valide, che non cercano niente nel database.
+		$this->assertCount( 5000, $this->rest( 'POST', '/barrio/v1/seo/redirects/import', [ 'csv' => $csv( 5000 ) ] )->get_data()['errors'] );
+		$over = $this->rest(
+			'POST',
+			'/barrio/v1/seo/redirects/import',
+			[
+				'csv'   => $csv( 5001 ),
+				'apply' => true,
+			]
+		);
+		$this->assertSame( [ 400, 'barrio_redirects_too_many' ], [ $over->get_status(), $over->as_error()->get_error_code() ] );
+		$this->assertSame( 0, RedirectRepository::count() );
+	}
+
 	public function test_the_sitemap_counts_are_those_of_the_sitemap_of_wordpress(): void {
 		// Un sito che chiede di non essere indicizzato: il core non registra i provider della sitemap.
 		update_option( 'blog_public', '0' );

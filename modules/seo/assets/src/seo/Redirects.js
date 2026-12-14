@@ -1,11 +1,12 @@
 // SEO → Redirect: ricerca, filtri, ordinamento e pagine sul server (GET /seo/redirects); aggiunta e modifica in
-// una modale, eliminazione dal menu della riga o sulle righe selezionate.
+// una modale, eliminazione dal menu della riga o sulle righe selezionate; esportazione e importazione in CSV.
 import apiFetch from '@wordpress/api-fetch';
-import { useEffect, useId, useState } from '@wordpress/element';
+import { useEffect, useId, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { initialQuery } from '../../../../../assets/src/admin/query.js';
 import {
+	Buttons,
 	CancelButton,
 	Dialog,
 	Icon,
@@ -151,11 +152,168 @@ function RedirectModal( { redirect, onSaved, onClose } ) {
 	);
 }
 
+// Prima l'anteprima, che non scrive niente; Importa rifà le stesse scritture.
+function ImportModal( { onImported, onClose } ) {
+	const input = useRef();
+	const [ file, setFile ] = useState( null );
+	const [ report, setReport ] = useState( null );
+	const [ busy, setBusy ] = useState( false );
+	const [ notice, setNotice ] = useState( null );
+	const send = ( csv, apply ) =>
+		apiFetch( {
+			path: '/barrio/v1/seo/redirects/import',
+			method: 'POST',
+			data: { csv, apply },
+		} );
+	const choose = async ( chosen ) => {
+		setFile( null );
+		setReport( null );
+		setNotice( null );
+		let csv;
+		try {
+			// fatal: il CSV di Excel per Windows non è UTF-8, e le lettere accentate arriverebbero rovinate.
+			csv = new window.TextDecoder( 'utf-8', { fatal: true } ).decode(
+				await chosen.arrayBuffer()
+			);
+		} catch {
+			setNotice( {
+				status: 'error',
+				message: __(
+					'The file is not in UTF-8. In Excel, save it as "CSV UTF-8".',
+					'barrio-suite'
+				),
+			} );
+			return;
+		}
+		setBusy( true );
+		send( csv, false )
+			.then( ( result ) => {
+				setFile( { name: chosen.name, csv } );
+				setReport( result );
+			} )
+			.catch( ( error ) =>
+				setNotice( { status: 'error', message: errorMessage( error ) } )
+			)
+			.finally( () => setBusy( false ) );
+	};
+	const count = report ? report.created + report.updated : 0;
+	const run = () => {
+		setBusy( true );
+		setNotice( null );
+		send( file.csv, true )
+			.then( ( result ) => onImported( result.created + result.updated ) )
+			.catch( ( error ) => {
+				setNotice( {
+					status: 'error',
+					message: errorMessage( error ),
+				} );
+				setBusy( false );
+			} );
+	};
+	return (
+		<Dialog
+			footer={
+				<>
+					<CancelButton onClick={ onClose } />
+					<button
+						type="button"
+						className="barrio-button is-primary"
+						disabled={ busy || ! count }
+						onClick={ run }
+					>
+						<Icon name="upload" />
+						<span className="barrio-button__text">
+							{ __( 'Import', 'barrio-suite' ) }
+						</span>
+					</button>
+				</>
+			}
+			size="medium"
+			title={ __( 'Import redirects', 'barrio-suite' ) }
+			onRequestClose={ onClose }
+		>
+			<p>
+				{ __(
+					'A CSV file with the columns From, To, Type and Note, in this order, like the export; the first row holds their names. Without a type, the redirect is a 301. A source that already has a redirect gets the one in the file.',
+					'barrio-suite'
+				) }
+			</p>
+			<input
+				ref={ input }
+				type="file"
+				accept=".csv,text/csv"
+				hidden
+				onChange={ ( event ) => {
+					const [ chosen ] = event.target.files;
+					event.target.value = '';
+					if ( chosen ) {
+						choose( chosen );
+					}
+				} }
+			/>
+			<Buttons>
+				<button
+					type="button"
+					className="barrio-button"
+					disabled={ busy }
+					onClick={ () => input.current.click() }
+				>
+					<Icon name="media-spreadsheet" />
+					<span className="barrio-button__text">
+						{ file?.name ?? __( 'Choose file', 'barrio-suite' ) }
+					</span>
+				</button>
+			</Buttons>
+			<Notice notice={ notice } />
+			{ report && (
+				<Notice
+					notice={ {
+						status: count ? 'success' : 'warning',
+						message: sprintf(
+							/* translators: 1: number of redirects to add, 2: number of redirects to replace. */
+							__(
+								'Redirects to add: %1$d. To replace: %2$d.',
+								'barrio-suite'
+							),
+							report.created,
+							report.updated
+						),
+					} }
+				/>
+			) }
+			{ report?.errors.length > 0 && (
+				<div className="barrio-notice is-warning">
+					<ul
+						className="barrio-report"
+						aria-label={ __( 'Rows not imported', 'barrio-suite' ) }
+					>
+						{ report.errors.map( ( error ) => (
+							<li key={ error.row }>
+								{ sprintf(
+									/* translators: 1: row number of the imported file, 2: the source address of a redirect, 3: why the row is not imported. */
+									__(
+										'Row %1$d, %2$s: %3$s',
+										'barrio-suite'
+									),
+									error.row,
+									error.source,
+									error.message
+								) }
+							</li>
+						) ) }
+					</ul>
+				</div>
+			) }
+		</Dialog>
+	);
+}
+
 export function Redirects() {
 	const [ query, setQuery ] = useState( INITIAL );
 	const [ data, setData ] = useState( null );
 	const [ notice, setNotice ] = useState( null );
 	const [ editing, setEditing ] = useState( null );
+	const [ importing, setImporting ] = useState( false );
 	// Cambia dopo ogni modifica: ricarica la pagina della tabella.
 	const [ reload, setReload ] = useState( 0 );
 
@@ -229,6 +387,20 @@ export function Redirects() {
 				.catch( fail );
 		}
 	};
+
+	// Il CSV arriva nel JSON: il modulo SEO non ha le risposte in stream delle registrazioni.
+	const download = () =>
+		apiFetch( { path: '/barrio/v1/seo/redirects/export' } )
+			.then( ( { name, csv } ) => {
+				const link = document.createElement( 'a' );
+				link.href = URL.createObjectURL(
+					new window.Blob( [ csv ], { type: 'text/csv' } )
+				);
+				link.download = name;
+				link.click();
+				setTimeout( () => URL.revokeObjectURL( link.href ) );
+			} )
+			.catch( fail );
 
 	const columns = [
 		{
@@ -374,18 +546,60 @@ export function Redirects() {
 					},
 				] }
 				toolbar={
-					<button
-						type="button"
-						className="barrio-button is-primary"
-						onClick={ () => setEditing( EMPTY ) }
-					>
-						<Icon name="plus-alt2" />
-						<span className="barrio-button__text">
-							{ __( 'Add redirect', 'barrio-suite' ) }
-						</span>
-					</button>
+					<Buttons>
+						<button
+							type="button"
+							className="barrio-button"
+							onClick={ () => setImporting( true ) }
+						>
+							<Icon name="upload" />
+							<span className="barrio-button__text">
+								{ __( 'Import CSV', 'barrio-suite' ) }
+							</span>
+						</button>
+						<button
+							type="button"
+							className="barrio-button"
+							onClick={ download }
+						>
+							<Icon name="download" />
+							<span className="barrio-button__text">
+								{ __( 'Export CSV', 'barrio-suite' ) }
+							</span>
+						</button>
+						<button
+							type="button"
+							className="barrio-button is-primary"
+							onClick={ () => setEditing( EMPTY ) }
+						>
+							<Icon name="plus-alt2" />
+							<span className="barrio-button__text">
+								{ __( 'Add redirect', 'barrio-suite' ) }
+							</span>
+						</button>
+					</Buttons>
 				}
 			/>
+			{ importing && (
+				<ImportModal
+					onImported={ ( count ) => {
+						setImporting( false );
+						done(
+							sprintf(
+								/* translators: %d: number of redirects imported. */
+								_n(
+									'%d redirect imported.',
+									'%d redirects imported.',
+									count,
+									'barrio-suite'
+								),
+								count
+							)
+						);
+					} }
+					onClose={ () => setImporting( false ) }
+				/>
+			) }
 			{ editing && (
 				<RedirectModal
 					redirect={ editing }

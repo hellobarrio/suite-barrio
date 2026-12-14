@@ -21,7 +21,7 @@ msgstr "Barrio Suite"
 
 #. Description of the plugin
 #: barrio-suite.php
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:125
 msgid "Forms and site tools by Hellobarrio."
 msgstr "Form e strumenti per il sito di Hellobarrio."
 
@@ -35,7 +35,7 @@ msgstr "Hellobarrio"
 #: build/barrio-admin.js:57
 #: build/barrio-admin.js:63
 #: build/barrio-admin.js:69
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Forms"
 msgstr "Form"
 
@@ -177,7 +177,7 @@ msgid "Woman"
 msgstr "Donna"
 
 #: modules/forms/src/Admin.php:117
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "Other"
 msgstr "Altro"
 
@@ -201,8 +201,8 @@ msgstr "File non trovato."
 #: build/barrio-admin.js:23
 #: build/barrio-admin.js:54
 #: build/barrio-admin.js:56
-#: build/barrio-admin.js:126
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:129
+#: build/barrio-admin.js:130
 #: build/barrio-analytics.js:3
 msgid "Date"
 msgstr "Data"
@@ -215,8 +215,8 @@ msgstr "Data"
 #: build/barrio-admin.js:55
 #: build/barrio-admin.js:56
 #: build/barrio-admin.js:63
-#: build/barrio-admin.js:93
-#: build/barrio-admin.js:94
+#: build/barrio-admin.js:95
+#: build/barrio-admin.js:96
 msgid "Language"
 msgstr "Lingua"
 
@@ -656,14 +656,14 @@ msgstr "Pagina %d"
 #: modules/analytics/src/Module.php:101
 #: modules/analytics/src/Module.php:363
 #: src/Admin.php:29
-#: build/barrio-admin.js:118
+#: build/barrio-admin.js:121
 msgid "Dashboard"
 msgstr "Bacheca"
 
 #: src/Admin.php:34
 #: build/barrio-admin.js:15
-#: build/barrio-admin.js:111
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:114
+#: build/barrio-admin.js:125
 msgid "Extensions"
 msgstr "Estensioni"
 
@@ -677,10 +677,10 @@ msgstr "Estensioni"
 #: build/barrio-admin.js:69
 #: build/barrio-admin.js:70
 #: build/barrio-admin.js:88
-#: build/barrio-admin.js:98
 #: build/barrio-admin.js:101
-#: build/barrio-admin.js:116
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:104
+#: build/barrio-admin.js:119
+#: build/barrio-admin.js:125
 msgid "Settings"
 msgstr "Impostazioni"
 
@@ -741,13 +741,13 @@ msgid "Barrio Suite requires the InnoDB storage engine, which is not available o
 msgstr "Barrio Suite richiede lo storage engine InnoDB, che non è disponibile su questo server di database."
 
 #: build/barrio-admin.js:5
-#: build/barrio-admin.js:94
+#: build/barrio-admin.js:96
 #: build/barrio-columns.js:6
 msgid "Search"
 msgstr "Cerca"
 
 #: build/barrio-admin.js:5
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 #: build/barrio-columns.js:6
 msgid "No results."
 msgstr "Nessun risultato."
@@ -770,7 +770,7 @@ msgid "Active filters:"
 msgstr "Filtri attivi:"
 
 #: build/barrio-admin.js:5
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 #: build/barrio-columns.js:6
 #: build/barrio-columns.js:9
 msgid "Columns"
@@ -840,7 +840,7 @@ msgid "Enable conditional logic"
 msgstr "Attiva la logica condizionale"
 
 #: build/barrio-admin.js:35
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "Action"
 msgstr "Azione"
 
@@ -945,7 +945,7 @@ msgstr "L'estensione di questa integrazione non è attiva: le sue impostazioni s
 #: build/barrio-admin.js:42
 #: build/barrio-admin.js:51
 #: build/barrio-admin.js:59
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Active"
 msgstr "Attivo"
 
@@ -1222,7 +1222,7 @@ msgstr "%s (lingua principale)"
 #: build/barrio-admin.js:51
 #: build/barrio-admin.js:76
 #: build/barrio-admin.js:88
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Preview"
 msgstr "Anteprima"
 
@@ -1274,12 +1274,13 @@ msgstr "Anteprima email"
 
 #: modules/agents/src/Changes.php:482
 #: modules/agents/src/Changes.php:487
+#: modules/seo/src/Api/RestRedirects.php:56
 #: build/barrio-admin.js:5
 #: build/barrio-admin.js:24
 #: build/barrio-admin.js:51
 #: build/barrio-admin.js:69
 #: build/barrio-admin.js:88
-#: build/barrio-admin.js:97
+#: build/barrio-admin.js:99
 #: build/barrio-columns.js:6
 msgid "To"
 msgstr "A"
@@ -1379,7 +1380,7 @@ msgid "Only for the admin, for example in the notes of the entries."
 msgstr "Visibile solo in bacheca, per esempio nelle note delle registrazioni."
 
 #: build/barrio-admin.js:51
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Send to"
 msgstr "Invia a"
 
@@ -1463,10 +1464,10 @@ msgstr "Nuova"
 #: build/barrio-admin.js:54
 #: build/barrio-admin.js:62
 #: build/barrio-admin.js:69
-#: build/barrio-admin.js:93
-#: build/barrio-admin.js:97
-#: build/barrio-admin.js:126
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:95
+#: build/barrio-admin.js:99
+#: build/barrio-admin.js:129
+#: build/barrio-admin.js:130
 msgid "Actions"
 msgstr "Azioni"
 
@@ -1478,7 +1479,7 @@ msgstr "Azioni per la registrazione #%d"
 
 #: build/barrio-admin.js:21
 #: build/barrio-admin.js:55
-#: build/barrio-admin.js:94
+#: build/barrio-admin.js:96
 #: build/barrio-analytics.js:1
 msgid "View"
 msgstr "Visualizza"
@@ -1497,8 +1498,8 @@ msgstr "Segna come letta"
 #: build/barrio-admin.js:56
 #: build/barrio-admin.js:63
 #: build/barrio-admin.js:69
-#: build/barrio-admin.js:98
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:100
+#: build/barrio-admin.js:117
 msgid "Delete"
 msgstr "Elimina"
 
@@ -1537,19 +1538,21 @@ msgstr "Letta"
 #: build/barrio-admin.js:27
 #: build/barrio-admin.js:55
 #: build/barrio-admin.js:63
-#: build/barrio-admin.js:94
+#: build/barrio-admin.js:96
 msgid "All languages"
 msgstr "Tutte le lingue"
 
 #: build/barrio-admin.js:55
+#: build/barrio-admin.js:100
 msgid "Export CSV"
 msgstr "Esporta CSV"
 
 #: modules/agents/src/Changes.php:489
+#: modules/seo/src/Api/RestRedirects.php:58
 #: build/barrio-admin.js:55
 #: build/barrio-admin.js:69
 #: build/barrio-admin.js:88
-#: build/barrio-admin.js:97
+#: build/barrio-admin.js:99
 msgid "Note"
 msgstr "Nota"
 
@@ -1597,7 +1600,7 @@ msgstr "Notifica \"%s\" inviata."
 
 #: modules/forms/src/Frontend/Render.php:117
 #: build/barrio-admin.js:57
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Sending…"
 msgstr "Invio in corso…"
 
@@ -1633,7 +1636,7 @@ msgstr "Il valore salvato non è più leggibile, probabilmente perché le chiavi
 
 #: build/barrio-admin.js:57
 #: build/barrio-admin.js:88
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 msgid "Logo"
 msgstr "Logo"
 
@@ -1695,7 +1698,7 @@ msgstr "Visualizza e gestisci le registrazioni"
 
 #: build/barrio-admin.js:57
 #: build/barrio-admin.js:88
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Settings saved."
 msgstr "Impostazioni salvate."
 
@@ -1764,7 +1767,7 @@ msgstr "Form eliminato."
 
 #: build/barrio-admin.js:61
 #: build/barrio-admin.js:69
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Entries"
 msgstr "Registrazioni"
 
@@ -1784,15 +1787,15 @@ msgstr "Traduzioni"
 
 #: modules/columns/src/Sources.php:81
 #: build/barrio-admin.js:62
-#: build/barrio-admin.js:97
+#: build/barrio-admin.js:99
 msgid "Last modified"
 msgstr "Ultima modifica"
 
 #. translators: %s: name of the row: a form, a page, a post or a term.
 #: build/barrio-admin.js:27
 #: build/barrio-admin.js:63
-#: build/barrio-admin.js:94
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:96
+#: build/barrio-admin.js:130
 #, js-format
 msgid "Actions for \"%s\""
 msgstr "Azioni per \"%s\""
@@ -1817,9 +1820,9 @@ msgstr "Elimina definitivamente"
 #: build/barrio-admin.js:63
 #: build/barrio-admin.js:69
 #: build/barrio-admin.js:70
-#: build/barrio-admin.js:94
-#: build/barrio-admin.js:98
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:96
+#: build/barrio-admin.js:100
+#: build/barrio-admin.js:130
 msgid "Edit"
 msgstr "Modifica"
 
@@ -1829,7 +1832,7 @@ msgstr "Modifica"
 #: modules/duplicate/src/Module.php:416
 #: build/barrio-admin.js:27
 #: build/barrio-admin.js:63
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Duplicate"
 msgstr "Duplica"
 
@@ -1936,388 +1939,388 @@ msgstr "Sezioni"
 msgid "Contact forms, their entries and their notifications."
 msgstr "Form di contatto, le loro registrazioni e le loro notifiche."
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Contact forms with a drag & drop builder"
 msgstr "Form di contatto con un builder drag & drop"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Active forms"
 msgstr "Form attivi"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Unread entries"
 msgstr "Registrazioni da leggere"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Update automatically every night"
 msgstr "Aggiorna automaticamente ogni notte"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Automatic updates of plugins are not available on this site."
 msgstr "Gli aggiornamenti automatici dei plugin non sono disponibili su questo sito."
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Automatic updates"
 msgstr "Aggiornamenti automatici"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Barrio Suite and its extensions get fixes and new features by themselves."
 msgstr "Barrio Suite e le sue estensioni ricevono correzioni e nuove funzionalità in automatico."
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Every night after midnight (site time) Barrio Suite and every installed extension are updated to the latest version."
 msgstr "Ogni notte dopo mezzanotte (ora del sito) Barrio Suite e tutte le estensioni installate vengono aggiornati all'ultima versione."
 
 #. translators: %s: installed version.
-#: build/barrio-admin.js:102
+#: build/barrio-admin.js:105
 #, js-format
 msgid "Barrio Suite %s is installed."
 msgstr "È installato Barrio Suite %s."
 
 #. translators: 1: installed version; 2: available version.
-#: build/barrio-admin.js:103
+#: build/barrio-admin.js:106
 #, js-format
 msgid "Barrio Suite %1$s is installed. Version %2$s is available."
 msgstr "È installato Barrio Suite %1$s. È disponibile la versione %2$s."
 
 #. translators: %s: installed version.
-#: build/barrio-admin.js:104
+#: build/barrio-admin.js:107
 #, js-format
 msgid "Barrio Suite %s is installed, the latest version."
 msgstr "È installato Barrio Suite %s, l'ultima versione."
 
-#: build/barrio-admin.js:104
+#: build/barrio-admin.js:107
 msgid "Updates"
 msgstr "Aggiornamenti"
 
-#: build/barrio-admin.js:104
+#: build/barrio-admin.js:107
 msgid "New versions of Barrio Suite and of its extensions are published on GitHub. They also appear in Dashboard → Updates, like those of the other plugins."
 msgstr "Le nuove versioni di Barrio Suite e delle sue estensioni vengono pubblicate su GitHub. Compaiono anche in Bacheca → Aggiornamenti, come quelle degli altri plugin."
 
-#: build/barrio-admin.js:104
-#: build/barrio-admin.js:111
+#: build/barrio-admin.js:107
+#: build/barrio-admin.js:114
 msgid "Checking…"
 msgstr "Verifica in corso…"
 
-#: build/barrio-admin.js:104
-#: build/barrio-admin.js:111
+#: build/barrio-admin.js:107
+#: build/barrio-admin.js:114
 msgid "Check for updates"
 msgstr "Verifica aggiornamenti"
 
 #: build/barrio-admin.js:70
-#: build/barrio-admin.js:104
+#: build/barrio-admin.js:107
 msgid "Updating…"
 msgstr "Aggiornamento in corso…"
 
 #. translators: %s: available version.
-#: build/barrio-admin.js:105
+#: build/barrio-admin.js:108
 #, js-format
 msgid "Update to %s"
 msgstr "Aggiorna alla versione %s"
 
-#: build/barrio-admin.js:105
+#: build/barrio-admin.js:108
 msgid "Every night after midnight (site time) Barrio Suite and every installed extension are updated to the latest version. Each one can also be turned on or off in Plugins."
 msgstr "Ogni notte dopo mezzanotte (ora del sito) Barrio Suite e tutte le estensioni installate vengono aggiornati all'ultima versione. Puoi attivare o disattivare gli aggiornamenti automatici di ciascuno anche in Plugin."
 
 #. translators: %s: extension name.
-#: build/barrio-admin.js:106
+#: build/barrio-admin.js:109
 #, js-format
 msgid "%s installed and activated."
 msgstr "%s installato e attivato."
 
 #. translators: %s: extension name.
-#: build/barrio-admin.js:107
+#: build/barrio-admin.js:110
 #, js-format
 msgid "%s updated."
 msgstr "%s aggiornato."
 
 #. translators: %s: extension name.
-#: build/barrio-admin.js:108
+#: build/barrio-admin.js:111
 #, js-format
 msgid "%s activated."
 msgstr "%s attivato."
 
 #. translators: %s: extension name.
-#: build/barrio-admin.js:109
+#: build/barrio-admin.js:112
 #, js-format
 msgid "%s deactivated."
 msgstr "%s disattivato."
 
 #. translators: %s: extension name.
-#: build/barrio-admin.js:110
+#: build/barrio-admin.js:113
 #, js-format
 msgid "%s deleted."
 msgstr "%s eliminato."
 
 #. translators: %s: extension name.
-#: build/barrio-admin.js:111
+#: build/barrio-admin.js:114
 #, js-format
 msgid "Delete %s? Its files are removed from the site; you can install it again from this page."
 msgstr "Vuoi eliminare %s? I suoi file vengono rimossi dal sito; potrai installarlo di nuovo da questa pagina."
 
-#: build/barrio-admin.js:110
-#: build/barrio-admin.js:120
+#: build/barrio-admin.js:113
+#: build/barrio-admin.js:123
 msgid "Please wait…"
 msgstr "Attendi…"
 
-#: build/barrio-admin.js:111
+#: build/barrio-admin.js:114
 msgid "Search extensions"
 msgstr "Cerca estensioni"
 
-#: build/barrio-admin.js:111
+#: build/barrio-admin.js:114
 msgid "Upload a zip"
 msgstr "Carica uno zip"
 
 #. translators: %s: version number, for example 0.2.0.
-#: build/barrio-admin.js:112
+#: build/barrio-admin.js:115
 #, js-format
 msgid "Not installed. Latest version: %s."
 msgstr "Non installata. Ultima versione: %s."
 
 #. translators: 1: installed version; 2: available version.
-#: build/barrio-admin.js:113
+#: build/barrio-admin.js:116
 #, js-format
 msgid "Version %1$s installed. Version %2$s is available."
 msgstr "Versione %1$s installata. È disponibile la versione %2$s."
 
 #. translators: %s: installed version.
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 #, js-format
 msgid "Version %s installed."
 msgstr "Versione %s installata."
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Install"
 msgstr "Installa"
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Deactivate"
 msgstr "Disattiva"
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Activate"
 msgstr "Attiva"
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Update"
 msgstr "Aggiorna"
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "No extensions found."
 msgstr "Nessuna estensione trovata."
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "No extensions are available yet."
 msgstr "Non ci sono ancora estensioni disponibili."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Leave empty to keep the saved password."
 msgstr "Lascia vuoto per mantenere la password salvata."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Defined in wp-config.php with the BARRIO_SMTP_PASSWORD constant."
 msgstr "Definita in wp-config.php con la costante BARRIO_SMTP_PASSWORD."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "The saved password can no longer be read, probably because the WordPress security keys have changed. Enter it again."
 msgstr "La password salvata non è più leggibile, probabilmente perché le chiavi di sicurezza di WordPress sono cambiate. Inseriscila di nuovo."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Host"
 msgstr "Host"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Port"
 msgstr "Porta"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Encryption"
 msgstr "Crittografia"
 
 #: build/barrio-admin.js:87
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 #: build/seo-form.js:11
 #: build/seo-sidebar.js:10
 msgid "None"
 msgstr "Nessuna"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Username"
 msgstr "Nome utente"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Leave empty if the server does not require authentication."
 msgstr "Lascia vuoto se il server non richiede l'autenticazione."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Password"
 msgstr "Password"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Hide"
 msgstr "Nascondi"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 #: modules/hours/assets/block/index.js:19
 msgid "Show"
 msgstr "Mostra"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "From email"
 msgstr "Email mittente"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "The sender of every email the site sends. SMTP servers usually accept only the addresses of their own domain."
 msgstr "Il mittente di tutte le email inviate dal sito. Di solito i server SMTP accettano solo gli indirizzi del proprio dominio."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "From name"
 msgstr "Nome mittente"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Save your changes first: the test uses the saved settings."
 msgstr "Prima salva le modifiche: la prova usa le impostazioni salvate."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Leave empty to send it to your own address."
 msgstr "Lascia vuoto per inviarla al tuo indirizzo."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Send test email"
 msgstr "Invia email di prova"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Test email"
 msgstr "Email di prova"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "The emails of the site leave through an SMTP server, so they do not end up in spam."
 msgstr "Le email del sito partono da un server SMTP, così non finiscono nello spam."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Used for all the email the site sends, not only form notifications. Leave the host empty to send with the default WordPress mail."
 msgstr "Usato per tutte le email inviate dal sito, non solo per le notifiche dei form. Lascia vuoto l'host per inviare con la posta predefinita di WordPress."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Time zone"
 msgstr "Fuso orario"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "For the dates of entries and emails."
 msgstr "Per le date delle registrazioni e delle email."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Search engines"
 msgstr "Motori di ricerca"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "While the site was being built WordPress may have asked search engines not to index it."
 msgstr "Durante la realizzazione del sito WordPress potrebbe aver chiesto ai motori di ricerca di non indicizzarlo."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Let search engines index the site"
 msgstr "Consenti ai motori di ricerca di indicizzare il sito"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "The same setting as Search engine visibility in Settings → Reading."
 msgstr "È la stessa impostazione di Visibilità ai motori di ricerca in Impostazioni → Lettura."
 
-#: build/barrio-admin.js:117
-#: build/barrio-admin.js:119
-#: build/barrio-admin.js:128
+#: build/barrio-admin.js:120
+#: build/barrio-admin.js:122
+#: build/barrio-admin.js:131
 msgid "Site launch"
 msgstr "Messa online del sito"
 
-#: build/barrio-admin.js:118
+#: build/barrio-admin.js:121
 msgid "Start the launch"
 msgstr "Avvia la messa online"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "The site is ready to go online"
 msgstr "Il sito è pronto per andare online"
 
-#: build/barrio-admin.js:117
+#: build/barrio-admin.js:120
 msgid "Everything in the launch guide is configured."
 msgstr "Tutti i passaggi della guida alla messa online sono configurati."
 
-#: build/barrio-admin.js:117
+#: build/barrio-admin.js:120
 msgid "Review the guide"
 msgstr "Rivedi la guida"
 
-#: build/barrio-admin.js:117
+#: build/barrio-admin.js:120
 msgid "Back to the dashboard"
 msgstr "Torna alla bacheca"
 
-#: build/barrio-admin.js:118
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:121
+#: build/barrio-admin.js:122
 msgid "Configured"
 msgstr "Configurato"
 
-#: build/barrio-admin.js:118
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:121
+#: build/barrio-admin.js:122
 msgid "Skipped"
 msgstr "Saltato"
 
 #. translators: 1: current step number; 2: total number of steps.
 #: modules/forms/src/Frontend/Render.php:86
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:122
 #, js-format,php-format
 msgid "Step %1$d of %2$d"
 msgstr "Passaggio %1$d di %2$d"
 
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:122
 msgid "Skip"
 msgstr "Salta"
 
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:122
 msgid "Save and continue"
 msgstr "Salva e continua"
 
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:122
 msgid "Continue"
 msgstr "Continua"
 
 #: modules/seo/src/Admin.php:17
 #: build/barrio-admin.js:15
-#: build/barrio-admin.js:91
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:93
 #: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "SEO"
 msgstr "SEO"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Titles, descriptions, sitemap and redirects. Turn it off if the site uses another SEO plugin, such as Yoast or Rank Math."
 msgstr "Titoli, descrizioni, sitemap e redirect. Spegnilo se il sito usa un altro plugin SEO, come Yoast o Rank Math."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Modules"
 msgstr "Moduli"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "A module that is turned off disappears from the menu and from the site, but its data is kept: turn it on again to find everything as it was."
 msgstr "Un modulo spento sparisce dal menu e dal sito, ma i suoi dati restano: riaccendilo per ritrovare tutto com'era."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Uninstall"
 msgstr "Disinstallazione"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Deactivating Barrio Suite never deletes anything. Deleting it from Plugins keeps the data too, unless you choose otherwise here."
 msgstr "Disattivare Barrio Suite non elimina mai nulla. Anche eliminandolo da Plugin i dati vengono conservati, a meno che tu non scelga diversamente qui."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Delete all data when Barrio Suite is deleted"
 msgstr "Elimina tutti i dati quando Barrio Suite viene eliminato"
 
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:125
 msgid "Plugins that connect Barrio Suite to other services."
 msgstr "Plugin che collegano Barrio Suite ad altri servizi."
 
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:125
 msgid "Modules, email and the other settings of the whole plugin."
 msgstr "Moduli, email e le altre impostazioni dell'intero plugin."
 
-#: build/barrio-admin.js:128
+#: build/barrio-admin.js:131
 msgid "Check that the site is ready to go online and configure what is missing."
 msgstr "Verifica che il sito sia pronto per andare online e configura quello che manca."
 
@@ -2550,7 +2553,7 @@ msgstr "Non superato:"
 
 #: modules/agents/src/Changes.php:490
 #: build/barrio-admin.js:87
-#: build/barrio-admin.js:92
+#: build/barrio-admin.js:94
 #: build/seo-form.js:11
 #: build/seo-sidebar.js:10
 msgid "SEO title"
@@ -2603,9 +2606,9 @@ msgid "For Facebook, LinkedIn, WhatsApp and X. Without an image, the featured im
 msgstr "Per Facebook, LinkedIn, WhatsApp e X. Senza un'immagine si usa quella in evidenza o quella predefinita del sito."
 
 #: build/barrio-admin.js:87
-#: build/barrio-admin.js:89
-#: build/barrio-admin.js:92
+#: build/barrio-admin.js:91
 #: build/barrio-admin.js:94
+#: build/barrio-admin.js:96
 #: build/seo-form.js:11
 #: build/seo-sidebar.js:10
 msgid "Indexing"
@@ -2613,7 +2616,7 @@ msgstr "Indicizzazione"
 
 #: modules/agents/src/Changes.php:494
 #: build/barrio-admin.js:87
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 #: build/seo-form.js:11
 #: build/seo-sidebar.js:10
 msgid "Show in search results"
@@ -2621,7 +2624,7 @@ msgstr "Mostra nei risultati di ricerca"
 
 #: modules/agents/src/Changes.php:495
 #: build/barrio-admin.js:87
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 #: build/seo-form.js:11
 #: build/seo-sidebar.js:10
 msgid "Follow the links"
@@ -2679,20 +2682,20 @@ msgstr "barrio"
 msgid "This content type does not exist."
 msgstr "Questo tipo di contenuto non esiste."
 
-#: modules/seo/src/Api/RestRedirects.php:234
+#: modules/seo/src/Api/RestRedirects.php:419
 msgid "Redirect not found."
 msgstr "Redirect non trovato."
 
-#: modules/seo/src/Api/RestRedirects.php:199
+#: modules/seo/src/Api/RestRedirects.php:385
 msgid "The destination must start with / or with http:// or https://."
 msgstr "La destinazione deve iniziare con / oppure con http:// o https://."
 
-#: modules/seo/src/Api/RestRedirects.php:202
+#: modules/seo/src/Api/RestRedirects.php:388
 msgid "The destination is the same as the source."
 msgstr "La destinazione è uguale all'origine."
 
 #. translators: %s: the source address of a redirect, such as /old-page.
-#: modules/seo/src/Api/RestRedirects.php:215
+#: modules/seo/src/Api/RestRedirects.php:401
 #, php-format
 msgid "There is already a redirect from %s."
 msgstr "Esiste già un redirect da %s."
@@ -2735,24 +2738,24 @@ msgid "Cancel"
 msgstr "Annulla"
 
 #: modules/columns/src/Cells.php:169
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 #: build/barrio-reorder.js:6
 msgid "(no title)"
 msgstr "(senza titolo)"
 
 #. translators: %d: number of pages, posts or terms.
-#: build/barrio-admin.js:92
+#: build/barrio-admin.js:94
 #, js-format
 msgid "%d item updated."
 msgid_plural "%d items updated."
 msgstr[0] "%d elemento aggiornato."
 msgstr[1] "%d elementi aggiornati."
 
-#: build/barrio-admin.js:92
+#: build/barrio-admin.js:94
 msgid "Indexed"
 msgstr "Indicizzato"
 
-#: build/barrio-admin.js:92
+#: build/barrio-admin.js:94
 msgid "Not indexed"
 msgstr "Non indicizzato"
 
@@ -2760,63 +2763,63 @@ msgstr "Non indicizzato"
 #: build/barrio-admin.js:21
 #: build/barrio-admin.js:70
 #: build/barrio-admin.js:76
-#: build/barrio-admin.js:92
+#: build/barrio-admin.js:94
 msgid "Title"
 msgstr "Titolo"
 
 #: modules/agents/src/Changes.php:473
 #: build/barrio-admin.js:88
-#: build/barrio-admin.js:92
 #: build/barrio-admin.js:94
+#: build/barrio-admin.js:96
 msgid "Description"
 msgstr "Descrizione"
 
 #. translators: %s: Indexed or Not indexed.
-#: build/barrio-admin.js:93
+#: build/barrio-admin.js:95
 #, js-format
 msgid "%s (default)"
 msgstr "%s (predefinito)"
 
-#: build/barrio-admin.js:93
-#: build/barrio-admin.js:94
+#: build/barrio-admin.js:95
+#: build/barrio-admin.js:96
 msgid "Score"
 msgstr "Punteggio"
 
-#: build/barrio-admin.js:94
+#: build/barrio-admin.js:96
 msgid "Edit SEO"
 msgstr "Modifica SEO"
 
-#: build/barrio-admin.js:94
+#: build/barrio-admin.js:96
 msgid "Content type"
 msgstr "Tipo di contenuto"
 
-#: build/barrio-admin.js:94
+#: build/barrio-admin.js:96
 msgid "Nothing found."
 msgstr "Nessun risultato."
 
 #: build/barrio-admin.js:3
-#: build/barrio-admin.js:94
-#: build/barrio-admin.js:98
-#: build/barrio-admin.js:127
-#: build/barrio-admin.js:128
+#: build/barrio-admin.js:96
+#: build/barrio-admin.js:100
+#: build/barrio-admin.js:130
+#: build/barrio-admin.js:131
 #: build/barrio-columns.js:6
 msgid "All"
 msgstr "Tutti"
 
-#: build/barrio-admin.js:94
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:96
+#: build/barrio-admin.js:104
 msgid "Without description"
 msgstr "Senza descrizione"
 
-#: build/barrio-admin.js:94
+#: build/barrio-admin.js:96
 msgid "Index"
 msgstr "Indicizza"
 
-#: build/barrio-admin.js:94
+#: build/barrio-admin.js:96
 msgid "Do not index"
 msgstr "Non indicizzare"
 
-#: build/barrio-admin.js:94
+#: build/barrio-admin.js:96
 msgid "Use the default"
 msgstr "Usa il predefinito"
 
@@ -2850,17 +2853,18 @@ msgid "Edit redirect"
 msgstr "Modifica redirect"
 
 #: build/barrio-admin.js:88
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:100
 msgid "Add redirect"
 msgstr "Aggiungi redirect"
 
 #: modules/agents/src/Changes.php:481
 #: modules/agents/src/Changes.php:486
+#: modules/seo/src/Api/RestRedirects.php:55
 #: build/barrio-admin.js:5
 #: build/barrio-admin.js:24
 #: build/barrio-admin.js:69
 #: build/barrio-admin.js:88
-#: build/barrio-admin.js:97
+#: build/barrio-admin.js:99
 #: build/barrio-columns.js:6
 msgid "From"
 msgstr "Da"
@@ -2871,9 +2875,10 @@ msgstr "Il vecchio indirizzo, per esempio /vecchia-pagina. Va bene anche un URL 
 
 #: modules/agents/src/Changes.php:483
 #: modules/agents/src/Changes.php:519
+#: modules/seo/src/Api/RestRedirects.php:57
 #: build/barrio-admin.js:88
-#: build/barrio-admin.js:97
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:99
+#: build/barrio-admin.js:100
 msgid "Type"
 msgstr "Tipo"
 
@@ -2890,7 +2895,7 @@ msgid "A path of this site, such as /new-page/, or the full URL of another site.
 msgstr "Un percorso di questo sito, per esempio /nuova-pagina/, o l'URL completo di un altro sito."
 
 #. translators: %d: number of redirects to delete.
-#: build/barrio-admin.js:96
+#: build/barrio-admin.js:98
 #, js-format
 msgid "Delete %d redirect?"
 msgid_plural "Delete %d redirects?"
@@ -2898,57 +2903,57 @@ msgstr[0] "Eliminare %d redirect?"
 msgstr[1] "Eliminare %d redirect?"
 
 #. translators: %d: number of redirects deleted.
-#: build/barrio-admin.js:97
+#: build/barrio-admin.js:99
 #, js-format
 msgid "%d redirect deleted."
 msgid_plural "%d redirects deleted."
 msgstr[0] "%d redirect eliminato."
 msgstr[1] "%d redirect eliminati."
 
-#: build/barrio-admin.js:97
+#: build/barrio-admin.js:99
 msgid "Automatic"
 msgstr "Automatico"
 
 #. translators: %s: the source address of a redirect, such as /old-page.
 #. translators: %s: what an AI agent did, such as "Update a content".
-#: build/barrio-admin.js:98
-#: build/barrio-admin.js:128
+#: build/barrio-admin.js:100
+#: build/barrio-admin.js:131
 #, js-format
 msgid "Actions for %s"
 msgstr "Azioni per %s"
 
-#: build/barrio-admin.js:91
-#: build/barrio-admin.js:95
-#: build/barrio-admin.js:98
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:93
+#: build/barrio-admin.js:97
+#: build/barrio-admin.js:100
+#: build/barrio-admin.js:104
 msgid "Redirects"
 msgstr "Redirect"
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:100
 msgid "Search redirects"
 msgstr "Cerca redirect"
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:100
 msgid "No redirects found."
 msgstr "Nessun redirect trovato."
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:100
 msgid "Created"
 msgstr "Creati"
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:100
 msgid "Automatically, when an address changed"
 msgstr "In automatico, al cambio di un indirizzo"
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:100
 msgid "By hand"
 msgstr "A mano"
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "Redirect saved."
 msgstr "Redirect salvato."
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "Redirect added."
 msgstr "Redirect aggiunto."
 
@@ -2998,7 +3003,7 @@ msgstr "Dati strutturati"
 msgid "What search engines read about the business, in JSON-LD: it is in every indexed page, with the site and the page."
 msgstr "Ciò che i motori di ricerca leggono dell'azienda, in JSON-LD: è in ogni pagina indicizzata, con il sito e la pagina."
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "Organization"
 msgstr "Organizzazione"
 
@@ -3019,7 +3024,7 @@ msgstr "Largo almeno 112 pixel, su uno sfondo uniforme."
 #: modules/columns/src/Format.php:31
 #: build/barrio-admin.js:76
 #: build/barrio-admin.js:88
-#: build/barrio-admin.js:126
+#: build/barrio-admin.js:129
 msgid "Image"
 msgstr "Immagine"
 
@@ -3149,161 +3154,161 @@ msgstr "Disponibilità"
 msgid "Remove offer"
 msgstr "Rimuovi offerta"
 
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 msgid "Use Contents and Redirects"
 msgstr "Usa Contenuti e Redirect"
 
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 msgid "Edit the SEO of the contents they can edit"
 msgstr "Modifica la SEO dei contenuti che può modificare"
 
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 msgid "Include, with the text"
 msgstr "Includi, con il testo"
 
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 msgid "Links only"
 msgstr "Solo link"
 
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 msgid "Leave out"
 msgstr "Escludi"
 
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 msgid "Default description"
 msgstr "Descrizione predefinita"
 
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 msgid "For the pages without a description, an excerpt or a text of their own. Search engines show about 160 characters."
 msgstr "Per le pagine senza una descrizione, un riassunto o un testo loro. I motori di ricerca ne mostrano circa 160 caratteri."
 
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 msgid "Default sharing image"
 msgstr "Immagine di condivisione predefinita"
 
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 msgid "Shown when a page without an image of its own is shared on Facebook, LinkedIn, WhatsApp or X. 1200 × 630 pixels is best."
 msgstr "Si vede quando una pagina senza un'immagine sua si condivide su Facebook, LinkedIn, WhatsApp o X. L'ideale è 1200 × 630 pixel."
 
-#: build/barrio-admin.js:89
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:91
+#: build/barrio-admin.js:104
 msgid "Content types"
 msgstr "Tipi di contenuto"
 
 #: modules/columns/src/ListScreen.php:242
-#: build/barrio-admin.js:89
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:91
+#: build/barrio-admin.js:104
 msgid "Taxonomies"
 msgstr "Tassonomie"
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Titles and meta"
 msgstr "Titoli e meta"
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "How the pages of the site look in search results and when they are shared. Each page can change its own in its SEO panel."
 msgstr "Come appaiono le pagine del sito nei risultati di ricerca e quando si condividono. Ogni pagina può cambiare i suoi nel pannello SEO."
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Site name"
 msgstr "Nome del sito"
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Site icon"
 msgstr "Icona del sito"
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "In the browser tabs and next to the site in Google. Square, at least 512 pixels wide."
 msgstr "Nelle schede del browser e accanto al sito in Google. Quadrata, larga almeno 512 pixel."
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Title separator"
 msgstr "Separatore del titolo"
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Title order"
 msgstr "Ordine del titolo"
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Page title, then site name"
 msgstr "Titolo della pagina, poi nome del sito"
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Site name, then page title"
 msgstr "Nome del sito, poi titolo della pagina"
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Page title"
 msgstr "Titolo della pagina"
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "What search engines may show and whose links they may follow. Each page can change it in its SEO panel; what is not shown is left out of the sitemap."
 msgstr "Cosa possono mostrare i motori di ricerca e di cosa possono seguire i link. Ogni pagina può cambiarlo nel pannello SEO; ciò che non si mostra resta fuori dalla sitemap."
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Archives"
 msgstr "Archivi"
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Authors"
 msgstr "Autori"
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Dates"
 msgstr "Date"
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Sitemap"
 msgstr "Sitemap"
 
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 msgid "Introduction"
 msgstr "Introduzione"
 
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 msgid "At the beginning of both files, after the name of the site."
 msgstr "All'inizio dei due file, dopo il nome del sito."
 
-#: build/barrio-admin.js:89
 #: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 msgid "Files"
 msgstr "File"
 
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 msgid "Create a redirect when an address changes"
 msgstr "Crea un redirect quando cambia un indirizzo"
 
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 msgid "When the address of a published page or of a category changes, also by moving it under another one, the old address leads to the new one, with the pages below it. Useful above all with a headless frontend: WordPress alone already does it for posts."
 msgstr "Quando cambia l'indirizzo di una pagina pubblicata o di una categoria, anche spostandola sotto un'altra, il vecchio indirizzo porta al nuovo, con le pagine che stanno sotto. Serve soprattutto con un frontend headless: per gli articoli WordPress lo fa già da solo."
 
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 msgid "What each role can do in SEO. Administrators can always do everything; only administrators change these settings."
 msgstr "Cosa può fare ogni ruolo nella SEO. Gli amministratori possono sempre fare tutto; solo gli amministratori cambiano queste impostazioni."
 
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 msgid "What search engines and social networks show for the pages without texts and images of their own, and the business behind the site."
 msgstr "Cosa mostrano motori di ricerca e social per le pagine senza testi e immagini loro, e l'azienda dietro il sito."
 
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 msgid "Name of the business"
 msgstr "Nome dell'azienda"
 
 #: modules/columns/src/Format.php:33
 #: build/barrio-admin.js:15
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 msgid "Contents"
 msgstr "Contenuti"
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "Titles, descriptions, indexing and redirects of the site."
 msgstr "Titoli, descrizioni, indicizzazione e redirect del sito."
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Titles, descriptions, sitemap and redirects"
 msgstr "Titoli, descrizioni, sitemap e redirect"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Indexed contents"
 msgstr "Contenuti indicizzati"
 
@@ -3323,16 +3328,16 @@ msgstr "Ciò che l'azienda conosce meglio, per esempio “pizza napoletana” o 
 msgid "Social profiles and listings of the business, such as Facebook, Instagram, LinkedIn or Google Business Profile."
 msgstr "I profili social e le schede dell'azienda, come Facebook, Instagram, LinkedIn o il Profilo dell'attività su Google."
 
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 msgid "not in the sitemap"
 msgstr "fuori dalla sitemap"
 
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 msgid "in the sitemap after saving"
 msgstr "in sitemap dopo il salvataggio"
 
 #. translators: %d: number of addresses.
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 #, js-format
 msgid "%d address in the sitemap"
 msgid_plural "%d addresses in the sitemap"
@@ -3340,23 +3345,23 @@ msgstr[0] "%d indirizzo in sitemap"
 msgstr[1] "%d indirizzi in sitemap"
 
 #. translators: %d: number of addresses.
-#: build/barrio-admin.js:90
+#: build/barrio-admin.js:92
 #, js-format
 msgid "%d address in all."
 msgid_plural "%d addresses in all."
 msgstr[0] "%d indirizzo in tutto."
 msgstr[1] "%d indirizzi in tutto."
 
-#: build/barrio-admin.js:90
+#: build/barrio-admin.js:92
 msgid "WordPress publishes it with only what is indexed and lists it in robots.txt: submit it in Google Search Console."
 msgstr "WordPress la pubblica con solo ciò che è indicizzato e la indica in robots.txt: inviala a Google Search Console."
 
-#: build/barrio-admin.js:90
+#: build/barrio-admin.js:92
 msgid "WordPress does not publish it while the site asks search engines not to index it (Settings → Reading)."
 msgstr "WordPress non la pubblica finché il sito chiede ai motori di ricerca di non indicizzarlo (Impostazioni → Lettura)."
 
 #. translators: %s: line to add to robots.txt, with the address of the sitemap.
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 #, js-format
 msgid "The folder of the site has a robots.txt file: the server sends it instead of the one of WordPress, which lists the sitemap. Add the line \"%s\" to it, or delete it."
 msgstr "Nella cartella del sito c'è un file robots.txt: il server manda quello al posto di quello di WordPress, che indica la sitemap. Aggiungigli la riga \"%s\" oppure eliminalo."
@@ -3364,7 +3369,7 @@ msgstr "Nella cartella del sito c'è un file robots.txt: il server manda quello 
 #: modules/alt/src/Module.php:343
 #: build/barrio-admin.js:21
 #: build/barrio-admin.js:78
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 #: build/seo-form.js:2
 #: build/seo-sidebar.js:1
 msgid "Generating…"
@@ -3372,8 +3377,8 @@ msgstr "Generazione in corso…"
 
 #. translators: 1: number of the item being generated, 2: number of selected items.
 #. translators: 1: number of the image being generated, 2: number of images.
-#: build/barrio-admin.js:95
-#: build/barrio-admin.js:123
+#: build/barrio-admin.js:97
+#: build/barrio-admin.js:126
 #, js-format
 msgid "Generating %1$d of %2$d…"
 msgstr "Generazione %1$d di %2$d…"
@@ -3422,7 +3427,7 @@ msgstr "Google non ha accettato il service account. %s"
 
 #: build/barrio-admin.js:21
 #: build/barrio-admin.js:78
-#: build/barrio-admin.js:88
+#: build/barrio-admin.js:90
 #: build/seo-form.js:2
 #: build/seo-sidebar.js:1
 msgid "Generate with AI"
@@ -3436,114 +3441,114 @@ msgstr "Genera con AI"
 msgid "To use it, set up Google AI in Barrio → Settings."
 msgstr "Per usarlo, configura l'AI di Google in Barrio → Impostazioni."
 
-#: build/barrio-admin.js:94
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:96
+#: build/barrio-admin.js:130
 msgid "Generate with AI, empty fields only"
 msgstr "Genera con AI, solo i campi vuoti"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Model"
 msgstr "Modello"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "AI"
 msgstr "AI"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Gemini, on Vertex AI, writes the SEO titles, descriptions and keywords and the introduction of llms.txt. Google bills the use to the project of the service account."
 msgstr "Gemini, su Vertex AI, scrive titoli, descrizioni e parole chiave SEO e l'introduzione di llms.txt. Google addebita l'uso al progetto del service account."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "About the site"
 msgstr "Il sito"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "What the site is, who it is for, the tone and the words to prefer. The AI reads it every time it writes."
 msgstr "Cos'è il sito, a chi si rivolge, il tono e le parole da preferire. L'AI lo legge ogni volta che scrive."
 
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 msgid "AI assistants"
 msgstr "Assistenti AI"
 
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 msgid "Two files that tell AI assistants such as ChatGPT, Gemini and Claude what the site is: llms.txt with a summary and the links, llms-full.txt also with the text of the pages. They are built from the contents, and what is not indexed is never included."
 msgstr "Due file che spiegano il sito agli assistenti AI come ChatGPT, Gemini e Claude: llms.txt con un riassunto e i link, llms-full.txt anche con il testo delle pagine. Si creano dai contenuti, e ciò che non è indicizzato non c'è mai."
 
-#: build/barrio-admin.js:115
+#: build/barrio-admin.js:118
 msgid "No service account yet"
 msgstr "Nessun service account"
 
-#: build/barrio-admin.js:115
+#: build/barrio-admin.js:118
 msgid "Upload the JSON key of a Google Cloud service account."
 msgstr "Carica la chiave JSON di un service account di Google Cloud."
 
 #: build/barrio-admin.js:9
-#: build/barrio-admin.js:115
+#: build/barrio-admin.js:118
 msgid "Save to connect it."
 msgstr "Salva per collegarlo."
 
 #. translators: %s: Google Cloud project ID.
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 #, js-format
 msgid "Project %s"
 msgstr "Progetto %s"
 
 #: build/barrio-admin.js:10
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Not saved"
 msgstr "Da salvare"
 
 #: build/barrio-admin.js:10
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Connected"
 msgstr "Collegato"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Replace key"
 msgstr "Sostituisci chiave"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Upload JSON key"
 msgstr "Carica chiave JSON"
 
 #: build/barrio-admin.js:24
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Loading from Google…"
 msgstr "Caricamento da Google…"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Region"
 msgstr "Regione"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Where Google processes the requests. Automatic picks the region with free capacity; choose a European one to keep the data in Europe."
 msgstr "Dove Google elabora le richieste. Automatica sceglie la regione con capacità libera; scegline una europea per tenere i dati in Europa."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Automatic (global)"
 msgstr "Automatica (global)"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Choose a Gemini model: the Flash ones are fast and cheap, and enough for titles and descriptions. Not every model is in every region."
 msgstr "Scegli un modello Gemini: i Flash sono veloci ed economici, e bastano per titoli e descrizioni. Non tutti i modelli sono in tutte le regioni."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "How to create it"
 msgstr "Come crearlo"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "In the Google Cloud console, choose or create a project with billing and turn on the Vertex AI API."
 msgstr "Nella console di Google Cloud, scegli o crea un progetto con la fatturazione e attiva l'API Vertex AI."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "In IAM → Service accounts, create a service account with the Vertex AI User role."
 msgstr "In IAM → Service account, crea un service account con il ruolo Vertex AI User."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "In the service account, open Keys → Add key → Create new key → JSON, and upload the file here."
 msgstr "Nel service account, apri Chiavi → Aggiungi chiave → Crea nuova chiave → JSON, e carica qui il file."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "To use the AI, connect the Google service account first."
 msgstr "Per usare l'AI, prima collega il service account di Google."
 
@@ -3552,12 +3557,12 @@ msgstr "Per usare l'AI, prima collega il service account di Google."
 msgid "Performance"
 msgstr "Prestazioni"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Modern image formats, faster navigation and a lighter page head, with what WordPress already provides."
 msgstr "Formati di immagine moderni, navigazione più veloce e un head più leggero, con ciò che WordPress offre già."
 
 #: build/barrio-admin.js:70
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "WordPress default"
 msgstr "Predefinito di WordPress"
 
@@ -3577,7 +3582,7 @@ msgstr "Rimuovi il link RSD"
 msgid "Remove the shortlink"
 msgstr "Rimuovi lo shortlink"
 
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:125
 msgid "Everything happens on this server, without external services. Changes apply from the next page load."
 msgstr "Tutto avviene su questo server, senza servizi esterni. Le modifiche valgono dal caricamento successivo di una pagina."
 
@@ -3639,8 +3644,8 @@ msgstr "Formati delle immagini, caricamento speculativo e head"
 
 #: build/barrio-admin.js:21
 #: build/barrio-admin.js:70
-#: build/barrio-admin.js:122
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:125
+#: build/barrio-admin.js:130
 msgid "Images"
 msgstr "Immagini"
 
@@ -3660,15 +3665,15 @@ msgstr "Tag e file che WordPress aggiunge a ogni pagina e che alla maggior parte
 msgid "Removed from the head"
 msgstr "Rimossi dall'head"
 
-#: modules/seo/src/Api/RestRedirects.php:210
+#: modules/seo/src/Api/RestRedirects.php:396
 msgid "The destination leads back to the source through other redirects."
 msgstr "La destinazione riporta all'origine attraverso altri redirect."
 
-#: build/barrio-admin.js:89
+#: build/barrio-admin.js:91
 msgid "Attachment pages"
 msgstr "Pagine degli allegati"
 
-#: build/barrio-admin.js:91
+#: build/barrio-admin.js:93
 msgid "WordPress does not publish them while the site asks search engines not to index it (Settings → Reading) or uses plain permalinks (Settings → Permalinks)."
 msgstr "WordPress non li pubblica finché il sito chiede ai motori di ricerca di non indicizzarlo (Impostazioni → Lettura) o usa i permalink semplici (Impostazioni → Permalink)."
 
@@ -3708,19 +3713,19 @@ msgstr "Non hai il permesso di duplicare questo elemento."
 msgid "The copy could not be completed and has been deleted. Please try again."
 msgstr "Non è stato possibile completare la copia, che è stata eliminata. Riprova."
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Duplication"
 msgstr "Duplicazione"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "A Duplicate link for contents and terms, in the lists and in the editor."
 msgstr "Un link Duplica per contenuti e termini, nelle liste e nell'editor."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Tools for whoever writes and manages the contents of the site."
 msgstr "Strumenti per chi scrive e gestisce i contenuti del sito."
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Duplicate in the list of terms. The copy has the description, the parent and the custom fields of the original."
 msgstr "Duplica nella lista dei termini. La copia ha la descrizione, il genitore e i campi personalizzati dell'originale."
 
@@ -3730,7 +3735,7 @@ msgstr "Duplica nella lista dei termini. La copia ha la descrizione, il genitore
 msgid "Used by %s"
 msgstr "Usata da %s"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Tools for writing and managing the contents"
 msgstr "Strumenti per scrivere e gestire i contenuti"
 
@@ -3742,11 +3747,11 @@ msgstr "Alcuni elementi non sono più in questo elenco. Ricarica la pagina e rip
 msgid "You are not allowed to move some of these contents."
 msgstr "Non puoi spostare alcuni di questi contenuti."
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Ordering"
 msgstr "Ordinamento"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "A manual order for contents and terms, by drag and drop, wherever the site does not ask for another order."
 msgstr "Un ordine manuale per contenuti e termini, con il trascinamento, ovunque il sito non chieda un altro ordine."
 
@@ -3758,7 +3763,7 @@ msgstr "Gli elementi si spostano tra quelli con lo stesso genitore: il genitore 
 msgid "There is nothing to order yet."
 msgstr "Non c'è ancora niente da ordinare."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Lists in manual order"
 msgstr "Elenchi in ordine manuale"
 
@@ -3772,144 +3777,144 @@ msgstr "Riordina %s"
 msgid "Drag the items by their handle, or press space on it and move them with the arrow keys, then save."
 msgstr "Trascina gli elementi dalla maniglia, oppure premi spazio sulla maniglia e spostali con le frecce, poi salva."
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "Blocks"
 msgstr "Blocchi"
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "The blocks and the editor restrictions of each role, and the editor of each content type."
 msgstr "I blocchi e le restrizioni dell'editor di ogni ruolo, e l'editor di ogni tipo di contenuto."
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "No heading 1"
 msgstr "Niente titolo 1"
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "The H1 is the title of the page. Headings already saved stay as they are."
 msgstr "L'H1 è il titolo della pagina. I titoli già salvati restano come sono."
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "Only the colors and font sizes of the theme"
 msgstr "Solo i colori e le dimensioni del testo del tema"
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "No custom colors, font sizes, line heights and other typography settings. Blocks styled by an administrator keep their style."
 msgstr "Niente colori, dimensioni del testo, interlinea e altre impostazioni tipografiche personalizzate. I blocchi formattati da un amministratore mantengono il loro stile."
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "No code editor"
 msgstr "Niente editor del codice"
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "Neither the code editor of the content nor Edit as HTML of the blocks."
 msgstr "Né l'editor del codice del contenuto né Modifica come HTML dei blocchi."
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "No locking and unlocking of blocks"
 msgstr "Niente blocco e sblocco dei blocchi"
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "Blocks locked by an administrator stay locked."
 msgstr "I blocchi bloccati da un amministratore restano bloccati."
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "Hide Author, Revisions and Parent"
 msgstr "Nascondi Autore, Revisioni e Genitore"
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "In the settings of the content. Revisions are still saved."
 msgstr "Nelle impostazioni del contenuto. Le revisioni si salvano comunque."
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "Available blocks"
 msgstr "Blocchi disponibili"
 
-#: build/barrio-admin.js:98
+#: build/barrio-admin.js:101
 msgid "Search blocks"
 msgstr "Cerca blocchi"
 
-#: build/barrio-admin.js:99
+#: build/barrio-admin.js:102
 msgid "Role"
 msgstr "Ruolo"
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "Editor by content type"
 msgstr "Editor per tipo di contenuto"
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "Block editor"
 msgstr "Editor a blocchi"
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "Classic editor"
 msgstr "Editor classico"
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "No editor"
 msgstr "Nessun editor"
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "External content"
 msgstr "Contenuti esterni"
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "Patterns from WordPress.org"
 msgstr "Pattern da WordPress.org"
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "The patterns of the WordPress.org directory, downloaded by the site."
 msgstr "I pattern della directory di WordPress.org, scaricati dal sito."
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "Openverse images"
 msgstr "Immagini di Openverse"
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "Free images to search in the Media tab: the browser of whoever writes asks Openverse."
 msgstr "Immagini libere da cercare nella scheda Media: il browser di chi scrive le chiede a Openverse."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Roles with restrictions"
 msgstr "Ruoli con restrizioni"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 #: build/barrio-reorder.js:6
 msgid "Reorder"
 msgstr "Riordina"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Who can reorder the lists in manual order. They also need to be able to edit the contents of others, or the terms: authors and contributors cannot. Administrators can always do everything; only administrators change these settings."
 msgstr "Chi può riordinare gli elenchi in ordine manuale. Serve anche poter modificare i contenuti degli altri, o i termini: autori e collaboratori non possono. Gli amministratori possono sempre fare tutto; solo gli amministratori possono modificare queste impostazioni."
 
 #. translators: %s: role name, such as Editor.
-#: build/barrio-admin.js:99
+#: build/barrio-admin.js:102
 #, js-format
 msgid "Blocks and restrictions for %s"
 msgstr "Blocchi e restrizioni del ruolo %s"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Who can duplicate, among the contents and terms they can edit. Administrators can always do everything; only administrators change these settings."
 msgstr "Chi può duplicare, tra i contenuti e i termini che può modificare. Gli amministratori possono sempre fare tutto; solo gli amministratori possono modificare queste impostazioni."
 
 #. translators: 1: role being edited, such as Editor; 2: name of the administrator role.
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 #, js-format
 msgid "You are editing the %1$s role. The settings in grey are the same for every role: change them with %2$s."
 msgstr "Stai modificando il ruolo %1$s. Le impostazioni in grigio sono uguali per tutti i ruoli: modificale con %2$s."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Lists with Duplicate"
 msgstr "Elenchi con Duplica"
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "With No editor the screen keeps the title and the other fields, and the content stays in the REST API and in GraphQL."
 msgstr "Con Nessun editor la schermata tiene il titolo e gli altri campi, e il contenuto resta nella REST API e in GraphQL."
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "What the inserter of the editor offers from other services, for everyone who writes."
 msgstr "Cosa offre l'inseritore dell'editor da altri servizi, per chiunque scriva."
 
-#: build/barrio-admin.js:99
+#: build/barrio-admin.js:102
 msgid "What the users with the role chosen at the top find in the editor. Administrators always have everything, and nothing changes on the site."
 msgstr "Cosa trovano nell'editor gli utenti con il ruolo scelto in alto. Gli amministratori hanno sempre tutto, e nel sito non cambia niente."
 
@@ -3931,12 +3936,12 @@ msgstr "Questo formato di immagine non si può mandare a Google."
 
 #: modules/agents/src/Changes.php:471
 #: build/barrio-admin.js:21
-#: build/barrio-admin.js:126
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:129
+#: build/barrio-admin.js:130
 msgid "Alt text"
 msgstr "Testo alternativo"
 
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:125
 msgid "The alternative text of the images, written by Google AI looking at each image: from the image details, in bulk or after the upload."
 msgstr "Il testo alternativo delle immagini, scritto dall'AI di Google guardando ogni immagine: dai dettagli dell'immagine, in massa o dopo il caricamento."
 
@@ -3963,53 +3968,53 @@ msgid "The Generate buttons suggest a title as well. After the upload and in bul
 msgstr "I pulsanti Genera propongono anche un titolo. Dopo il caricamento e in massa sostituisce solo un titolo che è ancora il nome del file."
 
 #: build/barrio-admin.js:18
-#: build/barrio-admin.js:123
+#: build/barrio-admin.js:126
 msgid "Stop"
 msgstr "Interrompi"
 
 #. translators: 1: number of images done, 2: number of images.
-#: build/barrio-admin.js:124
+#: build/barrio-admin.js:127
 #, js-format
 msgid "%1$d of %2$d images done."
 msgstr "%1$d immagini fatte su %2$d."
 
 #: modules/columns/src/Format.php:32
-#: build/barrio-admin.js:126
+#: build/barrio-admin.js:129
 msgid "File"
 msgstr "File"
 
 #: modules/agents/src/Changes.php:474
-#: build/barrio-admin.js:126
+#: build/barrio-admin.js:129
 msgid "Attached to"
 msgstr "Allegata a"
 
 #: build/barrio-admin.js:20
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "Generate"
 msgstr "Genera"
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "Edit in Media"
 msgstr "Modifica in Media"
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "Search images"
 msgstr "Cerca immagini"
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "No images found."
 msgstr "Nessuna immagine trovata."
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "All images"
 msgstr "Tutte le immagini"
 
 #: build/barrio-admin.js:21
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "Without alt text"
 msgstr "Senza testo alternativo"
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "Generate all missing"
 msgstr "Genera tutti quelli mancanti"
 
@@ -4019,7 +4024,7 @@ msgctxt "module name"
 msgid "Alt text"
 msgstr "Testi alternativi"
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "To generate the alt text, set up Google AI in Barrio → Settings."
 msgstr "Per generare il testo alternativo, configura l'AI di Google in Barrio → Impostazioni."
 
@@ -4035,7 +4040,7 @@ msgstr "Per le immagini nuove senza testo alternativo, chiunque le carichi. Goog
 msgid "Who can generate, in this page and in the image details, for the images they can edit. They also need to be able to upload files: contributors cannot. Administrators can always do everything; only administrators change these settings."
 msgstr "Chi può generare, in questa pagina e nei dettagli dell'immagine, per le immagini che può modificare. Deve anche poter caricare file: i collaboratori no. Gli amministratori possono sempre fare tutto; solo gli amministratori cambiano queste impostazioni."
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "In manual order, the list of the terms has a Reorder button. A new term goes to the end; turned off, the terms are in alphabetical order again, and the saved order is kept."
 msgstr "In ordine manuale, la lista dei termini ha un pulsante Riordina. Un termine nuovo va in fondo; spento, i termini tornano in ordine alfabetico, e l'ordine salvato resta."
 
@@ -4272,7 +4277,7 @@ msgstr "Oggi"
 msgid "Next special day"
 msgstr "Prossimo giorno speciale"
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "The opening hours of the business and its special days, for the site, the schema of the organization and the headless frontend."
 msgstr "Gli orari dell'attività e i suoi giorni speciali, per il sito, lo schema dell'organizzazione e il frontend headless."
 
@@ -4529,7 +4534,7 @@ msgstr "Attivi ora"
 msgid "The preview follows what you write. Move the mouse over the banner: as on the site, it slows down and stops."
 msgstr "L'anteprima segue ciò che scrivi. Passa con il mouse sul banner: come nel sito, rallenta e si ferma."
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "Announcements in a scrolling line at the top of every page, each with its period."
 msgstr "Avvisi su una riga che scorre in cima a tutte le pagine, ognuno con il suo periodo."
 
@@ -4678,7 +4683,7 @@ msgstr "Una volta chiuso, si riapre per lo stesso visitatore dopo questi giorni;
 msgid "Who can create, change and delete the popups. Administrators can always do everything; only administrators change these settings."
 msgstr "Chi può creare, modificare ed eliminare i popup. Gli amministratori possono sempre fare tutto; solo gli amministratori cambiano queste impostazioni."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Forms, entries with their files, popups, banners, redirects, the SEO data of the contents, settings and permissions of this site. It cannot be undone: export the entries you need first."
 msgstr "Form, registrazioni con i loro file, popup, banner, redirect, i dati SEO dei contenuti, impostazioni e permessi di questo sito. Non si può annullare: prima esporta le registrazioni che ti servono."
 
@@ -4686,7 +4691,7 @@ msgstr "Form, registrazioni con i loro file, popup, banner, redirect, i dati SEO
 msgid "A window in the middle of every page"
 msgstr "Una finestra al centro di ogni pagina"
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "A window in the middle of every page, each with its opening and its period. With more popups on, the most recent one opens."
 msgstr "Una finestra al centro di ogni pagina, ognuna con la sua apertura e il suo periodo. Con più popup accesi si apre il più recente."
 
@@ -5061,16 +5066,16 @@ msgstr "Torna qui, scegli la proprietà e salva."
 msgid "Who can see the analytics, in Barrio → Analytics, in the Barrio dashboard and in the dashboard of WordPress. Administrators can always do everything; only administrators change these settings."
 msgstr "Chi può vedere le statistiche, in Barrio → Statistiche, nella Bacheca di Barrio e nella Bacheca di WordPress. Gli amministratori possono sempre fare tutto; solo gli amministratori cambiano queste impostazioni."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "The Google Cloud service account the site uses for the services of Google: the AI, Analytics and the opening hours from Google."
 msgstr "Il service account di Google Cloud che il sito usa per i servizi di Google: l'AI, le Statistiche e gli orari da Google."
 
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:125
 msgid "The visits of the site, read from Google Analytics when you open this page."
 msgstr "Le visite del sito, lette da Google Analytics quando apri questa pagina."
 
 #: build/barrio-admin.js:24
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:125
 msgid "Overview"
 msgstr "Panoramica"
 
@@ -5108,11 +5113,11 @@ msgstr "Scegli una data di inizio e una di fine tra il 2019 e ieri, la fine non 
 msgid "Announcements at the top of pages"
 msgstr "Avvisi in cima alle pagine"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Duplicate in the list, in the bulk actions and in the editor. The copy is a draft of whoever duplicates it, with the content, the custom fields and the terms of the original. On by default for the types with pages on the site: other plugins may keep the data of their own types elsewhere, and the copy would miss it."
 msgstr "Duplica nella lista, nelle azioni di massa e nell'editor. La copia è una bozza di chi duplica, con il contenuto, i campi personalizzati e i termini dell'originale. Acceso di default per i tipi con pagine nel sito: gli altri plugin possono tenere altrove i dati dei loro tipi, e la copia non li avrebbe."
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "In manual order, the list of the type has a Reorder button next to Add. The order applies wherever the site lists the contents, also where it asks for the latest ones (such as the Latest Posts block), unless another order is chosen (such as by title), in a search and in the RSS feed; a new content goes to the top. Turned off, the most recent come first again, and the saved order is kept."
 msgstr "In ordine manuale, la lista del tipo ha un pulsante Riordina accanto ad Aggiungi. L'ordine vale ovunque il sito elenchi i contenuti, anche dove chiede gli ultimi (per esempio il blocco Ultimi articoli), a meno che non si scelga un altro ordine (per esempio per titolo), in una ricerca e nel feed RSS; un contenuto nuovo va in cima. Spento, tornano prima i più recenti, e l'ordine salvato resta."
 
@@ -5189,7 +5194,7 @@ msgstr "La chiave '%s' è usata da due campi."
 msgid "Write every opening and closing time, like 09:00."
 msgstr "Scrivi ogni ora di apertura e di chiusura, come 09:00."
 
-#: modules/seo/src/Api/RestRedirects.php:196
+#: modules/seo/src/Api/RestRedirects.php:382
 msgid "The source has characters that are not valid: write accented letters as they are, like é, not as percent codes."
 msgstr "La sorgente ha caratteri non validi: scrivi le lettere accentate così come sono, come é, non come codici con il simbolo di percentuale."
 
@@ -5272,33 +5277,33 @@ msgstr[1] "\"%1$s\" ha %2$d registrazioni, quindi non può essere eliminato: vuo
 msgid "The hours and the special days written by hand are replaced by those of Google."
 msgstr "Gli orari e i giorni speciali scritti a mano vengono sostituiti da quelli di Google."
 
-#: build/barrio-admin.js:111
+#: build/barrio-admin.js:114
 msgid "Every extension is a separate plugin: it can also be deactivated or deleted from Plugins."
 msgstr "Ogni estensione è un plugin separato: puoi anche disattivarla o eliminarla da Plugin."
 
-#: build/barrio-admin.js:111
+#: build/barrio-admin.js:114
 msgid "The account settings of the forms integrations, like API keys, are in <a>Forms → Settings</a>; each form chooses in its Integrations tab whether to use one and how."
 msgstr "Le impostazioni degli account delle integrazioni dei form, come le chiavi API, sono in <a>Form → Impostazioni</a>; ogni form sceglie nella sua scheda Integrazioni se usarne una e come."
 
 #: build/barrio-admin.js:10
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Remove key"
 msgstr "Rimuovi chiave"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Remove the service account from this site? The AI and the other services of Google stop working until you upload a key again."
 msgstr "Rimuovere il service account da questo sito? L'AI e gli altri servizi di Google smettono di funzionare finché non carichi di nuovo una chiave."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Remove password"
 msgstr "Rimuovi password"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Remove the saved SMTP password from this site?"
 msgstr "Rimuovere da questo sito la password SMTP salvata?"
 
 #. translators: %d: number of steps left to set up.
-#: build/barrio-admin.js:118
+#: build/barrio-admin.js:121
 #, js-format
 msgid "Follow the step-by-step guide to configure and publish the site: %d step to go."
 msgid_plural "Follow the step-by-step guide to configure and publish the site: %d steps to go."
@@ -5306,7 +5311,7 @@ msgstr[0] "Segui la guida passo passo per configurare e pubblicare il sito: manc
 msgstr[1] "Segui la guida passo passo per configurare e pubblicare il sito: mancano %d passaggi."
 
 #. translators: %d: number of images skipped.
-#: build/barrio-admin.js:125
+#: build/barrio-admin.js:128
 #, js-format
 msgid "%d skipped: its file is missing, too large or in a format Google does not read, or Google returned no text for it."
 msgid_plural "%d skipped: their file is missing, too large or in a format Google does not read, or Google returned no text for them."
@@ -5314,12 +5319,12 @@ msgstr[0] "%d saltata: il file manca, è troppo pesante o in un formato che Goog
 msgstr[1] "%d saltate: il file manca, è troppo pesante o in un formato che Google non legge, oppure Google non ha restituito un testo."
 
 #. translators: 1: ID of the image in the Media Library, 2: error message.
-#: build/barrio-admin.js:126
+#: build/barrio-admin.js:129
 #, js-format
 msgid "Image %1$d: %2$s"
 msgstr "Immagine %1$d: %2$s"
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "Every image in the Media Library has its alt text."
 msgstr "Ogni immagine della Libreria dei media ha il suo testo alternativo."
 
@@ -5337,7 +5342,7 @@ msgstr "Dati aziendali"
 #. translators: 1: action or its progress, like Dry run or 1 of 5…; 2: step name, like Forms.
 #: modules/company/src/Module.php:423
 #: build/barrio-admin.js:4
-#: build/barrio-admin.js:121
+#: build/barrio-admin.js:124
 #, php-format,js-format
 msgid "%1$s: %2$s"
 msgstr "%1$s: %2$s"
@@ -5545,7 +5550,7 @@ msgstr "Coordinate"
 msgid "Where the business is on the map. The address is in Barrio → Company details."
 msgstr "Dove si trova l'azienda sulla mappa. L'indirizzo è in Barrio → Dati aziendali."
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "Name, contacts, legal details, offices and profiles of the company, for the footer of the site, the schema of the organization and the headless frontend."
 msgstr "Nome, contatti, dati legali, sedi e profili della società, per il piè di pagina del sito, lo schema dell'organizzazione e il frontend headless."
 
@@ -5656,103 +5661,103 @@ msgstr "Scelta multipla"
 msgid "Visitors can pick more than one choice. Better than checkboxes when the choices are many."
 msgstr "Chi compila può scegliere più di una voce. Meglio delle caselle di controllo quando le scelte sono tante."
 
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:122
 msgid "To migrate"
 msgstr "Da migrare"
 
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:122
 msgid "Migrated"
 msgstr "Migrato"
 
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:122
 msgid "Nothing to migrate"
 msgstr "Niente da migrare"
 
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:122
 msgid "Dry run: nothing was saved. If the report is right, migrate."
 msgstr "Prova a vuoto: non è stato salvato niente. Se il resoconto va bene, migra."
 
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:122
 msgid "Migrated. Empty the page cache."
 msgstr "Migrato. Svuota la cache delle pagine."
 
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:122
 msgid "In this order, one step at a time. Dry run shows the counts and the warnings without saving anything; then Migrate saves the data in Barrio Suite. Each step can be run again: what Barrio Suite already has stays as it is."
 msgstr "In quest'ordine, un passaggio alla volta. Prova mostra i conteggi e gli avvisi senza salvare niente; poi Migra salva i dati in Barrio Suite. Ogni passaggio si può rilanciare: ciò che Barrio Suite ha già resta com'è."
 
 #. translators: 1: item being migrated; 2: number of items.
-#: build/barrio-admin.js:120
+#: build/barrio-admin.js:123
 #, js-format
 msgid "%1$d of %2$d…"
 msgstr "%1$d di %2$d…"
 
 #. translators: %s: step name, like Forms.
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:125
 #, js-format
 msgid "Migrate %s? What the dry run showed is saved in Barrio Suite."
 msgstr "Migrare %s? Ciò che la prova ha mostrato si salva in Barrio Suite."
 
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:125
 msgid "Dry run"
 msgstr "Prova"
 
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:125
 msgid "Migrate"
 msgstr "Migra"
 
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:125
 msgid "Migration"
 msgstr "Migrazione"
 
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:125
 msgid "The data of another plugin, moved to Barrio Suite one step at a time."
 msgstr "I dati di un altro plugin, portati in Barrio Suite un passaggio alla volta."
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Cache tags"
 msgstr "Tag della cache"
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Save your changes first: the frontend is called with the saved address and token."
 msgstr "Prima salva le modifiche: il frontend si chiama con l'indirizzo e il token salvati."
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Separated by commas. A page is wp:uri: and its path with _ in place of /, like wp:uri:about_team; the home page is wp:uri:."
 msgstr "Separati da virgole. Una pagina è wp:uri: e il suo percorso con _ al posto di /, come wp:uri:chi-siamo_team; la home è wp:uri:."
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Clearing…"
 msgstr "Svuoto…"
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Clear cache"
 msgstr "Svuota cache"
 
-#: build/barrio-admin.js:115
+#: build/barrio-admin.js:118
 msgid "Headless frontend"
 msgstr "Frontend headless"
 
-#: build/barrio-admin.js:115
+#: build/barrio-admin.js:118
 msgid "The site that shows the contents of WordPress through GraphQL. When something it shows changes, WordPress asks it to clear its cache at /api/revalidate/."
 msgstr "Il sito che mostra i contenuti di WordPress attraverso GraphQL. Quando cambia qualcosa che mostra, WordPress gli chiede di svuotare la cache su /api/revalidate/."
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Address"
 msgstr "Indirizzo"
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Like https://www.example.com. In GraphQL the links of the SEO (canonical, JSON-LD, llms.txt) point here; images stay on WordPress."
 msgstr "Come https://www.esempio.it. In GraphQL i link del SEO (canonical, JSON-LD, llms.txt) puntano qui; le immagini restano su WordPress."
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Revalidation token"
 msgstr "Token di revalidation"
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Sent with each request to clear the cache. Write the same in the REVALIDATE_TOKEN variable of the frontend: then it refuses the requests without it."
 msgstr "Va con ogni richiesta di svuotare la cache. Scrivi lo stesso nella variabile REVALIDATE_TOKEN del frontend: così rifiuta le richieste senza."
 
-#: build/barrio-admin.js:115
+#: build/barrio-admin.js:118
 msgid "Clear the cache"
 msgstr "Svuota la cache"
 
@@ -5778,19 +5783,19 @@ msgstr "Una sede compare nel sito solo se ha un indirizzo."
 msgid "Only headless frontends show it."
 msgstr "Lo mostrano solo i frontend headless."
 
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:122
 msgid "Not everything was migrated: see the report."
 msgstr "Non tutto è stato migrato: guarda il resoconto."
 
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:122
 msgid "Notes"
 msgstr "Note"
 
-#: build/barrio-admin.js:119
+#: build/barrio-admin.js:122
 msgid "Warnings"
 msgstr "Avvisi"
 
-#: build/barrio-admin.js:122
+#: build/barrio-admin.js:125
 msgid "Run the dry run again: what was already migrated is skipped."
 msgstr "Rilancia la prova a vuoto: ciò che è già stato migrato si salta."
 
@@ -5799,7 +5804,7 @@ msgid "The Company details block, or a shortcode."
 msgstr "Il blocco Dati aziendali, oppure uno shortcode."
 
 #: src/Admin.php:51
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Features"
 msgstr "Funzionalità"
 
@@ -5929,31 +5934,31 @@ msgstr "Modello predefinito"
 msgid "Order"
 msgstr "Ordine"
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "Lists"
 msgstr "Liste"
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "The columns are chosen in each list, with the Columns button next to Add, and they are the same for everyone who opens it. A list never saved has the columns of WordPress."
 msgstr "Le colonne si scelgono in ogni lista, con il pulsante Colonne accanto ad Aggiungi, e sono uguali per tutti quelli che la aprono. Una lista mai salvata ha le colonne di WordPress."
 
 #. translators: %d: number of columns.
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 #, js-format
 msgid "%d column"
 msgid_plural "%d columns"
 msgstr[0] "%d colonna"
 msgstr[1] "%d colonne"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "WordPress columns"
 msgstr "Colonne di WordPress"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Who can change the columns of the lists, for everyone. They also need to be able to open the list: to edit the contents of the type. Administrators can always do everything; only administrators change these settings."
 msgstr "Chi può cambiare le colonne delle liste, per tutti. Serve anche poter aprire la lista: modificare i contenuti del tipo. Gli amministratori possono sempre fare tutto; solo gli amministratori possono modificare queste impostazioni."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Lists with custom columns"
 msgstr "Liste con colonne personalizzate"
 
@@ -5985,7 +5990,7 @@ msgstr "Una lista ha al massimo %d colonne."
 msgid "Name of the column %s"
 msgstr "Nome della colonna %s"
 
-#: build/barrio-admin.js:101
+#: build/barrio-admin.js:104
 msgid "Open list"
 msgstr "Apri la lista"
 
@@ -6050,7 +6055,7 @@ msgstr "Vuoto"
 msgid "Contains"
 msgstr "Contiene"
 
-#: build/barrio-admin.js:100
+#: build/barrio-admin.js:103
 msgid "Choose, order and filter the columns of the lists of contents."
 msgstr "Scegliere, ordinare e filtrare le colonne delle liste dei contenuti."
 
@@ -6565,43 +6570,43 @@ msgstr "%1$d su %2$d"
 msgid "Last activity"
 msgstr "Ultima attività"
 
-#: build/barrio-admin.js:127
-#: build/barrio-admin.js:128
+#: build/barrio-admin.js:130
+#: build/barrio-admin.js:131
 msgid "Log"
 msgstr "Registro"
 
-#: build/barrio-admin.js:127
-#: build/barrio-admin.js:128
+#: build/barrio-admin.js:130
+#: build/barrio-admin.js:131
 msgid "User"
 msgstr "Utente"
 
-#: build/barrio-admin.js:127
-#: build/barrio-admin.js:128
+#: build/barrio-admin.js:130
+#: build/barrio-admin.js:131
 msgid "Result"
 msgstr "Esito"
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "Object"
 msgstr "Oggetto"
 
 #: build/barrio-admin.js:18
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "Undo"
 msgstr "Annulla"
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "Revisions"
 msgstr "Revisioni"
 
-#: build/barrio-admin.js:128
+#: build/barrio-admin.js:131
 msgid "Search the log"
 msgstr "Cerca nel registro"
 
-#: build/barrio-admin.js:128
+#: build/barrio-admin.js:131
 msgid "No calls found."
 msgstr "Nessuna chiamata trovata."
 
-#: build/barrio-admin.js:128
+#: build/barrio-admin.js:131
 msgid "Tool"
 msgstr "Strumento"
 
@@ -6617,7 +6622,7 @@ msgstr "L'utente ha annullato questa chiamata."
 #: build/barrio-admin.js:15
 #: build/barrio-admin.js:16
 #: build/barrio-admin.js:19
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "Chat"
 msgstr "Chat"
 
@@ -6685,7 +6690,7 @@ msgstr "Annullata"
 msgid "Undo this change? What the AI created is removed, what it changed or removed goes back as it was, and later changes to the same object are lost too."
 msgstr "Annullare questa modifica? Ciò che l'AI ha creato si toglie, ciò che ha cambiato o tolto torna com'era, e si perdono anche le modifiche venute dopo allo stesso oggetto."
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "The change is undone."
 msgstr "La modifica è annullata."
 
@@ -6721,8 +6726,8 @@ msgstr "Elimina conversazione"
 msgid "What the AI can do, group by group, through MCP and in the chat: each has its own switches, and shows no tools until you turn some on. New contents are drafts, trashed contents can be restored, every change leaves a revision and is undone with a click, from the log or the chat."
 msgstr "Cosa può fare l'AI, gruppo per gruppo, via MCP e nella chat: ognuno ha i suoi interruttori, e non mostra strumenti finché non ne accendi qualcuno. I contenuti nuovi sono bozze, quelli cestinati si ripristinano, ogni modifica lascia una revisione e si annulla con un clic, dal registro o dalla chat."
 
-#: build/barrio-admin.js:127
-#: build/barrio-admin.js:128
+#: build/barrio-admin.js:130
+#: build/barrio-admin.js:131
 msgid "Channel"
 msgstr "Canale"
 
@@ -7103,11 +7108,11 @@ msgstr "Collegato da %s."
 msgid "Added by %1$s, waiting for Link until %2$s."
 msgstr "Aggiunto da %1$s, in attesa di Collega (scade: %2$s)."
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Embedding model"
 msgstr "Modello degli embedding"
 
-#: build/barrio-admin.js:116
+#: build/barrio-admin.js:119
 msgid "Used by the chat to search the past conversations. Changing it recomputes the vectors of all the saved conversations in the background, with one billed request to Google for each piece of a message; until then, the search in the past conversations finds less."
 msgstr "La chat lo usa per cercare nelle conversazioni passate. Cambiandolo, i vettori di tutte le conversazioni salvate si ricalcolano in background, con una richiesta a Google a pagamento per ogni pezzo di messaggio; fino ad allora la ricerca nelle conversazioni passate trova meno."
 
@@ -7290,7 +7295,7 @@ msgstr "Si collega ogni client MCP con il trasporto HTTP che manda un header: Au
 msgid "For example Claude Code, in a terminal, with the username of the user who connects and one of their application passwords in place of USERNAME and APPLICATION_PASSWORD."
 msgstr "Per esempio Claude Code, in un terminale, con il nome utente di chi si collega e una delle sue password delle applicazioni al posto di USERNAME e APPLICATION_PASSWORD."
 
-#: build/barrio-admin.js:127
+#: build/barrio-admin.js:130
 msgid "An AI client through MCP, such as Claude Code, or Gemini in the chat, reads and changes the site with the permissions of its user and only with the tools turned on."
 msgstr "Un client AI tramite MCP, come Claude Code, o Gemini nella chat, legge e modifica il sito con i permessi del suo utente e solo con gli strumenti accesi."
 
@@ -7308,16 +7313,16 @@ msgstr "Restituisce nome, motto e indirizzo del sito, le sue lingue (prima la pr
 msgid "Remove the key from this site? Its number is unlinked, and WhatsApp no longer reaches this site until you paste a key again."
 msgstr "Togliere la chiave da questo sito? Il suo numero viene scollegato, e WhatsApp non arriva più a questo sito finché non incolli di nuovo una chiave."
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Retrying…"
 msgstr "Riprovo…"
 
-#: build/barrio-admin.js:114
+#: build/barrio-admin.js:117
 msgid "Retry"
 msgstr "Riprova"
 
 #. translators: 1: number of cache tags, 2: date and time, 3: error message, for example "The frontend answered with the error 401".
-#: build/barrio-admin.js:115
+#: build/barrio-admin.js:118
 #, js-format
 msgid "%1$d cache tag did not reach the frontend (%2$s): it goes with the next change, or now with Retry. %3$s"
 msgid_plural "%1$d cache tags did not reach the frontend (%2$s): they go with the next change, or now with Retry. %3$s"
@@ -7325,7 +7330,7 @@ msgstr[0] "%1$d tag della cache non è arrivato al frontend (%2$s): parte con la
 msgstr[1] "%1$d tag della cache non sono arrivati al frontend (%2$s): partono con la prossima modifica, o subito con Riprova. %3$s"
 
 #. translators: %d: number of skipped steps, listed after the colon.
-#: build/barrio-admin.js:117
+#: build/barrio-admin.js:120
 #, js-format
 msgid "Everything in the launch guide is configured except %d skipped step:"
 msgid_plural "Everything in the launch guide is configured except %d skipped steps:"
@@ -7351,3 +7356,63 @@ msgstr "Una copia di prova del sito non manda email."
 #: src/Outbound.php:29
 msgid "This is a test copy of the site: emails and form integrations are not sent."
 msgstr "Questa è una copia di prova del sito: email e integrazioni dei form non partono."
+
+#: build/barrio-admin.js:88
+msgid "Import"
+msgstr "Importa"
+
+#: build/barrio-admin.js:88
+msgid "Import redirects"
+msgstr "Importa redirect"
+
+#: build/barrio-admin.js:88
+msgid "A CSV file with the columns From, To, Type and Note, in this order, like the export; the first row holds their names. Without a type, the redirect is a 301. A source that already has a redirect gets the one in the file."
+msgstr "Un file CSV con le colonne Da, A, Tipo e Nota, in quest'ordine, come l'esportazione; la prima riga ha i loro nomi. Senza tipo, il redirect è un 301. Un'origine che ha già un redirect prende quello del file."
+
+#: build/barrio-admin.js:88
+msgid "The file is not in UTF-8. In Excel, save it as \"CSV UTF-8\"."
+msgstr "Il file non è in UTF-8. In Excel, salvalo come \"CSV UTF-8\"."
+
+#: build/barrio-admin.js:88
+msgid "Choose file"
+msgstr "Scegli file"
+
+#. translators: 1: number of redirects to add, 2: number of redirects to replace.
+#: build/barrio-admin.js:89
+#, js-format
+msgid "Redirects to add: %1$d. To replace: %2$d."
+msgstr "Redirect da aggiungere: %1$d. Da sostituire: %2$d."
+
+#: build/barrio-admin.js:89
+msgid "Rows not imported"
+msgstr "Righe non importate"
+
+#. translators: 1: row number of the imported file, 2: the source address of a redirect, 3: why the row is not imported.
+#: build/barrio-admin.js:90
+#, js-format
+msgid "Row %1$d, %2$s: %3$s"
+msgstr "Riga %1$d, %2$s: %3$s"
+
+#: build/barrio-admin.js:100
+msgid "Import CSV"
+msgstr "Importa CSV"
+
+#. translators: %d: number of redirects imported.
+#: build/barrio-admin.js:101
+#, js-format
+msgid "%d redirect imported."
+msgid_plural "%d redirects imported."
+msgstr[0] "%d redirect importato."
+msgstr[1] "%d redirect importati."
+
+#. translators: %d: number of a row of the imported file.
+#: modules/seo/src/Api/RestRedirects.php:286
+#, php-format
+msgid "Same source as row %d."
+msgstr "Stessa origine della riga %d."
+
+#. translators: %s: maximum number of rows, for example "5,000".
+#: modules/seo/src/Api/RestRedirects.php:267
+#, php-format
+msgid "The file has more than %s redirects: split it into smaller files, each with the header row."
+msgstr "Il file ha più di %s redirect: dividilo in file più piccoli, ognuno con la riga dei nomi delle colonne."
