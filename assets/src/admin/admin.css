@@ -2968,6 +2968,10 @@ a.barrio-badge {
 	content: "";
 }
 
+.barrio-chart .is-users::before {
+	background: repeating-linear-gradient(90deg, var(--barrio-series) 0 4px, transparent 4px 8px);
+}
+
 .barrio-chart svg {
 	display: block;
 	overflow: visible;
@@ -2998,6 +3002,15 @@ a.barrio-badge {
 	stroke-width: 2;
 	stroke-linecap: round;
 	stroke-linejoin: round;
+}
+
+.barrio-chart__line.is-users {
+	stroke-dasharray: 4 6;
+}
+
+.barrio-chart__area {
+	fill: var(--barrio-series);
+	fill-opacity: 0.08;
 }
 
 .barrio-chart__cursor {
