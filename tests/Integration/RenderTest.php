@@ -95,7 +95,10 @@ final class RenderTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'action="' . esc_url( rest_url( "barrio/v1/forms/{$this->form->id}/entries" ) ) . '"', $html );
 		// Solo il primo passaggio è visibile prima che parta il JavaScript.
-		$this->assertSame( [ '', ' hidden' ], self::captures( '/data-barrio-step( hidden)?>/', $html ) );
+		$this->assertSame( [ '', ' hidden' ], self::captures( '/data-barrio-step="[^"]*"( hidden)?>/', $html ) );
+		// Quanto manca: il JS copia il testo del passaggio nel paragrafo aria-live.
+		$this->assertStringContainsString( '<p class="barrio-form__progress" aria-live="polite">Step 1 of 2</p>', $html );
+		$this->assertSame( [ 'Step 1 of 2', 'Step 2 of 2' ], self::captures( '/data-barrio-step="([^"]+)"/', $html ) );
 		$this->assertStringContainsString( "name=\"_barrio_version\" value=\"{$this->form->current->id}\"", $html );
 		$this->assertStringContainsString( 'name="_barrio_lang" value="en"', $html );
 		$this->assertStringContainsString( 'name="_barrio_hp"', $html );
@@ -132,6 +135,14 @@ final class RenderTest extends WP_UnitTestCase {
 		$ids  = self::captures( '/ id="([^"]+)"/', $html );
 
 		$this->assertSame( $ids, array_values( array_unique( $ids ) ) );
+	}
+
+	public function test_a_form_of_one_step_does_not_count_steps(): void {
+		$form = FormRepository::create( 'One step', [], [], new FormVersion( [ new Field( 'name', 'text', [ 'en' => [ 'label' => 'Name' ] ] ) ] ) );
+		$html = do_shortcode( "[barrio_form id=\"{$form->id}\"]" );
+
+		$this->assertStringContainsString( 'data-barrio-step>', $html );
+		$this->assertStringNotContainsString( 'barrio-form__progress', $html );
 	}
 
 	public function test_closed_trashed_and_missing_forms(): void {

@@ -81,6 +81,9 @@ final class Render {
 
 		$submit = I18n::pick( $form->i18n, $lang )['submit_label'] ?? __( 'Submit', 'barrio-suite' );
 		$html   = '';
+		$count  = count( $steps );
+		/* translators: 1: current step number; 2: total number of steps. */
+		$progress = static fn( int $i ): string => sprintf( __( 'Step %1$d of %2$d', 'barrio-suite' ), $i + 1, $count );
 		foreach ( $steps as $i => $fields ) {
 			$back    = $i > 0 ? '<button type="button" class="barrio-form__back" data-barrio-back>' . esc_html__( 'Back', 'barrio-suite' ) . '</button>' : '';
 			$forward = isset( $next[ $i ] )
@@ -88,7 +91,12 @@ final class Render {
 				: '<button type="submit" class="barrio-form__submit">' . esc_html( $submit ) . '</button>';
 			// Dal secondo già nascosti: il JS è differito e il form intero comparirebbe per un attimo.
 			$hidden = $i > 0 ? ' hidden' : '';
-			$html  .= "<div class=\"barrio-form__step\" data-barrio-step{$hidden}>{$fields}<div class=\"barrio-form__nav\">{$back}{$forward}</div></div>";
+			// Il JS copia il testo del passaggio nel paragrafo aria-live: gli screen reader sentono il cambio.
+			$step  = $count > 1 ? '="' . esc_attr( $progress( $i ) ) . '"' : '';
+			$html .= "<div class=\"barrio-form__step\" data-barrio-step{$step}{$hidden}>{$fields}<div class=\"barrio-form__nav\">{$back}{$forward}</div></div>";
+		}
+		if ( $count > 1 ) {
+			$html = '<p class="barrio-form__progress" aria-live="polite">' . esc_html( $progress( 0 ) ) . "</p>{$html}";
 		}
 
 		// Campi di servizio della pipeline (Submission): _barrio_js e _barrio_url li compila il JS.
