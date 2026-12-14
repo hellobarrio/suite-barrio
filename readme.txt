@@ -4,7 +4,7 @@ Tags: seo, contact form, form builder, schema, multilingual
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.4
+Stable tag: 0.1.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -98,6 +98,10 @@ The Opening hours module, only with Google as the source (places.googleapis.com)
 The Analytics module (analyticsdata.googleapis.com, analyticsadmin.googleapis.com). It sends the ID of the GA4 property you choose and the dates of the report, and reads the report; the Admin API lists the properties the service account can read. Only when someone opens Barrio → Analytics, the Barrio dashboard or the WordPress dashboard, or the AI agents read the analytics (at most once an hour for each period), and when an administrator opens its settings. Terms: https://developers.google.com/terms and https://marketingplatform.google.com/about/analytics/terms/us/
 
 == Changelog ==
+
+= 0.1.5 =
+* Database: a module that is turned off still updates its tables, so they no longer stop a move of the site from MySQL to MariaDB.
+* Database: a table that the import of a site did not create is created again, empty, instead of stopping the update of the tables.
 
 = 0.1.4 =
 * AI agents, the chat: choices as buttons and images in the answers, a search on the web and for free photos on Openverse with the Web switch, a memory of the past conversations, a confirmation that says in words what changes with a checkbox for each change, a yes written in the field that confirms like the button, Undo from the chat, and images pasted in the message.
