@@ -15,10 +15,10 @@ import {
 	Icon,
 	Loading,
 	Lucide,
-	Menu,
 	ModuleCard,
 	Notice,
 	Permissions,
+	RowActions,
 	Table,
 	Text,
 	Toggle,
@@ -517,20 +517,20 @@ export function AltText() {
 			className: 'is-narrow is-end',
 			render: ( row ) =>
 				row.can && (
-					<Menu
+					<RowActions
 						label={ sprintf(
 							/* translators: %s: name of the row: a form, a page, a post or a term. */
 							__( 'Actions for "%s"', 'barrio-suite' ),
 							row.title || row.file
 						) }
+						name={ row.title || row.file }
+						main={ {
+							label: __( 'Generate', 'barrio-suite' ),
+							icon: 'lightbulb',
+							disabled: ! ready || ! row.supported,
+							onClick: () => setEditing( { row, start: true } ),
+						} }
 						items={ [
-							{
-								label: __( 'Generate', 'barrio-suite' ),
-								icon: 'lightbulb',
-								disabled: ! ready || ! row.supported,
-								onClick: () =>
-									setEditing( { row, start: true } ),
-							},
 							{
 								label: __( 'Edit', 'barrio-suite' ),
 								icon: 'edit',

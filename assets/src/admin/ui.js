@@ -987,6 +987,37 @@ export function Menu( {
 	);
 }
 
+/**
+ * Le azioni di una riga di tabella quando una sta fuori dal "⋯": la più frequente della tabella, che non sia già il link
+ * del nome e non elimini né annulli niente. Una sola, come bottone solo icona, e non ripetuta nel menu.
+ *
+ * @param {Object} props
+ * @param {string} props.label Il nome del menu, per chi usa uno screen reader.
+ * @param {string} props.name  Il nome della riga: il bottone lo dice dopo la sua azione.
+ * @param {Object} props.main  { label, icon, onClick, disabled? }.
+ * @param {Array}  props.items Le voci del menu, come in Menu.
+ */
+export const RowActions = ( { label, name, main, items } ) => (
+	<span className="barrio-row is-nowrap">
+		<button
+			type="button"
+			className="barrio-icon-button"
+			aria-label={ sprintf(
+				/* translators: 1: an action, such as "Turn off"; 2: name of the row, such as the title of a popup or #12. */
+				__( '%1$s: %2$s', 'barrio-suite' ),
+				main.label,
+				name
+			) }
+			title={ main.label }
+			disabled={ main.disabled }
+			onClick={ main.onClick }
+		>
+			<Icon name={ main.icon } />
+		</button>
+		<Menu label={ label } items={ items } />
+	</span>
+);
+
 function MenuItems( { label, items, onClose } ) {
 	const [ found, search ] = useSearch( items );
 	const groups = found.reduce( ( all, item ) => {

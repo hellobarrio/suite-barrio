@@ -22,9 +22,9 @@ import {
 	LangNotice,
 	LangPicker,
 	Loading,
-	Menu,
 	Notice,
 	RemoveButton,
+	RowActions,
 	SaveButton,
 	Table,
 	Text,
@@ -660,12 +660,26 @@ export function PeriodList( { name, label, texts } ) {
 			),
 			className: 'is-narrow is-end',
 			render: ( item ) => (
-				<Menu
+				<RowActions
 					label={ sprintf(
 						/* translators: %s: name of the row: a form, a page, a post or a term. */
 						__( 'Actions for "%s"', 'barrio-suite' ),
 						item.name
 					) }
+					name={ item.name }
+					main={
+						item.is_enabled
+							? {
+									label: __( 'Turn off', 'barrio-suite' ),
+									icon: 'hidden',
+									onClick: () => turn( false, [ item.id ] ),
+								}
+							: {
+									label: __( 'Turn on', 'barrio-suite' ),
+									icon: 'visibility',
+									onClick: () => turn( true, [ item.id ] ),
+								}
+					}
 					items={ [
 						{
 							label: __( 'Edit', 'barrio-suite' ),
@@ -684,17 +698,6 @@ export function PeriodList( { name, label, texts } ) {
 									texts.duplicated
 								),
 						},
-						item.is_enabled
-							? {
-									label: __( 'Turn off', 'barrio-suite' ),
-									icon: 'hidden',
-									onClick: () => turn( false, [ item.id ] ),
-								}
-							: {
-									label: __( 'Turn on', 'barrio-suite' ),
-									icon: 'visibility',
-									onClick: () => turn( true, [ item.id ] ),
-								},
 						{
 							label: __( 'Delete', 'barrio-suite' ),
 							icon: 'trash',
