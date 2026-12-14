@@ -193,8 +193,17 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
 - **Da MySQL a MariaDB e ritorno**: il dump delle 22 tabelle con i dati fatto su MySQL 8.0 si importa su MariaDB 10.5
   senza errori, e quello di MariaDB 10.5 su MySQL 8.0: 17 FK e 72 CHECK da tutte e due le parti (su MySQL, dal dump di
   MariaDB, anche i suoi 11 `JSON_VALID`), stesse righe, vincoli funzionanti. Così passano anche i plugin di migrazione
-  (Duplicator, WP Migrate), che copiano lo schema com'è. Un modulo spento non migra il suo database: prima di
-  spostare un sito aggiornato da una versione con i CHECK `REGEXP`, i moduli con tabelle vanno accesi una volta.
+  (Duplicator, WP Migrate), che copiano lo schema com'è. Anche un modulo spento migra il suo database
+  (`Plugin::boot()`): le sue tabelle restano nel dump, e con i CHECK `REGEXP` di prima il dump non si importava. Il
+  sito di origine va quindi aggiornato prima di fare il dump: uno fatto prima, o da una versione con quei CHECK, su
+  MariaDB perde le tabelle che li hanno.
+- **Una tabella che manca**: dopo un'importazione che non l'ha creata la versione del modulo dice che c'è, e la
+  migrazione dopo si ferma su `Table doesn't exist` (errore 1146). Il `Migrator` allora ripete le migrazioni già fatte,
+  che la ricreano vuota (`CREATE TABLE IF NOT EXISTS`; le altre non cambiano, e i ruoli tornano com'erano, perché le
+  capability tolte dal sito non si ridanno), e riprova. I dati di quella tabella non ci sono: tornano solo importando
+  di nuovo il sito. Provato su MariaDB 10.5 con il dump di MySQL 8.0 di un sito con SEO e agenti AI spenti dalla 0.1.3
+  (mancano `redirects` e `agents_log`) e con quello di un sito rimasto tutto alla 0.1.3 (ne mancano 12): alla prima
+  richiesta le 22 tabelle ci sono, con 17 FK e 72 CHECK.
 - **Multisite**: tabelle per sito con `$wpdb->prefix`; il Migrator parte su ogni sito alla prima richiesta.
   L'azzeramento degli utenti cancellati riguarda solo il sito corrente.
 - **Migrazioni che non toccano lo schema**: la `0002` assegna le capability ai ruoli (anche i ruoli sono dati del
