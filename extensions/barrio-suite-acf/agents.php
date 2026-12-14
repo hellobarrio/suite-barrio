@@ -45,6 +45,10 @@ function barrio_acf_agents_boot(): void {
 			'acf' => [
 				'label'    => 'ACF',
 				'switches' => [ 'read', 'write' ],
+				'help'     => [
+					'read'  => __( 'Reads the content types, taxonomies and field groups made with ACF, and the types of field it has.', 'barrio-suite-acf' ),
+					'write' => __( 'Creates and changes the content types, taxonomies and field groups of ACF, and moves them to the trash.', 'barrio-suite-acf' ),
+				],
 			],
 		]
 	);

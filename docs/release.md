@@ -13,6 +13,12 @@ cherry-pick, e questi file non si toccano):
   e lo script `release` di `package.json`, questo file;
 - l'header `Update URI` di Barrio Suite e delle estensioni, e la sezione "External services" del readme;
 - `tests/Integration/ExtensionsTest.php`, che prova la pagina Estensioni di ognuno dei due branch;
+- solo qui: Codice del tema degli agenti AI, che la directory non accetta ("AI tools that generate code intended to be
+  executed on the site", FAQ di WordPress.org per gli sviluppatori), cioè `modules/agents/src/ThemeFiles.php` e
+  `tests/Integration/AgentsThemeFilesTest.php`; in `senza-updater` mancano anche le righe che li chiamano
+  (`Abilities.php`, `Module.php`, con il gruppo `code` e la chiave `files`), `code` nei gruppi di `docs/database.md` e
+  negli elenchi esatti di `AgentsTest`, e i file del tema nella frase degli agenti del readme. Un sito installato da
+  WordPress.org che vuole il gruppo carica lo zip di GitHub da Plugin → Aggiungi;
 - `languages/`, del core e di `barrio-suite-migration` e `barrio-suite-whatsapp` (i cui file principali hanno una riga
   in più, `Update URI`): le stringhe dell'updater ci sono solo qui. Dopo un cherry-pick si rigenerano in ogni branch
   invece di risolvere i conflitti.

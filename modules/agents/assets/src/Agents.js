@@ -62,6 +62,8 @@ const GROUPS = {
 	content: __( 'Contents', 'barrio-suite' ),
 	media: __( 'Media', 'barrio-suite' ),
 	menus: __( 'Menus', 'barrio-suite' ),
+	appearance: __( 'Appearance', 'barrio-suite' ),
+	code: __( 'Theme code', 'barrio-suite' ),
 	seo: __( 'SEO', 'barrio-suite' ),
 	forms: __( 'Forms', 'barrio-suite' ),
 	popups: __( 'Popups', 'barrio-suite' ),
@@ -78,6 +80,142 @@ const SWITCHES = {
 	write: _x( 'Write', 'switch of the AI agents', 'barrio-suite' ),
 	publish: _x( 'Publish', 'switch of the AI agents', 'barrio-suite' ),
 	search: _x( 'Search', 'switch of the AI agents', 'barrio-suite' ),
+};
+
+// Cosa permette ogni interruttore; quelli delle estensioni da GET /agents (help), o i nomi dei loro strumenti.
+const HELP = {
+	content: {
+		read: __(
+			'Reads pages, posts and the other types of content, with their blocks, terms and custom fields.',
+			'barrio-suite'
+		),
+		write: __(
+			'Creates drafts, changes contents and terms, and trashes contents. Those already online need Publish too.',
+			'barrio-suite'
+		),
+		publish: __(
+			'Publishes drafts, and changes or trashes the contents already online, which visitors see at once.',
+			'barrio-suite'
+		),
+	},
+	media: {
+		read: __(
+			'Reads the media library: the files, where they are used and the images without alternative text, with a proposal.',
+			'barrio-suite'
+		),
+		write: __(
+			'Uploads, changes, replaces and deletes files. A copy of each is kept first, so Undo brings it back.',
+			'barrio-suite'
+		),
+	},
+	menus: {
+		read: __(
+			'Reads the menus of classic themes (Appearance → Menus), their items and the places of the theme they are in.',
+			'barrio-suite'
+		),
+		write: __(
+			'Adds, moves and removes the items of the menus of classic themes. The site shows the changes at once.',
+			'barrio-suite'
+		),
+	},
+	appearance: {
+		read: __(
+			'Reads templates, parts such as header and footer, styles and navigations of the Site Editor; with a classic theme, the additional CSS.',
+			'barrio-suite'
+		),
+		write: __(
+			'Changes them as the Site Editor does: online at once, saved in the database, without touching the files of the theme.',
+			'barrio-suite'
+		),
+	},
+	code: {
+		read: __(
+			'Reads and searches the files of the theme on the server, PHP included: for developers who may edit the theme files.',
+			'barrio-suite'
+		),
+		write: __(
+			'Creates, changes and deletes theme files. A PHP file that stops the site goes back; an update of the theme deletes the changes.',
+			'barrio-suite'
+		),
+	},
+	seo: {
+		read: __(
+			'Reads the SEO settings, the SEO of each content, how many contents have no description, and the redirects.',
+			'barrio-suite'
+		),
+		write: __(
+			'Changes the SEO settings and the SEO of contents, and creates, changes and deletes the redirects.',
+			'barrio-suite'
+		),
+	},
+	forms: {
+		read: __(
+			'Reads the forms with fields, texts, notifications and integrations, and how many entries they have, never the entries.',
+			'barrio-suite'
+		),
+		write: __(
+			'Changes the texts and the fields of the forms, and opens and closes them. Notifications and integrations stay as they are.',
+			'barrio-suite'
+		),
+	},
+	popups: {
+		read: __(
+			'Reads the popups with their texts in every language, the period, the pages where they appear and whether they are on.',
+			'barrio-suite'
+		),
+		write: __(
+			'Creates and changes popups, and turns them on and off. A popup turned on appears at once on its pages.',
+			'barrio-suite'
+		),
+	},
+	banners: {
+		read: __(
+			'Reads the banners with their texts in every language, the period, the pages where they appear and whether they are on.',
+			'barrio-suite'
+		),
+		write: __(
+			'Creates and changes banners, and turns them on and off. A banner turned on appears at once on its pages.',
+			'barrio-suite'
+		),
+	},
+	hours: {
+		read: __(
+			'Reads the opening hours of the week, the special days such as holidays, and whether they come from Google.',
+			'barrio-suite'
+		),
+		write: __(
+			'Changes the opening hours of the week and the special days. Hours that come from Google stay as they are.',
+			'barrio-suite'
+		),
+	},
+	company: {
+		read: __(
+			'Reads the company details: name, VAT number, addresses, phones, emails and social profiles.',
+			'barrio-suite'
+		),
+		write: __(
+			'Changes the company details, which change at once wherever the site shows them, as in the footer.',
+			'barrio-suite'
+		),
+	},
+	analytics: {
+		read: __(
+			'Reads the visits of the site from Google Analytics: users, page views, trend, sources and most viewed pages.',
+			'barrio-suite'
+		),
+	},
+	site: {
+		read: __(
+			'Tells the AI where it is: name, languages, home page, modules on and role of the user. The settings are not touched.',
+			'barrio-suite'
+		),
+	},
+	web: {
+		search: __(
+			'Searches the web with Google and free photos on Openverse. Google bills each web search separately.',
+			'barrio-suite'
+		),
+	},
 };
 
 // I canali di Channel.php, ognuno con i suoi interruttori: i client MCP, come Claude Code, e la chat.
@@ -389,10 +527,19 @@ function ConnectionCard( { passwords, onNotice } ) {
  * @param {Object}                     props
  * @param {Object}                     props.tools    Per gruppo dei moduli accesi, i nomi degli strumenti di ogni interruttore.
  * @param {Object}                     props.labels   Il nome dei gruppi delle estensioni.
+ * @param {Object}                     props.help     Cosa permette ogni interruttore dei gruppi delle estensioni.
+ * @param {boolean}                    props.files    Se i file del tema si possono modificare: false, Codice del tema non c'è.
  * @param {Object}                     props.settings Per canale, per gruppo, gli interruttori.
  * @param {(settings: Object) => void} props.onChange
  */
-function ToolsCard( { tools, labels, settings, onChange } ) {
+function ToolsCard( {
+	tools,
+	labels,
+	help: extensions,
+	files,
+	settings,
+	onChange,
+} ) {
 	const set = ( channel, group, name, on ) => {
 		const next = { ...settings[ channel ][ group ], [ name ]: on };
 		if ( ! next.read && 'write' in next ) {
@@ -406,21 +553,10 @@ function ToolsCard( { tools, labels, settings, onChange } ) {
 			[ channel ]: { ...settings[ channel ], [ group ]: next },
 		} );
 	};
-	const help = ( group, name ) => {
-		if ( 'publish' === name ) {
-			return __(
-				'Publish contents, and change or trash the ones that are already online.',
-				'barrio-suite'
-			);
-		}
-		if ( 'search' === name ) {
-			return __(
-				'Search the web with Google and free photos on Openverse. Google bills each web search separately.',
-				'barrio-suite'
-			);
-		}
-		return ( tools[ group ][ name ] ?? [] ).join( ', ' );
-	};
+	const help = ( group, name ) =>
+		HELP[ group ]?.[ name ] ??
+		extensions[ group ]?.[ name ] ??
+		( tools[ group ][ name ] ?? [] ).join( ', ' );
 	return (
 		<Card
 			className="barrio-wide"
@@ -493,6 +629,17 @@ function ToolsCard( { tools, labels, settings, onChange } ) {
 					) ) }
 				</Fragment>
 			) ) }
+			{ false === files && (
+				<Notice
+					notice={ {
+						status: 'info',
+						message: __(
+							'Theme code is not here: editing the theme files is turned off on this site (DISALLOW_FILE_EDIT or DISALLOW_FILE_MODS in wp-config.php, or a restriction of the site, often set by a security plugin or the hosting).',
+							'barrio-suite'
+						),
+					} }
+				/>
+			) }
 		</Card>
 	);
 }
@@ -513,6 +660,8 @@ export const agentsSection = {
 			<ToolsCard
 				tools={ data.tools }
 				labels={ data.labels }
+				help={ data.help }
+				files={ data.files }
 				settings={ draft.settings }
 				onChange={ ( settings ) => set( { ...draft, settings } ) }
 			/>

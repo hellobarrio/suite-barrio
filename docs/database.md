@@ -504,15 +504,19 @@ WP-Cron (`barrio_agents_purge`, una volta al giorno).
   `DROP CHECK` su MySQL e `DROP CONSTRAINT` su MariaDB, che non ha l'altro.
 - **`object_type` e `object_id`**: ciò che la chiamata ha toccato, tutti e due o nessuno (`bal_object_chk`,
   `bal_object_id_chk`). Il tipo è dell'enum `ObjectType` (`bal_type_chk`): `post` per contenuti, media e voci dei
-  menu, che in WordPress sono tutti post, poi `redirect`, `form`, `popup` e `banner`. Il nome si legge quando si
-  mostra, con i permessi di chi guarda (`Log::object()`): il titolo, il testo di un banner, l'indirizzo da cui parte
-  un redirect; ciò che non c'è più resta tipo e numero.
+  menu, che in WordPress sono tutti post, come i template, gli stili globali e le navigazioni del tema, poi
+  `redirect`, `form`, `popup` e `banner`. Il nome si legge quando si mostra, con i permessi di chi guarda
+  (`Log::object()`): il titolo, il testo di un banner, l'indirizzo da cui parte un redirect; ciò che non c'è più resta
+  tipo e numero. Un file del tema non ha oggetto: il registro mostra il suo percorso, letto dalla prima richiesta di
+  `revert`.
 - **`summary`**: il riassunto scritto dal modulo, mai vuoto (`bal_summary_chk`). Mai l'input della chiamata, che può
   avere dati personali. È nella lingua di chi ha fatto la chiamata: chi legge una chiamata riuscita vede l'etichetta
   della sua funzione nella propria lingua, se la funzione c'è ancora.
 - **`revert`**: le richieste REST che annullano una scrittura riuscita, una lista JSON non vuota di `[metodo,
   percorso, parametri]` (`bal_revert_chk`), solo in una chiamata riuscita (`bal_revert_ok_chk`). Le scrive
   `Agents\Undo`: i campi scritti come erano prima, l'eliminazione di ciò che è nato, i record eliminati da ricreare.
+  Per un file del tema è il suo testo intero di prima, fino a 1 MB; per un template del tema scritto la prima volta,
+  l'eliminazione del template salvato, che lo riporta al file del tema come Ripristina del Site Editor.
 - **`undone_at`**: quando è stata annullata, una volta sola; solo con `revert` e non prima della chiamata
   (`bal_undone_chk`).
 - **`user_id`**: chi si è collegato, senza FK verso gli utenti di WordPress.
@@ -604,12 +608,11 @@ avevano come immagine in evidenza) e `files/` con l'originale e le dimensioni. L
 altrimenti va via con la pulizia giornaliera dopo 90 giorni, come la riga, e con la disinstallazione con i dati.
 
 L'opzione `barrio_agents` (non in autoload: la leggono l'admin, il server MCP e la chat) ha una serie di interruttori
-per canale, `mcp` e `chat` (WhatsApp ha quelli della chat): per gruppo di strumenti (`content`, `media`, `menus`, `seo`,
-`forms`, `popups`, `banners`, `hours`, `company`, `analytics`, `site`) `read` e `write`, più `publish` per `content`;
-`analytics` e `site` hanno solo `read`. Sono tutti spenti finché non si accendono, tranne `web` con `search`, solo della
-chat: Cerca sul web e Cerca foto libere, funzioni della chat, acceso anche nei siti che hanno salvato gli interruttori
-prima che ci fosse. Lo schema è quello di
-`Agents\Module::schema()`.
+per canale, `mcp` e `chat` (WhatsApp ha quelli della chat): per gruppo di strumenti (`content`, `media`, `menus`,
+`appearance`, `code`, `seo`, `forms`, `popups`, `banners`, `hours`, `company`, `analytics`, `site`) `read` e `write`,
+più `publish` per `content`; `analytics` e `site` hanno solo `read`. Sono tutti spenti finché non si accendono, tranne
+`web` con `search`, solo della chat: Cerca sul web e Cerca foto libere, funzioni della chat, acceso anche nei siti che
+hanno salvato gli interruttori prima che ci fosse. Lo schema è quello di `Agents\Module::schema()`.
 
 ## Core ed estensioni
 

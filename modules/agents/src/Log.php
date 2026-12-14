@@ -146,7 +146,7 @@ final class Log {
 					'revert'     => $revert,
 				];
 			},
-			Db::rows( "SELECT l.id, l.channel, l.ability, l.status, l.summary, l.object_type, l.object_id, l.revert, l.undone_at IS NOT NULL AS undone, l.created_at, p.post_title FROM {$sql} ORDER BY l.created_at DESC, l.id DESC" . $wpdb->prepare( ' LIMIT %d', $ids ? count( $ids ) : $limit ) )
+			Db::rows( "SELECT l.id, l.channel, l.ability, l.status, l.summary, l.object_type, l.object_id, l.revert, JSON_UNQUOTE(JSON_EXTRACT(l.revert, '$[0][1]')) AS target, l.undone_at IS NOT NULL AS undone, l.created_at, p.post_title FROM {$sql} ORDER BY l.created_at DESC, l.id DESC" . $wpdb->prepare( ' LIMIT %d', $ids ? count( $ids ) : $limit ) )
 		);
 	}
 
@@ -167,7 +167,7 @@ final class Log {
 				'created_at' => (string) $row['created_at'],
 				'change'     => self::change( $row, $labels ),
 			],
-			Db::rows( $wpdb->prepare( "SELECT l.id, l.ability, l.status, l.summary, l.object_type, l.object_id, l.created_at, p.post_title FROM %i x JOIN %i l ON l.id > x.id AND l.revert IS NOT NULL AND l.undone_at IS NULL AND (l.object_type = x.object_type AND l.object_id = x.object_id OR x.object_type IS NULL AND l.object_type IS NULL AND JSON_UNQUOTE(JSON_EXTRACT(l.revert, '$[0][1]')) = JSON_UNQUOTE(JSON_EXTRACT(x.revert, '$[0][1]'))) LEFT JOIN %i p ON l.object_type = %s AND p.ID = l.object_id WHERE x.id = %d AND x.revert IS NOT NULL AND x.undone_at IS NULL ORDER BY l.id", $table, $table, $wpdb->posts, ObjectType::Post->value, $id ) )
+			Db::rows( $wpdb->prepare( "SELECT l.id, l.ability, l.status, l.summary, l.object_type, l.object_id, JSON_UNQUOTE(JSON_EXTRACT(l.revert, '$[0][1]')) AS target, l.created_at, p.post_title FROM %i x JOIN %i l ON l.id > x.id AND l.revert IS NOT NULL AND l.undone_at IS NULL AND (l.object_type = x.object_type AND l.object_id = x.object_id OR x.object_type IS NULL AND l.object_type IS NULL AND JSON_UNQUOTE(JSON_EXTRACT(l.revert, '$[0][1]')) = JSON_UNQUOTE(JSON_EXTRACT(x.revert, '$[0][1]'))) LEFT JOIN %i p ON l.object_type = %s AND p.ID = l.object_id WHERE x.id = %d AND x.revert IS NOT NULL AND x.undone_at IS NULL ORDER BY l.id", $table, $table, $wpdb->posts, ObjectType::Post->value, $id ) )
 		);
 	}
 
@@ -213,7 +213,7 @@ final class Log {
 		$total     = (int) Db::var( "SELECT COUNT(*) FROM {$from} WHERE {$where}" );
 		// Oltre l'ultima pagina si mostra l'ultima, come localQuery().
 		$page = min( (int) $request['page'], max( 1, (int) ceil( $total / self::PER_PAGE ) ) );
-		$rows = Db::rows( "SELECT l.id, l.channel, l.ability, l.status, l.object_type, l.object_id, l.summary, l.revert IS NOT NULL AND l.undone_at IS NULL AS can_undo, l.undone_at IS NOT NULL AS undone, l.created_at, l.user_id, u.display_name, p.post_title, p.post_type FROM {$from} WHERE {$where} ORDER BY {$order}" . $wpdb->prepare( ' LIMIT %d OFFSET %d', self::PER_PAGE, ( $page - 1 ) * self::PER_PAGE ) );
+		$rows = Db::rows( "SELECT l.id, l.channel, l.ability, l.status, l.object_type, l.object_id, JSON_UNQUOTE(JSON_EXTRACT(l.revert, '$[0][1]')) AS target, l.summary, l.revert IS NOT NULL AND l.undone_at IS NULL AS can_undo, l.undone_at IS NOT NULL AS undone, l.created_at, l.user_id, u.display_name, p.post_title, p.post_type FROM {$from} WHERE {$where} ORDER BY {$order}" . $wpdb->prepare( ' LIMIT %d OFFSET %d', self::PER_PAGE, ( $page - 1 ) * self::PER_PAGE ) );
 
 		$labels = self::labels();
 		return new WP_REST_Response(
@@ -248,7 +248,7 @@ final class Log {
 		global $wpdb;
 		$table  = Db::table( 'agents_log' );
 		$id     = (int) $request['id'];
-		$row    = Db::rows( $wpdb->prepare( 'SELECT l.ability, l.status, l.summary, l.object_type, l.object_id, l.revert, p.post_title FROM %i l LEFT JOIN %i p ON l.object_type = %s AND p.ID = l.object_id WHERE l.id = %d', $table, $wpdb->posts, ObjectType::Post->value, $id ) )[0] ?? [];
+		$row    = Db::rows( $wpdb->prepare( 'SELECT l.ability, l.status, l.summary, l.object_type, l.object_id, l.revert, JSON_UNQUOTE(JSON_EXTRACT(l.revert, \'$[0][1]\')) AS target, p.post_title FROM %i l LEFT JOIN %i p ON l.object_type = %s AND p.ID = l.object_id WHERE l.id = %d', $table, $wpdb->posts, ObjectType::Post->value, $id ) )[0] ?? [];
 		$revert = $row['revert'] ?? null;
 		if ( null === $revert ) {
 			return new WP_Error( 'barrio_agents_undo', __( 'This call changed nothing that can be undone.', 'barrio-suite' ), [ 'status' => 400 ] );
@@ -367,14 +367,16 @@ final class Log {
 	 * Ciò che una riga ha toccato, come lo chiama l'admin: il titolo di un contenuto, di un media (senza, il nome del
 	 * file) o di una voce di menu (senza, quello di ciò a cui porta); il titolo di un form o di un popup, il testo di
 	 * un banner e l'indirizzo da cui parte un redirect, letti dalla loro rotta con i permessi di chi guarda. Ciò che
-	 * non c'è più o non si può leggere, con il tipo e il numero.
+	 * non c'è più o non si può leggere, con il tipo e il numero. Un file del tema, che non ha un id, con il percorso
+	 * che Annulla riscrive (target).
 	 *
 	 * @param array<string, string|null> $row
 	 */
 	private static function object( array $row ): string {
 		$type = ObjectType::tryFrom( (string) $row['object_type'] );
 		if ( null === $type ) {
-			return '';
+			$target = (string) ( $row['target'] ?? '' );
+			return str_starts_with( $target, Theme::FILES . '/' ) ? substr( $target, strlen( Theme::FILES ) + 1 ) : '';
 		}
 		$id   = (int) $row['object_id'];
 		$post = ObjectType::Post === $type && '' === (string) $row['post_title'] ? get_post( $id ) : null;

@@ -68,45 +68,53 @@ final class AgentsTest extends WP_UnitTestCase {
 	public function test_every_switch_is_off_until_chosen_but_web_one_set_for_each_channel(): void {
 		$this->assertFalse( get_option( 'barrio_agents' ) );
 		$off = [
-			'content'   => [
+			'content'    => [
 				'read'    => false,
 				'write'   => false,
 				'publish' => false,
 			],
-			'media'     => [
+			'media'      => [
 				'read'  => false,
 				'write' => false,
 			],
-			'menus'     => [
+			'menus'      => [
 				'read'  => false,
 				'write' => false,
 			],
-			'seo'       => [
+			'appearance' => [
 				'read'  => false,
 				'write' => false,
 			],
-			'forms'     => [
+			'code'       => [
 				'read'  => false,
 				'write' => false,
 			],
-			'popups'    => [
+			'seo'        => [
 				'read'  => false,
 				'write' => false,
 			],
-			'banners'   => [
+			'forms'      => [
 				'read'  => false,
 				'write' => false,
 			],
-			'hours'     => [
+			'popups'     => [
 				'read'  => false,
 				'write' => false,
 			],
-			'company'   => [
+			'banners'    => [
 				'read'  => false,
 				'write' => false,
 			],
-			'analytics' => [ 'read' => false ],
-			'site'      => [ 'read' => false ],
+			'hours'      => [
+				'read'  => false,
+				'write' => false,
+			],
+			'company'    => [
+				'read'  => false,
+				'write' => false,
+			],
+			'analytics'  => [ 'read' => false ],
+			'site'       => [ 'read' => false ],
 		];
 		$this->assertSame(
 			[
@@ -824,6 +832,7 @@ final class AgentsTest extends WP_UnitTestCase {
 				'shop'    => [
 					'label'    => 'Shop',
 					'switches' => [ 'read', 'write' ],
+					'help'     => [ 'read' => 'Reads the orders.' ],
 				],
 				'content' => [
 					'label'    => 'Altro',
@@ -866,6 +875,7 @@ final class AgentsTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
 		$data = $this->rest( 'GET', '/barrio/v1/agents' )->get_data();
 		$this->assertSame( 'Shop', $data['labels']['shop'] );
+		$this->assertSame( [ 'read' => 'Reads the orders.' ], $data['help']['shop'], 'What its switches allow, under them.' );
 		$this->assertSame( [ 'search' => [] ], $data['tools']['web'], 'Web of the chat has its functions, not tools.' );
 	}
 
@@ -1595,7 +1605,7 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertSame( [ false, true ], [ get_role( 'editor' )->has_cap( Module::CAP ), get_role( 'editor' )->has_cap( Module::CHAT_CAP ) ] );
 
 		update_option( Modules::OPTION, [ 'seo', 'forms' ] );
-		$this->assertSame( [ 'content', 'media', 'menus', 'popups', 'banners', 'hours', 'company', 'analytics', 'site' ], array_keys( Abilities::tools() ), 'A group of a module turned off is not there.' );
+		$this->assertSame( [ 'content', 'media', 'menus', 'appearance', 'code', 'popups', 'banners', 'hours', 'company', 'analytics', 'site' ], array_keys( Abilities::tools() ), 'A group of a module turned off is not there.' );
 	}
 
 	public function test_the_log_is_searched_filtered_and_sorted_on_the_server(): void {

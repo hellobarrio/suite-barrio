@@ -32,17 +32,19 @@ final class Module {
 
 	// publish: pubblicare e modificare ciò che è già pubblicato, oltre a write.
 	private const GROUPS = [
-		'content'   => [ 'read', 'write', 'publish' ],
-		'media'     => [ 'read', 'write' ],
-		'menus'     => [ 'read', 'write' ],
-		'seo'       => [ 'read', 'write' ],
-		'forms'     => [ 'read', 'write' ],
-		'popups'    => [ 'read', 'write' ],
-		'banners'   => [ 'read', 'write' ],
-		'hours'     => [ 'read', 'write' ],
-		'company'   => [ 'read', 'write' ],
-		'analytics' => [ 'read' ],
-		'site'      => [ 'read' ],
+		'content'    => [ 'read', 'write', 'publish' ],
+		'media'      => [ 'read', 'write' ],
+		'menus'      => [ 'read', 'write' ],
+		'appearance' => [ 'read', 'write' ],
+		'code'       => [ 'read', 'write' ],
+		'seo'        => [ 'read', 'write' ],
+		'forms'      => [ 'read', 'write' ],
+		'popups'     => [ 'read', 'write' ],
+		'banners'    => [ 'read', 'write' ],
+		'hours'      => [ 'read', 'write' ],
+		'company'    => [ 'read', 'write' ],
+		'analytics'  => [ 'read' ],
+		'site'       => [ 'read' ],
 	];
 
 	// Della sola chat, acceso finché non si spegne: Cerca sul web e Cerca foto libere, funzioni della chat (Chat::own()).
@@ -57,7 +59,7 @@ final class Module {
 		return self::GROUPS + array_map( static fn( array $group ): array => $group['switches'], self::extension_groups() );
 	}
 
-	/** @return array<string, array{label: string, switches: list<string>}> */
+	/** @return array<string, array{label: string, switches: list<string>, help?: array<string, string>}> */
 	private static function extension_groups(): array {
 		return (array) apply_filters( 'barrio_agents_groups', [] );
 	}
@@ -136,6 +138,8 @@ final class Module {
 	}
 
 	public static function register(): void {
+		Theme::register();
+		ThemeFiles::register();
 		register_rest_route(
 			'barrio/v1',
 			'/agents',
@@ -261,9 +265,10 @@ final class Module {
 	}
 
 	/**
-	 * Gli interruttori, gli strumenti di ogni gruppo dei moduli accesi, il nome dei gruppi delle estensioni (quelli del
-	 * modulo li ha il JavaScript) e, per il collegamento, se WordPress ha le application password. Agli amministratori
-	 * anche i Permessi.
+	 * Gli interruttori, gli strumenti di ogni gruppo dei moduli accesi, il nome dei gruppi delle estensioni e cosa
+	 * permettono i loro interruttori (quelli del modulo li ha il JavaScript), se i file del tema si possono modificare
+	 * (senza, il gruppo Codice non c'è) e, per il collegamento, se WordPress ha le application password. Agli
+	 * amministratori anche i Permessi.
 	 */
 	public static function get(): WP_REST_Response {
 		$data = [
@@ -271,6 +276,8 @@ final class Module {
 			// WEB ha le funzioni della chat, non degli strumenti.
 			'tools'     => Abilities::tools() + [ 'web' => [ 'search' => [] ] ],
 			'labels'    => array_map( static fn( array $group ): string => $group['label'], self::extension_groups() ),
+			'help'      => array_map( static fn( array $group ): array => $group['help'] ?? [], self::extension_groups() ),
+			'files'     => ThemeFiles::editable(),
 			'passwords' => wp_is_application_passwords_available(),
 		];
 		if ( current_user_can( 'manage_options' ) ) {
