@@ -4,7 +4,7 @@ Tags: seo, contact form, form builder, schema, multilingual
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.4
+Stable tag: 0.1.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -102,6 +102,10 @@ The Analytics module (analyticsdata.googleapis.com, analyticsadmin.googleapis.co
 This plugin installs and updates itself and its extensions from GitHub. When WordPress checks for plugin updates, when an administrator opens Barrio → Extensions or Barrio → Settings, and at night if automatic updates are on, the site downloads `catalog.json` from the latest release of https://github.com/hellobarrio/suite-barrio (at most once an hour); installing or updating downloads the zip files of that release. No data about the site or its users is sent, apart from what any HTTP request carries (the site's IP address and the WordPress user agent). GitHub terms: https://docs.github.com/site-policy/github-terms/github-terms-of-service — privacy: https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
 
 == Changelog ==
+
+= 0.1.5 =
+* Database: a module that is turned off still updates its tables, so they no longer stop a move of the site from MySQL to MariaDB.
+* Database: a table that the import of a site did not create is created again, empty, instead of stopping the update of the tables.
 
 = 0.1.4 =
 * AI agents, the chat: choices as buttons and images in the answers, a search on the web and for free photos on Openverse with the Web switch, a memory of the past conversations, a confirmation that says in words what changes with a checkbox for each change, a yes written in the field that confirms like the button, Undo from the chat, and images pasted in the message.
