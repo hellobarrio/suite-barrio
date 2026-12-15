@@ -1,6 +1,6 @@
 # Barrio Suite: cosa resta aperto
 
-Aggiornato il 14 dicembre 2026. Tutte le fasi dei piani (Forms, SEO, gli otto moduli, lo schema GraphQL e Dati aziendali,
+Aggiornato il 15 dicembre 2026. Tutte le fasi dei piani (Forms, SEO, gli otto moduli, lo schema GraphQL e Dati aziendali,
 le aggiunte dal primo sito, il modulo Colonne) sono nel codice, e gli audit sono chiusi con le loro scelte. Qui resta
 solo ciò che chiede un sito o un servizio vero, o un lavoro nuovo. Le regole del progetto sono in
 [docs/development.md](docs/development.md).
@@ -24,6 +24,12 @@ Safari e gli screen reader veri.
   data, che potrebbero rifiutare le date nel formato del sito.
 - **HubSpot**, con un form di prova: un invio vero su `api.hsforms.com` anche da un account EU, il consenso e
   l'iscrizione registrati sul contatto, `hutk` che lega l'invio alle visite (anche da un frontend headless).
+- **WhatsApp**, con l'instradatore su un hosting vero e un numero di prova: il modello di utilità approvato da Meta,
+  con i due pulsanti nell'ordine (Collega, Non sono io); pulsanti, liste, carosello e `typing_indicator` accettati da
+  Meta; la versione `v27.0` della Graph API (`whatsapp-router/src/Meta.php`); la richiesta a sé stesso
+  (`Queue::kick()`) e WP-Cron sull'hosting dell'instradatore; `is_ssl()` dietro un proxy (`Signature.php`), che
+  altrimenti rifiuta le richieste; un passo lungo della chat entro i 120 secondi (`Sites.php`); i messaggi che WhatsApp
+  non consegna (stato `failed`) nel log degli errori dell'instradatore; i limiti dei messaggi di collegamento.
 - **Updater da GitHub** (`con-updater`): la prima release vera su un sito di prova, anche il giro notturno.
 - **Migrazione su un sito reale**: con WPML le lingue delle registrazioni e le etichette delle checkbox;
   con un frontend headless le chiavi dei campi rinominate (un nome scritto a mano nel codice va aggiornato); gli
@@ -41,7 +47,10 @@ Safari e gli screen reader veri.
 - **WPML vero**: Ordinamento (la modale elenca le voci di tutte le lingue; decidere se copiare l'ordine alle
   traduzioni); l'alt per lingua con la traduzione dei media; `seo` e `hbSeoSchema` usano i testi predefiniti nella
   lingua della richiesta, non del contenuto. Per gli ultimi due serve un filtro della lingua di un contenuto
-  nell'estensione WPML.
+  nell'estensione WPML. Duplica: una copia in una lingua diversa da quella dell'admin, anche di un duplicato
+  sincronizzato e di una traduzione indipendente, deve avere la lingua dell'originale e un gruppo di traduzione suo
+  (`wpml_set_element_language_details`), senza il meta `_icl_lang_duplicate_of` e senza toccare lingua, meta o legami
+  dell'originale; solo se non è così, un aggancio nell'estensione WPML.
 - **Hosting dei clienti**: versione di MySQL o MariaDB e InnoDB all'attivazione; dietro un proxy che non riscrive
   `REMOTE_ADDR` (Cloudflare senza `mod_remoteip`) il limite di invii per IP vale per tutto il sito (filtro
   `barrio_forms_rate_limit`); su Nginx la cartella protetta dei file senza `.htaccess`; `llms-full.txt` deve stare in

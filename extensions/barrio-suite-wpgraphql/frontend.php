@@ -31,6 +31,10 @@ function barrio_wpgraphql_frontend_boot(): void {
 
 	add_action( 'wp_after_insert_post', static fn( int $id, WP_Post $post, bool $update, ?WP_Post $before ) => barrio_wpgraphql_revalidate( ...barrio_wpgraphql_post_tags( $post, $before ) ), 10, 4 );
 	add_action( 'before_delete_post', static fn( int $id, WP_Post $post ) => barrio_wpgraphql_revalidate( ...barrio_wpgraphql_post_tags( $post ) ), 10, 2 );
+	// Il termine prima della modifica, per l'indirizzo di prima, e dopo.
+	add_action( 'edit_terms', static fn( int $id ) => barrio_wpgraphql_revalidate( ...barrio_wpgraphql_term_tags( $id ) ) );
+	add_action( 'edited_term', static fn( int $id ) => barrio_wpgraphql_revalidate( ...barrio_wpgraphql_term_tags( $id ) ) );
+	add_action( 'pre_delete_term', static fn( int $id ) => barrio_wpgraphql_revalidate( ...barrio_wpgraphql_term_tags( $id ) ) );
 	add_action( 'wp_update_nav_menu', static fn() => barrio_wpgraphql_revalidate( 'wp:menu' ) );
 	add_action( 'wp_delete_nav_menu', static fn() => barrio_wpgraphql_revalidate( 'wp:menu' ) );
 	add_action( 'barrio_seo_changed', static fn( string $what, int $id = 0 ) => barrio_wpgraphql_revalidate( ...barrio_wpgraphql_seo_tags( $what, $id ) ), 10, 2 );
@@ -314,15 +318,36 @@ function barrio_wpgraphql_post_tags( WP_Post $post, ?WP_Post $before = null ): a
 		return [];
 	}
 	$tags = [];
-	// Con WordPress in una sottocartella l'URI che il frontend conosce, quello di WPGraphQL, non ha il percorso della home.
-	$home = '#^' . preg_quote( trim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' ), '#' ) . '(/|$)#';
 	foreach ( [ $before, $post ] as $item ) {
 		if ( $item && is_post_status_viewable( (string) get_post_status( $item ) ) ) {
-			// Come nel frontend: /servizi/web-design/ → wp:uri:servizi_web-design, la home → wp:uri:.
-			$tags[] = 'wp:uri:' . str_replace( '/', '_', (string) preg_replace( $home, '', trim( wp_make_link_relative( (string) get_permalink( $item ) ), '/' ) ) );
+			$tags[] = barrio_wpgraphql_uri_tag( (string) get_permalink( $item ) );
 		}
 	}
 	return $tags ? [ ...$tags, "wp:type:{$post->post_type}", "page_{$post->ID}" ] : [];
+}
+
+/**
+ * I tag della pagina di un termine di una tassonomia pubblica che il frontend legge, e quello della tassonomia.
+ *
+ * @return list<string>
+ */
+function barrio_wpgraphql_term_tags( int $id ): array {
+	$term  = get_term( $id );
+	$shown = get_taxonomies(
+		[
+			'public'          => true,
+			'show_in_graphql' => true,
+		]
+	);
+	$link  = $term instanceof WP_Term && in_array( $term->taxonomy, $shown, true ) ? get_term_link( $term ) : null;
+	return is_string( $link ) ? [ barrio_wpgraphql_uri_tag( $link ), "wp:type:{$term->taxonomy}" ] : [];
+}
+
+// Come nel frontend: /servizi/web-design/ → wp:uri:servizi_web-design, la home → wp:uri:. Con WordPress in una
+// sottocartella l'URI che il frontend conosce, quello di WPGraphQL, non ha il percorso della home.
+function barrio_wpgraphql_uri_tag( string $link ): string {
+	$home = '#^' . preg_quote( trim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' ), '#' ) . '(/|$)#';
+	return 'wp:uri:' . str_replace( '/', '_', (string) preg_replace( $home, '', trim( wp_make_link_relative( $link ), '/' ) ) );
 }
 
 /** @return list<string> */
@@ -333,6 +358,8 @@ function barrio_wpgraphql_seo_tags( string $what, int $id ): array {
 		// Il noindex di un contenuto lo toglie anche dalla sitemap; una bozza non c'è mai stata.
 		'post'      => $tags ? [ ...$tags, 'wp:sitemap' ] : [],
 		'redirects' => [ 'wp:redirects' ],
+		// I meta di un termine anche nella sua pagina; llms.txt elenca i termini indicizzabili.
+		'term'      => [ ...barrio_wpgraphql_term_tags( $id ), 'wp:seo', 'wp:schema', 'wp:sitemap', 'wp:llms' ],
 		default     => [ 'wp:seo', 'wp:schema', 'wp:sitemap', 'wp:llms' ],
 	};
 }

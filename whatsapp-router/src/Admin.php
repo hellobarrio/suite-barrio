@@ -17,9 +17,6 @@ final class Admin {
 
 	private const FIELDS = [ 'phone_id', 'phone', 'token', 'secret', 'template', 'language', 'support' ];
 
-	// I segreti non si rimostrano: un campo vuoto tiene quello salvato.
-	private const SECRETS = [ 'token', 'secret' ];
-
 	private const PER_PAGE = 20;
 
 	// Per tabella: le colonne che la ordinano (nomi della SELECT) e l'ordinamento di default.
@@ -88,7 +85,8 @@ final class Admin {
 		$settings = Meta::settings();
 		foreach ( self::FIELDS as $field ) {
 			$value = sanitize_text_field( (string) ( $post[ $field ] ?? '' ) );
-			if ( '' !== $value || ! in_array( $field, self::SECRETS, true ) ) {
+			// I segreti non si rimostrano: un campo vuoto tiene quello salvato.
+			if ( '' !== $value || ! in_array( $field, Meta::SECRETS, true ) ) {
 				$settings[ $field ] = $value;
 			}
 		}
@@ -102,7 +100,7 @@ final class Admin {
 		if ( $error ) {
 			return new \WP_Error( 'hb_whatsapp_meta', $error );
 		}
-		update_option( Meta::OPTION, $settings, false );
+		Meta::save( $settings );
 		return __( 'Settings saved.', 'barrio-whatsapp-router' );
 	}
 
@@ -720,7 +718,7 @@ final class Admin {
 		self::open( 'meta', '', 'hb-whatsapp-meta' );
 		self::card( 'whatsapp', __( 'Meta', 'barrio-whatsapp-router' ), __( 'From the app of the WhatsApp Business Platform in Meta for Developers, with the permanent token of a system user.', 'barrio-whatsapp-router' ) );
 		foreach ( $fields as $name => [ $label, $type, $help ] ) {
-			$secret = in_array( $name, self::SECRETS, true );
+			$secret = in_array( $name, Meta::SECRETS, true );
 			self::field(
 				$label,
 				[

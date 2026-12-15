@@ -37,17 +37,23 @@ final class Plugin {
 		Extensions::boot();
 		Launch::boot();
 		Uninstall::boot();
-		$requirements = null;
+		$server = null;
 		foreach ( Modules::ALL as $module => $module_class ) {
 			$migrator = Modules::migrator( $module );
 			// Anche di un modulo spento: le sue tabelle restano nei dump del sito, e con lo schema vecchio un dump può
 			// non importarsi. Lo schema chiede MySQL o MariaDB recenti: i requisiti si controllano solo prima di migrare.
 			if ( ! $migrator->is_current() ) {
-				$requirements ??= Requirements::errors();
-				$error          = $requirements ? null : $migrator->run();
+				$server ??= Requirements::server();
+				$error    = Requirements::met( ...$server ) ? $migrator->run() : null;
 				if ( $error ) {
-					/* translators: %s: database error message. */
-					self::notice( sprintf( __( 'Barrio Suite could not update its database tables: %s. It will try again in a minute.', 'barrio-suite' ), $error->get_error_message() ) );
+					$message = $error->get_error_message();
+					self::notice(
+						static fn(): string => sprintf(
+							/* translators: %s: database error message. */
+							__( 'Barrio Suite could not update its database tables: %s. It will try again in a minute.', 'barrio-suite' ),
+							$message
+						)
+					);
 				}
 			}
 			// Finché lo schema non è aggiornato il modulo resta spento: per esempio non accetta invii.
@@ -55,8 +61,8 @@ final class Plugin {
 				$module_class::boot();
 			}
 		}
-		if ( $requirements ) {
-			self::notice( implode( ' ', $requirements ) );
+		if ( $server && ! Requirements::met( ...$server ) ) {
+			self::notice( static fn(): string => implode( ' ', Requirements::database_errors( ...$server ) ) );
 		}
 		// Senza il suo modulo (spento, o con lo schema non aggiornato) uno shortcode non resta come testo nella
 		// pagina. Dopo i moduli, che registrano il loro su init.
@@ -73,12 +79,17 @@ final class Plugin {
 		);
 	}
 
-	private static function notice( string $message ): void {
+	/**
+	 * I testi si traducono solo qui: boot() gira prima di after_setup_theme, quando WordPress non carica le traduzioni.
+	 *
+	 * @param callable(): string $message
+	 */
+	private static function notice( callable $message ): void {
 		add_action(
 			'admin_notices',
 			static function () use ( $message ): void {
 				if ( current_user_can( 'manage_options' ) && Admin::notices_here() ) {
-					printf( '<div class="notice notice-error"><p>%s</p></div>', esc_html( $message ) );
+					printf( '<div class="notice notice-error"><p>%s</p></div>', esc_html( $message() ) );
 				}
 			}
 		);

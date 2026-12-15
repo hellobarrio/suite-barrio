@@ -26,6 +26,7 @@ import {
 	Select,
 	Text,
 	Toggle,
+	discard,
 	errorMessage,
 } from '../../../../assets/src/admin/ui.js';
 
@@ -220,10 +221,11 @@ function WeekCard( { week, disabled, onChange } ) {
 // Data, fasce e nota di un giorno speciale. Nelle altre lingue solo la nota.
 function SpecialModal( { special, lang, onSave, onClose } ) {
 	// Al vuoto: un giorno solo, che segue Dal.
-	const [ value, setValue ] = useState( {
+	const [ initial ] = useState( () => ( {
 		...special,
 		to: special.to === special.from ? '' : special.to,
-	} );
+	} ) );
+	const [ value, setValue ] = useState( initial );
 	const [ notice, setNotice ] = useState( null );
 	const set = ( name ) => ( next ) =>
 		setValue( ( now ) => ( { ...now, [ name ]: next } ) );
@@ -248,13 +250,16 @@ function SpecialModal( { special, lang, onSave, onClose } ) {
 		}
 		onSave( { ...value, to } );
 	};
+	const close = () =>
+		discard( JSON.stringify( value ) !== JSON.stringify( initial ) ) &&
+		onClose();
 	return (
 		<Dialog
 			title={ __( 'Special day', 'barrio-suite' ) }
-			onRequestClose={ onClose }
+			onRequestClose={ close }
 			footer={
 				<>
-					<CancelButton onClick={ onClose } />
+					<CancelButton onClick={ close } />
 					<ApplyButton onClick={ save } />
 				</>
 			}

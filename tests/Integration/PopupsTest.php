@@ -8,6 +8,7 @@ use BarrioSuite\Forms\Model\FormVersion;
 use BarrioSuite\Forms\Repository\FormRepository;
 use BarrioSuite\Popups\Module;
 use BarrioSuite\Popups\PopupRepository;
+use BarrioSuite\Modules;
 use ReflectionProperty;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -233,6 +234,20 @@ final class PopupsTest extends WP_UnitTestCase {
 		$queries = $wpdb->num_queries;
 		PopupRepository::shown();
 		$this->assertSame( $queries, $wpdb->num_queries );
+
+		Modules::set( 'popups', false );
+		$this->assertFalse( get_transient( PopupRepository::LIVE ), 'Off, the module takes it out of autoload.' );
+	}
+
+	public function test_an_error_of_the_database_hides_the_popup_and_the_site_stays_up(): void {
+		global $wpdb;
+		$this->create();
+		$suppress = $wpdb->suppress_errors();
+		add_filter( 'query', static fn( string $query ): string => str_contains( $query, Db::table( 'popups' ) ) ? 'SELECT broken' : $query );
+		Module::enqueue();
+		$this->assertFalse( wp_style_is( 'barrio-popups' ) );
+		$this->assertFalse( get_transient( PopupRepository::LIVE ), 'No empty result in the cache.' );
+		$wpdb->suppress_errors( $suppress );
 	}
 
 	public function test_the_popup_is_a_closed_dialog_with_its_rules_and_every_value_escaped(): void {
@@ -251,7 +266,7 @@ final class PopupsTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( "<dialog id=\"barrio-popup-{$id}\" class=\"barrio-popup\" data-barrio-popup-rules=", $html );
 		$this->assertStringContainsString( "aria-labelledby=\"barrio-popup-{$id}-title\"><div", $html, 'Closed until the script opens it.' );
-		$this->assertStringContainsString( 'class="barrio-popup__image', $html );
+		$this->assertMatchesRegularExpression( '/<img [^>]*fetchpriority="low"[^>]*class="barrio-popup__image|<img [^>]*class="barrio-popup__image[^>]*fetchpriority="low"/', $html, 'The image of a closed popup does not compete with the page.' );
 		$this->assertStringContainsString( '>Saldi &quot;estivi&quot;</h2>', $html );
 		$this->assertStringContainsString( '<a class="barrio-popup__button" href="https://example.org/saldi?a=1&#038;b=2" target="_blank" rel="noopener">Learn more</a>', $html, 'Without a text, the standard one.' );
 		preg_match( '/data-barrio-popup-rules="([^"]+)"/', $html, $match );

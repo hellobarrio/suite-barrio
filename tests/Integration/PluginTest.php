@@ -5,6 +5,7 @@ namespace BarrioSuite\Tests\Integration;
 use BarrioSuite\Admin;
 use BarrioSuite\Forms\Module;
 use BarrioSuite\Plugin;
+use BarrioSuite\Popups\Module as Popups;
 use BarrioSuite\Requirements;
 use WP_UnitTestCase;
 
@@ -62,7 +63,37 @@ final class PluginTest extends WP_UnitTestCase {
 
 	// In CI gira su MySQL 8.0 e MariaDB 10.5, le versioni minime.
 	public function test_database_meets_requirements(): void {
-		$this->assertSame( [], Requirements::errors() );
+		$this->assertTrue( Requirements::met( ...Requirements::server() ) );
+	}
+
+	// La correzione della seconda revisione di WordPress.org: senza i requisiti niente migrazioni, i moduli con lo schema
+	// arretrato restano spenti e l'avviso lo dice. Il plugin è già partito (tests/bootstrap.php): si riparte.
+	public function test_without_the_requirements_nothing_migrates_and_a_module_behind_stays_off(): void {
+		$version = (int) get_option( 'barrio_forms_db_version' );
+		update_option( 'barrio_forms_db_version', $version - 1 );
+		remove_action( 'deleted_user', [ Module::class, 'forget_user' ] );
+		remove_action( 'wp_enqueue_scripts', [ Popups::class, 'enqueue' ] );
+		add_filter( 'query', static fn( string $query ): string => 'SELECT VERSION()' === $query ? "SELECT '5.7.44'" : $query );
+		$texts = 0;
+		add_filter(
+			'gettext_barrio-suite',
+			static function ( string $text ) use ( &$texts ): string {
+				++$texts;
+				return $text;
+			}
+		);
+
+		Plugin::boot();
+
+		$this->assertSame( 0, $texts, 'No text before after_setup_theme: it would load the translations too early.' );
+		$this->assertSame( $version - 1, (int) get_option( 'barrio_forms_db_version' ) );
+		$this->assertFalse( has_action( 'deleted_user', [ Module::class, 'forget_user' ] ), 'Forms stays off.' );
+		$this->assertSame( 10, has_action( 'wp_enqueue_scripts', [ Popups::class, 'enqueue' ] ), 'A module up to date starts.' );
+		set_current_screen( 'dashboard' );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->assertStringContainsString( 'This site uses 5.7.44.', get_echo( 'do_action', [ 'admin_notices' ] ) );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		$this->assertStringNotContainsString( 'Barrio Suite', get_echo( 'do_action', [ 'admin_notices' ] ) );
 	}
 
 	// Garantisce che il ramo "con WPGraphQL" della CI lo carichi davvero.

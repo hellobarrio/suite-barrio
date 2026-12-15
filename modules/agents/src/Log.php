@@ -109,10 +109,11 @@ final class Log {
 	/**
 	 * Le modifiche dell'utente corrente, di ogni canale, dalla più recente: le chiamate con Annulla (revert), le sole
 	 * riuscite che hanno cambiato qualcosa. Quelle con questi id, o al più $limit tra $from e $to (Y-m-d nel fuso del
-	 * sito, inclusi, facoltativi). change è il riassunto con ciò che la chiamata ha toccato (object()).
+	 * sito, inclusi, facoltativi). change è il riassunto con ciò che la chiamata ha toccato (object()); published, solo
+	 * per la Conferma e non per il modello, se è un contenuto pubblicato adesso, anche da una persona.
 	 *
 	 * @param list<int> $ids
-	 * @return list<array{id: int, created_at: string, change: string, channel: string, undone: bool, ability: string, object: string, revert: Revert}>
+	 * @return list<array{id: int, created_at: string, change: string, channel: string, undone: bool, published: bool, ability: string, object: string, revert: Revert}>
 	 */
 	public static function changes( array $ids, string $from = '', string $to = '', int $limit = 20 ): array {
 		global $wpdb;
@@ -141,6 +142,7 @@ final class Log {
 					'change'     => self::change( $row, $labels, $object ),
 					'channel'    => (string) $row['channel'],
 					'undone'     => '1' === $row['undone'],
+					'published'  => ObjectType::Post->value === $row['object_type'] && 'publish' === get_post( (int) $row['object_id'] )?->post_status,
 					'ability'    => (string) $row['ability'],
 					'object'     => $object,
 					'revert'     => $revert,
@@ -197,8 +199,17 @@ final class Log {
 		}
 		$search = trim( (string) $request['search'] );
 		if ( '' !== $search ) {
-			$like   = '%' . $wpdb->esc_like( $search ) . '%';
-			$where .= $wpdb->prepare( ' AND (l.summary LIKE %s OR u.display_name LIKE %s OR p.post_title LIKE %s)', $like, $like, $like );
+			$like = '%' . $wpdb->esc_like( $search ) . '%';
+			// Prima del LIMIT, così totale e conteggi restano giusti: solo i titoli che chi guarda può leggere.
+			$titled = array_values(
+				array_filter(
+					array_map( 'intval', Db::col( $wpdb->prepare( 'SELECT DISTINCT p.ID FROM %i l JOIN %i p ON p.ID = l.object_id WHERE l.object_type = %s AND p.post_title LIKE %s', $table, $wpdb->posts, ObjectType::Post->value, $like ) ) ),
+					static fn( int $id ): bool => current_user_can( 'read_post', $id )
+				)
+			);
+			$where .= $wpdb->prepare( ' AND (l.summary LIKE %s OR u.display_name LIKE %s', $like, $like );
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- un %d per ogni id.
+			$where .= ( $titled ? $wpdb->prepare( ' OR p.ID IN (' . implode( ', ', array_fill( 0, count( $titled ), '%d' ) ) . ')', ...$titled ) : '' ) . ')';
 		}
 		// I conteggi dell'esito con gli altri filtri, come quelli di WordPress per gli stati.
 		$counts = array_fill_keys( array_column( LogStatus::cases(), 'value' ), 0 );
@@ -366,8 +377,8 @@ final class Log {
 	/**
 	 * Ciò che una riga ha toccato, come lo chiama l'admin: il titolo di un contenuto, di un media (senza, il nome del
 	 * file) o di una voce di menu (senza, quello di ciò a cui porta); il titolo di un form o di un popup, il testo di
-	 * un banner e l'indirizzo da cui parte un redirect, letti dalla loro rotta con i permessi di chi guarda. Ciò che
-	 * non c'è più o non si può leggere, con il tipo e il numero. Un file del tema, che non ha un id, con il percorso
+	 * un banner e l'indirizzo da cui parte un redirect, letti dalla loro rotta. Sempre con i permessi di chi guarda: ciò
+	 * che non c'è più o non si può leggere, con il tipo e il numero. Un file del tema, che non ha un id, con il percorso
 	 * che Annulla riscrive (target).
 	 *
 	 * @param array<string, string|null> $row
@@ -378,12 +389,17 @@ final class Log {
 			$target = (string) ( $row['target'] ?? '' );
 			return str_starts_with( $target, Theme::FILES . '/' ) ? substr( $target, strlen( Theme::FILES ) + 1 ) : '';
 		}
-		$id   = (int) $row['object_id'];
+		$id = (int) $row['object_id'];
+		if ( ObjectType::Post === $type && ! current_user_can( 'read_post', $id ) ) {
+			return "{$type->label()} #{$id}";
+		}
 		$post = ObjectType::Post === $type && '' === (string) $row['post_title'] ? get_post( $id ) : null;
+		$item = 'nav_menu_item' === $post?->post_type ? wp_setup_nav_menu_item( $post ) : null;
 		$name = match ( true ) {
 			ObjectType::Post !== $type => Abilities::name( Abilities::current( self::PATHS[ $type->value ] . $id ) ),
 			'attachment' === $post?->post_type => wp_basename( (string) get_attached_file( $id ) ),
-			'nav_menu_item' === $post?->post_type => (string) ( wp_setup_nav_menu_item( $post )->title ?? '' ),
+			// Il titolo del contenuto a cui porta, che il core prende senza i permessi.
+			null !== $item => isset( $item->type ) && 'post_type' === $item->type && ! current_user_can( 'read_post', (int) ( $item->object_id ?? 0 ) ) ? '' : (string) ( $item->title ?? '' ),
 			default => (string) $row['post_title'],
 		};
 		return '' === $name ? "{$type->label()} #{$id}" : $name;

@@ -2,7 +2,9 @@
 
 namespace BarrioSuite\Tests\Integration;
 
+use BarrioSuite\Database\Db;
 use BarrioSuite\Banners\BannerRepository;
+use BarrioSuite\Modules;
 use BarrioSuite\Banners\Module;
 use WP_HTML_Tag_Processor;
 use WP_REST_Request;
@@ -199,6 +201,20 @@ final class BannersTest extends WP_UnitTestCase {
 		$queries = $wpdb->num_queries;
 		BannerRepository::shown();
 		$this->assertSame( $queries, $wpdb->num_queries );
+
+		Modules::set( 'banners', false );
+		$this->assertFalse( get_transient( BannerRepository::LIVE ), 'Off, the module takes it out of autoload.' );
+	}
+
+	public function test_an_error_of_the_database_hides_the_banner_and_the_site_stays_up(): void {
+		global $wpdb;
+		$this->create();
+		$suppress = $wpdb->suppress_errors();
+		add_filter( 'query', static fn( string $query ): string => str_contains( $query, Db::table( 'banners' ) ) ? 'SELECT broken' : $query );
+		Module::enqueue();
+		$this->assertFalse( wp_style_is( 'barrio-banners' ) );
+		$this->assertFalse( get_transient( BannerRepository::LIVE ), 'No empty result in the cache.' );
+		$wpdb->suppress_errors( $suppress );
 	}
 
 	public function test_the_text_is_read_once_and_every_value_is_escaped(): void {

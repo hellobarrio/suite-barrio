@@ -2,6 +2,7 @@
 
 namespace BarrioWhatsappRouter\Tests;
 
+use BarrioWhatsappRouter\Crypto;
 use BarrioWhatsappRouter\Schema;
 use BarrioWhatsappRouter\Signature;
 use BarrioWhatsappRouter\Sites;
@@ -44,13 +45,14 @@ final class SitesTest extends WP_UnitTestCase {
 		$this->assertIsArray( $site );
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT name, url, secret FROM %i WHERE id = %d', Schema::table( 'sites' ), $site['id'] ), ARRAY_A );
 		$this->assertSame( [ 'Libreria', 'https://libreria.example.com' ], [ $row['name'], $row['url'] ] );
-		$this->assertMatchesRegularExpression( '/^[0-9a-f]{64}$/', $row['secret'] );
+		$secret = (string) Crypto::decrypt( $row['secret'] );
+		$this->assertMatchesRegularExpression( '/^[0-9a-f]{64}$/', $secret, 'Encrypted in the database.' );
 		$this->assertDoesNotMatchRegularExpression( '#[+/=]#', $site['key'], 'base64url: it goes whole in a field.' );
 		$this->assertSame(
 			[
 				'router' => rest_url(),
 				'site'   => $site['id'],
-				'secret' => $row['secret'],
+				'secret' => $secret,
 			],
 			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
 			json_decode( (string) base64_decode( strtr( $site['key'], '-_', '+/' ) ), true )
@@ -83,6 +85,11 @@ final class SitesTest extends WP_UnitTestCase {
 		);
 		$error        = Sites::call( $site['id'], [ 'event' => 'continue' ] );
 		$this->assertSame( [ 'barrio_agents_chat_running', 'The AI has not finished yet: try again.', [ 'status' => 409 ] ], [ $error->get_error_code(), $error->get_error_message(), $error->get_error_data() ] );
+
+		$this->answer = $this->response( 200, null );
+		$this->assertSame( [ 'hb_whatsapp_site', [ 'status' => 502 ] ], [ $this->error( Sites::call( $site['id'], [] ) ), Sites::call( $site['id'], [] )->get_error_data() ], 'A page instead of JSON is not an empty step.' );
+		$this->answer = $this->response( 200, [] );
+		$this->assertSame( [], Sites::call( $site['id'], [ 'event' => 'new' ] ) );
 
 		$this->answer = $this->response( 502, null );
 		$this->assertSame( [ 'hb_whatsapp_site', 'The site answered 502.' ], [ $this->error( Sites::call( $site['id'], [] ) ), Sites::call( $site['id'], [] )->get_error_message() ] );
@@ -139,6 +146,10 @@ final class SitesTest extends WP_UnitTestCase {
 		$this->assertSame( 'The signature is wrong.', $this->refused( $sign( $site['id'], $site['secret'], '{"phone":"+39"}' ) ) );
 		$this->assertSame( 'The request is too old, or a clock is wrong.', $this->refused( [ 'X-Barrio-Time' => (string) ( time() + 301 ) ] + $sign( $site['id'], $site['secret'] ) ) );
 		$this->assertSame( 'This site is not known.', $this->refused( $sign( $other['id'] + 1, $site['secret'] ) ) );
+
+		// Cifrato con altri salt il segreto non si legge: nessuna firma vale, nemmeno quella con la chiave vuota.
+		$GLOBALS['wpdb']->update( Schema::table( 'sites' ), [ 'secret' => Crypto::encrypt( 'x' ) . 'x' ], [ 'id' => $other['id'] ] );
+		$this->assertSame( 'The signature is wrong.', $this->refused( $sign( $other['id'], '' ) ) );
 		unset( $_SERVER['HTTPS'] );
 		$this->assertSame( 'The request is not in https.', $this->refused( $sign( $site['id'], $site['secret'] ) ) );
 	}

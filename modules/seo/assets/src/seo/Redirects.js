@@ -84,7 +84,6 @@ function RedirectModal( { redirect, onSaved, onClose } ) {
 	};
 	return (
 		<Dialog
-			className="barrio-seo-modal"
 			footer={
 				<>
 					<CancelButton onClick={ close } />
@@ -505,6 +504,7 @@ export function Redirects() {
 				initial={ INITIAL }
 				onQuery={ setQuery }
 				title={ __( 'Redirects', 'barrio-suite' ) }
+				name={ ( row ) => row.source }
 				search={ __( 'Search redirects', 'barrio-suite' ) }
 				empty={ __( 'No redirects found.', 'barrio-suite' ) }
 				filters={ [

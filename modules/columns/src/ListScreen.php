@@ -48,8 +48,8 @@ final class ListScreen {
 	}
 
 	public static function quick_edit(): void {
-		// Il nonce della modifica rapida, che wp_ajax_inline_save() controlla di nuovo.
-		if ( wp_doing_ajax() && check_ajax_referer( 'inlineeditnonce', '_inline_edit', false ) && 'inline-save' === sanitize_key( wp_unslash( $_POST['action'] ?? '' ) ) ) {
+		// Il nonce della modifica rapida, che wp_ajax_inline_save() controlla di nuovo, solo per lei: non a ogni heartbeat.
+		if ( wp_doing_ajax() && 'inline-save' === sanitize_key( wp_unslash( $_POST['action'] ?? '' ) ) && check_ajax_referer( 'inlineeditnonce', '_inline_edit', false ) ) {
 			self::load( (string) get_post_type( absint( $_POST['post_ID'] ?? 0 ) ), false );
 		}
 	}

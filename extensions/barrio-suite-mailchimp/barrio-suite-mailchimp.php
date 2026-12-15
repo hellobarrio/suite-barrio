@@ -20,6 +20,21 @@ use BarrioSuite\Forms\Model\Form;
 
 defined( 'ABSPATH' ) || exit;
 
+// Impostazioni → Privacy: il testo suggerito per l'informativa del sito.
+add_action(
+	'admin_init',
+	static fn() => wp_add_privacy_policy_content(
+		'Barrio Suite Mailchimp',
+		'<p>' . esc_html(
+			sprintf(
+				/* translators: %s: address of the privacy policy of Mailchimp. */
+				__( 'For the forms where the Mailchimp integration is turned on, after each entry the email address, the fields chosen and the tags go to Mailchimp (Intuit Mailchimp), into the audience chosen. Privacy policy of Mailchimp: %s', 'barrio-suite-mailchimp' ),
+				'https://www.intuit.com/privacy/statement/'
+			)
+		) . '</p>'
+	)
+);
+
 add_action(
 	'barrio_forms_loaded',
 	static function (): void {

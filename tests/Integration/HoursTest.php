@@ -456,6 +456,14 @@ final class HoursTest extends WP_UnitTestCase {
 			Schema::organization( $organization, home_url( '/' ), '' )['openingHoursSpecification']
 		);
 		$this->assertArrayNotHasKey( 'openingHoursSpecification', Schema::organization( [ 'type' => 'Organization' ] + $organization, home_url( '/' ), '' ), 'Not a property of Organization.' );
+		$geo = [
+			'geo' => [
+				'latitude'  => 45.07,
+				'longitude' => 7.68,
+			],
+		];
+		$this->assertSame( 'GeoCoordinates', Schema::organization( $geo + $organization, home_url( '/' ), '' )['geo']['@type'] );
+		$this->assertArrayNotHasKey( 'geo', Schema::organization( [ 'type' => 'Organization' ] + $geo + $organization, home_url( '/' ), '' ), 'Geo neither.' );
 		Modules::set( 'hours', false );
 		$this->assertArrayNotHasKey( 'openingHoursSpecification', Schema::organization( $organization, home_url( '/' ), '' ) );
 	}

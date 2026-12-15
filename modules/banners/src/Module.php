@@ -6,6 +6,7 @@ use BarrioSuite\Admin;
 use BarrioSuite\I18n;
 use BarrioSuite\Period;
 use BarrioSuite\Roles;
+use RuntimeException;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -37,7 +38,10 @@ final class Module {
 		add_action( 'init', static fn() => do_action( 'barrio_banners_loaded' ), 5 );
 	}
 
-	public static function deactivate(): void {}
+	// Il transient è in autoload: con il modulo spento resterebbe in ogni pagina.
+	public static function deactivate(): void {
+		delete_transient( BannerRepository::LIVE );
+	}
 
 	// Le tabelle e le opzioni le elimina il core (src/Uninstall.php); il transient non ha il prefisso barrio_.
 	public static function uninstall(): void {
@@ -57,7 +61,12 @@ final class Module {
 
 	// Lo stile arriva nell'head: il banner in cima non si sposta.
 	public static function enqueue(): void {
-		self::$shown = BannerRepository::shown();
+		// Un errore del database (Db) non ferma il sito: il banner non esce.
+		try {
+			self::$shown = BannerRepository::shown();
+		} catch ( RuntimeException ) {
+			return;
+		}
 		if ( self::$shown ) {
 			wp_enqueue_style( 'barrio-banners' );
 			wp_enqueue_script_module( '@barrio/banners' );
@@ -233,7 +242,7 @@ final class Module {
 	public static function delete( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		return BannerRepository::delete( (int) $request['id'] )
 			? new WP_REST_Response( [ 'deleted' => true ] )
-			: new WP_Error( 'barrio_banner_not_found', __( 'Banner not found.', 'barrio-suite' ), [ 'status' => 404 ] );
+			: BannerRepository::not_found();
 	}
 
 	public static function duplicate( WP_REST_Request $request ): WP_REST_Response|WP_Error {
@@ -259,7 +268,7 @@ final class Module {
 		$banner = BannerRepository::get( $id );
 		return $banner
 			? new WP_REST_Response( self::prepare( $banner ), $status )
-			: new WP_Error( 'barrio_banner_not_found', __( 'Banner not found.', 'barrio-suite' ), [ 'status' => 404 ] );
+			: BannerRepository::not_found();
 	}
 
 	/**

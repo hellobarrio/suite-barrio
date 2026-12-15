@@ -351,6 +351,7 @@ html:has(.barrio-bar) {
 .barrio-admin .barrio-button:focus-visible,
 .barrio-admin .barrio-icon-button:focus-visible,
 .barrio-admin .barrio-handle:focus-visible,
+.barrio-admin .barrio-move:focus-visible,
 .barrio-admin .barrio-chip:focus-visible,
 .barrio-admin .barrio-fieldcard__title:focus-visible,
 .barrio-admin .barrio-card__toggle:focus-visible,
@@ -726,7 +727,7 @@ html:has(.barrio-bar) {
 .barrio-module__head p {
 	margin: 4px 0 0;
 	overflow: hidden;
-	color: rgb(255 255 255 / 90%);
+	color: #fff;
 	font-size: 12px;
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -1780,7 +1781,8 @@ button.barrio-table__title {
 	pointer-events: none;
 }
 
-.barrio-handle {
+.barrio-handle,
+.barrio-move {
 	display: grid;
 	flex: none;
 	place-items: center;
@@ -1795,13 +1797,20 @@ button.barrio-table__title {
 	touch-action: none;
 }
 
-.barrio-handle:not(:disabled):hover {
+.barrio-move {
+	cursor: pointer;
+	touch-action: auto;
+}
+
+.barrio-handle:not(:disabled):hover,
+.barrio-move:not(:disabled):hover {
 	background: var(--barrio-soft);
 	color: var(--barrio-ink);
 }
 
 /* In un'altra lingua l'ordine non cambia. */
-.barrio-handle:disabled {
+.barrio-handle:disabled,
+.barrio-move:disabled {
 	color: var(--barrio-line);
 	cursor: default;
 }
@@ -1940,11 +1949,14 @@ button.barrio-table__title {
 	overflow-wrap: anywhere;
 }
 
-/* Colonne: la colonna con il suo gruppo, il nome scelto e il cestino. */
+/*
+ * Colonne: maniglia, Sposta su e giù, la colonna con il suo gruppo, il nome
+ * scelto e il cestino.
+ */
 .barrio-columns__row {
 	display: grid;
 	grid-template-columns:
-		auto minmax(0, 1fr) minmax(0, 1fr)
+		repeat(3, auto) minmax(0, 1fr) minmax(0, 1fr)
 		var(--barrio-control);
 	padding-inline-end: 4px;
 }
@@ -1963,7 +1975,7 @@ button.barrio-table__title {
 /* Meta e formato sotto nome e campo; sui telefoni uno sotto l'altro. */
 .barrio-columns__field {
 	display: grid;
-	grid-column: 2 / 4;
+	grid-column: 4 / 6;
 	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 	gap: 8px;
 }
@@ -2644,6 +2656,13 @@ a.barrio-badge {
 
 .barrio-launch p {
 	margin: 4px 0 0;
+}
+
+/*
+ * Non nel banner verde: i link ai passaggi saltati scenderebbero sotto il
+ * contrasto 4.5:1.
+ */
+.barrio-launch:not(.is-done) p {
 	opacity: 0.8;
 }
 

@@ -185,6 +185,46 @@ final class ColumnsListTest extends WP_UnitTestCase {
 		$this->assertSame( '&#8212;', $cell( Format::Count, '' ) );
 	}
 
+	public function test_a_relation_shows_only_the_contents_its_reader_may_read(): void {
+		$admin  = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		$hidden = [
+			self::factory()->post->create(
+				[
+					'post_author' => $admin,
+					'post_status' => 'private',
+					'post_title'  => 'Riservato',
+				]
+			),
+			self::factory()->post->create(
+				[
+					'post_author' => $admin,
+					'post_status' => 'draft',
+					'post_title'  => 'Bozza',
+				]
+			),
+			self::factory()->post->create(
+				[
+					'post_author' => $admin,
+					'post_status' => 'pending',
+					'post_title'  => 'In revisione',
+				]
+			),
+		];
+		$shown  = self::factory()->post->create_many( 4, [ 'post_author' => $admin ] );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
+		$source = [
+			'label'  => 'Column',
+			'group'  => 'Group',
+			'format' => Format::Posts,
+			'value'  => '__return_null',
+		];
+
+		$cell = Cells::html( $source, array_map( 'strval', [ ...$hidden, ...$shown ] ) );
+		$this->assertSame( [ 3, 0 ], [ substr_count( $cell, ', ' ) + 1, preg_match( '/Riservato|Bozza|revisione/', $cell ) ], 'The first three it may read.' );
+		$this->assertStringEndsWith( ' +1', $cell, 'Only those it may read count.' );
+		$this->assertSame( '&#8212;', Cells::html( $source, array_map( 'strval', $hidden ) ) );
+	}
+
 	public function test_the_cells_of_a_column_load_what_they_show_once_for_the_page(): void {
 		global $wpdb;
 		$related = self::factory()->post->create_many( 3 );
@@ -417,6 +457,7 @@ final class ColumnsListTest extends WP_UnitTestCase {
 		$_POST['action'] = 'heartbeat';
 		ListScreen::quick_edit();
 		$this->assertFalse( has_filter( 'manage_edit-book_columns' ), 'Only the answer that draws a row.' );
+		$this->assertSame( 0, did_action( 'check_ajax_referer' ), 'Without checking a nonce at every heartbeat.' );
 
 		$_POST['action']  = 'inline-save';
 		$_POST['post_ID'] = (string) $book;

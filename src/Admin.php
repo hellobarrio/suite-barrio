@@ -20,6 +20,25 @@ final class Admin {
 		// Prima e dopo le pagine dei moduli, che si aggiungono con la priorità di default.
 		add_action( 'admin_menu', [ self::class, 'menu' ], 9 );
 		add_action( 'admin_menu', [ self::class, 'menu_end' ], 11 );
+		add_action( 'admin_init', [ self::class, 'privacy' ] );
+	}
+
+	// Impostazioni → Privacy: il testo suggerito per l'informativa del sito, dei moduli accesi che tengono dati di
+	// persone. Le estensioni con servizi esterni aggiungono il loro.
+	public static function privacy(): void {
+		$text = array_filter(
+			[
+				Modules::is_enabled( 'forms' ) ? __( 'When someone sends a form of this site, the site keeps what they fill in and the files they attach, with the date and the address of the page, but not their IP address or their browser. Entries stay until they are deleted, or for the days chosen in the settings of the forms, and the personal data tools of WordPress export and erase them by email address. A form can also send its entries to another service, such as a newsletter, when an integration is turned on for it.', 'barrio-suite' ) : '',
+				Modules::is_enabled( 'agents' ) ? sprintf(
+					/* translators: %s: address of the privacy policy of Google. */
+					__( 'Users of this site who write to its AI agents send their messages, and what the tools read on the site, to Google (Vertex AI). Their conversations are kept for 90 days after the last message, and only who wrote them can see them. Privacy policy of Google: %s', 'barrio-suite' ),
+					'https://policies.google.com/privacy'
+				) : '',
+			]
+		);
+		if ( $text ) {
+			wp_add_privacy_policy_content( 'Barrio Suite', '<p>' . implode( '</p><p>', array_map( 'esc_html', $text ) ) . '</p>' );
+		}
 	}
 
 	// La Bacheca si apre con read: ogni card controlla la capability del suo modulo (menu_end() la toglie a chi non

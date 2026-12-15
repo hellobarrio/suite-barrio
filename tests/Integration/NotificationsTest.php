@@ -159,6 +159,40 @@ final class NotificationsTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'error', 'Notification "Nobody" could not be sent: no valid recipient.' ], array_slice( $this->notes()[1], 1, 2 ) );
 	}
 
+	// Il testo della notifica si filtra prima dei merge tag: un valore in un href lo ripulisce solo il template.
+	public function test_a_value_in_a_link_of_the_body_keeps_only_allowed_protocols(): void {
+		FormRepository::save(
+			$this->form->id,
+			1,
+			'Contact',
+			[],
+			[
+				new Notification(
+					'Links',
+					'{{admin_email}}',
+					[
+						'it' => [
+							'subject' => 'Link',
+							'body'    => '<a href="{{message}}">uno</a> <a href="{{name}}">due</a>',
+						],
+					]
+				),
+			],
+			new FormVersion( self::fields() )
+		);
+
+		$this->post(
+			[
+				'message' => 'javascript:alert(1)',
+				'name'    => 'https://example.org/pagina',
+			] + self::VALID
+		);
+
+		$body = self::body( tests_retrieve_phpmailer_instance()->get_sent() );
+		$this->assertStringNotContainsString( 'javascript:', $body );
+		$this->assertStringContainsString( '<a href="https://example.org/pagina">due</a>', $body );
+	}
+
 	public function test_files_are_attached_with_their_original_name(): void {
 		$tmp = wp_tempnam( 'cv.txt' );
 		file_put_contents( $tmp, 'curriculum' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents

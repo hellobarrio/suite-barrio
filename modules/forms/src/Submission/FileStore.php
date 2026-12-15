@@ -39,10 +39,12 @@ final class FileStore {
 			return self::too_large( $field );
 		}
 
-		// WordPress confronta l'estensione con il contenuto del file (finfo) e rifiuta quelle pericolose.
+		// WordPress confronta l'estensione con il contenuto del file (finfo) e rifiuta quelle pericolose; per le
+		// immagini corregge l'estensione su quella del contenuto.
 		$name    = mb_substr( sanitize_file_name( wp_basename( $upload['name'] ) ), -255 );
 		$checked = wp_check_filetype_and_ext( $upload['tmp_name'], $name );
-		if ( ! $checked['type'] || ! in_array( strtolower( pathinfo( $name, PATHINFO_EXTENSION ) ), self::extensions( $field ), true ) ) {
+		$name    = mb_substr( $checked['proper_filename'] ?: $name, -255 );
+		if ( ! $checked['type'] || ! in_array( strtolower( (string) $checked['ext'] ), self::extensions( $field ), true ) ) {
 			return sprintf(
 				/* translators: %s: allowed file extensions, for example "PDF, DOCX". */
 				__( 'This file type is not allowed. Accepted formats: %s.', 'barrio-suite' ),
@@ -63,6 +65,7 @@ final class FileStore {
 		Folder::protect( self::dir() );
 		$path = gmdate( 'Y/m/' ) . bin2hex( random_bytes( 16 ) );
 		$file = self::dir() . '/' . $path;
+		Folder::protect( dirname( $file ) );
 		// rename() e non move_uploaded_file(): accetta anche i file temporanei (estensione barrio-suite-wpgraphql).
 		if ( ! wp_mkdir_p( dirname( $file ) ) || ! rename( $tmp_name, $file ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
 			throw new RuntimeException( 'Could not store the uploaded file.' );

@@ -11,8 +11,14 @@ use BarrioSuite\Forms\Privacy;
 use BarrioSuite\Forms\Repository\EntryRepository;
 use BarrioSuite\Forms\Repository\FormRepository;
 use BarrioSuite\Forms\Submission\FileStore;
+use BarrioSuite\Admin;
+use BarrioSuite\Modules;
 use BarrioSuite\Plugin;
+use Closure;
+use ReflectionFunction;
+use ReflectionProperty;
 use WP_REST_Request;
+use WP_Privacy_Policy_Content;
 use WP_REST_Response;
 use WP_UnitTestCase;
 
@@ -210,6 +216,35 @@ final class PrivacyTest extends WP_UnitTestCase {
 			'mime_type'     => 'application/pdf',
 			'size_bytes'    => 3,
 		];
+	}
+
+	public function test_the_privacy_policy_suggests_what_the_modules_on_keep_and_the_extensions_send(): void {
+		$content = new ReflectionProperty( WP_Privacy_Policy_Content::class, 'policy_content' );
+		set_current_screen( 'dashboard' );
+		// Come dopo admin_init, chiamando solo i suoi: quelli del core mandano header.
+		$GLOBALS['wp_actions']['admin_init'] = 1; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WP_UnitTestCase lo ripristina.
+		Admin::privacy();
+		foreach ( $GLOBALS['wp_filter']['admin_init']->callbacks as $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				if ( $callback['function'] instanceof Closure && str_contains( (string) ( new ReflectionFunction( $callback['function'] ) )->getFileName(), '/extensions/' ) ) {
+					$callback['function']();
+				}
+			}
+		}
+
+		$texts = array_column( $content->getValue(), 'policy_text', 'plugin_name' );
+		$this->assertStringContainsString( 'When someone sends a form of this site', $texts['Barrio Suite'] );
+		$this->assertStringContainsString( 'write to its AI agents', $texts['Barrio Suite'] );
+		$this->assertStringContainsString( 'https://www.intuit.com/privacy/statement/', $texts['Barrio Suite Mailchimp'] );
+		$this->assertArrayHasKey( 'Barrio Suite HubSpot', $texts );
+		$this->assertArrayHasKey( 'Barrio Suite reCAPTCHA', $texts );
+		$this->assertArrayHasKey( 'Barrio Suite WhatsApp', $texts );
+
+		$content->setValue( null, [] );
+		Modules::set( 'agents', false );
+		Admin::privacy();
+		$this->assertStringNotContainsString( 'AI agents', $content->getValue()[0]['policy_text'], 'Only the modules turned on.' );
+		$content->setValue( null, [] );
 	}
 
 	/** @return array<string, mixed> */

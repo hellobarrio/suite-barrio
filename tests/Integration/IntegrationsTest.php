@@ -19,8 +19,8 @@ final class IntegrationsTest extends WP_UnitTestCase {
 	/** @var list<array{entry: Entry, settings: array<string, mixed>, global: array<string, mixed>}> */
 	private static array $calls = [];
 
-	/** @var true|WP_Error|RuntimeException Cosa fa la prossima chiamata a process(). */
-	private static true|WP_Error|RuntimeException $result = true;
+	/** @var true|WP_Error|RuntimeException|null Cosa fa la prossima chiamata a process(); null fuori dal contratto. */
+	private static true|WP_Error|RuntimeException|null $result = true;
 
 	public function set_up(): void {
 		parent::set_up();
@@ -48,7 +48,7 @@ final class IntegrationsTest extends WP_UnitTestCase {
 					'map'    => [ 'format' => 'field_map' ],
 					'double' => [ 'type' => 'boolean' ],
 				],
-				'process'         => static function ( Entry $entry, Form $form, array $settings, array $account ): true|WP_Error {
+				'process'         => static function ( Entry $entry, Form $form, array $settings, array $account ): true|WP_Error|null {
 					self::$calls[] = [
 						'entry'    => $entry,
 						'settings' => $settings,
@@ -197,6 +197,10 @@ final class IntegrationsTest extends WP_UnitTestCase {
 		self::$result = new RuntimeException( 'Unexpected answer.' );
 		$this->assertSame( 201, $this->submit( $form )->get_status() );
 		$this->assertSame( [ [ 'crm', 'error', 'Could not send to CRM: Unexpected answer.' ] ], $this->notes( $this->last_entry() ) );
+
+		self::$result = null;
+		$this->assertSame( 201, $this->submit( $form )->get_status() );
+		$this->assertSame( [ [ 'crm', 'error', 'Could not send to CRM: the integration did not say whether it sent the entry.' ] ], $this->notes( $this->last_entry() ) );
 	}
 
 	public function test_a_test_copy_does_not_call_process(): void {

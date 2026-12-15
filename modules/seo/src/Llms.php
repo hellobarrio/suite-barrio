@@ -70,7 +70,7 @@ final class Llms {
 		return 'post_types' === $group && ! in_array( $name, [ 'post', 'page' ], true ) ? 'links' : 'include';
 	}
 
-	// Con più lingue un blocco per lingua, la principale per prima, come nel prototipo.
+	// Con più lingue un blocco per lingua, la principale per prima.
 	public static function build( bool $full ): string {
 		$languages = I18n::languages();
 		return implode(
@@ -82,7 +82,7 @@ final class Llms {
 	/**
 	 * Intestazione e introduzione, una sezione per tipo e per tassonomia secondo le impostazioni (Includi,
 	 * Solo link, Escludi), poi i menu, nella lingua attuale. llms.txt ha 10 voci per sezione e i riassunti,
-	 * llms-full.txt 500 voci e i contenuti.
+	 * llms-full.txt 500 contenuti per tipo, tutti i termini e i contenuti.
 	 *
 	 * @param string $lang Il codice nel titolo, con più lingue.
 	 */
@@ -144,8 +144,15 @@ final class Llms {
 		foreach ( $shown ? wp_get_nav_menus( [ 'include' => $shown ] ) : [] as $menu ) {
 			$links = [];
 			foreach ( wp_get_nav_menu_items( $menu->term_id ) ?: [] as $item ) {
-				$post = 'post_type' === $item->type ? get_post( (int) $item->object_id ) : null;
-				if ( $item->url && $item->title && ( ! $post || Meta::post( $post )['index'] ) ) {
+				// Il core lascia valide le voci verso pagine private o in bozza; link e archivi restano.
+				$post   = 'post_type' === $item->type ? get_post( (int) $item->object_id ) : null;
+				$term   = 'taxonomy' === $item->type ? get_term( (int) $item->object_id, $item->object ) : null;
+				$hidden = match ( $item->type ) {
+					'post_type' => ! $post || ! is_post_publicly_viewable( $post ) || '' !== $post->post_password || ! Meta::post( $post )['index'],
+					'taxonomy'  => ! $term instanceof WP_Term || ! is_taxonomy_viewable( $term->taxonomy ) || ! Meta::term( $term )['index'],
+					default     => false,
+				};
+				if ( $item->url && $item->title && ! $hidden ) {
 					$links[] = self::link( $item->title, $item->url );
 				}
 			}

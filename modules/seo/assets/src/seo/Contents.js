@@ -113,7 +113,6 @@ function SeoModal( { row, context, onSave, onClose } ) {
 	};
 	return (
 		<Dialog
-			className="barrio-seo-modal"
 			footer={
 				<>
 					<CancelButton onClick={ close } />
@@ -475,6 +474,7 @@ export function Contents() {
 						} }
 					/>
 				}
+				name={ ( row ) => row.title }
 				search={ __( 'Search', 'barrio-suite' ) }
 				empty={ __( 'Nothing found.', 'barrio-suite' ) }
 				filters={ [

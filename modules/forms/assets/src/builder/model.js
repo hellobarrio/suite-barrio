@@ -27,6 +27,22 @@ export function keyProblem( key, others ) {
 	return others.includes( key ) ? 'taken' : null;
 }
 
+// I browser compilano l'attributo pattern con il flag v, più severo di PCRE: con [0-9-] ignorano il
+// controllo, e l'errore arriva solo dal server dopo l'invio. Senza il flag v il browser non lo sa dire.
+export function patternIgnored( pattern ) {
+	try {
+		new RegExp( '', 'v' );
+	} catch {
+		return false;
+	}
+	try {
+		new RegExp( `^(?:${ pattern })$`, 'v' );
+		return false;
+	} catch {
+		return true;
+	}
+}
+
 // La prima chiave di campo libera (^[a-z][a-z0-9_]*$, al massimo 64 caratteri): email, email_2…
 export function uniqueKey( text, keys ) {
 	const base =

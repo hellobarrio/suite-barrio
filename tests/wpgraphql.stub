@@ -53,4 +53,8 @@ namespace WPGraphQL\Model {
 	class Term {
 		public int $term_id;
 	}
+
+	class PostType {
+		public ?string $name;
+	}
 }

@@ -7,6 +7,7 @@ use BarrioSuite\Forms\Frontend\Render;
 use BarrioSuite\I18n;
 use BarrioSuite\Period;
 use BarrioSuite\Roles;
+use RuntimeException;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -37,7 +38,10 @@ final class Module {
 		add_action( 'init', static fn() => do_action( 'barrio_popups_loaded' ), 5 );
 	}
 
-	public static function deactivate(): void {}
+	// Il transient è in autoload: con il modulo spento resterebbe in ogni pagina.
+	public static function deactivate(): void {
+		delete_transient( PopupRepository::LIVE );
+	}
 
 	// Le tabelle e le opzioni le elimina il core (src/Uninstall.php); il transient non ha il prefisso barrio_.
 	public static function uninstall(): void {
@@ -56,7 +60,12 @@ final class Module {
 	}
 
 	public static function enqueue(): void {
-		$popup      = PopupRepository::shown();
+		// Un errore del database (Db) non ferma il sito: il popup non esce.
+		try {
+			$popup = PopupRepository::shown();
+		} catch ( RuntimeException ) {
+			return;
+		}
 		self::$html = $popup ? self::html( $popup ) : '';
 		if ( $popup ) {
 			wp_enqueue_style( 'barrio-popups' );
@@ -99,8 +108,17 @@ final class Module {
 			esc_attr( (string) wp_json_encode( $rules ) ),
 			$open ? ' open' : '',
 			esc_attr__( 'Close', 'barrio-suite' ),
-			// Un'immagine eliminata non c'è più: il popup esce senza.
-			$popup['image_id'] ? wp_get_attachment_image( $popup['image_id'], 'large', false, [ 'class' => 'barrio-popup__image' ] ) : '',
+			// Un'immagine eliminata non c'è più: il popup esce senza. Nei temi classici il core la crederebbe nel viewport
+			// e le darebbe la priorità alta, tolta all'immagine vera della pagina.
+			$popup['image_id'] ? wp_get_attachment_image(
+				$popup['image_id'],
+				'large',
+				false,
+				[
+					'class'         => 'barrio-popup__image',
+					'fetchpriority' => 'low',
+				]
+			) : '',
 			esc_html( $text['title'] ?? '' ),
 			'' === trim( $content ) ? '' : '<div class="barrio-popup__content">' . do_shortcode( $content ) . '</div>',
 			$button
@@ -273,7 +291,7 @@ final class Module {
 	public static function delete( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		return PopupRepository::delete( (int) $request['id'] )
 			? new WP_REST_Response( [ 'deleted' => true ] )
-			: new WP_Error( 'barrio_popup_not_found', __( 'Popup not found.', 'barrio-suite' ), [ 'status' => 404 ] );
+			: PopupRepository::not_found();
 	}
 
 	public static function duplicate( WP_REST_Request $request ): WP_REST_Response|WP_Error {
@@ -338,7 +356,7 @@ final class Module {
 		$popup = PopupRepository::get( $id );
 		return $popup
 			? new WP_REST_Response( self::prepare( $popup ), $status )
-			: new WP_Error( 'barrio_popup_not_found', __( 'Popup not found.', 'barrio-suite' ), [ 'status' => 404 ] );
+			: PopupRepository::not_found();
 	}
 
 	/**

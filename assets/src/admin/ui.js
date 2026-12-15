@@ -17,7 +17,7 @@ import {
 	useRef,
 	useState,
 } from '@wordpress/element';
-import { __, _x, sprintf } from '@wordpress/i18n';
+import { __, _n, _x, sprintf } from '@wordpress/i18n';
 
 import { PER_PAGE, nextSort, pages } from './query.js';
 
@@ -272,13 +272,22 @@ export function Field( { label, help, addon, actions, children } ) {
 export function Group( { label, help, children } ) {
 	const id = useId();
 	return (
-		<div className="barrio-field" role="group" aria-labelledby={ id }>
+		<div
+			className="barrio-field"
+			role="group"
+			aria-labelledby={ id }
+			aria-describedby={ help ? `${ id }-help` : undefined }
+		>
 			<span className="barrio-field__label" id={ id }>
 				{ label }
 			</span>
 			<div className="barrio-field__control">
 				{ children }
-				{ help && <p className="barrio-field__help">{ help }</p> }
+				{ help && (
+					<p className="barrio-field__help" id={ `${ id }-help` }>
+						{ help }
+					</p>
+				) }
 			</div>
 		</div>
 	);
@@ -320,15 +329,7 @@ export function Text( {
 	);
 }
 
-export function Select( {
-	label,
-	help,
-	actions,
-	value,
-	options,
-	onChange,
-	hideLabel,
-} ) {
+export function Select( { label, help, value, options, onChange, hideLabel } ) {
 	const select = (
 		<select
 			className="barrio-input"
@@ -346,7 +347,7 @@ export function Select( {
 	return hideLabel ? (
 		select
 	) : (
-		<Field label={ label } help={ help } actions={ actions }>
+		<Field label={ label } help={ help }>
 			{ select }
 		</Field>
 	);
@@ -789,7 +790,7 @@ export const Details = ( { title, children } ) => (
 );
 
 /**
- * Nella Bacheca, la card di un modulo acceso, con al massimo tre numeri: le card restano alte uguali. La descrizione
+ * Nella Bacheca, la card di un modulo acceso, con al massimo quattro numeri: le card restano alte uguali. La descrizione
  * e ogni numero stanno in una riga; il testo che non ci sta finisce con … e si legge intero al passaggio.
  *
  * @param {Object}                          props
@@ -913,8 +914,20 @@ const SEARCH_ABOVE = 5;
 function useSearch( items ) {
 	const [ search, setSearch ] = useState( '' );
 	const term = search.trim().toLowerCase();
+	const found = items.filter( ( item ) =>
+		item.label.toLowerCase().includes( term )
+	);
+	// "No results." si vede e basta: lo si annuncia quando la ricerca svuota la lista, non per una lista già vuota.
+	const empty = ! found.length;
+	const wasEmpty = useRef( empty );
+	useEffect( () => {
+		if ( empty && ! wasEmpty.current ) {
+			speak( __( 'No results.', 'barrio-suite' ) );
+		}
+		wasEmpty.current = empty;
+	}, [ empty ] );
 	return [
-		items.filter( ( item ) => item.label.toLowerCase().includes( term ) ),
+		found,
 		items.length > SEARCH_ABOVE && (
 			<input
 				type="search"
@@ -1613,6 +1626,7 @@ export function Filters( {
  * @param {Object}                   props.toolbar In fondo alla barra.
  * @param {Object}                   props.shown   Facoltativo: { chiave: mostrata }, le colonne scelte a mano.
  * @param {(shown: Object) => void}  props.onShown
+ * @param {(row: Object) => string}  props.name    Il nome di una riga per la sua casella (e RowActions); senza, #id.
  */
 export function Table( {
 	columns,
@@ -1629,6 +1643,7 @@ export function Table( {
 	toolbar,
 	shown: controlled,
 	onShown,
+	name = ( row ) => `#${ row.id }`,
 } ) {
 	// La selezione vale nella query in cui è nata e solo per le righe ancora mostrate: cambiando
 	// pagina, filtro o ordine si azzera, e le righe eliminate ne escono da sole.
@@ -1714,9 +1729,9 @@ export function Table( {
 				<input
 					type="checkbox"
 					aria-label={ sprintf(
-						/* translators: %d: row number (the # column). */
-						__( 'Select #%d', 'barrio-suite' ),
-						row.id
+						/* translators: %s: name of the row, such as the title of a popup, or its number, such as #12. */
+						__( 'Select %s', 'barrio-suite' ),
+						name( row ) || `#${ row.id }`
 					) }
 					checked={ selected.includes( row.id ) }
 					onChange={ () =>
@@ -1776,7 +1791,12 @@ export function Table( {
 							inBar
 							text={ sprintf(
 								/* translators: %d: number of selected rows. */
-								__( '%d selected', 'barrio-suite' ),
+								_n(
+									'%d selected',
+									'%d selected',
+									selected.length,
+									'barrio-suite'
+								),
 								selected.length
 							) }
 							icon="yes-alt"

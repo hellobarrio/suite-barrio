@@ -7,7 +7,7 @@ namespace BarrioWhatsappRouter;
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- lo schema, con i nomi delle tabelle.
 final class Schema {
 
-	public const VERSION = 1;
+	public const VERSION = 2;
 	public const PURGE   = 'hb_whatsapp_purge';
 	public const OPTION  = 'hb_whatsapp_db_version';
 
@@ -41,7 +41,7 @@ final class Schema {
 				id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 				name       VARCHAR(100)    NOT NULL,
 				url        VARCHAR(191)    {$bin} NOT NULL,
-				secret     VARCHAR(64)     {$bin} NOT NULL,
+				secret     VARCHAR(255)    {$bin} NOT NULL,
 				created_at DATETIME        NOT NULL,
 				PRIMARY KEY (id),
 				UNIQUE KEY url (url)
@@ -70,12 +70,28 @@ final class Schema {
 				PRIMARY KEY (id),
 				UNIQUE KEY wamid (wamid)
 			) ENGINE=InnoDB {$charset}",
+			// Versione 2, segreti cifrati: CREATE TABLE IF NOT EXISTS non allarga la colonna di una tabella che c'è.
+			"ALTER TABLE {$sites} MODIFY secret VARCHAR(255) {$bin} NOT NULL",
 		];
 		foreach ( $queries as $sql ) {
 			// Senza la versione nuova si riprova alla richiesta dopo.
 			if ( false === $wpdb->query( $sql ) ) {
 				return;
 			}
+		}
+		// Solo i segreti in chiaro della versione 1: un'installazione interrotta non li cifra due volte.
+		foreach ( $wpdb->get_results( "SELECT id, secret FROM {$sites} WHERE CHAR_LENGTH(secret) = 64", ARRAY_A ) as $row ) {
+			$wpdb->update( $sites, [ 'secret' => Crypto::encrypt( $row['secret'] ) ], [ 'id' => $row['id'] ] );
+		}
+		$settings = get_option( Meta::OPTION );
+		if ( is_array( $settings ) ) {
+			foreach ( Meta::SECRETS as $name ) {
+				$value = (string) ( $settings[ $name ] ?? '' );
+				if ( '' !== $value && null === Crypto::decrypt( $value ) ) {
+					$settings[ $name ] = Crypto::encrypt( $value );
+				}
+			}
+			update_option( Meta::OPTION, $settings, false );
 		}
 		update_option( self::OPTION, self::VERSION, true );
 	}

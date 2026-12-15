@@ -379,6 +379,9 @@ final class CompanyTest extends WP_UnitTestCase {
 		$this->request( 'PUT', [ 'legal_name' => '' ] );
 		$this->assertArrayNotHasKey( 'legalName', $node(), 'Not the name again.' );
 
+		$this->request( 'PUT', [ 'address' => array_fill_keys( [ 'street', 'postal_code', 'locality', 'region' ], '' ) + self::OFFICE ] );
+		$this->assertArrayNotHasKey( 'address', $node(), 'The country alone is not an address.' );
+
 		Modules::set( 'company', false );
 		$this->assertSame( [ 'Trattoria Mario', '01234567890' ], [ $node()['name'], $node()['taxID'] ], 'They are written only there, so they stay.' );
 	}

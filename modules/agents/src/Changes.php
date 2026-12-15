@@ -59,19 +59,28 @@ final class Changes {
 		if ( $published || Abilities::live( $row, $args ) ) {
 			array_unshift(
 				$lines,
-				[
+				$published ? self::online() : [
 					'label' => __( 'On the site', 'barrio-suite' ),
-					'value' => $published ? __( 'At once, the content is already published', 'barrio-suite' ) : __( 'At once', 'barrio-suite' ),
+					'value' => __( 'At once', 'barrio-suite' ),
 				]
 			);
 		}
 		return $lines;
 	}
 
+	/** @return Line */
+	private static function online(): array {
+		return [
+			'label' => __( 'On the site', 'barrio-suite' ),
+			'value' => __( 'At once, the content is already published', 'barrio-suite' ),
+		];
+	}
+
 	/**
 	 * Le righe di Annulla le tue modifiche (Chat): le modifiche dalla più recente, come si annullano, con la loro data,
-	 * e sotto ognuna ciò che torna (back()) e le modifiche venute dopo allo stesso oggetto, che si perdono, se ce ne
-	 * sono fuori da questo annullamento. Quelle che non sono dell'utente restano un numero.
+	 * e sotto ognuna se tocca un contenuto ora pubblicato, ciò che torna (back()) e le modifiche venute dopo allo stesso
+	 * oggetto, che si perdono, se ce ne sono fuori da questo annullamento. Quelle che non sono dell'utente restano un
+	 * numero.
 	 *
 	 * @param list<int> $ids
 	 * @return list<Line>
@@ -97,6 +106,7 @@ final class Changes {
 					'label' => Log::date( $change['created_at'] ),
 					'value' => $change['change'],
 				],
+				...( $change['published'] && ! $change['undone'] ? [ self::online() ] : [] ),
 				...( $change['undone'] ? [] : self::back( $change ) ),
 				...( $lost ? [
 					[

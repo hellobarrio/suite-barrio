@@ -27,7 +27,6 @@ final class FieldTypes {
 	];
 
 	private const INPUT_TYPES = [
-		'text'       => 'text',
 		'email'      => 'email',
 		'tel'        => 'tel',
 		'number'     => 'number',

@@ -122,7 +122,7 @@ final class BannerRepository {
 		];
 	}
 
-	private static function not_found(): WP_Error {
+	public static function not_found(): WP_Error {
 		return new WP_Error( 'barrio_banner_not_found', __( 'Banner not found.', 'barrio-suite' ), [ 'status' => 404 ] );
 	}
 

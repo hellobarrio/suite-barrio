@@ -21,6 +21,21 @@ use BarrioSuite\Google;
 
 defined( 'ABSPATH' ) || exit;
 
+// Impostazioni → Privacy: il testo suggerito per l'informativa del sito.
+add_action(
+	'admin_init',
+	static fn() => wp_add_privacy_policy_content(
+		'Barrio Suite reCAPTCHA',
+		'<p>' . esc_html(
+			sprintf(
+				/* translators: %s: address of the privacy policy of Google. */
+				__( 'The pages with a form load Google reCAPTCHA, which collects data about the visit for Google to tell people from automated programs, and each sending of a form passes a token of it to Google. Privacy policy of Google: %s', 'barrio-suite-recaptcha' ),
+				'https://policies.google.com/privacy'
+			)
+		) . '</p>'
+	)
+);
+
 const BARRIO_RECAPTCHA_ACTION = 'barrio_form';
 // L'ultimo errore di Google, finché un invio non viene verificato di nuovo.
 const BARRIO_RECAPTCHA_ERROR = 'barrio_recaptcha_error';

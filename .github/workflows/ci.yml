@@ -31,6 +31,25 @@ jobs:
       # Le stesse fixture della logica condizionale che PHPUnit usa per Conditions.php.
       - run: npm run test:js
 
+  # Lo zip per WordPress.org, solo sul suo branch: un push su senza-updater o una pull request verso di lui.
+  plugin-check:
+    if: github.ref_name == 'senza-updater' || github.base_ref == 'senza-updater'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run zip
+      # wp-scripts plugin-zip mette i file nella cartella barrio-suite/ dello zip.
+      - run: unzip -q barrio-suite.zip -d "$RUNNER_TEMP/zip"
+      - uses: WordPress/plugin-check-action@v1
+        with:
+          build-dir: ${{ runner.temp }}/zip/barrio-suite
+          slug: barrio-suite
+
   test:
     name: test (${{ matrix.db }}, PHP ${{ matrix.php }}, ${{ matrix.wp }}${{ matrix.plugins && ', WPGraphQL, MCP Adapter, ACF' || '' }}${{ matrix.multisite && ', multisite' || '' }})
     runs-on: ubuntu-latest
@@ -45,10 +64,12 @@ jobs:
         # Il nome dell'archivio su wordpress.org.
         wp: ['latest']
         multisite: [false]
-        # Una combinazione in più ciascuno: il WordPress minimo, il PHP più recente e una rete di siti.
+        # Una combinazione in più ciascuno: il WordPress minimo, PHP 8.4 con i plugin, il PHP più recente e una rete
+        # di siti.
         include:
           - { db: 'mariadb:10.5', plugins: false, php: '8.2', wp: 'wordpress-6.9', multisite: false }
           - { db: 'mysql:8.0', plugins: true, php: '8.4', wp: 'latest', multisite: false }
+          - { db: 'mysql:8.0', plugins: false, php: '8.5', wp: 'latest', multisite: false }
           - { db: 'mysql:8.0', plugins: false, php: '8.2', wp: 'latest', multisite: true }
     services:
       db:

@@ -9,9 +9,10 @@ final class Meta {
 
 	public const OPTION  = 'hb_whatsapp';
 	public const VERSION = 'v27.0';
+	public const SECRETS = [ 'token', 'secret' ];
 
 	// Il limite dei file che un messaggio porta a un sito, insieme: tutto il corpo della richiesta sta in memoria.
-	public const MAX_FILES = 20 * MB_IN_BYTES;
+	public const MAX_BYTES = 20 * MB_IN_BYTES;
 
 	private const DEFAULTS = [
 		'phone_id' => '',
@@ -33,11 +34,26 @@ final class Meta {
 	public static function settings(): array {
 		$settings = array_intersect_key( (array) get_option( self::OPTION, [] ), self::DEFAULTS ) + self::DEFAULTS;
 		$settings = array_map( 'strval', $settings );
+		foreach ( self::SECRETS as $name ) {
+			$settings[ $name ] = '' === $settings[ $name ] ? '' : (string) Crypto::decrypt( $settings[ $name ] );
+		}
 		if ( '' === $settings['verify'] ) {
 			$settings['verify'] = bin2hex( random_bytes( 16 ) );
-			update_option( self::OPTION, $settings, false );
+			self::save( $settings );
 		}
 		return $settings;
+	}
+
+	/**
+	 * L'unica scrittura delle impostazioni: token e segreto dell'app cifrati.
+	 *
+	 * @param array<string, string> $settings Come le restituisce settings().
+	 */
+	public static function save( array $settings ): void {
+		foreach ( self::SECRETS as $name ) {
+			$settings[ $name ] = '' === $settings[ $name ] ? '' : Crypto::encrypt( $settings[ $name ] );
+		}
+		update_option( self::OPTION, $settings, false );
 	}
 
 	/** @return array<string, mixed>|WP_Error */
@@ -134,7 +150,7 @@ final class Meta {
 	 *
 	 * @return array{path: string, type: string}|WP_Error
 	 */
-	public static function download( string $media, int $max = self::MAX_FILES ): array|WP_Error {
+	public static function download( string $media, int $max ): array|WP_Error {
 		$settings = self::settings();
 		$auth     = [ 'Authorization' => "Bearer {$settings['token']}" ];
 		$info     = wp_remote_get(

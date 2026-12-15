@@ -31,7 +31,8 @@ final class Cells {
 			Format::Color   => self::color( $value ),
 			Format::Image   => self::many( self::images( $value ), [ self::class, 'image' ], ' ' ),
 			Format::File    => self::file( self::scalars( $value )[0] ?? '' ),
-			Format::Posts   => self::many( self::ids( $value ), [ self::class, 'post' ], ', ' ),
+			// Solo i contenuti che chi guarda può leggere, prima del taglio: anche i titoli di bozze e privati degli altri.
+			Format::Posts   => self::many( array_values( array_filter( self::ids( $value ), static fn( int $id ): bool => current_user_can( 'read_post', $id ) ) ), [ self::class, 'post' ], ', ' ),
 			Format::Terms   => esc_html( implode( ', ', array_filter( array_map( [ self::class, 'term' ], self::ids( $value ) ) ) ) ),
 			Format::Users   => esc_html( implode( ', ', array_filter( array_map( static fn( int $id ): string => ( get_userdata( $id ) ?: null )->display_name ?? '', self::ids( $value ) ) ) ) ),
 			Format::Count   => self::count( $value ),
@@ -48,8 +49,8 @@ final class Cells {
 		if ( ! in_array( $format, self::LINKED, true ) ) {
 			return;
 		}
-		// Di termini e utenti la cella mostra tutti, del resto i primi.
-		$shown = in_array( $format, [ Format::Terms, Format::Users ], true ) ? null : self::MANY;
+		// Di termini e utenti la cella mostra tutti, dei contenuti i primi che chi guarda può leggere, del resto i primi.
+		$shown = in_array( $format, [ Format::Terms, Format::Users, Format::Posts ], true ) ? null : self::MANY;
 		$ids   = array_unique( array_merge( ...array_map( static fn( mixed $value ): array => array_slice( self::ids( $value ), 0, $shown ), array_values( $values ) ) ) );
 		if ( ! $ids ) {
 			return;

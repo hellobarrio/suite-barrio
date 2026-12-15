@@ -2,11 +2,14 @@
 
 namespace BarrioWhatsappRouter\Tests;
 
+use BarrioWhatsappRouter\Meta;
 use BarrioWhatsappRouter\Schema;
+use BarrioWhatsappRouter\Sites;
 use WP_UnitTestCase;
 
 // Le tabelle le crea il bootstrap, fuori dalle transazioni dei test: dentro, WordPress cambia CREATE e DROP TABLE in
-// tabelle temporanee, che non hanno FK. Per questo installazione e disinstallazione si contano e non si eseguono.
+// tabelle temporanee, che non hanno FK, e ALTER TABLE chiuderebbe la transazione. Per questo installazione e
+// disinstallazione si contano e non si eseguono.
 // Nel SQL {tabella} diventa il nome completo, {nome} l'id creato in set_up.
 final class SchemaTest extends WP_UnitTestCase {
 
@@ -124,14 +127,39 @@ final class SchemaTest extends WP_UnitTestCase {
 
 	public function test_an_old_schema_is_installed_again_once(): void {
 		$created = $this->watch( 'CREATE' );
+		$altered = $this->watch( 'ALTER' );
 		update_option( Schema::OPTION, 0 );
 
 		Schema::boot();
 		Schema::boot();
 
 		$this->assertSame( [ Schema::table( 'sites' ), Schema::table( 'links' ), Schema::table( 'messages' ) ], $created->tables );
+		$this->assertSame( [ Schema::table( 'sites' ) ], $altered->tables, 'A table of version 1 gets the room of an encrypted secret.' );
 		$this->assertSame( Schema::VERSION, (int) get_option( Schema::OPTION ) );
 		$this->assertNotFalse( wp_next_scheduled( Schema::PURGE ) );
+	}
+
+	public function test_the_secrets_of_version_1_are_encrypted_once(): void {
+		global $wpdb;
+		$this->watch( 'CREATE' );
+		$this->watch( 'ALTER' );
+		update_option(
+			Meta::OPTION,
+			[
+				'phone_id' => '1065',
+				'token'    => 'meta-token',
+				'secret'   => 'app-secret',
+			],
+			false
+		);
+
+		Schema::install();
+		Schema::install();
+
+		$this->assertSame( str_repeat( 'a', 64 ), Sites::find( $this->id['site'] )['secret'] );
+		$this->assertSame( '0', $wpdb->get_var( $this->sql( "SELECT COUNT(*) FROM {sites} WHERE secret LIKE '%aaaa%' OR secret LIKE '%bbbb%'" ) ) );
+		$this->assertSame( [ '1065', 'meta-token', 'app-secret' ], [ Meta::settings()['phone_id'], Meta::settings()['token'], Meta::settings()['secret'] ] );
+		$this->assertStringNotContainsString( 'secret', (string) wp_json_encode( array_values( get_option( Meta::OPTION ) ) ) );
 	}
 
 	public function test_a_failed_install_keeps_the_old_version(): void {
@@ -228,7 +256,7 @@ final class SchemaTest extends WP_UnitTestCase {
 		add_filter(
 			'query',
 			static function ( string $query ) use ( $verb, $seen ): string {
-				if ( preg_match( "/^\s*{$verb} (?:TEMPORARY )?TABLE IF (?:NOT )?EXISTS `?(\w+)`?/", $query, $m ) ) {
+				if ( preg_match( "/^\s*{$verb} (?:TEMPORARY )?TABLE (?:IF (?:NOT )?EXISTS )?`?(\w+)`?/", $query, $m ) ) {
 					$seen->tables[] = $m[1];
 					return 'SELECT 1';
 				}

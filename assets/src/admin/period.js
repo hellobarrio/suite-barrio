@@ -29,6 +29,7 @@ import {
 	Table,
 	Text,
 	Toggle,
+	discard,
 	errorMessage,
 	langOption,
 	useUnsavedWarning,
@@ -268,6 +269,9 @@ export function LinkField( {
 		);
 	}
 	const texts = { item: draft, lang, onChange: setDraft };
+	const close = () =>
+		discard( JSON.stringify( draft ) !== JSON.stringify( item ) ) &&
+		setDraft( null );
 	return (
 		<Group label={ label } help={ help }>
 			{ field }
@@ -275,10 +279,10 @@ export function LinkField( {
 				<Dialog
 					size="medium"
 					title={ label }
-					onRequestClose={ () => setDraft( null ) }
+					onRequestClose={ close }
 					footer={
 						<>
-							<CancelButton onClick={ () => setDraft( null ) } />
+							<CancelButton onClick={ close } />
 							<ApplyButton
 								disabled={
 									! textIn( draft, lang, main ).link_url
@@ -721,6 +725,7 @@ export function PeriodList( { name, label, texts } ) {
 				initial={ INITIAL }
 				onQuery={ setQuery }
 				title={ texts.title }
+				name={ ( item ) => item.name }
 				search={ texts.search }
 				empty={ texts.empty }
 				filters={ [

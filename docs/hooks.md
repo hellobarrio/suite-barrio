@@ -16,7 +16,7 @@ plugin o servizi di terzi. Nove esempi completi, in `extensions/`:
 | [`barrio-suite-whatsapp`](../extensions/barrio-suite-whatsapp/barrio-suite-whatsapp.php) | Un altro client della chat degli Agenti AI: riceve le richieste firmate di un instradatore WhatsApp (`POST barrio/v1/whatsapp`) e chiama con `rest_do_request()` le rotte della chat e di Annulla come l'utente collegato (o `Chat::ask_undo()`, se Annulla perde anche delle modifiche venute dopo), con `barrio_agents_chat_instructions` e `barrio_agents_chat_channel` solo nelle sue richieste. Alla pagina Barrio → Agenti AI dà `whatsapp` in `barrio_admin_data` (vedi [WhatsApp](#whatsapp)) |
 
 I test delle estensioni sono in `tests/Integration/` (`MailchimpTest`, `HubspotTest`, `RecaptchaTest`, `WpmlTest`,
-`WpGraphqlTest`, `McpTest`, `SeoGraphqlTest`, `ModulesGraphqlTest`, `AcfTest`, `MigrationTest`, `SeoMigrationTest`, `ModulesMigrationTest`, `WhatsappTest`): le risposte dei servizi si simulano con `pre_http_request`. I test GraphQL, MCP e ACF
+`WpGraphqlTest`, `McpTest`, `SeoGraphqlTest`, `ModulesGraphqlTest`, `RevalidationTest`, `AcfTest`, `MigrationTest`, `SeoMigrationTest`, `ModulesMigrationTest`, `WhatsappTest`): le risposte dei servizi si simulano con `pre_http_request`. I test GraphQL, MCP e ACF
 girano solo con il loro plugin, come nelle righe della CI con i plugin di terzi: in locale si installano una volta
 nell'ambiente dei test (`npx wp-env run tests-cli wp plugin install wp-graphql mcp-adapter advanced-custom-fields`) e
 si lanciano `npm run test:php:graphql`, `npm run test:php:mcp` e `npm run test:php:acf`.
@@ -124,7 +124,8 @@ Gira nella lingua di chi ha compilato (`switch_to_locale()`), come le email. I v
 (`['label' => …, 'value' => …]`, per le scelte l'etichetta).
 
 `true` scrive "Sent to Mailchimp." nello storico della registrazione; un `WP_Error`, o un'eccezione,
-"Could not send to Mailchimp: …" con il messaggio. Un errore non ferma l'invio né le altre integrazioni.
+"Could not send to Mailchimp: …" con il messaggio. Ogni altro valore, anche `null`, è un errore: l'esito non è
+noto. Un errore non ferma l'invio né le altre integrazioni.
 Le note sono nella lingua del sito. Le chiamate HTTP devono avere un timeout breve (10 secondi): l'invio
 le aspetta.
 
@@ -149,7 +150,7 @@ test copy of the site.".
 | `barrio_forms_loaded` | azione | — | Su `init`: il momento per registrarsi |
 | `barrio_forms_render` | azione | `Form` | Un form sta per comparire nella pagina (blocco o shortcode): per gli script di un captcha |
 | `barrio_forms_spam_check` | filtro | `?WP_Error`, `array $input`, `Form` | Dopo honeypot e limite per IP. Restituire un `WP_Error` (con `status`) rifiuta l'invio; se arriva già un errore, va restituito così com'è |
-| `barrio_forms_rate_limit` | filtro | `int $limit`, `string $ip` | Invii per IP ogni 10 minuti (10), compresi quelli respinti dall'antispam; 0 toglie il limite, per esempio dietro un proxy che non ripristina l'IP del visitatore |
+| `barrio_forms_rate_limit` | filtro | `int $limit`, `?string $ip` | Invii per IP ogni 10 minuti (10), compresi quelli respinti dall'antispam; 0 toglie il limite, per esempio dietro un proxy che non ripristina l'IP del visitatore. Chi può scrivere contenuti (`edit_posts`), come l'utente di un frontend headless, non ha limite e `$ip` è `null` |
 | `barrio_forms_entry_data` | filtro | `Entry`, `Form` | La registrazione prima del salvataggio (senza `id`) |
 | `barrio_forms_after_submission` | azione | `Entry`, `Form`, `array $input` | Dopo il salvataggio: notifiche (10) e integrazioni (20). Un'eccezione finisce nelle note |
 | `barrio_outbound` | filtro | `bool $allowed` | Se il sito può scrivere fuori: le email (`pre_wp_mail`, comprese quelle di WordPress), le integrazioni dei form e le richieste all'instradatore WhatsApp, che firmerebbero come la produzione e ne scollegherebbero i numeri. Falso su una copia di prova, cioè con `WP_ENVIRONMENT_TYPE` uguale a `staging` o `development` in `wp-config.php` (`local` no: lo usano wp-env e i test). Le registrazioni si salvano lo stesso, con una nota per ogni notifica e integrazione non inviata, e la revalidation del frontend headless parte comunque |
@@ -256,9 +257,11 @@ query si provano in `WpGraphqlTest`.
     sottocartella il percorso è senza quello della home, come l'`uri` di WPGraphQL;
   - il testo alternativo di un'immagine (`_wp_attachment_image_alt`), scritto a mano o generato: i tag del contenuto
     a cui è allegata; un'immagine non allegata niente;
+  - un termine di una tassonomia pubblica `show_in_graphql`, modificato o eliminato: `wp:uri:{percorso}`, anche quello
+    di prima se cambia lo slug, e `wp:type:{tassonomia}`;
   - un menu salvato o eliminato `wp:menu`;
-  - `barrio_seo_changed`: `wp:seo,wp:schema,wp:sitemap,wp:llms`, `wp:redirects`, o per i meta di un contenuto
-    pubblico i suoi tag e `wp:sitemap`;
+  - `barrio_seo_changed`: `wp:seo,wp:schema,wp:sitemap,wp:llms` (per i meta di un termine anche i suoi tag),
+    `wp:redirects`, o per i meta di un contenuto pubblico i suoi tag e `wp:sitemap`;
   - `barrio_forms_changed` `form_{id}`, `barrio_hours_changed` `wp:orari`, `barrio_company_changed` `wp:option` (che
     nel frontend copre anche lo schema), `barrio_ordering_changed` `wp:type:{tipo}`;
   - `barrio_popups_changed` `wp:popup` e `barrio_banners_changed` `wp:banner`, anche a ogni inizio e fine futuri degli
@@ -565,7 +568,8 @@ estensioni, con uno zip suo (`npm run zip:router`) da aggiornare a mano. Il prot
   chiede: con un numero già collegato o in attesa, di chiunque sia, rifiuta lui il collegamento (409
   `barrio_whatsapp_taken`: prima si scollega quello di adesso), tranne Manda di nuovo, la propria attesa con lo stesso
   numero. Se il 409 arriva lo stesso, l'instradatore ha un numero che il sito non ha più (uno scollegamento che non gli
-  è arrivato): il sito scollega `all` e chiede di nuovo. L'instradatore chiama `POST barrio/v1/whatsapp` del sito con un
+  è arrivato): il sito scollega `all` e chiede di nuovo. Al giorno l'instradatore manda al massimo 5 modelli per sito e
+  3 per numero, su tutti i siti (429 `hb_whatsapp_limit`, che il sito traduce). L'instradatore chiama `POST barrio/v1/whatsapp` del sito con un
   evento per un utente collegato (`message`, `continue`, `confirm`, `undo`, `new`, `linked`, `unlinked`), e il sito
   risponde il passo della chat. `undo` annulla subito, o, se si perdono anche delle modifiche venute dopo agli stessi
   oggetti (`Log::later()`), risponde il passo con Annulla le tue modifiche che aspetta Conferma. Un `message` porta un

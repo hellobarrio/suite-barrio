@@ -68,6 +68,13 @@ final class Webhook {
 				$value = (array) ( $change['value'] ?? [] );
 				if ( 'messages' === ( $change['field'] ?? '' ) && (string) ( $value['metadata']['phone_number_id'] ?? '' ) === $phone_id ) {
 					$phones = [ ...$phones, ...array_map( [ self::class, 'message' ], array_filter( (array) ( $value['messages'] ?? [] ), 'is_array' ) ) ];
+					// Un errore che Meta dice dopo, come un numero senza WhatsApp: solo il codice, mai numero o testo.
+					foreach ( array_filter( (array) ( $value['statuses'] ?? [] ), 'is_array' ) as $status ) {
+						if ( 'failed' === ( $status['status'] ?? '' ) ) {
+							// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- per chi gestisce l'instradatore.
+							error_log( sprintf( 'Barrio WhatsApp Router: WhatsApp could not deliver a message (error %d).', (int) ( $status['errors'][0]['code'] ?? 0 ) ) );
+						}
+					}
 				}
 			}
 		}

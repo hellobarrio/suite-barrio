@@ -28,6 +28,21 @@ defined( 'ABSPATH' ) || exit;
 
 load_plugin_textdomain( 'barrio-suite-whatsapp', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 
+// Impostazioni → Privacy: il testo suggerito per l'informativa del sito.
+add_action(
+	'admin_init',
+	static fn() => wp_add_privacy_policy_content(
+		'Barrio Suite WhatsApp',
+		'<p>' . esc_html(
+			sprintf(
+				/* translators: %s: address of the privacy policy of WhatsApp. */
+				__( 'Users of this site who link their WhatsApp number to write to its AI agents send their number, their name and their messages to the Barrio WhatsApp Router of Hellobarrio, which passes them through Meta (WhatsApp Business Platform). Privacy policy of WhatsApp: %s', 'barrio-suite-whatsapp' ),
+				'https://www.whatsapp.com/legal/privacy-policy'
+			)
+		) . '</p>'
+	)
+);
+
 // Non in autoload: l'indirizzo delle rotte dell'instradatore, l'id e il segreto del sito (cifrato), il numero da
 // mostrare.
 const BARRIO_WHATSAPP_OPTION = 'barrio_whatsapp';
@@ -402,10 +417,8 @@ function barrio_whatsapp_send( string $method, string $route, array $data ): arr
 	$body  = (string) wp_json_encode( $data );
 	$time  = (string) time();
 	$nonce = bin2hex( random_bytes( 16 ) );
-	// L'indirizzo delle rotte finisce con / anche senza i permalink (?rest_route=/). In una rete di siti chi incolla la
-	// chiave non è il super admin: niente host privati.
-	$request  = is_multisite() ? 'wp_safe_remote_request' : 'wp_remote_request';
-	$response = $request(
+	// L'indirizzo delle rotte finisce con / anche senza i permalink (?rest_route=/).
+	$response = wp_safe_remote_request(
 		$settings['router'] . ltrim( $route, '/' ),
 		[
 			'method'  => $method,
@@ -428,7 +441,8 @@ function barrio_whatsapp_send( string $method, string $route, array $data ): arr
 	if ( $code < 200 || $code > 299 ) {
 		return new WP_Error( (string) ( $answer['code'] ?? 'barrio_whatsapp_router' ), (string) ( $answer['message'] ?? __( 'The WhatsApp router does not answer.', 'barrio-suite-whatsapp' ) ), [ 'status' => $code ] );
 	}
-	return is_array( $answer ) ? $answer : [];
+	// Una pagina al posto del JSON, come quella di un login o di un anti-bot, non è una risposta vuota.
+	return is_array( $answer ) ? $answer : new WP_Error( 'barrio_whatsapp_router', __( 'The WhatsApp router does not answer.', 'barrio-suite-whatsapp' ), [ 'status' => 502 ] );
 }
 
 // Il tocco su Collega: solo per il numero che l'utente aspetta, entro la scadenza.
@@ -508,6 +522,9 @@ function barrio_whatsapp_link( WP_REST_Request $request ): WP_REST_Response|WP_E
 	if ( is_wp_error( $sent ) && 'hb_whatsapp_taken' === $sent->get_error_code() ) {
 		barrio_whatsapp_send( 'DELETE', '/barrio-whatsapp/v1/links', [ 'all' => true ] );
 		$sent = barrio_whatsapp_send( 'POST', '/barrio-whatsapp/v1/links', $data );
+	}
+	if ( is_wp_error( $sent ) && 'hb_whatsapp_limit' === $sent->get_error_code() ) {
+		return new WP_Error( 'hb_whatsapp_limit', __( 'Too many messages to link a number today: try again tomorrow.', 'barrio-suite-whatsapp' ), [ 'status' => 429 ] );
 	}
 	if ( is_wp_error( $sent ) ) {
 		return $sent;

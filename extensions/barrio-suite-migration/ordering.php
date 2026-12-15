@@ -18,6 +18,7 @@ function barrio_migration_ordering_run( bool $dry_run, array &$report ): ?WP_Err
 	barrio_migration_unknown_options( 'Ordering', [ 'suite_barrio_orders_' ], [ 'suite_barrio_orders_settings' ], $report['warnings'] );
 	barrio_migration_unknown( 'Ordering, suite_barrio_orders_settings', (array) $saved, [ 'enabled_post_types', 'enabled_taxonomies' ], $report['warnings'] );
 
+	$written = false;
 	if ( get_option( 'barrio_ordering' ) ) {
 		$report['notes'][] = 'Ordering: Barrio Suite already has its settings, they stay as they are.';
 	} else {
@@ -27,9 +28,7 @@ function barrio_migration_ordering_run( bool $dry_run, array &$report ): ?WP_Err
 			'taxonomies' => $valid( ( (array) $saved )['enabled_taxonomies'] ?? [] ),
 		];
 		$report['notes'][] = 'Ordering: manual order for ' . ( implode( ', ', [ ...$settings['post_types'], ...$settings['taxonomies'] ] ) ?: 'nothing' ) . '.';
-		if ( ! $dry_run ) {
-			update_option( 'barrio_ordering', $settings, true );
-		}
+		$written           = ! $dry_run && update_option( 'barrio_ordering', $settings, true );
 	}
 
 	// I termini che hanno già un ordine di Barrio Suite lo tengono. Una sola istruzione: o tutti o nessuno.
@@ -39,6 +38,19 @@ function barrio_migration_ordering_run( bool $dry_run, array &$report ): ?WP_Err
 		Db::query( $wpdb->prepare( 'INSERT INTO %i (term_id, meta_key, meta_value) SELECT old.term_id, %s, CAST(old.meta_value AS SIGNED) ', $wpdb->termmeta, OrderRepository::TERM_META ) . $select );
 		wp_cache_delete_multiple( $ids, 'term_meta' );
 		wp_cache_set_terms_last_changed();
+		$written = true;
+	}
+	// Come quando scrive il modulo: un frontend headless lo sa, per ogni tipo e tassonomia ordinati.
+	if ( $written ) {
+		$ordering = (array) get_option( 'barrio_ordering' );
+		foreach ( [
+			'post' => 'post_types',
+			'term' => 'taxonomies',
+		] as $kind => $group ) {
+			foreach ( (array) ( $ordering[ $group ] ?? [] ) as $name ) {
+				do_action( 'barrio_ordering_changed', $kind, (string) $name );
+			}
+		}
 	}
 	$report['counts'][] = [
 		'data'     => 'term order',

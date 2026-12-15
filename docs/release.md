@@ -10,8 +10,9 @@ file non si toccano):
   release GitHub, con gli aggiornamenti nella messa online e nelle Impostazioni;
 - solo in `con-updater`: `assets/src/extensions/Updates.js`, `dev/release.js` e lo script `release` di
   `package.json`;
-- l'header `Update URI` di Barrio Suite e delle estensioni (solo in `con-updater`), la sezione "External
-  services" del readme e questo file;
+- l'header `Update URI` di Barrio Suite e delle estensioni (solo in `con-updater`), questo file e nel readme la
+  sezione "External services" e la Description e il Changelog, che qui sono senza le estensioni che non vanno su
+  WordPress.org e senza il Codice del tema, e più corti per il limite di parole della directory;
 - `tests/Integration/ExtensionsTest.php`, che prova la pagina Estensioni di ognuno dei due branch;
 - solo in `con-updater`: Codice del tema degli agenti AI, che la directory non accetta ("AI tools that generate code
   intended to be executed on the site", FAQ di WordPress.org per gli sviluppatori), cioè

@@ -363,6 +363,26 @@ final class RevalidationTest extends WP_UnitTestCase {
 		$this->assertSame( [ "form_{$form->id}" ], $this->sent() );
 	}
 
+	public function test_a_term_sends_its_address_before_and_after_and_its_taxonomy(): void {
+		// Le tassonomie prendono la struttura dei permalink di set_up() solo registrate dopo.
+		create_initial_taxonomies();
+		$term = self::factory()->category->create( [ 'slug' => 'pizze' ] );
+		$this->sent();
+
+		wp_update_term( $term, 'category', [ 'slug' => 'pizze-rosse' ] );
+		$this->assertSame( [ 'wp:uri:category_pizze', 'wp:type:category', 'wp:uri:category_pizze-rosse', 'wp:redirects' ], $this->sent(), 'The new slug makes a redirect too.' );
+		do_action( 'barrio_seo_changed', 'term', $term );
+		$this->assertSame( [ 'wp:uri:category_pizze-rosse', 'wp:type:category', 'wp:seo', 'wp:schema', 'wp:sitemap', 'wp:llms' ], $this->sent() );
+		wp_delete_term( $term, 'category' );
+		$this->assertSame( [ 'wp:uri:category_pizze-rosse', 'wp:type:category' ], $this->sent() );
+
+		// Una tassonomia che il frontend non legge.
+		register_taxonomy( 'barrio_interna', 'post', [ 'public' => false ] );
+		wp_update_term( self::factory()->term->create( [ 'taxonomy' => 'barrio_interna' ] ), 'barrio_interna', [ 'name' => 'Altro' ] );
+		$this->assertSame( [], $this->sent() );
+		unregister_taxonomy( 'barrio_interna' );
+	}
+
 	public function test_popups_and_banners_revalidate_when_their_period_starts_and_ends(): void {
 		$start = time() + DAY_IN_SECONDS;
 		$end   = $start + DAY_IN_SECONDS;

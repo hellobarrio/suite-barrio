@@ -5,7 +5,8 @@ capitolo per ogni altro modulo e, in fondo, le opzioni del core e delle estensio
 
 Lo schema dei form è in [`modules/forms/migrations/0001_initial.php`](../modules/forms/migrations/0001_initial.php), più le
 impostazioni per form delle integrazioni in [`0003_integrations.php`](../modules/forms/migrations/0003_integrations.php)
-(la `0004` toglie `form_versions.created_by` ed `entries.user_id`, che nessuno leggeva)
+(la `0004` toglie `form_versions.created_by` ed `entries.user_id`, che nessuno leggeva; la `0005` sposta i file inviati
+da `uploads/barrio-forms-private` alla cartella del plugin, senza archivi e codice)
 (la `0002` assegna le capability): quella è la fonte di verità, qui ci sono le ragioni e le regole per usarlo.
 I test che dimostrano ogni vincolo sono in [`tests/Integration/SchemaTest.php`](../tests/Integration/SchemaTest.php)
 e girano in CI su MySQL 8.0 e MariaDB 10.5.
@@ -148,8 +149,6 @@ generate da `npm run seed -- --entries=100000`. `EXPLAIN` su MariaDB 12.3:
 | Ordinamento per campo | `LEFT JOIN entry_values` sui `field_id` della chiave in tutte le versioni, `position = 0`; per un campo file `LEFT JOIN` sul primo `original_name` di `entry_files` (`GROUP BY entry_id`); `ORDER BY COALESCE(value, nome del file)` | `PRIMARY` + filesort, ~130 ms su 20k registrazioni |
 | Badge "non lette" | `COUNT(*) WHERE form_id = ? AND is_read = 0` | `form_read` (coprente) |
 | Dettaglio | `entry_values WHERE entry_id = ?` JOIN `form_fields` | `PRIMARY`, `PRIMARY` |
-| Filtro per valore | `WHERE field_id IN (…) AND value = ?` | `field_value` |
-| Statistiche opzioni | `WHERE field_id IN (…) GROUP BY value` | `field_value` + tabella temporanea (~20k righe per campo) |
 | Ricerca GDPR per email (`EntryRepository::by_email()`) | `form_fields WHERE type = 'email'` JOIN `entry_values … value = ?` | scansione di `form_fields` (poche righe) + `field_value` |
 | Retention (`EntryRepository::delete_older_than()`) | `WHERE created_at < ? ORDER BY created_at LIMIT 200` | `created` (coprente). Non `ORDER BY id`: con molte righe vecchie richiede un filesort su tutte |
 | Export CSV | `WHERE form_id = ? AND (created_at > ? OR (created_at = ? AND id > ?)) ORDER BY created_at, id LIMIT 500` | `form_created`; 20k righe (6 MB) in ~1 s via HTTP |
@@ -528,7 +527,8 @@ WP-Cron (`barrio_agents_purge`, una volta al giorno).
 `agents_chats` ha una riga per conversazione della chat, di chi l'ha scritta: le rotte la cercano sempre con il suo
 `user_id` e il suo canale, quindi per gli altri utenti, amministratori compresi, e nell'altro canale non esiste. La
 stessa pulizia giornaliera la cancella 90 giorni dopo l'ultimo messaggio (`updated_at`), e `deleted_user` con il suo
-utente.
+utente. Strumenti → Esporta e Cancella i dati personali trovano quelle dell'utente con l'email chiesta: l'esportazione
+ha titolo, data e testi dei `messages`, non i risultati degli strumenti di `contents`.
 
 - **`user_id`**: chi l'ha scritta (`bac_user_chk`), senza FK verso gli utenti di WordPress.
 - **`channel`**: dove è nata, `chat` per la pagina o `whatsapp` per `barrio-suite-whatsapp` (`bac_channel_chk`, in
@@ -631,7 +631,7 @@ con `Crypto` e la REST non li restituisce.
 | `barrio_delete_data` | No | Se la disinstallazione elimina i dati: la legge solo `uninstall.php` |
 | `barrio_frontend` | Sì | Estensione WPGraphQL: indirizzo e token del frontend headless, letti dalle richieste GraphQL e dalla revalidation. La crea vuota l'estensione, come `barrio_disabled_modules` |
 | `barrio_frontend_pending` | No | Estensione WPGraphQL: i tag di revalidation che il frontend non ha ricevuto, con l'errore e l'ora dell'ultima chiamata non riuscita. C'è solo finché ne resta qualcuno ([hooks.md](hooks.md#graphql)) |
-| `barrio_migration_*` | Gli stati sì, le mappe no | Estensione di migrazione: lo stato di ogni modulo trattenuto (`held`, `migrated`) e le mappe degli ID di popup e banner ([hooks.md](hooks.md#migrazione-dal-prototipo)) |
+| `barrio_migration_*` | Gli stati sì, le mappe no | Estensione di migrazione: lo stato di ogni modulo trattenuto (`held`, `migrated`), le mappe degli ID di popup e banner e la lista dei form migrati ([hooks.md](hooks.md#migrazione-dal-prototipo)) |
 | `barrio_whatsapp` | No | Estensione WhatsApp: l'indirizzo dell'instradatore, l'id e il segreto del sito (cifrato con `Crypto`), il numero da mostrare. La toglie Rimuovi chiave, che scollega il numero del sito |
 
 L'estensione WhatsApp ha tre meta degli utenti per sito: `barrio_whatsapp_phone` (il numero collegato),

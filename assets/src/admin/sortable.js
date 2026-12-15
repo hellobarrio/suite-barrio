@@ -15,28 +15,62 @@ import {
 } from '@dnd-kit/sortable';
 import { __, sprintf } from '@wordpress/i18n';
 
-export const Handle = ( props ) => (
-	<button
-		type="button"
-		className="barrio-handle"
-		aria-label={ __( 'Move', 'barrio-suite' ) }
-		{ ...props }
-	>
-		<svg
-			width="12"
-			height="18"
-			viewBox="0 0 12 18"
-			fill="currentColor"
-			aria-hidden="true"
+import { Icon } from './ui.js';
+
+const ARROWS = [ 'arrow-up-alt2', 'arrow-down-alt2' ];
+
+/**
+ * La maniglia e accanto Sposta su e Sposta giù, per chi non trascina (WCAG 2.5.7): disattivati con la maniglia e ai
+ * bordi (moves da Sortable, { label, onClick } o null).
+ *
+ * @param {Object} props
+ * @param {Array}  props.moves
+ */
+export const Handle = ( { moves = [], ...props } ) => (
+	<>
+		<button
+			type="button"
+			className="barrio-handle"
+			aria-label={ __( 'Move', 'barrio-suite' ) }
+			{ ...props }
 		>
-			<circle cx="3" cy="3" r="1.5" />
-			<circle cx="9" cy="3" r="1.5" />
-			<circle cx="3" cy="9" r="1.5" />
-			<circle cx="9" cy="9" r="1.5" />
-			<circle cx="3" cy="15" r="1.5" />
-			<circle cx="9" cy="15" r="1.5" />
-		</svg>
-	</button>
+			<svg
+				width="12"
+				height="18"
+				viewBox="0 0 12 18"
+				fill="currentColor"
+				aria-hidden="true"
+			>
+				<circle cx="3" cy="3" r="1.5" />
+				<circle cx="9" cy="3" r="1.5" />
+				<circle cx="3" cy="9" r="1.5" />
+				<circle cx="9" cy="9" r="1.5" />
+				<circle cx="3" cy="15" r="1.5" />
+				<circle cx="9" cy="15" r="1.5" />
+			</svg>
+		</button>
+		{ ARROWS.map( ( icon, i ) => (
+			<button
+				key={ icon }
+				type="button"
+				className="barrio-move"
+				aria-label={
+					moves[ i ]?.label ??
+					( i
+						? __( 'Move down', 'barrio-suite' )
+						: __( 'Move up', 'barrio-suite' ) )
+				}
+				disabled={ props.disabled || ! moves[ i ]?.onClick }
+				onClick={ ( event ) => {
+					// Non è un clic sulla riga, che in Campi la apre.
+					event.stopPropagation();
+					moves[ i ].onClick( event.currentTarget );
+				} }
+			>
+				<Icon name={ icon } />
+			</button>
+		) ) }
+	</>
 );
 
 // Con le frecce si passa al centro dell'elemento prima o dopo. sortableKeyboardCoordinates allinea i bordi, così un
@@ -63,6 +97,20 @@ const nextCoordinates =
 // Drag & drop accessibile: si trascina dalla maniglia, o la si attiva con spazio e si sposta con
 // le frecce. children( item, indice, props della maniglia ); label( item ) è il nome negli annunci.
 export function Sortable( { ids, items, label, onMove, children } ) {
+	// Al bordo il bottone premuto si disattiva: il focus va all'altro, dopo lo spostamento.
+	const move = ( from, to ) =>
+		to >= 0 && to < ids.length
+			? ( button ) => {
+					onMove( from, to );
+					if ( 0 === to || ids.length - 1 === to ) {
+						const other =
+							to < from
+								? button.nextElementSibling
+								: button.previousElementSibling;
+						setTimeout( () => other.focus() );
+					}
+				}
+			: null;
 	const sensors = useSensors(
 		useSensor( PointerSensor ),
 		useSensor( KeyboardSensor, {
@@ -138,6 +186,27 @@ export function Sortable( { ids, items, label, onMove, children } ) {
 									__( 'Move %s', 'barrio-suite' ),
 									label( item )
 								),
+								moves: [
+									{
+										label: sprintf(
+											/* translators: %s: name of the item. */
+											__( 'Move %s up', 'barrio-suite' ),
+											label( item )
+										),
+										onClick: move( i, i - 1 ),
+									},
+									{
+										label: sprintf(
+											/* translators: %s: name of the item. */
+											__(
+												'Move %s down',
+												'barrio-suite'
+											),
+											label( item )
+										),
+										onClick: move( i, i + 1 ),
+									},
+								],
 							} )
 						}
 					</SortableItem>

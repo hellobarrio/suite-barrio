@@ -159,14 +159,10 @@ final class Submission {
 			return new WP_Error( 'barrio_spam', __( 'Your submission could not be accepted.', 'barrio-suite' ), [ 'status' => 400 ] );
 		}
 		$limit = (int) apply_filters( 'barrio_forms_rate_limit', self::RATE_LIMIT, $ip );
-		if ( $ip && $limit > 0 && self::submissions( $ip ) >= $limit ) {
+		if ( $ip && $limit > 0 && self::window( $ip )[0] >= $limit ) {
 			return new WP_Error( 'barrio_rate_limited', __( 'Too many submissions. Please try again in a few minutes.', 'barrio-suite' ), [ 'status' => 429 ] );
 		}
 		return null;
-	}
-
-	private static function submissions( string $ip ): int {
-		return self::window( $ip )[0];
 	}
 
 	/** @return array{int, int} I tentativi e la fine della finestra, che parte dal primo. */

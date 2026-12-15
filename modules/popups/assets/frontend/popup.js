@@ -35,12 +35,23 @@ function remember( key, value ) {
 	} catch {}
 }
 
-// showModal() rende inerte il resto della pagina, Esc chiude e il browser rimette il focus dove era.
+// showModal() rende inerte il resto della pagina, Esc chiude e il browser rimette il focus dove era. Un popup finito non
+// si apre neanche da un link: l'HTML in cache può essere di prima della fine.
 function open( dialog ) {
+	if (
+		! allowed(
+			JSON.parse( dialog.dataset.barrioPopupRules ),
+			Date.now(),
+			null
+		)
+	) {
+		return false;
+	}
 	if ( ! dialog.open ) {
 		dialog.dataset.barrioOpened = '';
 		dialog.showModal();
 	}
+	return true;
 }
 
 function setup( dialog ) {
@@ -94,7 +105,8 @@ function setup( dialog ) {
 if ( typeof document !== 'undefined' ) {
 	document.querySelectorAll( '.barrio-popup' ).forEach( setup );
 
-	// Un link a #barrio-popup-ID o un elemento con data-barrio-popup="ID" lo apre sempre, anche già chiuso.
+	// Un link a #barrio-popup-ID o un elemento con data-barrio-popup="ID" lo apre anche già chiuso; finito, il link
+	// verso un'altra pagina resta un link.
 	const target = ( id ) => document.getElementById( `barrio-popup-${ id }` );
 	document.addEventListener( 'click', ( event ) => {
 		const trigger = event.target.closest(
@@ -106,9 +118,8 @@ if ( typeof document !== 'undefined' ) {
 				trigger.dataset.barrioPopup ??
 					trigger.hash.replace( '#barrio-popup-', '' )
 			);
-		if ( dialog ) {
+		if ( dialog && open( dialog ) ) {
 			event.preventDefault();
-			open( dialog );
 		}
 	} );
 	const linked = window.location.hash.match( /^#barrio-popup-(\d+)$/ );

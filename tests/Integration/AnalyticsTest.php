@@ -238,6 +238,14 @@ final class AnalyticsTest extends WP_UnitTestCase {
 		$this->page( '28' );
 		$this->assertCount( 12, $this->requests );
 		$this->assertStringContainsString( 'properties/999:', $this->requests[11]['url'] );
+
+		// Il giorno dopo nel fuso del sito, qui spostando il fuso di 26 ore: l'andamento finisce un giorno dopo.
+		update_option( 'timezone_string', 'Etc/GMT+12' );
+		$this->page( '28' );
+		$asked = count( $this->requests );
+		update_option( 'timezone_string', 'Pacific/Kiritimati' );
+		$this->page( '28' );
+		$this->assertCount( $asked + 4, $this->requests );
 	}
 
 	public function test_an_error_is_not_cached_and_the_missing_access_names_the_service_account(): void {

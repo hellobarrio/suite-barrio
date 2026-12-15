@@ -125,8 +125,9 @@ export function score( page ) {
 
 	if ( typeof page.content === 'string' ) {
 		const html = page.content;
-		const all = words( text( html ) );
-		const occurrences = count( text( html ), keyword );
+		const plain = text( html );
+		const all = words( plain );
+		const occurrences = count( plain, keyword );
 		const density = all.length ? ( occurrences / all.length ) * 100 : 0;
 		const start = all
 			.slice( 0, Math.max( 1, Math.ceil( all.length / 10 ) ) )

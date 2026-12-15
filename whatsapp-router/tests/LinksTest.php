@@ -35,16 +35,14 @@ final class LinksTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		$_SERVER['HTTPS'] = 'on';
-		update_option(
-			Meta::OPTION,
+		Meta::save(
 			[
 				'phone_id' => '1065',
 				'phone'    => '+39 02 1234 5678',
 				'token'    => 'meta-token',
 				'secret'   => 'app-secret',
 				'template' => 'collega_whatsapp',
-			],
-			false
+			] + Meta::settings()
 		);
 		$this->site = $this->add( 'Libreria', 'https://libreria.example.com' );
 		add_filter(
@@ -117,6 +115,10 @@ final class LinksTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_request_sends_the_template_and_replaces_the_waiting_one(): void {
+		// Il limite al giorno ha il suo test.
+		foreach ( [ "site_{$this->site['id']}", md5( self::PHONE ) ] as $limit ) {
+			add_filter( "pre_transient_hb_whatsapp_limit_{$limit}", static fn(): array => [ 0, time() + DAY_IN_SECONDS ] );
+		}
 		$this->meta = [ 400, [ 'error' => [ 'message' => 'Template name does not exist in the translation' ] ] ];
 		$error      = $this->ask( 7 )->as_error();
 		$this->assertSame( [ 'hb_whatsapp_meta', 'Template name does not exist in the translation', 502 ], [ $error->get_error_code(), $error->get_error_message(), $error->get_error_data()['status'] ] );
@@ -129,8 +131,27 @@ final class LinksTest extends WP_UnitTestCase {
 		$this->assertSame( 201, $this->ask( 8, str_repeat( 'è', 70 ) )->get_status() );
 		$this->assertSame( [ '8', str_repeat( 'è', 60 ) ], [ $this->row()['user_id'], $this->row()['user_name'] ], 'A new request replaces the waiting one.' );
 
-		update_option( Meta::OPTION, [ 'token' => '' ] + get_option( Meta::OPTION ), false );
+		Meta::save( [ 'token' => '' ] + Meta::settings() );
 		$this->assertSame( [ 'hb_whatsapp_meta', 503 ], [ $this->ask( 7 )->as_error()->get_error_code(), $this->ask( 7 )->get_status() ] );
+	}
+
+	// Il numero è di tutti i clienti: chi può usare la chat su un sito non manda modelli a chi vuole.
+	public function test_link_messages_are_limited_per_site_and_per_number_for_a_day(): void {
+		$limited = function ( WP_REST_Response $response ): void {
+			$this->assertSame( [ 429, 'hb_whatsapp_limit' ], [ $response->get_status(), $response->as_error()->get_error_code() ] );
+		};
+		for ( $i = 0; $i < 3; $i++ ) {
+			$this->assertSame( 201, $this->ask( 7 )->get_status(), 'Send again.' );
+		}
+		$limited( $this->ask( 7 ) );
+		$limited( $this->ask( 8, 'Anna', self::PHONE, $this->add( 'Pizzeria', 'https://pizzeria.example.com' ) ) );
+		foreach ( [ '+393331234568', '+393331234569' ] as $phone ) {
+			$this->unlink_from_site( [ 'all' => true ] );
+			$this->assertSame( 201, $this->ask( 7, 'Mario Rossi', $phone )->get_status() );
+		}
+		$this->unlink_from_site( [ 'all' => true ] );
+		$limited( $this->ask( 7, 'Mario Rossi', '+393331234570' ) );
+		$this->assertCount( 5, $this->sent, 'What is refused does not reach Meta.' );
 	}
 
 	public function test_collega_links_the_number_tells_the_site_and_answers_with_what_to_ask(): void {

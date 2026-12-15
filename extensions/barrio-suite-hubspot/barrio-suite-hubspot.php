@@ -20,6 +20,21 @@ use BarrioSuite\Forms\Model\Form;
 
 defined( 'ABSPATH' ) || exit;
 
+// Impostazioni → Privacy: il testo suggerito per l'informativa del sito.
+add_action(
+	'admin_init',
+	static fn() => wp_add_privacy_policy_content(
+		'Barrio Suite HubSpot',
+		'<p>' . esc_html(
+			sprintf(
+				/* translators: %s: address of the privacy policy of HubSpot. */
+				__( 'For the forms where the HubSpot integration is turned on, after each entry the fields chosen, the consent texts, the address of the page and the hubspotutk cookie go to HubSpot. Privacy policy of HubSpot: %s', 'barrio-suite-hubspot' ),
+				'https://legal.hubspot.com/privacy-policy'
+			)
+		) . '</p>'
+	)
+);
+
 add_action(
 	'barrio_forms_loaded',
 	static function (): void {

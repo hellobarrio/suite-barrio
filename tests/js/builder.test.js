@@ -6,6 +6,7 @@ import {
 	choiceRows,
 	fillTranslations,
 	keyProblem,
+	patternIgnored,
 	plainLabel,
 	presetRows,
 	renameChoice,
@@ -376,4 +377,10 @@ test( 'integrations translate their translatable settings like the other texts',
 		tags: 'Sito',
 	} );
 	assert.deepEqual( filled.integrations[ 1 ].i18n, { it: {} } );
+} );
+
+test( 'a pattern the browsers ignore', () => {
+	assert.equal( patternIgnored( '[0-9-]+' ), true );
+	assert.equal( patternIgnored( '[0-9\\-]+' ), false );
+	assert.equal( patternIgnored( '[0-9]{5}' ), false );
 } );

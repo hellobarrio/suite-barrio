@@ -24,6 +24,7 @@ import { formsData } from '../ui.js';
 import {
 	choiceRows,
 	keyProblem,
+	patternIgnored,
 	plainLabel,
 	presetRows,
 	renameChoice,
@@ -505,7 +506,22 @@ function FieldPanel( { field, saved, lang, previous, keys, onChange } ) {
 			<Fixed key={ name } lang={ lang }>
 				<SettingControl
 					name={ name }
-					schema={ prop }
+					schema={
+						'pattern' === name &&
+						patternIgnored( field.config.pattern ?? '' )
+							? {
+									...prop,
+									description: (
+										<span className="barrio-field__error">
+											{ __(
+												'Browsers ignore this pattern, so the value is checked only after sending. Inside square brackets put a backslash before - ( ) [ ] { } / and |, for example [\\d\\-]+.',
+												'barrio-suite'
+											) }
+										</span>
+									),
+								}
+							: prop
+					}
 					value={ field.config[ name ] }
 					onChange={ setConfig( name ) }
 				/>

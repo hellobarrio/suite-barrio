@@ -763,6 +763,8 @@ export function AgentsChat() {
 	const field = useRef();
 	// Interrompi: il passo in corso finisce, quello dopo non parte.
 	const stop = useRef( false );
+	// L'attesa di open(), che non è una risposta dell'AI.
+	const opening = useRef( false );
 	const [ stopping, setStopping ] = useState( false );
 	const id = useId();
 	// Quanto possono pesare i file di un messaggio (wp_max_upload_size()); 0: l'utente non può allegarne.
@@ -812,6 +814,7 @@ export function AgentsChat() {
 	}, [ chat.confirm ] );
 
 	const open = ( chatId ) => {
+		opening.current = true;
 		setBusy( true );
 		setError( null );
 		chatUrl( chatId );
@@ -822,7 +825,10 @@ export function AgentsChat() {
 				chatUrl( null );
 				fail( failure );
 			} )
-			.finally( () => setBusy( false ) );
+			.finally( () => {
+				opening.current = false;
+				setBusy( false );
+			} );
 	};
 
 	useEffect( () => {
@@ -966,8 +972,12 @@ export function AgentsChat() {
 	};
 
 	// La funzione i del messaggio index, annullata: niente più link all'editor. Anche se era già annullata dal registro.
-	const undo = ( index, i ) => {
-		const undone = () =>
+	// Il bottone sparisce: chi era su di lui torna al campo, non all'inizio della pagina.
+	const undo = ( index, i, button ) => {
+		const undone = () => {
+			if ( button === button.ownerDocument.activeElement ) {
+				field.current.focus();
+			}
 			setChat( ( current ) => ( {
 				...current,
 				messages: current.messages.map( ( message, m ) =>
@@ -981,6 +991,7 @@ export function AgentsChat() {
 						: message
 				),
 			} ) );
+		};
 		undoChange( chat.messages[ index ].calls[ i ].undo )
 			.then( undone )
 			.catch( ( failure ) => {
@@ -1245,8 +1256,14 @@ export function AgentsChat() {
 																),
 																call.label
 															) }
-															onClick={ () =>
-																undo( index, i )
+															onClick={ (
+																event
+															) =>
+																undo(
+																	index,
+																	i,
+																	event.currentTarget
+																)
 															}
 														>
 															{ __(
@@ -1413,6 +1430,17 @@ export function AgentsChat() {
 						{ busy && (
 							<div className="barrio-chat__wait">
 								<Loading />
+								<span className="screen-reader-text">
+									{ opening.current
+										? __(
+												'Loading the conversation…',
+												'barrio-suite'
+											)
+										: __(
+												'The AI is answering…',
+												'barrio-suite'
+											) }
+								</span>
 								{ 'model' === chat.next && ! stopping && (
 									<button
 										type="button"
