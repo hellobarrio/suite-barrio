@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-01T09:58:15+00:00\n"
+"POT-Creation-Date: 2026-12-15T16:13:17+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite-mailchimp\n"
@@ -29,92 +29,98 @@ msgstr ""
 msgid "Hellobarrio"
 msgstr ""
 
-#: barrio-suite-mailchimp.php:36
+#. translators: %s: address of the privacy policy of Mailchimp.
+#: barrio-suite-mailchimp.php:35
+#, php-format
+msgid "For the forms where the Mailchimp integration is turned on, after each entry the email address, the fields chosen and the tags go to Mailchimp (Intuit Mailchimp), into the audience chosen. Privacy policy of Mailchimp: %s"
+msgstr ""
+
+#: barrio-suite-mailchimp.php:51
 msgid "Adds who fills in the form to a Mailchimp audience, or updates the contact if it is already there."
 msgstr ""
 
-#: barrio-suite-mailchimp.php:40
+#: barrio-suite-mailchimp.php:55
 msgid "API key"
 msgstr ""
 
-#: barrio-suite-mailchimp.php:41
+#: barrio-suite-mailchimp.php:56
 msgid "From Profile → Extras → API keys in Mailchimp. It ends with the data center, like -us21."
 msgstr ""
 
-#: barrio-suite-mailchimp.php:48
+#: barrio-suite-mailchimp.php:63
 msgid "Audience ID"
 msgstr ""
 
-#: barrio-suite-mailchimp.php:49
+#: barrio-suite-mailchimp.php:64
 msgid "From Audience → Settings → Audience name and defaults. It can be different in every language."
 msgstr ""
 
-#: barrio-suite-mailchimp.php:53
+#: barrio-suite-mailchimp.php:68
 msgid "Email field"
 msgstr ""
 
-#: barrio-suite-mailchimp.php:59
+#: barrio-suite-mailchimp.php:74
 msgid "Ask to confirm by email (double opt-in)"
 msgstr ""
 
-#: barrio-suite-mailchimp.php:60
+#: barrio-suite-mailchimp.php:75
 msgid "Subscribe without confirmation"
 msgstr ""
 
-#: barrio-suite-mailchimp.php:62
+#: barrio-suite-mailchimp.php:77
 msgid "New contacts"
 msgstr ""
 
-#: barrio-suite-mailchimp.php:63
+#: barrio-suite-mailchimp.php:78
 msgid "Without a choice, Mailchimp emails new contacts a link to confirm. Subscribe without confirmation only if the form collects an explicit consent."
 msgstr ""
 
-#: barrio-suite-mailchimp.php:67
+#: barrio-suite-mailchimp.php:82
 msgid "Merge fields"
 msgstr ""
 
-#: barrio-suite-mailchimp.php:68
+#: barrio-suite-mailchimp.php:83
 msgid "The Mailchimp merge tag, like FNAME or PHONE, and the field that fills it. Choices are sent with their label."
 msgstr ""
 
-#: barrio-suite-mailchimp.php:73
+#: barrio-suite-mailchimp.php:88
 msgid "Tags"
 msgstr ""
 
-#: barrio-suite-mailchimp.php:74
+#: barrio-suite-mailchimp.php:89
 msgid "Added to every contact; separated by commas."
 msgstr ""
 
-#: barrio-suite-mailchimp.php:78
+#: barrio-suite-mailchimp.php:93
 msgid "Marketing consent field"
 msgstr ""
 
-#: barrio-suite-mailchimp.php:79
+#: barrio-suite-mailchimp.php:94
 msgid "The contact is added anyway; the consent tags only when this field is checked. To add only who consents, use the conditional logic."
 msgstr ""
 
-#: barrio-suite-mailchimp.php:84
+#: barrio-suite-mailchimp.php:99
 msgid "Consent tags"
 msgstr ""
 
-#: barrio-suite-mailchimp.php:85
+#: barrio-suite-mailchimp.php:100
 msgid "Added only when the marketing consent field is checked; separated by commas."
 msgstr ""
 
-#: barrio-suite-mailchimp.php:106
+#: barrio-suite-mailchimp.php:121
 msgid "the API key is missing or not valid (Settings)."
 msgstr ""
 
-#: barrio-suite-mailchimp.php:109
+#: barrio-suite-mailchimp.php:124
 msgid "the audience ID is missing."
 msgstr ""
 
-#: barrio-suite-mailchimp.php:114
+#: barrio-suite-mailchimp.php:129
 msgid "no email address: the email field is empty or not chosen."
 msgstr ""
 
 #. translators: %s: error from Mailchimp.
-#: barrio-suite-mailchimp.php:157
+#: barrio-suite-mailchimp.php:172
 #, php-format
 msgid "the contact was added, but not the tags: %s"
 msgstr ""

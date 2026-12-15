@@ -18,14 +18,12 @@ final class AdminTest extends WP_UnitTestCase {
 		parent::set_up();
 		$_SERVER['HTTPS'] = 'on';
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
-		update_option(
-			Meta::OPTION,
+		Meta::save(
 			[
 				'phone_id' => '1065',
 				'token'    => 'meta-token',
 				'secret'   => 'app-secret',
-			],
-			false
+			] + Meta::settings()
 		);
 		add_filter(
 			'pre_http_request',
@@ -64,6 +62,7 @@ final class AdminTest extends WP_UnitTestCase {
 
 		$settings = Meta::settings();
 		$this->assertSame( [ '2077', 'meta-token', 'new-secret', 'collega_whatsapp' ], [ $settings['phone_id'], $settings['token'], $settings['secret'], $settings['template'] ] );
+		$this->assertStringNotContainsString( 'new-secret', (string) wp_json_encode( get_option( Meta::OPTION ) ), 'Encrypted in the database.' );
 		$this->assertSame( 'success', $this->last()['type'] );
 		$page = $this->page( [ 'tab' => 'settings' ] );
 		$this->assertStringNotContainsString( 'meta-token', $page );
@@ -326,7 +325,7 @@ final class AdminTest extends WP_UnitTestCase {
 	public function test_a_notice_stays_until_whatsapp_is_set_up(): void {
 		$this->assertStringContainsString( 'WhatsApp is not set up yet', $this->page( [] ) );
 
-		update_option( Meta::OPTION, [ 'template' => 'collega_whatsapp' ] + Meta::settings(), false );
+		Meta::save( [ 'template' => 'collega_whatsapp' ] + Meta::settings() );
 
 		$this->assertStringNotContainsString( 'WhatsApp is not set up yet', $this->page( [] ) );
 	}

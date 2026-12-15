@@ -259,6 +259,20 @@ final class SeoGraphqlTest extends WP_UnitTestCase {
 		self::factory()->post->create( [ 'post_category' => [ $term ] ] );
 		$graph = json_decode( $this->query( self::GET_SCHEMA, [ 'uri' => '/category/pizze/' ] )['hbSeoSchema']['jsonLd'], true )['@graph'];
 		$this->assertSame( [ 'LocalBusiness', 'WebSite', 'CollectionPage', 'BreadcrumbList' ], array_column( $graph, '@type' ) );
+
+		// La pagina degli articoli è il loro archivio.
+		$blog = self::factory()->post->create(
+			[
+				'post_type' => 'page',
+				'post_name' => 'blog',
+			]
+		);
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $hidden );
+		update_option( 'page_for_posts', $blog );
+		$graph = json_decode( $this->query( self::GET_SCHEMA, [ 'uri' => '/blog/' ] )['hbSeoSchema']['jsonLd'], true )['@graph'];
+		$this->assertSame( [ 'LocalBusiness', 'WebSite', 'CollectionPage', 'BreadcrumbList' ], array_column( $graph, '@type' ) );
+		$this->assertArrayNotHasKey( 'datePublished', $graph[2] );
 	}
 
 	public function test_the_sitemap_is_the_one_of_wordpress_in_every_language(): void {

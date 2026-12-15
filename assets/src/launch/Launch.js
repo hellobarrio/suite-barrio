@@ -271,7 +271,12 @@ export function Launch() {
 		!! step &&
 		JSON.stringify( draft[ step.id ] ) !==
 			JSON.stringify( step.value( data[ step.id ], launch ) );
-	useUnsavedWarning( dirty );
+	// Toccato a mano: la proposta della guida, come il fuso del browser, non chiede conferma uscendo.
+	const start = step && fresh( step, data[ step.id ], launch );
+	const touched =
+		!! step &&
+		JSON.stringify( draft[ step.id ] ) !== JSON.stringify( start );
+	useUnsavedWarning( touched );
 
 	if ( ! launch ) {
 		return notice ? <Notice notice={ notice } /> : <Loading />;
@@ -284,15 +289,11 @@ export function Launch() {
 	};
 	// Ciò che si è scritto in un passaggio si perderebbe al primo salvataggio di un altro, che li ricarica tutti.
 	const leave = ( id ) => {
-		const start = step && fresh( step, data[ step.id ], launch );
-		const touched =
-			!! step &&
-			id !== step.id &&
-			JSON.stringify( draft[ step.id ] ) !== JSON.stringify( start );
-		if ( ! discard( touched ) ) {
+		const lost = touched && id !== step.id;
+		if ( ! discard( lost ) ) {
 			return;
 		}
-		if ( touched ) {
+		if ( lost ) {
 			setDraft( { ...draft, [ step.id ]: start } );
 		}
 		go( id );

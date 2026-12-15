@@ -34,7 +34,7 @@ final class Signature {
 		$error = match ( true ) {
 			! is_ssl() => 'The request is not in https.',
 			abs( time() - (int) $time ) > self::SECONDS => 'The request is too old, or a clock is wrong.',
-			'' === $nonce || ! hash_equals( $hash, (string) $request->get_header( 'X-Barrio-Signature' ) ) => 'The signature is wrong.',
+			'' === $secret || '' === $nonce || ! hash_equals( $hash, (string) $request->get_header( 'X-Barrio-Signature' ) ) => 'The signature is wrong.',
 			false !== get_transient( $seen ) => 'The request has already been received.',
 			default => null,
 		};

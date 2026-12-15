@@ -32,6 +32,7 @@ final class Extensions {
 	private const DOWNLOAD = self::REPO . '/releases/latest/download/';
 	private const CATALOG  = self::DOWNLOAD . 'catalog.json';
 	private const CACHE    = 'barrio_extensions_catalog';
+	private const FAILED   = 'barrio_extensions_catalog_error';
 	private const NIGHTLY  = 'barrio_nightly_update';
 
 	/** @var array<string, Item>|WP_Error|null Per richiesta: anche un errore, così non si riprova per ogni plugin. */
@@ -89,6 +90,7 @@ final class Extensions {
 		}
 		// Il catalogo e le versioni di adesso, non quelli dell'ultimo controllo di WordPress.
 		delete_site_transient( self::CACHE );
+		delete_site_transient( self::FAILED );
 		self::$catalog = null;
 		delete_site_transient( 'update_plugins' );
 		self::$night = true;
@@ -195,6 +197,7 @@ final class Extensions {
 	public static function list( WP_REST_Request $request ): WP_REST_Response {
 		if ( $request['refresh'] ) {
 			delete_site_transient( self::CACHE );
+			delete_site_transient( self::FAILED );
 			self::$catalog = null;
 		}
 		$catalog   = self::catalog();
@@ -321,15 +324,25 @@ final class Extensions {
 		if ( is_array( $cached ) ) {
 			return $cached;
 		}
-		$response = wp_remote_get( self::CATALOG, [ 'timeout' => 10 ] );
-		$plugins  = is_wp_error( $response ) ? null : ( json_decode( wp_remote_retrieve_body( $response ), true )['plugins'] ?? null );
+		// Un errore vale 5 minuti, come last_checked di WordPress: senza uscita verso GitHub ogni pagina aspetterebbe il
+		// timeout. Si tiene il motivo, e il messaggio si traduce a ogni lettura.
+		$reason  = get_site_transient( self::FAILED );
+		$plugins = null;
+		if ( ! is_string( $reason ) ) {
+			$response = wp_remote_get( self::CATALOG, [ 'timeout' => 10 ] );
+			$plugins  = is_wp_error( $response ) ? null : ( json_decode( wp_remote_retrieve_body( $response ), true )['plugins'] ?? null );
+			if ( ! is_array( $plugins ) ) {
+				$reason = is_wp_error( $response ) ? $response->get_error_message() : 'HTTP ' . wp_remote_retrieve_response_code( $response );
+				set_site_transient( self::FAILED, $reason, 5 * MINUTE_IN_SECONDS );
+			}
+		}
 		if ( ! is_array( $plugins ) ) {
 			return new WP_Error(
 				'barrio_catalog_unavailable',
 				sprintf(
 					/* translators: %s: error, for example "HTTP 404". */
 					__( 'The list of extensions could not be loaded from GitHub (%s). Try again later, or upload the zip of an extension.', 'barrio-suite' ),
-					is_wp_error( $response ) ? $response->get_error_message() : 'HTTP ' . wp_remote_retrieve_response_code( $response )
+					(string) $reason
 				)
 			);
 		}

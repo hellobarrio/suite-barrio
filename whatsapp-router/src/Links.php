@@ -74,6 +74,24 @@ final class Links {
 		if ( $error ) {
 			return new WP_Error( $error[0], $error[1], [ 'status' => $error[2] ] );
 		}
+		// Il numero è di tutti i clienti: pochi modelli al giorno per sito e per numero, contati prima di mandarli.
+		// ponytail: con richieste insieme il conteggio è approssimato, basta come freno.
+		$now    = time();
+		$counts = [];
+		$limits = [
+			"hb_whatsapp_limit_site_{$site}"     => 5,
+			'hb_whatsapp_limit_' . md5( $phone ) => 3,
+		];
+		foreach ( $limits as $key => $limit ) {
+			[ $count, $until ] = get_transient( $key ) ?: [ 0, $now + DAY_IN_SECONDS ];
+			if ( $count >= $limit ) {
+				return new WP_Error( 'hb_whatsapp_limit', 'Too many link messages for today.', [ 'status' => 429 ] );
+			}
+			$counts[ $key ] = [ $count + 1, $until ];
+		}
+		foreach ( $counts as $key => $count ) {
+			set_transient( $key, $count, max( 1, (int) $count[1] - $now ) );
+		}
 		$token    = bin2hex( random_bytes( 16 ) );
 		$template = Meta::template( $phone, [ $name, (string) ( Sites::find( $site )['name'] ?? '' ) ], [ "link:{$user}:{$token}", "deny:{$user}:{$token}" ] );
 		if ( is_wp_error( $template ) ) {

@@ -14,7 +14,6 @@ final class Settings {
 
 	private const OPTION = 'barrio_seo';
 
-	// Le voci del prototipo, senza Architect e InteriorDesigner: schema.org non li ha.
 	private const ORGANIZATION_TYPES = [ 'LocalBusiness', 'Organization', 'Restaurant', 'Hotel', 'Store', 'MedicalBusiness', 'LegalService', 'FinancialService', 'Attorney', 'Dentist', 'Physician', 'RealEstateAgent', 'LodgingBusiness', 'ProfessionalService' ];
 
 	// Una chiave assente nelle mappe per tipo e per tassonomia vale indicizzato e segui; per llms vedi Llms::preset().
@@ -32,7 +31,13 @@ final class Settings {
 					'follow' => true,
 				],
 			],
-			'taxonomies' => [],
+			// Gli archivi dei formati (/type/aside/) ripetono gli articoli, e il SEO non li mostra tra le tassonomie.
+			'taxonomies' => [
+				'post_format' => [
+					'index'  => false,
+					'follow' => true,
+				],
+			],
 			// Gli archivi per data ripetono i contenuti degli articoli.
 			'archives'   => [
 				'author' => [
@@ -159,7 +164,7 @@ final class Settings {
 							],
 						]
 					),
-					// Text e GeoShape del prototipo non sono luoghi con un nome per schema.org.
+					// Text e GeoShape non sono luoghi con un nome per schema.org.
 					'area_served' => self::list(
 						self::object(
 							[

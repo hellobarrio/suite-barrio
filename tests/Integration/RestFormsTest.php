@@ -168,6 +168,26 @@ final class RestFormsTest extends WP_UnitTestCase {
 		$this->assertSame( "Field key 'topic' is used twice.", $twice->get_data()['message'] );
 	}
 
+	// Un client REST diretto può mandare "false": la configurazione si salva come la legge lo schema.
+	public function test_the_field_config_is_saved_with_the_types_of_its_schema(): void {
+		$select = static fn( mixed $multiple ): array => [
+			'fields' => [
+				[ 'type' => 'select' ] + array_replace(
+					self::FORM['fields'][1],
+					[
+						'config' => [
+							'choices'  => [ 'info', 'quote' ],
+							'multiple' => $multiple,
+						],
+					]
+				),
+			],
+		] + self::FORM;
+		$id     = $this->request( 'POST', '/forms', $select( 'false' ) )->get_data()['id'];
+		$this->assertFalse( $this->json( $this->request( 'GET', "/forms/{$id}", query: [ 'context' => 'edit' ] )->get_data() )['fields'][0]['config']['multiple'] );
+		$this->assertSame( 400, $this->request( 'POST', '/forms', $select( 'maybe' ) )->get_status() );
+	}
+
 	// Un form salvato quando era valido non fa cadere Duplica se WordPress non ammette più un suo tipo di file.
 	public function test_duplicating_a_form_that_is_no_longer_valid_is_an_error(): void {
 		$file = [

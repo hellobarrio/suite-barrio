@@ -277,12 +277,13 @@ function init( form ) {
 	go( 0, false );
 }
 
-// Tornando indietro dalla pagina di ringraziamento il browser può mostrare questa com'era.
+// Tornando indietro dalla pagina di ringraziamento il browser può mostrare questa com'era, occupata. Un form
+// inviato senza redirect non è occupato e tiene il suo messaggio.
 // Uno solo e non uno per form: con le transizioni di pagina terrebbe in memoria i form tolti.
 window.addEventListener( 'pageshow', ( event ) => {
 	if ( event.persisted ) {
 		document
-			.querySelectorAll( 'form[data-barrio-form]' )
+			.querySelectorAll( 'form[data-barrio-form][aria-busy="true"]' )
 			.forEach( ( form ) => {
 				form.removeAttribute( 'aria-busy' );
 				form.querySelector( '.barrio-form__message' ).textContent = '';

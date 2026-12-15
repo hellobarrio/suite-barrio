@@ -406,10 +406,21 @@ final class RestForms {
 	private static function version( array $fields ): FormVersion {
 		return new FormVersion(
 			array_map(
-				static fn( array $f ): Field => new Field( $f['key'], $f['type'], $f['i18n'], $f['required'] ?? false, $f['config'] ?? [], $f['conditions'] ?? null ),
+				static fn( array $f ): Field => new Field( $f['key'], $f['type'], $f['i18n'], $f['required'] ?? false, self::config( $f['type'], $f['config'] ?? [] ), $f['conditions'] ?? null ),
 				$fields
 			)
 		);
+	}
+
+	/**
+	 * Con i tipi dello schema ("false" diventa false), ma solo se è valida: altrimenti la rifiuta FieldTypes::check().
+	 *
+	 * @param array<string, mixed> $config
+	 * @return array<string, mixed>
+	 */
+	private static function config( string $type, array $config ): array {
+		$schema = FieldTypes::schema( $type );
+		return $schema && true === rest_validate_value_from_schema( $config, $schema ) ? rest_sanitize_value_from_schema( $config, $schema ) : $config;
 	}
 
 	private static function not_found(): WP_Error {

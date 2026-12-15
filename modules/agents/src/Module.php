@@ -73,7 +73,14 @@ final class Module {
 		add_action( Log::CRON, [ Library::class, 'purge' ] );
 		add_action( Embeddings::CRON, [ Embeddings::class, 'cron' ] );
 		add_action( 'update_option_' . Ai::OPTION, [ Embeddings::class, 'changed' ] );
-		add_action( 'deleted_user', [ Conversations::class, 'forget_user' ] );
+		add_action(
+			'deleted_user',
+			static function ( int $user ): void {
+				Conversations::forget_user( $user );
+			}
+		);
+		add_filter( 'wp_privacy_personal_data_exporters', [ Conversations::class, 'exporters' ] );
+		add_filter( 'wp_privacy_personal_data_erasers', [ Conversations::class, 'erasers' ] );
 		add_action( 'rest_api_init', [ self::class, 'register' ] );
 		add_action( 'admin_menu', [ self::class, 'menu' ] );
 		add_filter( 'barrio_admin_data', [ self::class, 'admin_data' ] );

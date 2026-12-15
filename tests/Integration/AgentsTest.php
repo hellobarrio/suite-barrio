@@ -1063,7 +1063,19 @@ final class AgentsTest extends WP_UnitTestCase {
 		$author = self::factory()->user->create( [ 'role' => 'author' ] );
 		wp_set_current_user( $author );
 		$this->assertSame( 403, $this->run_ability( 'media-delete', [ 'id' => $image ] )->get_error_data()['status'] );
-		$this->assertSame( [ [ 'error' ], [ 'denied' ] ], array_slice( $this->log( 'status' ), -2 ) );
+		remove_all_filters( 'pre_http_request' );
+		add_filter( 'pre_http_request', fn() => $this->fail( 'A media file of others is not downloaded.' ) );
+		$this->assertSame(
+			403,
+			$this->run_ability(
+				'media-replace',
+				[
+					'id'  => $image,
+					'url' => 'https://example.org/altra.jpg',
+				]
+			)->get_error_data()['status']
+		);
+		$this->assertSame( [ [ 'error' ], [ 'denied' ], [ 'denied' ] ], array_slice( $this->log( 'status' ), -3 ) );
 		$this->assertSame( [ $md5, [] ], [ md5_file( $file ), $this->copies() ] );
 
 		// Chi non ha caricato il media e non modifica quelli degli altri non lo rimette dalla copia, che il server non serve.
@@ -1668,6 +1680,41 @@ final class AgentsTest extends WP_UnitTestCase {
 				'user'
 			)
 		);
+	}
+
+	// Se barrio_manage_agents va a un ruolo che non legge i contenuti privati o le bozze degli altri.
+	public function test_the_log_shows_and_searches_only_the_titles_its_reader_may_read(): void {
+		$this->admin();
+		$private = self::factory()->post->create(
+			[
+				'post_type'   => 'page',
+				'post_status' => 'private',
+				'post_title'  => 'Listino riservato',
+			]
+		);
+		$item    = wp_update_nav_menu_item(
+			wp_create_nav_menu( 'Menu' ),
+			0,
+			[
+				'menu-item-object-id' => $private,
+				'menu-item-object'    => 'page',
+				'menu-item-type'      => 'post_type',
+				'menu-item-status'    => 'publish',
+			]
+		);
+		Log::add( 'barrio-suite/content-update', LogStatus::Ok, 'Update a content', ObjectType::Post, $private );
+		Log::add( 'barrio-suite/menus-move-item', LogStatus::Ok, 'Move a menu item', ObjectType::Post, $item );
+		$read = fn( array $params = [] ): array => $this->rest( 'GET', '/barrio/v1/agents/log', $params )->get_data();
+		$this->assertSame( [ 'Listino riservato', 'Listino riservato' ], array_column( $read()['rows'], 'object' ) );
+		$this->assertSame( 1, $read( [ 'search' => 'riservato' ] )['total'] );
+
+		$author = self::factory()->user->create( [ 'role' => 'author' ] );
+		get_userdata( $author )->add_cap( Module::CAP );
+		wp_set_current_user( $author );
+		$this->assertSame( [ "Content #{$item}", "Content #{$private}" ], array_column( $read()['rows'], 'object' ), 'Also the menu item that takes the title of the page.' );
+		$found = $read( [ 'search' => 'riservato' ] );
+		$this->assertSame( [ 0, [], 0 ], [ $found['total'], $found['rows'], $found['counts']['ok'] ], 'The counts too.' );
+		$this->assertSame( 2, $read( [ 'search' => 'Update a content' ] )['total'] + $read( [ 'search' => 'Move' ] )['total'], 'The summary is searched as before.' );
 	}
 
 	public function test_who_manages_the_agents_or_made_the_change_undoes_it_once_with_their_permissions(): void {

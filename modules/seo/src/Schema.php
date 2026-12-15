@@ -41,9 +41,11 @@ final class Schema {
 			),
 		];
 		if ( null !== $meta ) {
+			// La pagina degli articoli è il loro archivio, come per Meta: le date della pagina non dicono niente.
+			$posts  = $queried instanceof WP_Post && 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_for_posts' ) === $queried->ID;
 			$crumbs = self::breadcrumb( $meta, $queried, $home );
 			$page   = [
-				'@type'              => $queried instanceof WP_Post ? 'WebPage' : 'CollectionPage',
+				'@type'              => $queried instanceof WP_Post && ! $posts ? 'WebPage' : 'CollectionPage',
 				'@id'                => "{$meta['canonical']}#webpage",
 				'url'                => $meta['canonical'],
 				'name'               => $meta['title'],
@@ -54,9 +56,11 @@ final class Schema {
 				'breadcrumb'         => $crumbs ? [ '@id' => $crumbs['@id'] ] : null,
 			];
 			if ( $queried instanceof WP_Post ) {
-				$page['datePublished'] = get_post_time( DATE_W3C, true, $queried );
-				$page['dateModified']  = get_post_modified_time( DATE_W3C, true, $queried );
-				$list                  = self::item_list( (string) get_post_meta( $queried->ID, '_barrio_seo_collection', true ) );
+				if ( ! $posts ) {
+					$page['datePublished'] = get_post_time( DATE_W3C, true, $queried );
+					$page['dateModified']  = get_post_modified_time( DATE_W3C, true, $queried );
+				}
+				$list = self::item_list( (string) get_post_meta( $queried->ID, '_barrio_seo_collection', true ) );
 				if ( $list ) {
 					$page['@type']      = 'CollectionPage';
 					$page['mainEntity'] = $list;
@@ -81,16 +85,18 @@ final class Schema {
 	 */
 	public static function organization( array $o, string $home, string $description ): array {
 		$company = Company::settings();
-		$address = self::clean(
+		// La sede legale, se è un indirizzo: il solo paese no.
+		$place   = Company::data()['address'];
+		$address = $place ? self::clean(
 			[
 				'@type'           => 'PostalAddress',
-				'streetAddress'   => $company['address']['street'],
-				'postalCode'      => $company['address']['postal_code'],
-				'addressLocality' => $company['address']['locality'],
-				'addressRegion'   => $company['address']['region'],
-				'addressCountry'  => $company['address']['country'],
+				'streetAddress'   => $place['street'],
+				'postalCode'      => $place['postal_code'],
+				'addressLocality' => $place['locality'],
+				'addressRegion'   => $place['region'],
+				'addressCountry'  => $place['country'],
 			]
-		);
+		) : null;
 		$offers  = array_map(
 			static fn( array $item ): array => self::clean(
 				[
@@ -129,8 +135,9 @@ final class Schema {
 				'email'           => $company['email'],
 				'vatID'           => $company['vat_id'],
 				'taxID'           => $company['tax_code'],
-				'address'         => count( $address ) > 1 ? $address : null,
-				'geo'             => null === $geo['latitude'] || null === $geo['longitude'] ? null : [
+				'address'         => $address,
+				// Come gli orari: una proprietà dei luoghi, cioè delle attività locali.
+				'geo'             => 'Organization' === $o['type'] || null === $geo['latitude'] || null === $geo['longitude'] ? null : [
 					'@type'     => 'GeoCoordinates',
 					'latitude'  => $geo['latitude'],
 					'longitude' => $geo['longitude'],

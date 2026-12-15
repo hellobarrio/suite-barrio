@@ -2,6 +2,7 @@
 
 namespace BarrioSuite\Tests\Integration;
 
+use BarrioSuite\Database\Db;
 use BarrioSuite\Seo\Llms;
 use BarrioSuite\Seo\Meta;
 use BarrioSuite\Seo\Module;
@@ -268,6 +269,30 @@ final class SeoOutputTest extends WP_UnitTestCase {
 		$this->assertSame( $page['breadcrumb']['@id'], $breadcrumb['@id'] );
 	}
 
+	public function test_the_posts_page_is_a_collection_without_the_dates_of_the_page(): void {
+		[ $blog, $about ] = array_map(
+			static fn( string $title ): int => self::factory()->post->create(
+				[
+					'post_type'  => 'page',
+					'post_title' => $title,
+				]
+			),
+			[ 'Blog', 'Chi siamo' ]
+		);
+		$page             = function ( string $url ): array {
+			$graph = json_decode( (string) $this->head( $url )->query( '//script[@type="application/ld+json"]' )->item( 0 )?->textContent, true )['@graph'];
+			return [ $graph[2]['@type'] ?? null, isset( $graph[2]['datePublished'] ) ];
+		};
+		update_option( 'page_for_posts', $blog );
+
+		$this->assertSame( [ 'WebPage', true ], $page( (string) get_permalink( $blog ) ), 'With the latest posts on the home page the option is left over: a page.' );
+		$this->assertSame( [ 'CollectionPage', false ], $page( home_url( '/' ) ) );
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $about );
+		$this->assertSame( [ 'CollectionPage', false ], $page( (string) get_permalink( $blog ) ) );
+		$this->assertSame( [ 'WebPage', true ], $page( home_url( '/' ) ) );
+	}
+
 	public function test_the_sitemap_has_only_indexable_unprotected_content(): void {
 		$cat       = self::factory()->category->create();
 		$public    = self::factory()->post->create( [ 'post_category' => [ $cat ] ] );
@@ -280,6 +305,7 @@ final class SeoOutputTest extends WP_UnitTestCase {
 		update_post_meta( $noindex, '_barrio_seo_index', 'noindex' );
 		update_term_meta( $hidden, '_barrio_seo_index', 'noindex' );
 		update_post_meta( $kept, '_barrio_seo_index', 'index' );
+		set_post_format( $public, 'aside' );
 		Settings::save(
 			[
 				'index' => [
@@ -312,6 +338,7 @@ final class SeoOutputTest extends WP_UnitTestCase {
 		$terms = array_column( $registry->get_provider( 'taxonomies' )->get_url_list( 1, 'category' ), 'loc' );
 		$this->assertContains( get_term_link( $cat ), $terms );
 		$this->assertNotContains( get_term_link( $hidden ), $terms );
+		$this->assertSame( [], $registry->get_provider( 'taxonomies' )->get_url_list( 1, 'post_format' ), 'The archives of the formats repeat the posts.' );
 
 		$sitemaps = new WP_Sitemaps();
 		$sitemaps->register_sitemaps();
@@ -356,6 +383,15 @@ final class SeoOutputTest extends WP_UnitTestCase {
 		$this->assertSame( 410, $status );
 		$this->assertTrue( is_404(), 'A 410 shows the 404 template, even for an existing page.' );
 		$this->assertSame( [ false, false ], [ has_action( 'template_redirect', 'redirect_canonical' ), has_action( 'template_redirect', 'wp_old_slug_redirect' ) ], 'WordPress does not guess another content with a similar slug.' );
+	}
+
+	public function test_an_error_of_the_database_skips_the_redirects_and_the_site_stays_up(): void {
+		global $wpdb;
+		RedirectRepository::create( '/vecchia', '/nuova', RedirectCode::MovedPermanently );
+		$suppress = $wpdb->suppress_errors();
+		add_filter( 'query', static fn( string $query ): string => str_contains( $query, Db::table( 'redirects' ) ) ? 'SELECT broken' : $query );
+		$this->assertNull( $this->redirect( '/vecchia' ) );
+		$wpdb->suppress_errors( $suppress );
 	}
 
 	public function test_a_changed_url_gets_a_301_without_chains_or_loops(): void {
@@ -508,6 +544,31 @@ final class SeoOutputTest extends WP_UnitTestCase {
 		$hidden = $page( 'Area riservata' );
 		update_post_meta( $hidden, '_barrio_seo_index', 'noindex' );
 		$item( $main, $hidden );
+		// Il core lascia valide le voci verso pagine private o in bozza.
+		foreach ( [ 'private', 'draft' ] as $status ) {
+			$item(
+				$main,
+				self::factory()->post->create(
+					[
+						'post_type'   => 'page',
+						'post_status' => $status,
+						'post_title'  => "Pagina {$status}",
+					]
+				)
+			);
+		}
+		$cat = self::factory()->category->create( [ 'name' => 'Categoria nascosta' ] );
+		update_term_meta( $cat, '_barrio_seo_index', 'noindex' );
+		wp_update_nav_menu_item(
+			$main,
+			0,
+			[
+				'menu-item-object-id' => $cat,
+				'menu-item-object'    => 'category',
+				'menu-item-type'      => 'taxonomy',
+				'menu-item-status'    => 'publish',
+			]
+		);
 		set_theme_mod( 'nav_menu_locations', [ 'primary' => $main ] );
 		Settings::save(
 			[
@@ -522,6 +583,8 @@ final class SeoOutputTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( "## Navigation\n\n**Principale:** [Contatti](", $text );
 		$this->assertStringNotContainsString( 'Vecchio tema', $text, 'A menu without a location is not in the site.' );
 		$this->assertStringNotContainsString( 'Area riservata', $text );
+		$this->assertStringNotContainsString( 'Pagina', $text, 'Neither private nor draft.' );
+		$this->assertStringNotContainsString( 'Categoria nascosta', $text );
 	}
 
 	public function test_llms_txt_never_has_protected_or_noindex_content(): void {

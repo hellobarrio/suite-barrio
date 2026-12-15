@@ -91,7 +91,8 @@ final class RestPublic {
 			/* translators: %s: maximum size, for example "8 MB". */
 			return new WP_Error( 'barrio_too_large', sprintf( __( 'The files are too large. Maximum total size: %s.', 'barrio-suite' ), size_format( $limit ) ), [ 'status' => 413 ] );
 		}
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : null;
+		// Come in GraphQL: un frontend headless che invia con la sua application password ha lo stesso IP per tutti.
+		$ip = ! current_user_can( 'edit_posts' ) && isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : null;
 		// Errori e messaggio standard nella lingua del visitatore, non in quella della richiesta REST.
 		return I18n::in(
 			I18n::resolve( $input['_barrio_lang'] ?? null ),

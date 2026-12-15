@@ -282,8 +282,8 @@ final class Reply {
 	 * @return list<array<string, mixed>>
 	 */
 	private static function calls( array $calls, int $site ): array {
-		// Le letture no (ogni modifica riuscita ha Annulla, e un annullamento dalla chat la sua riga): ogni messaggio
-		// oltre i 1.000 del mese si paga.
+		// Le letture no (ogni modifica riuscita ha Annulla, e un annullamento dalla chat la sua riga): in chat sarebbero
+		// solo rumore.
 		$calls = array_values(
 			array_filter(
 				array_map( static fn( mixed $call ): array => (array) $call, $calls ),

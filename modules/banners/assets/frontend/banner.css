@@ -28,7 +28,6 @@
 	overflow: hidden;
 	color: inherit;
 	text-decoration: none;
-	user-select: none;
 }
 
 a.barrio-banner__body:hover .barrio-banner__text,

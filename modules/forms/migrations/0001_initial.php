@@ -167,8 +167,8 @@ return static function ( wpdb $wpdb ): void {
 			CONSTRAINT {$p}be_url_chk CHECK (source_url NOT REGEXP '[?#]')",
 
 		// Un valore per riga: una checkbox con tre scelte occupa tre righe (position). Si salva il
-		// valore dell'opzione, non l'etichetta, quindi filtri e statistiche non dipendono dalla lingua.
-		// field_value serve a filtri, statistiche e ricerca GDPR per email.
+		// valore dell'opzione, non l'etichetta, quindi l'ordinamento per campo non dipende dalla lingua.
+		// field_value serve alla ricerca GDPR per email (EntryRepository::by_email()) e alla FK bev_field_fk.
 		'entry_values'            => "
 			entry_id  BIGINT UNSIGNED   NOT NULL,
 			field_id  BIGINT UNSIGNED   NOT NULL,

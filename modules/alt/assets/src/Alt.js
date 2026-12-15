@@ -51,6 +51,9 @@ const AI_SETUP = __(
 // Le più recenti per prime, tra quelle senza testo alternativo.
 const INITIAL = { ...initialQuery( 'date', 'desc' ), alt: 'missing' };
 
+// Il nome di una riga: nel titolo, nella casella e nelle azioni.
+const rowName = ( row ) => row.title || row.file;
+
 // Senza i filtri vuoti, che il server rifiuterebbe.
 const params = ( query ) =>
 	new URLSearchParams(
@@ -79,6 +82,7 @@ const generate = ( id, save = false ) =>
 function AltModal( { row, start, onSaved, onClose } ) {
 	const [ alt, setAlt ] = useState( row.alt );
 	const [ title, setTitle ] = useState( row.title );
+	// 'generate', 'save' o false: ogni bottone dice solo la sua attesa.
 	const [ busy, setBusy ] = useState( false );
 	const [ notice, setNotice ] = useState( null );
 	const dirty = alt !== row.alt || title !== row.title;
@@ -86,7 +90,7 @@ function AltModal( { row, start, onSaved, onClose } ) {
 		setNotice( { status: 'error', message: errorMessage( error ) } );
 
 	const fill = () => {
-		setBusy( true );
+		setBusy( 'generate' );
 		setNotice( null );
 		generate( row.id )
 			.then( ( text ) => {
@@ -107,7 +111,7 @@ function AltModal( { row, start, onSaved, onClose } ) {
 	}, [] );
 
 	const save = () => {
-		setBusy( true );
+		setBusy( 'save' );
 		setNotice( null );
 		apiFetch( {
 			path: `/wp/v2/media/${ row.id }`,
@@ -133,12 +137,14 @@ function AltModal( { row, start, onSaved, onClose } ) {
 					<button
 						type="button"
 						className="barrio-button is-primary"
-						disabled={ busy || ! dirty }
+						disabled={ !! busy || ! dirty }
 						onClick={ save }
 					>
 						<Lucide name="save" />
 						<span className="barrio-button__text">
-							{ __( 'Save', 'barrio-suite' ) }
+							{ 'save' === busy
+								? __( 'Saving…', 'barrio-suite' )
+								: __( 'Save', 'barrio-suite' ) }
 						</span>
 					</button>
 				</>
@@ -174,13 +180,13 @@ function AltModal( { row, start, onSaved, onClose } ) {
 								type="button"
 								className="barrio-button"
 								disabled={
-									busy || ! altData.ai || ! row.supported
+									!! busy || ! altData.ai || ! row.supported
 								}
 								onClick={ fill }
 							>
 								<Icon name="lightbulb" />
 								<span className="barrio-button__text">
-									{ busy
+									{ 'generate' === busy
 										? __( 'Generating…', 'barrio-suite' )
 										: __(
 												'Generate with AI',
@@ -394,7 +400,7 @@ export function AltText() {
 			}
 			const message = sprintf(
 				/* translators: 1: number of images done, 2: number of images. */
-				__( '%1$d of %2$d images done.', 'barrio-suite' ),
+				__( 'Images processed: %1$d/%2$d', 'barrio-suite' ),
 				done,
 				ids.length
 			);
@@ -470,10 +476,10 @@ export function AltText() {
 							className="barrio-table__title"
 							onClick={ () => setEditing( { row } ) }
 						>
-							{ row.title || row.file }
+							{ rowName( row ) }
 						</button>
 					) : (
-						row.title || row.file
+						rowName( row )
 					) }
 				</span>
 			),
@@ -521,9 +527,9 @@ export function AltText() {
 						label={ sprintf(
 							/* translators: %s: name of the row: a form, a page, a post or a term. */
 							__( 'Actions for "%s"', 'barrio-suite' ),
-							row.title || row.file
+							rowName( row )
 						) }
-						name={ row.title || row.file }
+						name={ rowName( row ) }
 						main={ {
 							label: __( 'Generate', 'barrio-suite' ),
 							icon: 'lightbulb',
@@ -569,6 +575,7 @@ export function AltText() {
 				initial={ INITIAL }
 				onQuery={ setQuery }
 				title={ __( 'Images', 'barrio-suite' ) }
+				name={ rowName }
 				search={ __( 'Search images', 'barrio-suite' ) }
 				empty={
 					'missing' === query.alt && ! query.search

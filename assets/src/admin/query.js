@@ -38,8 +38,8 @@ const compare = ( a, b ) =>
 			} );
 
 /**
- * Per le tabelle con pochi dati, tutti nel browser (i form). Le registrazioni passeranno la
- * stessa query al server.
+ * Per le tabelle con pochi dati, tutti nel browser (i form). Le registrazioni passano la stessa
+ * query al server.
  *
  * @param {Array}    rows
  * @param {Object}   query  { search, sort, order, page }.

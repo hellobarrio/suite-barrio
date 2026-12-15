@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-15T16:09:34+00:00\n"
+"POT-Creation-Date: 2026-12-15T16:13:19+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite-wpgraphql\n"
@@ -41,28 +41,28 @@ msgstr ""
 msgid "Thank you, your submission has been received."
 msgstr ""
 
-#: frontend.php:161
+#: frontend.php:165
 msgid "The address of the frontend must start with https:// or http://."
 msgstr ""
 
-#: frontend.php:167
+#: frontend.php:171
 msgid "The token can only have letters, numbers and the characters . _ ~ + / = - without spaces."
 msgstr ""
 
-#: frontend.php:193
+#: frontend.php:197
 msgid "Write the address of the frontend and at least one tag."
 msgstr ""
 
-#: frontend.php:197
+#: frontend.php:201
 msgid "The frontend cleared its cache."
 msgstr ""
 
-#: frontend.php:211
+#: frontend.php:215
 msgid "The frontend did not answer: check its address."
 msgstr ""
 
 #. translators: %d: HTTP status code, like 401.
-#: frontend.php:214
+#: frontend.php:218
 #, php-format
 msgid "The frontend answered with the error %d: with 401, the token is not the one of the frontend."
 msgstr ""

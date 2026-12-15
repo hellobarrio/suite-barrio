@@ -151,8 +151,11 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 
 	public function test_hours_come_from_google_with_the_last_week_of_the_prototype(): void {
 		wp_schedule_event( time(), 'daily', 'suite_barrio_cron_aggiorna_orari' );
+		$this->migrate( 'hours', true );
+		$this->assertSame( 0, did_action( 'barrio_hours_changed' ), 'A dry run writes nothing.' );
 		$report = $this->migrate( 'hours' );
 		$hours  = get_option( 'barrio_hours' );
+		$this->assertSame( 1, did_action( 'barrio_hours_changed' ), 'As when the module writes: a headless frontend is told.' );
 
 		$this->assertSame( [ 'google', 'ChIJ123' ], [ $hours['source'], $hours['place_id'] ] );
 		$this->assertSame(
@@ -224,9 +227,20 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 		update_term_meta( $kept, 'suite_barrio_term_order', 5 );
 		update_term_meta( $kept, '_barrio_order', 9 );
 
+		$changed = [];
+		add_action(
+			'barrio_ordering_changed',
+			static function ( string $kind, string $name ) use ( &$changed ): void {
+				$changed[] = "{$kind}:{$name}";
+			},
+			10,
+			2
+		);
 		$dry = $this->migrate( 'ordering', true );
 		$this->assertSame( '', get_term_meta( $first, '_barrio_order', true ) );
+		$this->assertSame( [], $changed );
 		$report = $this->migrate( 'ordering' );
+		$this->assertSame( [ 'post:page', 'term:category' ], $changed );
 
 		$this->assertSame( $dry['counts'], $report['counts'] );
 		$this->assertSame( [ 3, 2, 1 ], [ $report['counts'][0]['found'], $report['counts'][0]['migrated'], $report['counts'][0]['skipped'] ] );

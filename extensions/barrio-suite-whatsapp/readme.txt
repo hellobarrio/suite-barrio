@@ -20,7 +20,7 @@ On WhatsApp the chat works as in Barrio → AI agents → Chat: the same tools a
 * A number is unlinked from the site, from the router, from WhatsApp, and by itself when its user is deleted or can no longer use the chat. Remove key in the WhatsApp card, and uninstalling the extension, unlink the number of the site and tell the router.
 * The site accepts a request of the router only in https, signed with the key, within five minutes and once, and only for a user with that number linked who can use the chat.
 
-It needs Barrio Suite with the AI agents module on and its chat set up, and a Barrio WhatsApp Router with the key of the site.
+It needs Barrio Suite with the AI agents module on and its chat set up, and a Barrio WhatsApp Router with the key of the site. The router must be public, on a port WordPress allows (80, 443 or 8080, filter `http_allowed_safe_ports`); one on a private network needs the filter `http_request_host_is_external`.
 
 == External services ==
 

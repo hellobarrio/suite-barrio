@@ -39,7 +39,7 @@ final class Sites {
 			[
 				'name'       => $name,
 				'url'        => $url,
-				'secret'     => $secret,
+				'secret'     => Crypto::encrypt( $secret ),
 				'created_at' => gmdate( 'Y-m-d H:i:s' ),
 			]
 		);
@@ -71,7 +71,7 @@ final class Sites {
 			'id'     => (int) $row['id'],
 			'name'   => (string) $row['name'],
 			'url'    => (string) $row['url'],
-			'secret' => (string) $row['secret'],
+			'secret' => (string) Crypto::decrypt( (string) $row['secret'] ),
 		] : null;
 	}
 
@@ -132,6 +132,7 @@ final class Sites {
 			}
 			return new WP_Error( $error, (string) ( $answer['message'] ?? "The site answered {$code}." ), [ 'status' => $code ] );
 		}
-		return is_array( $answer ) ? $answer : [];
+		// Una pagina al posto del JSON, come quella di un login o di un anti-bot dell'hosting, non è un passo vuoto.
+		return is_array( $answer ) ? $answer : new WP_Error( 'hb_whatsapp_site', "The site answered {$code} without JSON.", [ 'status' => 502 ] );
 	}
 }

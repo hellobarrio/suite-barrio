@@ -4,6 +4,7 @@ namespace BarrioSuite\Seo;
 
 use BarrioSuite\Database\Db;
 use BarrioSuite\Seo\Repository\RedirectRepository;
+use RuntimeException;
 
 /**
  * I redirect nel sito, e quelli automatici quando cambia l'URL di un contenuto pubblicato o di un termine
@@ -23,7 +24,12 @@ final class Redirects {
 	// template_redirect, priorità 0: prima di redirect_canonical e del redirect dei vecchi slug del core.
 	public static function run(): void {
 		global $wp_query;
-		$redirect = self::match( sanitize_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '/' ) ) );
+		// Un errore del database (Db) non ferma il sito: i redirect saltano.
+		try {
+			$redirect = self::match( sanitize_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '/' ) ) );
+		} catch ( RuntimeException ) {
+			return;
+		}
 		if ( null === $redirect ) {
 			return;
 		}

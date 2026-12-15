@@ -12,6 +12,7 @@ use BarrioSuite\Seo\Sitemaps;
 use GraphQL\Deferred;
 use WPGraphQL\AppContext;
 use WPGraphQL\Model\Post;
+use WPGraphQL\Model\PostType;
 use WPGraphQL\Model\Term;
 
 defined( 'ABSPATH' ) || exit;
@@ -287,9 +288,12 @@ function barrio_wpgraphql_seo_settings(): array {
  * @return array{jsonLd: string}
  */
 function barrio_wpgraphql_schema( mixed $node ): array {
+	// La pagina degli articoli: WPGraphQL dà il tipo post, l'head la pagina.
+	$blog   = 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_for_posts' ) : 0;
 	$object = match ( true ) {
 		$node instanceof Post => barrio_wpgraphql_seo_post( $node ),
 		$node instanceof Term => get_term( $node->term_id ),
+		$node instanceof PostType && 'post' === $node->name && $blog > 0 => get_post( $blog ),
 		default               => null,
 	};
 	$meta = match ( true ) {

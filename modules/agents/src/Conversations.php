@@ -102,8 +102,90 @@ final class Conversations {
 		Db::query( $wpdb->prepare( 'DELETE FROM %i WHERE updated_at < %s', Db::table( 'agents_chats' ), gmdate( 'Y-m-d H:i:s', time() - Log::DAYS * DAY_IN_SECONDS ) ) );
 	}
 
-	public static function forget_user( int $user_id ): void {
+	public static function forget_user( int $user_id ): int {
 		global $wpdb;
-		Db::query( $wpdb->prepare( 'DELETE FROM %i WHERE user_id = %d', Db::table( 'agents_chats' ), $user_id ) );
+		return Db::query( $wpdb->prepare( 'DELETE FROM %i WHERE user_id = %d', Db::table( 'agents_chats' ), $user_id ) );
+	}
+
+	/**
+	 * Strumenti → Esporta e Cancella i dati personali: le conversazioni dell'utente con quell'email. Dei terzi citati nei
+	 * messaggi restano i 90 giorni.
+	 *
+	 * @param array<string, mixed> $exporters
+	 * @return array<string, mixed>
+	 */
+	public static function exporters( array $exporters ): array {
+		$exporters['barrio-agents'] = [
+			'exporter_friendly_name' => __( 'AI agent conversations', 'barrio-suite' ),
+			'callback'               => [ self::class, 'export' ],
+		];
+		return $exporters;
+	}
+
+	/**
+	 * @param array<string, mixed> $erasers
+	 * @return array<string, mixed>
+	 */
+	public static function erasers( array $erasers ): array {
+		$erasers['barrio-agents'] = [
+			'eraser_friendly_name' => __( 'AI agent conversations', 'barrio-suite' ),
+			'callback'             => [ self::class, 'erase' ],
+		];
+		return $erasers;
+	}
+
+	/**
+	 * I messaggi come li vede chi scrive, senza ciò che hanno letto gli strumenti (contents). WordPress chiede le pagine
+	 * finché done.
+	 *
+	 * @return array{data: list<array{group_id: string, group_label: string, item_id: string, data: list<array{name: string, value: string}>}>, done: bool}
+	 */
+	public static function export( string $email, int $page = 1 ): array {
+		global $wpdb;
+		$user = get_user_by( 'email', $email );
+		$rows = $user ? Db::rows( $wpdb->prepare( 'SELECT id, title, messages, updated_at FROM %i WHERE user_id = %d ORDER BY id LIMIT 20 OFFSET %d', Db::table( 'agents_chats' ), $user->ID, ( max( 1, $page ) - 1 ) * 20 ) ) : [];
+		$data = [];
+		foreach ( $rows as $row ) {
+			$lines = [];
+			foreach ( (array) json_decode( (string) $row['messages'], true ) as $message ) {
+				if ( '' !== (string) ( $message['text'] ?? '' ) ) {
+					$lines[] = [
+						'name'  => 'user' === ( $message['role'] ?? '' ) ? __( 'You', 'barrio-suite' ) : __( 'AI', 'barrio-suite' ),
+						'value' => (string) $message['text'],
+					];
+				}
+			}
+			$data[] = [
+				'group_id'    => 'barrio-agents',
+				'group_label' => __( 'AI agent conversations', 'barrio-suite' ),
+				'item_id'     => "barrio-agents-chat-{$row['id']}",
+				'data'        => [
+					[
+						'name'  => __( 'Title', 'barrio-suite' ),
+						'value' => (string) $row['title'],
+					],
+					[
+						'name'  => __( 'Date', 'barrio-suite' ),
+						'value' => (string) wp_date( 'Y-m-d H:i', (int) strtotime( "{$row['updated_at']} UTC" ) ),
+					],
+					...$lines,
+				],
+			];
+		}
+		return [
+			'data' => $data,
+			'done' => count( $rows ) < 20,
+		];
+	}
+
+	/** @return array{items_removed: bool, items_retained: bool, messages: list<string>, done: bool} */
+	public static function erase( string $email ): array {
+		$user = get_user_by( 'email', $email );
+		return [
+			'items_removed'  => $user && self::forget_user( $user->ID ) > 0,
+			'items_retained' => false,
+			'messages'       => [],
+			'done'           => true,
+		];
 	}
 }

@@ -269,6 +269,15 @@ final class ExtensionsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'cURL error 6', $response->get_data()['error'] );
 		$this->assertSame( [ [ 'barrio-suite-demo', 'Barrio Suite Demo', null, '0.1.0', true ] ], $this->extensions( $response ) );
 		$this->assertSame( 502, $this->request( 'POST', 'update' )->get_status() );
+
+		// Le pagine dopo non aspettano GitHub per 5 minuti, con lo stesso errore; Aggiorna lo chiama di nuovo.
+		$this->requests = [];
+		( new ReflectionProperty( Extensions::class, 'catalog' ) )->setValue( null, null );
+		$this->assertStringContainsString( 'cURL error 6', $this->request( 'GET' )->get_data()['error'] );
+		$this->assertSame( [], $this->requests );
+		$this->catalog = [ 'barrio-suite-demo' => self::item( 'Barrio Suite Demo', '0.1.0' ) ];
+		$this->assertSame( '', $this->request( 'GET', refresh: true )->get_data()['error'] ?? '' );
+		$this->assertCount( 1, $this->requests );
 	}
 
 	public function test_only_who_manages_plugins_can_use_the_page(): void {

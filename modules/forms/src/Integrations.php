@@ -239,7 +239,11 @@ final class Integrations {
 
 	// L'esito è nella lingua del sito, come le note delle notifiche.
 	private static function note( int $entry_id, string $slug, string $label, mixed $result ): void {
-		$error = $result instanceof WP_Error ? $result : null;
+		$error = match ( true ) {
+			$result instanceof WP_Error => $result,
+			true === $result => null,
+			default => new WP_Error( 'barrio_integration_result' ),
+		};
 		I18n::in(
 			I18n::languages()[0],
 			static fn() => EntryRepository::add_note(
@@ -255,6 +259,8 @@ final class Integrations {
 					null => sprintf( __( 'Sent to %s.', 'barrio-suite' ), $label ),
 					/* translators: %s: integration name, for example Mailchimp. */
 					'barrio_outbound' => sprintf( __( 'Not sent to %s: this is a test copy of the site.', 'barrio-suite' ), $label ),
+					/* translators: %s: integration name, for example Mailchimp. */
+					'barrio_integration_result' => sprintf( __( 'Could not send to %s: the integration did not say whether it sent the entry.', 'barrio-suite' ), $label ),
 					/* translators: 1: integration name, for example Mailchimp; 2: error message. */
 					default => sprintf( __( 'Could not send to %1$s: %2$s', 'barrio-suite' ), $label, $error->get_error_message() ),
 				}

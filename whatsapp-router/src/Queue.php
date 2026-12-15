@@ -262,7 +262,8 @@ final class Queue {
 	private static function chat( string $phone, string $wamid, array $link, array $data, array $files = [] ): void {
 		$data    = array_merge( [ 'event' => 'message' ], $data );
 		$sources = [];
-		while ( true ) {
+		// Più dei 10 giri della chat del core: un giro lungo si divide in più passi.
+		for ( $round = 0; $round < 30; ++$round ) {
 			$step  = self::call( $phone, $wamid, $link, $data, $files );
 			$files = [];
 			if ( is_wp_error( $step ) ) {
@@ -287,6 +288,7 @@ final class Queue {
 			self::typing( $wamid );
 			$data = [ 'event' => 'continue' ];
 		}
+		Meta::text( $phone, self::error( new WP_Error( 'hb_whatsapp_steps', 'it asked for another step 30 times in a row.', [ 'status' => 508 ] ), $link['name'] ) );
 	}
 
 	/**
@@ -350,7 +352,7 @@ final class Queue {
 		$texts  = [];
 		$files  = [];
 		$failed = 0;
-		$left   = Meta::MAX_FILES;
+		$left   = Meta::MAX_BYTES;
 		try {
 			foreach ( $messages as $message ) {
 				$type    = (string) ( $message['type'] ?? '' );

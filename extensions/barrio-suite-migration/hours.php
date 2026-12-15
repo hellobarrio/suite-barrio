@@ -87,8 +87,9 @@ function barrio_migration_hours_run( bool $dry_run, array &$report ): ?WP_Error 
 	$report['notes'][]  = 'google' === $hours['source']
 		? "Opening hours: from Google, Place ID {$place}. The week is the last one Suite Barrio took from Google; Barrio Suite takes the regular week and the special days every night, or now with Opening hours → Settings → Update now."
 		: 'Opening hours: manual, because there is no Place ID.';
-	if ( ! $dry_run ) {
-		update_option( 'barrio_hours', $hours, true );
+	// Come quando scrive il modulo: un frontend headless lo sa.
+	if ( ! $dry_run && update_option( 'barrio_hours', $hours, true ) ) {
+		do_action( 'barrio_hours_changed' );
 	}
 	return null;
 }

@@ -54,14 +54,12 @@ final class QueueTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		$_SERVER['HTTPS'] = 'on';
-		update_option(
-			Meta::OPTION,
+		Meta::save(
 			[
 				'phone_id' => '1065',
 				'token'    => 'meta-token',
 				'secret'   => 'app-secret',
-			],
-			false
+			] + Meta::settings()
 		);
 		$this->site = $this->add( 'Libreria', 'https://libreria.example.com' );
 		add_filter( 'pre_http_request', [ $this, 'http' ], 10, 3 );
@@ -184,6 +182,30 @@ final class QueueTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'La creo.', 'Fatto.' ], $this->texts() );
 		$this->assertSame( [ 'wamid.1', 'wamid.1' ], $this->typings(), 'Typing when the message is taken and again after the messages of a step, when another one follows.' );
 		$this->assertEqualsWithDelta( time(), strtotime( $this->row()['used_at'] . ' UTC' ), 5 );
+	}
+
+	// Un sito che chiede sempre un altro passo non tiene per sempre il worker e il lock del numero.
+	public function test_a_site_that_never_ends_its_steps_is_stopped(): void {
+		$this->link( $this->site['id'], 7 );
+		$this->steps = array_fill(
+			0,
+			40,
+			$this->step(
+				[
+					[
+						'role' => 'model',
+						'text' => 'Ancora.',
+					],
+				],
+				'model'
+			)
+		);
+
+		$lines = $this->log( fn() => $this->write( 'Crea una bozza' ) );
+
+		$this->assertCount( 30, $this->events );
+		$this->assertSame( [ 'It did not work: try again in a few minutes. If it happens again, write to who manages the site.' ], array_slice( $this->texts(), -1 ) );
+		$this->assertStringContainsString( 'Libreria answered 508 hb_whatsapp_steps', $lines );
 	}
 
 	public function test_a_long_text_goes_in_parts_of_4096_characters(): void {
@@ -949,7 +971,7 @@ final class QueueTest extends WP_UnitTestCase {
 				$this->write( 'Tre' );
 				$this->write( 'Quattro' );
 				$this->write( 'Quattro e mezzo' );
-				update_option( Meta::OPTION, [ 'support' => 'assistenza@example.com' ] + Meta::settings(), false );
+				Meta::save( [ 'support' => 'assistenza@example.com' ] + Meta::settings() );
 				$this->write( 'Cinque' );
 			}
 		);

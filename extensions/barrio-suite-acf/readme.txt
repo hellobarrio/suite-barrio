@@ -1,6 +1,6 @@
 === Barrio Suite ACF ===
 Contributors: hellobarrio
-Tags: acf, custom fields, admin columns, filters, ai
+Tags: acf, custom fields, columns, filters, ai
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
@@ -8,7 +8,7 @@ Stable tag: 0.1.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-The fields of Advanced Custom Fields in the columns of the admin lists of Barrio Suite, to sort and filter, and in its AI agents, to read and fill in, with the content types, taxonomies and field groups of ACF.
+ACF fields in the Barrio Suite admin columns, to sort and filter, and in its AI agents, to read and fill in.
 
 == Description ==
 

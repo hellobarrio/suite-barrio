@@ -60,7 +60,7 @@ final class Head {
 			'og:image:height' => $image ? (string) $image[2] : '',
 		];
 		foreach ( array_filter( $og ) as $property => $content ) {
-			printf( '<meta property="%s" content="%s" />' . "\n", esc_attr( $property ), esc_attr( $content ) );
+			printf( '<meta property="%s" content="%s" />' . "\n", esc_attr( $property ), in_array( $property, [ 'og:url', 'og:image' ], true ) ? esc_url( $content ) : esc_attr( $content ) );
 		}
 		// Titolo, descrizione e immagine X li legge da Open Graph.
 		echo '<meta name="twitter:card" content="summary_large_image" />' . "\n";

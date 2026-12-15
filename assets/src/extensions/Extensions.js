@@ -255,7 +255,10 @@ export function Extensions() {
 									button(
 										extension,
 										'install',
-										__( 'Install', 'barrio-suite' ),
+										__(
+											'Install and activate',
+											'barrio-suite'
+										),
 										'download',
 										'is-primary'
 									) }

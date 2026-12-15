@@ -35,14 +35,12 @@ final class WebhookTest extends WP_UnitTestCase {
 			10,
 			3
 		);
-		update_option(
-			Meta::OPTION,
+		Meta::save(
 			[
 				'phone_id' => '1065',
 				'secret'   => self::SECRET,
 				'verify'   => 'verify-token',
-			],
-			false
+			] + Meta::settings()
 		);
 	}
 
@@ -71,7 +69,7 @@ final class WebhookTest extends WP_UnitTestCase {
 		$this->assertSame( 401, $this->post( $body . ' ', $this->sign( $body ) )->get_status() );
 		$this->assertSame( 0, $this->queued() );
 
-		update_option( Meta::OPTION, [ 'secret' => '' ] + get_option( Meta::OPTION ), false );
+		Meta::save( [ 'secret' => '' ] + Meta::settings() );
 		$this->assertSame( 401, $this->post( $body, 'sha256=' . hash_hmac( 'sha256', $body, '' ) )->get_status(), 'Without a secret nothing is signed.' );
 	}
 
@@ -129,6 +127,17 @@ final class WebhookTest extends WP_UnitTestCase {
 				'id'     => 'wamid.out',
 				'status' => 'read',
 			],
+			[
+				'id'           => 'wamid.out2',
+				'status'       => 'failed',
+				'recipient_id' => '393331234567',
+				'errors'       => [
+					[
+						'code'  => 131026,
+						'title' => 'Message undeliverable',
+					],
+				],
+			],
 		];
 		$bad = $this->body(
 			[
@@ -144,10 +153,21 @@ final class WebhookTest extends WP_UnitTestCase {
 			]
 		);
 
-		foreach ( [ (string) wp_json_encode( $other ), (string) wp_json_encode( $statuses ), $bad ] as $body ) {
-			$this->assertSame( 200, $this->post( $body )->get_status() );
+		$log = (string) wp_tempnam( 'php-errors' );
+		$was = ini_set( 'error_log', $log ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- il log di PHP di questo test.
+		try {
+			foreach ( [ (string) wp_json_encode( $other ), (string) wp_json_encode( $statuses ), $bad ] as $body ) {
+				$this->assertSame( 200, $this->post( $body )->get_status() );
+			}
+		} finally {
+			ini_set( 'error_log', (string) $was ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- com'era.
 		}
 		$this->assertSame( 0, $this->queued() );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- il log di PHP di questo test.
+		$lines = (string) file_get_contents( $log );
+		wp_delete_file( $log );
+		$this->assertStringContainsString( 'Barrio WhatsApp Router: WhatsApp could not deliver a message (error 131026).', $lines, 'A failure that Meta tells later, without number or text.' );
+		$this->assertStringNotContainsString( '3933312', $lines );
 	}
 
 	private function verify( string $token, string $mode = 'subscribe' ): WP_REST_Response {

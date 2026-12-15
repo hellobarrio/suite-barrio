@@ -29,62 +29,68 @@ msgstr "Invia chi compila un form di Barrio Suite a un form di HubSpot, con il c
 msgid "Hellobarrio"
 msgstr "Hellobarrio"
 
-#: barrio-suite-hubspot.php:36
+#: barrio-suite-hubspot.php:51
 msgid "Sends who fills in the form to a HubSpot form, which creates the contact or updates it."
 msgstr "Invia chi compila il form a un form di HubSpot, che crea il contatto o lo aggiorna."
 
-#: barrio-suite-hubspot.php:40
+#: barrio-suite-hubspot.php:55
 msgid "Account ID"
 msgstr "ID dell'account"
 
-#: barrio-suite-hubspot.php:41
+#: barrio-suite-hubspot.php:56
 msgid "The Hub ID, in the account menu of HubSpot or as portalId in the embed code of a form."
 msgstr "L'Hub ID, nel menu dell'account di HubSpot o come portalId nel codice di incorporamento di un form."
 
-#: barrio-suite-hubspot.php:48
+#: barrio-suite-hubspot.php:63
 msgid "Form ID"
 msgstr "ID del form"
 
-#: barrio-suite-hubspot.php:49
+#: barrio-suite-hubspot.php:64
 msgid "The formId in the embed code of the HubSpot form. It can be different in every language."
 msgstr "Il formId nel codice di incorporamento del form di HubSpot. Può essere diverso in ogni lingua."
 
-#: barrio-suite-hubspot.php:53
+#: barrio-suite-hubspot.php:68
 msgid "Properties"
 msgstr "Proprietà"
 
-#: barrio-suite-hubspot.php:54
+#: barrio-suite-hubspot.php:69
 msgid "The internal name of the HubSpot contact property, like email or firstname, and the field that fills it. Choices are sent with their value, separated by semicolons."
 msgstr "Il nome interno della proprietà del contatto in HubSpot, come email o firstname, e il campo che la compila. Le scelte si inviano con il loro valore, separate da punto e virgola."
 
-#: barrio-suite-hubspot.php:58
+#: barrio-suite-hubspot.php:73
 msgid "Privacy consent field"
 msgstr "Campo del consenso privacy"
 
-#: barrio-suite-hubspot.php:59
+#: barrio-suite-hubspot.php:74
 msgid "When it is checked, HubSpot records the consent to process the data, with the text of the field. Without it, HubSpot gets no consent and no subscription."
 msgstr "Quando è spuntato, HubSpot registra il consenso al trattamento dei dati, con il testo del campo. Senza, HubSpot non riceve né il consenso né l'iscrizione."
 
-#: barrio-suite-hubspot.php:63
+#: barrio-suite-hubspot.php:78
 msgid "Subscription type ID"
 msgstr "ID del tipo di iscrizione"
 
-#: barrio-suite-hubspot.php:64
+#: barrio-suite-hubspot.php:79
 msgid "The HubSpot subscription type, like the newsletter, the contact subscribes to."
 msgstr "Il tipo di iscrizione di HubSpot, come la newsletter, a cui si iscrive il contatto."
 
-#: barrio-suite-hubspot.php:68
+#: barrio-suite-hubspot.php:83
 msgid "Subscription consent field"
 msgstr "Campo del consenso all'iscrizione"
 
-#: barrio-suite-hubspot.php:69
+#: barrio-suite-hubspot.php:84
 msgid "The contact subscribes only when it is checked, with the text of the field. In a newsletter form it can be the privacy consent field."
 msgstr "Il contatto si iscrive solo quando è spuntato, con il testo del campo. In un form per la newsletter può essere il campo del consenso privacy."
 
-#: barrio-suite-hubspot.php:87
+#: barrio-suite-hubspot.php:102
 msgid "the account ID is missing (Settings)."
 msgstr "manca l'ID dell'account (Impostazioni)."
 
-#: barrio-suite-hubspot.php:90
+#: barrio-suite-hubspot.php:105
 msgid "the form ID is missing."
 msgstr "manca l'ID del form."
+
+#. translators: %s: address of the privacy policy of HubSpot.
+#: barrio-suite-hubspot.php:35
+#, php-format
+msgid "For the forms where the HubSpot integration is turned on, after each entry the fields chosen, the consent texts, the address of the page and the hubspotutk cookie go to HubSpot. Privacy policy of HubSpot: %s"
+msgstr "Per i form in cui è accesa l'integrazione HubSpot, dopo ogni registrazione i campi scelti, i testi dei consensi, l'indirizzo della pagina e il cookie hubspotutk vanno a HubSpot. Informativa privacy di HubSpot: %s"

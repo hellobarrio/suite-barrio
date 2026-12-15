@@ -11,7 +11,9 @@ cherry-pick, e questi file non si toccano):
   passaggio della messa online, che `Extensions.js` passa alle due pagine con `settingsSections` e
   `launchSteps`), `assets/icon.svg` (il logo accanto ai nostri plugin in Bacheca → Aggiornamenti), `dev/release.js`
   e lo script `release` di `package.json`, questo file;
-- l'header `Update URI` di Barrio Suite e delle estensioni, e la sezione "External services" del readme;
+- l'header `Update URI` di Barrio Suite e delle estensioni, e nel readme la sezione "External services" e la
+  Description e il Changelog, che in `senza-updater` sono senza le estensioni che non vanno su WordPress.org e senza il
+  Codice del tema, e più corti per il limite di parole della directory;
 - `tests/Integration/ExtensionsTest.php`, che prova la pagina Estensioni di ognuno dei due branch;
 - solo qui: Codice del tema degli agenti AI, che la directory non accetta ("AI tools that generate code intended to be
   executed on the site", FAQ di WordPress.org per gli sviluppatori), cioè `modules/agents/src/ThemeFiles.php` e
@@ -30,14 +32,20 @@ Suite (`Extensions::REPO`; `ExtensionsTest` controlla che coincidano): una carte
 quell'header entra da sola nella release successiva. L'instradatore WhatsApp (`whatsapp-router/`) non è
 un'estensione: niente header, catalogo né aggiornamenti, uno zip suo (`npm run zip:router`) da caricare a mano sul sito
 che lo ospita, alzando prima la sua `Version`. Si aggiorna prima l'instradatore e poi i siti: un sito nuovo con un
-instradatore vecchio direbbe "Fatto" a un Annulla che chiede Conferma.
+instradatore vecchio direbbe "Fatto" a un Annulla che chiede Conferma. Se il suo zip va anche in una release di GitHub
+(`router-x.y.z`), la release è una prerelease (con l'API anche `make_latest: "false"`): togliere "Set as latest
+release" non basta, perché allora la Latest la sceglie GitHub dalla versione, e una Latest senza `catalog.json` dà 404
+a ogni sito, con Estensioni in errore e niente aggiornamenti. Dopo ogni release `…/releases/latest/download/catalog.json`
+deve rispondere.
 
 1. `npm run release` prepara gli zip di Barrio Suite e delle estensioni e `catalog.json`, con nome,
    descrizione, versione e requisiti presi dagli header dei plugin. WordPress propone un aggiornamento
    solo se la versione sale: prima si alza `Version` nei plugin cambiati.
-2. Si caricano come asset di una nuova release del repository GitHub, con il tag (`v0.1.0`…) sul
-   branch `stable`. Ogni sito legge il catalogo dell'ultima release
-   (`…/releases/latest/download/catalog.json`, tenuto in cache un'ora).
+2. Si caricano come asset di una nuova release del repository GitHub, con il tag (`1.0.0`…, senza `v`) sul
+   branch `stable`. I tag `0.1.0` e `0.1.2` puntano invece a un commit del prototipo su `main`: i loro zip sono del
+   nuovo plugin, solo il "Source code" di GitHub è del prototipo, e restano dove sono. Ogni sito legge il catalogo dell'ultima release
+   (`…/releases/latest/download/catalog.json`, tenuto in cache un'ora; un errore cinque minuti, così le pagine non
+   aspettano GitHub a ogni apertura).
 3. Nei siti, Barrio → Extensions elenca le estensioni con Installa, Attiva, Disattiva e
    Aggiorna, usando l'installatore di WordPress; servono le capability `install_plugins`,
    `update_plugins` e `activate_plugins` (con `DISALLOW_FILE_MODS` restano solo attiva e disattiva).
@@ -69,5 +77,5 @@ link): è la strada anche sugli hosting dove WordPress non può scrivere i file 
 
 ## Da verificare
 
-- **Repository GitHub** (fase 8): `hellobarrio/suite-barrio`, pubblico, che è anche quello del prototipo: il nuovo plugin sta nel branch `stable`, con una storia separata da `main` e `dev`, e le sue release hanno il tag su `stable`. Il prototipo non pubblica release né si aggiorna da GitHub, quindi "l'ultima release" è sempre del nuovo plugin; se un giorno il prototipo ne pubblicasse, servirebbe un repository a parte (`Extensions::REPO` e l'header `Update URI` di ogni plugin). Finché non c'è una release la pagina Estensioni mostra l'errore del catalogo e le sole estensioni già installate. Provato con un catalogo e degli zip locali al posto di GitHub; la prima release vera va provata su un sito di prova, aggiornamento di Barrio Suite compreso.
+- **Repository GitHub**: `hellobarrio/suite-barrio`, pubblico, che è anche quello del prototipo: il nuovo plugin sta nel branch `stable`, con una storia separata da `main` e `dev`. Ogni sito legge la release che GitHub segna come Latest: il prototipo non pubblica release, l'instradatore sì, come prerelease (Pubblicazione, sopra); se un giorno il prototipo ne pubblicasse, servirebbe un repository a parte (`Extensions::REPO` e l'header `Update URI` di ogni plugin).
 - **Repository separato per le estensioni** (da valutare): si può. Il catalogo e gli zip delle estensioni starebbero nelle release di un altro repository, con versioni e release indipendenti da Barrio Suite; `Extensions` accetterebbe gli zip di entrambi e le estensioni avrebbero il nuovo repository nell'header `Update URI`. Quelle già installate lo ricevono con un'ultima release dal repository attuale.

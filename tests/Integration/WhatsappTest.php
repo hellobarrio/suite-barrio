@@ -187,6 +187,7 @@ final class WhatsappTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'hb_whatsapp_meta', 'Meta is not set up.', [ 'status' => 503 ] ], [ $error->get_error_code(), $error->get_error_message(), $error->get_error_data() ] );
 		[ $url, $args ] = $sent;
 		$this->assertSame( [ rest_url( 'barrio-whatsapp/v1/links' ), 'DELETE' ], [ $url, $args['method'] ] );
+		$this->assertTrue( $args['reject_unsafe_urls'], 'No private hosts, also on a single site.' );
 		$request = new WP_REST_Request( 'DELETE', '/barrio-whatsapp/v1/links' );
 		$request->set_headers( $args['headers'] );
 		$request->set_body( $args['body'] );
@@ -351,6 +352,16 @@ final class WhatsappTest extends WP_UnitTestCase {
 		$this->pending( '+393330000000', time() - 1 );
 		$this->assertSame( self::PHONE, $this->page( 'POST', [ 'phone' => self::PHONE ] )->get_data()['pending']['phone'], 'The wait of another user that expired.' );
 		$this->assertSame( [ 'POST', 'POST', 'POST' ], array_column( array_column( $this->routed, 1 ), 'method' ) );
+
+		// Il limite al giorno del numero condiviso, nella lingua dell'utente.
+		$this->router(
+			429,
+			[
+				'code'    => 'hb_whatsapp_limit',
+				'message' => 'Too many link messages for today.',
+			]
+		);
+		$this->assertSame( 'Too many messages to link a number today: try again tomorrow.', $this->page( 'POST', [ 'phone' => self::PHONE ] )->as_error()->get_error_message() );
 	}
 
 	public function test_the_chat_shows_the_number_of_the_site_and_who_linked_it(): void {
@@ -487,6 +498,24 @@ final class WhatsappTest extends WP_UnitTestCase {
 		foreach ( [ 'barrio_whatsapp_phone', 'barrio_whatsapp_pending', 'barrio_whatsapp_chat' ] as $key ) {
 			$this->assertFalse( get_user_option( $key, $this->user ), $key );
 		}
+	}
+
+	public function test_a_page_from_the_router_instead_of_json_is_an_error(): void {
+		add_filter(
+			'pre_http_request',
+			static fn(): array => [
+				'headers'  => [],
+				'body'     => '<html>Log in</html>',
+				'response' => [ 'code' => 200 ],
+				'cookies'  => [],
+			],
+			5
+		);
+		delete_user_option( $this->user, 'barrio_whatsapp_phone' );
+		wp_set_current_user( $this->user );
+
+		$this->assertSame( [ 'barrio_whatsapp_router', 502 ], $this->code( $this->page( 'POST', [ 'phone' => '+393330000000' ] ) ) );
+		$this->assertFalse( get_user_option( 'barrio_whatsapp_pending', $this->user ), 'No wait that the page does not show.' );
 	}
 
 	public function test_a_test_copy_neither_links_nor_unlinks_the_numbers_of_the_site(): void {

@@ -216,6 +216,13 @@ final class SubmissionTest extends WP_UnitTestCase {
 
 			$_SERVER['REMOTE_ADDR'] = '203.0.113.8';
 			$this->assertSame( 201, $this->post( self::VALID )->get_status() );
+
+			// Come in GraphQL, il frontend headless con la sua application password ha un IP per tutti i visitatori.
+			$_SERVER['REMOTE_ADDR'] = '203.0.113.7';
+			wp_set_current_user( self::factory()->user->create( [ 'role' => 'subscriber' ] ) );
+			$this->assertSame( 429, $this->post( self::VALID )->get_status() );
+			wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+			$this->assertSame( 201, $this->post( self::VALID )->get_status() );
 		} finally {
 			$_SERVER['REMOTE_ADDR'] = $remote_addr;
 		}
@@ -245,6 +252,7 @@ final class SubmissionTest extends WP_UnitTestCase {
 		$this->assertFileDoesNotExist( $upload['tmp_name'] );
 		foreach ( [ '.htaccess', 'web.config', 'index.php' ] as $protection ) {
 			$this->assertFileExists( FileStore::dir() . "/{$protection}" );
+			$this->assertFileExists( FileStore::dir() . '/' . dirname( $file['stored_path'] ) . "/{$protection}", 'The month too, if the server lists folders.' );
 		}
 		// Il nome del file non è un valore del campo: sta solo in entry_files.
 		$this->assertArrayNotHasKey( 'cv', $this->saved( (int) $this->last_entry()['id'] ) );
@@ -264,6 +272,16 @@ final class SubmissionTest extends WP_UnitTestCase {
 		}
 		$this->assertNull( $this->last_entry() );
 		$this->assertSame( $files, self::stored_files() );
+	}
+
+	// Un PNG chiamato .jpg: per le immagini conta il tipo che WordPress legge nel contenuto, e il nome lo dice.
+	public function test_an_image_is_allowed_by_its_content_not_by_its_name(): void {
+		$field = static fn( array $extensions ): Field => new Field( 'photo', 'file', [ 'en' => [ 'label' => 'Photo' ] ], false, [ 'extensions' => $extensions ] );
+		$png   = self::upload( 'foto.jpg', (string) file_get_contents( DIR_TESTDATA . '/images/test-image-4.png' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertSame( 'This file type is not allowed. Accepted formats: JPG.', FileStore::check( $png, $field( [ 'jpg' ] ) ) );
+		$checked = FileStore::check( $png, $field( [ 'jpg', 'png' ] ) );
+		$this->assertSame( [ 'foto.png', 'image/png' ], [ $checked['original_name'], $checked['mime_type'] ] );
+		wp_delete_file( $png['tmp_name'] );
 	}
 
 	// La migrazione 0005: la cartella di prima passa sotto quella con lo slug del plugin, senza archivi e codice.

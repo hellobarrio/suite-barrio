@@ -268,8 +268,9 @@ final class Module {
 		}
 		$property = self::settings()['property'];
 		$part     = (string) $request['part'];
-		// Con le metriche e gli elenchi: un aggiornamento che li cambia non riceve dalla cache le risposte di prima.
-		$key    = 'barrio_analytics_' . md5( (string) wp_json_encode( [ $property, $period['ranges'], $part, self::METRICS, self::LISTS[ $part ] ?? [] ] ) );
+		// Con le metriche e gli elenchi: un aggiornamento che li cambia non riceve dalla cache le risposte di prima. Con
+		// l'ultimo giorno: le date dei periodi fissi sono relative, e dopo la mezzanotte l'andamento ne ha un altro.
+		$key    = 'barrio_analytics_' . md5( (string) wp_json_encode( [ $property, $period['ranges'], $period['end'], $part, self::METRICS, self::LISTS[ $part ] ?? [] ] ) );
 		$report = get_transient( $key );
 		if ( ! is_array( $report ) ) {
 			$report = self::fetch( $property, $period, $part );
