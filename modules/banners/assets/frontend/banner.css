@@ -26,13 +26,16 @@
 	min-width: 0;
 	padding: 0.75rem 1rem;
 	overflow: hidden;
-	color: inherit;
-	text-decoration: none;
 }
 
-a.barrio-banner__body:hover .barrio-banner__text,
-a.barrio-banner__body:focus-visible .barrio-banner__text {
-	text-decoration: underline;
+/*
+ * Il testo non cambia al passaggio del mouse, anche con i link colorati del
+ * tema (a:hover): la scritta che rallenta basta. Il focus ha il contorno.
+ */
+.barrio-banner__body,
+.barrio-banner__body:is(:hover, :focus, :active, :visited) {
+	color: inherit;
+	text-decoration: none;
 }
 
 .barrio-banner__body:focus-visible {
