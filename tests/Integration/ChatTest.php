@@ -1544,6 +1544,7 @@ final class ChatTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_user_reads_errors_in_plain_words_and_the_model_gets_them_whole(): void {
+		$draft = self::factory()->post->create( [ 'post_status' => 'draft' ] );
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
 		wp_get_current_user()->add_cap( Module::CHAT_CAP );
 		update_option( 'barrio_agents', [ 'chat' => array_fill_keys( [ 'content', 'media' ], array_fill_keys( [ 'read', 'write' ], true ) ) ] );
@@ -1551,10 +1552,10 @@ final class ChatTest extends WP_UnitTestCase {
 		$this->turns = [
 			$this->model(
 				$call(
-					'content-list',
+					'content-get',
 					[
-						'type'   => 'page',
-						'status' => [ 'draft' ],
+						'type' => 'post',
+						'id'   => $draft,
 					]
 				),
 				$call( 'content-list', [ 'type' => 'page' ] ),
@@ -1566,17 +1567,17 @@ final class ChatTest extends WP_UnitTestCase {
 		$response = $this->ask( 'Le bozze delle pagine' )->get_data();
 		$this->post( $response['id'], [] );
 
-		$see = 'Your role does not let you see this: an administrator can give you the permission.';
+		$invalid = 'Some values were not valid: the AI has the details to correct them.';
 		$this->assertSame(
-			[ [ 'denied', $see ], [ 'denied', $see ], [ 'error', 'Some values were not valid: the AI has the details to correct them.' ] ],
+			[ [ 'denied', 'Your role does not let you see this: an administrator can give you the permission.' ], [ 'error', $invalid ], [ 'error', $invalid ] ],
 			array_map( static fn( array $call ): array => [ $call['status'], $call['message'] ], $response['messages'][0]['calls'] ),
-			'A read is not a change, nor are pages posts; no paths of parameters or patterns.'
+			'A read is not a change; no paths of parameters or patterns.'
 		);
 		$errors = array_map( static fn( array $part ): string => $part['functionResponse']['response']['error'], json_decode( $this->requests[1], true )['contents'][2]['parts'] );
-		$lacks  = ' The user lacks the permission this tool asks for: an administrator can give it.';
-		$this->assertSame( [ "Status is forbidden.{$lacks}", "Sorry, you are not allowed to edit posts in this post type.{$lacks}" ], array_slice( $errors, 0, 2 ) );
+		$this->assertSame( 'Sorry, you are not allowed to edit this post. The user lacks the permission this tool asks for: an administrator can give it.', $errors[0] );
+		$this->assertMatchesRegularExpression( '/input\[type\] is not (one of )?post\b(?!.*page)/', $errors[1], 'Only the types the user writes, pages not.' );
 		$this->assertStringContainsString( 'input[url] does not match pattern ^https?://', $errors[2], 'The model has what to correct.' );
-		$this->assertSame( [ [ 'denied' ], [ 'denied' ] ], $this->log( 'status' ), 'A status the user cannot ask for is a permission that lacks.' );
+		$this->assertSame( [ [ 'denied' ] ], $this->log( 'status' ) );
 	}
 
 	public function test_free_photos_come_from_openverse_with_licenses_for_commercial_use_and_changes(): void {

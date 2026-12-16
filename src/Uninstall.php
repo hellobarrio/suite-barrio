@@ -7,8 +7,8 @@ use WP_REST_Response;
 
 /**
  * Eliminando Barrio Suite da Plugin (uninstall.php) i dati restano, a meno che il sito non abbia scelto
- * di eliminarli in Barrio → Impostazioni: tabelle, opzioni, meta degli utenti, file e capability dei moduli. Su un
- * multisite lo sceglie ogni sito per i suoi. Disattivare non elimina niente.
+ * di eliminarli in Barrio → Impostazioni: tabelle, opzioni, meta degli utenti, file e capability (dei moduli e
+ * Roles::uninstall()). Su un multisite lo sceglie ogni sito per i suoi. Disattivare non elimina niente.
  */
 final class Uninstall {
 
@@ -80,6 +80,7 @@ final class Uninstall {
 	/** @param list<class-string> $modules */
 	private static function delete( array $modules ): void {
 		global $wpdb;
+		Roles::uninstall();
 		foreach ( $modules as $module_class ) {
 			$module_class::uninstall();
 		}

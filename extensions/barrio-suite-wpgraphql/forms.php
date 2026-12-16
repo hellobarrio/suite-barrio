@@ -8,6 +8,7 @@ use BarrioSuite\Forms\Repository\FormRepository;
 use BarrioSuite\Forms\Submission\Submission;
 use BarrioSuite\I18n;
 use BarrioSuite\Period;
+use BarrioSuite\Roles;
 use GraphQL\Error\UserError;
 
 defined( 'ABSPATH' ) || exit;
@@ -233,7 +234,7 @@ function barrio_wpgraphql_form( int $id, mixed $lang ): ?array {
 		'databaseId' => $form->id,
 		'versionId'  => $form->current->id,
 		// Il titolo è interno, come in hbForms.
-		'title'      => current_user_can( 'edit_posts' ) || current_user_can( 'barrio_manage_entries' ) ? $form->title : null,
+		'title'      => Roles::writes() || current_user_can( 'barrio_manage_entries' ) ? $form->title : null,
 		'createdAt'  => Period::iso( $form->created_at ),
 		'updatedAt'  => Period::iso( $form->updated_at ),
 		'fields'     => array_merge( ...array_column( $steps, 'fields' ) ),
@@ -293,7 +294,7 @@ function barrio_wpgraphql_field( Field $field, array $text ): array {
 /** @return list<array<string, mixed>> */
 function barrio_wpgraphql_forms(): array {
 	// Come GET /barrio/v1/forms: titoli e conteggi non sono pubblici, al contrario del prototipo.
-	if ( ! current_user_can( 'edit_posts' ) && ! current_user_can( 'barrio_manage_entries' ) ) {
+	if ( ! Roles::writes() && ! current_user_can( 'barrio_manage_entries' ) ) {
 		throw new UserError( esc_html__( 'Sorry, you are not allowed to list the forms.', 'barrio-suite-wpgraphql' ) );
 	}
 	$forms = [];

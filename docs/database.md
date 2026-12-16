@@ -629,10 +629,19 @@ con `Crypto` e la REST non li restituisce.
 | `barrio_smtp`, `barrio_smtp_password` | No | L'SMTP di tutte le email del sito; la password in un'opzione a parte, cifrata |
 | `barrio_launch_skipped` | No | I passaggi saltati della messa online |
 | `barrio_delete_data` | No | Se la disinstallazione elimina i dati: la legge solo `uninstall.php` |
+| `barrio_own_caps` | Sì | I tipi di contenuto con permessi propri (`Roles`, Barrio → Impostazioni → Ruoli): la lista dei nomi, letta da `register_post_type_args` a ogni richiesta. La crea vuota `Roles::boot()`, come `barrio_disabled_modules` |
 | `barrio_frontend` | Sì | Estensione WPGraphQL: indirizzo e token del frontend headless, letti dalle richieste GraphQL e dalla revalidation. La crea vuota l'estensione, come `barrio_disabled_modules` |
 | `barrio_frontend_pending` | No | Estensione WPGraphQL: i tag di revalidation che il frontend non ha ricevuto, con l'errore e l'ora dell'ultima chiamata non riuscita. C'è solo finché ne resta qualcuno ([hooks.md](hooks.md#graphql)) |
 | `barrio_migration_*` | Gli stati sì, le mappe no | Estensione di migrazione: lo stato di ogni modulo trattenuto (`held`, `migrated`), le mappe degli ID di popup e banner e la lista dei form migrati ([hooks.md](hooks.md#migrazione-dal-prototipo)) |
 | `barrio_whatsapp` | No | Estensione WhatsApp: l'indirizzo dell'instradatore, l'id e il segreto del sito (cifrato con `Crypto`), il numero da mostrare. La toglie Rimuovi chiave, che scollega il numero del sito |
+
+I ruoli e le loro capability sono di WordPress (l'opzione `{prefisso}user_roles`): la scheda Ruoli li cambia lì, e
+non tiene copie. Accendere i permessi propri di un tipo dà a ogni ruolo le capability del tipo (`edit_{tipo}s`…)
+che corrispondono a quelle che ha sugli articoli; spegnerli le toglie. La disinstallazione con i dati
+(`Roles::uninstall()`) toglie a tutti i ruoli le capability dei tipi con permessi propri e quelle che iniziano con
+`barrio_`, e `level_1` a quelli che così non scrivono più nessun tipo; lascia i ruoli, anche quelli creati nella
+scheda: sono del sito, con i loro utenti. Senza i dati restano anche le capability: senza il plugin i tipi tornano ai permessi
+degli articoli, e le loro non servono a niente.
 
 L'estensione WhatsApp ha tre meta degli utenti per sito: `barrio_whatsapp_phone` (il numero collegato),
 `barrio_whatsapp_pending` (il numero in attesa del tocco su Collega, con la scadenza) e `barrio_whatsapp_chat` (la

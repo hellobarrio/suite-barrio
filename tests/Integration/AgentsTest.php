@@ -186,6 +186,7 @@ final class AgentsTest extends WP_UnitTestCase {
 	}
 
 	public function test_every_ability_calls_a_route_that_exists_with_its_args(): void {
+		$this->admin();
 		$routes = rest_get_server()->get_routes();
 		foreach ( Abilities::rows() as $name => $row ) {
 			$this->assertLessThanOrEqual( 64, strlen( Abilities::CATEGORY . "-{$name}" ), "{$name}: MCP tool names stop at 64 characters." );

@@ -290,7 +290,7 @@ html:has(.barrio-bar) {
    telefoni, dove manderebbero a capo il titolo. */
 @media (min-width: 601px) {
 
-	:is(.barrio-card__actions, .barrio-section-head) .barrio-button {
+	:is(.barrio-card__actions, .barrio-section-head, .barrio-details__actions) .barrio-button {
 		min-width: 128px;
 	}
 }
@@ -652,7 +652,7 @@ html:has(.barrio-bar) {
 	padding-top: 8px;
 }
 
-/* Gli interruttori dei blocchi di un ruolo (modules/blocks), in colonne. */
+/* In colonne: i blocchi di un ruolo (modules/blocks), i permessi dei Ruoli. */
 .barrio-blocks {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -1301,6 +1301,10 @@ html:has(.barrio-bar) {
 	margin-top: 16px;
 }
 
+.barrio-details__actions {
+	justify-content: flex-end;
+}
+
 /*
  * La barra in alto di ogni pagina (salvataggio, ricerca) resta visibile
  * mentre si scorre, staccata di 16px dalla barra di WordPress (32px).
@@ -1492,8 +1496,8 @@ body:has(#barrio-admin) #wpfooter {
 	padding-left: 36px;
 }
 
-/* In un SectionHead (i blocchi) la ricerca si stringe sugli schermi stretti. */
-.barrio-section-head .barrio-search {
+/* La ricerca di un SectionHead o di un Details si stringe sui telefoni. */
+:is(.barrio-section-head, .barrio-details__actions) .barrio-search {
 	flex: 0 1 260px;
 	width: auto;
 	min-width: 0;
@@ -1595,6 +1599,11 @@ body:has(#barrio-admin) #wpfooter {
 	border-bottom: 1px solid var(--barrio-line);
 	vertical-align: middle;
 	white-space: nowrap;
+}
+
+/* Una riga senza azioni (l'Amministratore nei Ruoli) è alta come le altre. */
+.barrio-table td.is-narrow:empty {
+	height: var(--barrio-control);
 }
 
 .barrio-table tbody tr:last-child td {

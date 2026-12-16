@@ -1351,19 +1351,21 @@ final class Abilities {
 		return $schema;
 	}
 
-	/** @return list<string> I tipi di contenuto pubblici nella REST, senza i media. */
-	public static function types(): array {
-		return array_values(
-			array_diff(
-				get_post_types(
-					[
-						'public'       => true,
-						'show_in_rest' => true,
-					]
-				),
-				[ 'attachment' ]
-			)
+	/**
+	 * @param bool $editable Solo quelli che l'utente modifica: gli strumenti non offrono gli altri.
+	 * @return list<string> I tipi di contenuto pubblici nella REST, senza i media.
+	 */
+	public static function types( bool $editable = false ): array {
+		$types = array_diff(
+			get_post_types(
+				[
+					'public'       => true,
+					'show_in_rest' => true,
+				]
+			),
+			[ 'attachment' ]
 		);
+		return array_values( $editable ? array_filter( $types, static fn( string $type ): bool => current_user_can( (string) get_post_type_object( $type )?->cap->edit_posts ) ) : $types ); // phpcs:ignore WordPress.WP.Capabilities.Undetermined -- la capability del tipo.
 	}
 
 	/**
@@ -1386,7 +1388,7 @@ final class Abilities {
 	 * @return list<string> I valori del parametro typed.
 	 */
 	private static function names( string $typed ): array {
-		return 'type' === $typed ? self::types() : array_keys( self::taxonomies() );
+		return 'type' === $typed ? self::types( true ) : array_keys( self::taxonomies() );
 	}
 
 	/**

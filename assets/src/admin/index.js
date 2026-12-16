@@ -54,6 +54,7 @@ import { contentsPage } from '../contents/Contents.js';
 import { Dashboard } from '../dashboard/Dashboard.js';
 import { Extensions } from '../extensions/Extensions.js';
 import { General } from '../general/General.js';
+import { Roles } from '../general/Roles.js';
 import { Launch } from '../launch/Launch.js';
 import { Migration } from '../migration/Migration.js';
 import { Tabs } from './ui.js';
@@ -151,10 +152,18 @@ const PAGES = {
 	'barrio-settings': {
 		title: __( 'Settings', 'barrio-suite' ),
 		description: __(
-			'Modules, email and the other settings of the whole plugin.',
+			'Modules, email, roles and the other settings of the whole plugin.',
 			'barrio-suite'
 		),
-		page: <General />,
+		page: (
+			<Tabs
+				page="barrio-settings"
+				tabs={ [
+					[ '', __( 'General', 'barrio-suite' ), General ],
+					[ 'roles', __( 'Roles', 'barrio-suite' ), Roles ],
+				] }
+			/>
+		),
 	},
 	'barrio-alt': {
 		title: ALT.title,
