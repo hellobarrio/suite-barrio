@@ -2,15 +2,16 @@
 // contenuti esterni; i blocchi e le restrizioni di un ruolo sono nella sua pagina di Barrio → Impostazioni → Ruoli
 // (BlocksCard). E i suoi numeri nella card Funzionalità della Bacheca.
 import apiFetch from '@wordpress/api-fetch';
-import { useState } from '@wordpress/element';
+import { Fragment, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import {
 	AllNone,
 	Card,
 	Details,
-	Group,
+	Empty,
 	Search,
+	SectionHead,
 	Select,
 	Toggle,
 } from '../../../../assets/src/admin/ui.js';
@@ -129,7 +130,8 @@ function BlockList( { blocks, categories, disabled, onChange } ) {
 			}
 		>
 			{ groups.map( ( [ title, list ] ) => (
-				<Group key={ title } label={ title }>
+				<Fragment key={ title }>
+					<SectionHead title={ title } level={ 4 } />
 					<div className="barrio-blocks">
 						{ list.map( ( block ) => (
 							<Toggle
@@ -149,10 +151,10 @@ function BlockList( { blocks, categories, disabled, onChange } ) {
 							/>
 						) ) }
 					</div>
-				</Group>
+				</Fragment>
 			) ) }
 			{ ! groups.length && (
-				<p>{ __( 'No results.', 'barrio-suite' ) }</p>
+				<Empty>{ __( 'No results.', 'barrio-suite' ) }</Empty>
 			) }
 		</Details>
 	);

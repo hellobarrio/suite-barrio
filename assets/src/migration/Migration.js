@@ -173,12 +173,6 @@ export function Migration() {
 
 	return (
 		<div className="barrio-stack">
-			<p className="barrio-field__help">
-				{ __(
-					'In this order, one step at a time. Dry run shows the counts and the warnings without saving anything; then Migrate saves the data in Barrio Suite. Each step can be run again: what Barrio Suite already has stays as it is.',
-					'barrio-suite'
-				) }
-			</p>
 			{ steps.map( ( step ) => {
 				const report = reports[ step.id ];
 				const [ status, style ] = STATUS[ step.status ];

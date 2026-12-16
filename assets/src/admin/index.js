@@ -120,7 +120,7 @@ const PAGES = {
 	'barrio-migration': {
 		title: __( 'Migration', 'barrio-suite' ),
 		description: __(
-			'The data of another plugin, moved to Barrio Suite one step at a time.',
+			'The data of another plugin, moved to Barrio Suite in this order, one step at a time. Dry run saves nothing, and each step can be run again: what Barrio Suite already has stays as it is.',
 			'barrio-suite'
 		),
 		page: <Migration />,
@@ -128,7 +128,7 @@ const PAGES = {
 	'barrio-extensions': {
 		title: __( 'Extensions', 'barrio-suite' ),
 		description: __(
-			'Plugins that connect Barrio Suite to other services.',
+			'Plugins that connect Barrio Suite to other services: each can also be deactivated or deleted from Plugins.',
 			'barrio-suite'
 		),
 		page: <Extensions />,

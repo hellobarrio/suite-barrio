@@ -419,14 +419,6 @@ export function Builder( { id } ) {
 								);
 							} }
 						/>
-						{ preview.subject && (
-							<p className="barrio-field__help">
-								{ __(
-									'With sample values: the field label in square brackets, or a realistic value for emails, dates and choices.',
-									'barrio-suite'
-								) }
-							</p>
-						) }
 					</div>
 				</Dialog>
 			) }

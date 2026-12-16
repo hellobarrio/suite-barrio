@@ -600,7 +600,7 @@ html:has(.barrio-bar) {
 
 /*
  * Più interruttori uno sotto l'altro, divisi da una linea: in una card (anche
- * dentro Fixed) o in una pila. Non nelle colonne (barrio-checks, i blocchi).
+ * dentro Fixed) o in una pila. Non nelle colonne (i blocchi).
  */
 .barrio-card__body > .barrio-toggle + .barrio-toggle,
 .barrio-fixed > .barrio-toggle + .barrio-toggle,
@@ -693,19 +693,62 @@ html:has(.barrio-bar) {
 }
 
 /*
- * Più interruttori in riga (i canali degli Agenti AI, l'Indicizzazione del
- * SEO), all'altezza dell'etichetta e sul bordo destro della card, come gli
- * altri.
+ * Switches: righe come i Toggle, con un interruttore per colonna sotto il suo
+ * nome. Le colonne larghe quanto il nome, al massimo 88px: poi va a capo.
  */
-.barrio-checks {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: flex-end;
-	gap: 16px 24px;
+.barrio-switches {
+	display: grid;
+	grid-template-columns:
+		minmax(0, 1fr)
+		repeat(var(--barrio-switches), minmax(36px, max-content));
+	gap: 16px;
 }
 
-.barrio-wide .barrio-checks {
-	padding-top: 8px;
+.barrio-switches__head,
+.barrio-switches__row {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	align-items: start;
+}
+
+.barrio-switches__head {
+	color: var(--barrio-muted);
+	font-size: 12px;
+	line-height: 16px;
+	text-align: center;
+}
+
+.barrio-switches__head > span {
+	max-width: 88px;
+}
+
+.barrio-switches__head > :first-child {
+	grid-column: 2;
+}
+
+.barrio-switches__row + .barrio-switches__row {
+	padding-top: 16px;
+	border-top: 1px solid var(--barrio-line);
+}
+
+.barrio-switches__row > input {
+	justify-self: center;
+}
+
+.barrio-switches__label {
+	color: var(--barrio-ink);
+	font-weight: 500;
+}
+
+/* Un elenco vuoto: il riquadro tratteggiato degli account non collegati. */
+.barrio-admin .barrio-empty {
+	margin: 0;
+	padding: 16px;
+	border: 1px dashed var(--barrio-line);
+	border-radius: var(--barrio-radius-small);
+	background: var(--barrio-soft);
+	color: var(--barrio-muted);
 }
 
 /* In colonne: i blocchi di un ruolo (modules/blocks), i permessi dei Ruoli. */
@@ -715,18 +758,10 @@ html:has(.barrio-bar) {
 	gap: 12px 32px;
 }
 
-.barrio-wide .barrio-blocks {
-	padding-top: 8px;
-}
-
 @media (max-width: 782px) {
 
 	.barrio-wide .barrio-field {
 		grid-template-columns: 1fr;
-	}
-
-	.barrio-wide .barrio-checks {
-		padding-top: 0;
 	}
 }
 
@@ -1606,6 +1641,11 @@ body:has(#barrio-admin) #wpfooter {
 
 .barrio-admin .barrio-search .barrio-input {
 	padding-left: 36px;
+}
+
+/* La ricerca di una card (i tipi) va sopra i bottoni sui telefoni. */
+.barrio-card__actions .barrio-search {
+	max-width: 100%;
 }
 
 /* La ricerca di un Details (i blocchi, i permessi) si stringe sui telefoni. */
@@ -3219,6 +3259,12 @@ a.barrio-badge {
 	grid-template-columns: minmax(0, 1fr) auto;
 	gap: 4px 12px;
 	margin: 0;
+}
+
+/* Una linea tra le righe, lunga quanto la riga, come nella Bacheca. */
+.barrio-bars li + li {
+	padding-top: 12px;
+	border-top: 1px solid var(--barrio-line);
 }
 
 .barrio-bars__name {

@@ -1,7 +1,7 @@
 // Barrio → Impostazioni → Ruoli (src/Roles.php, solo per gli amministratori): l'elenco dei ruoli, i tipi di contenuto
 // con i permessi propri e, con ?role=, i permessi di un ruolo. Si cambiano solo le capability che la rotta accetta.
 import apiFetch from '@wordpress/api-fetch';
-import { useEffect, useId, useState } from '@wordpress/element';
+import { Fragment, useEffect, useId, useState } from '@wordpress/element';
 import { __, _n, _x, sprintf } from '@wordpress/i18n';
 
 import {
@@ -19,13 +19,14 @@ import {
 	Card,
 	Details,
 	Dialog,
-	Group,
+	Empty,
 	Icon,
 	Loading,
 	Menu,
 	Notice,
 	SaveButton,
 	Search,
+	SectionHead,
 	Select,
 	Table,
 	Text,
@@ -641,7 +642,8 @@ function SinglePermissions( { types, caps, onChange } ) {
 			}
 		>
 			{ groups.map( ( [ name, label, list ] ) => (
-				<Group key={ name } label={ label }>
+				<Fragment key={ name }>
+					<SectionHead title={ label } level={ 4 } />
 					<div className="barrio-blocks">
 						{ list.map( ( [ key, cap ] ) => (
 							<Toggle
@@ -653,10 +655,10 @@ function SinglePermissions( { types, caps, onChange } ) {
 							/>
 						) ) }
 					</div>
-				</Group>
+				</Fragment>
 			) ) }
 			{ ! groups.length && (
-				<p>{ __( 'No results.', 'barrio-suite' ) }</p>
+				<Empty>{ __( 'No results.', 'barrio-suite' ) }</Empty>
 			) }
 		</Details>
 	);

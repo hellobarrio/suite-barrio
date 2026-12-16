@@ -104,41 +104,26 @@ function Preview( { organization, description } ) {
 }
 
 // Con Dati aziendali spento lo schema li legge lo stesso, ma si modificano solo con il modulo acceso.
-const CompanyNotice = () => (
-	<Notice
-		notice={ {
-			status: 'info',
-			message: seoData.company
-				? __(
-						'The name, contacts, VAT number, address and profiles of the business are written in Barrio → Company details: the schema reads them from there.',
-						'barrio-suite'
-					)
-				: __(
-						'The name, contacts, VAT number, address and profiles of the business are in the Company details module, which is off: the schema still reads them, but they can be changed only with the module on.',
-						'barrio-suite'
-					),
-			action: (
-				<a
-					className="barrio-button"
-					href={
-						seoData.company
-							? '?page=barrio-company'
-							: '?page=barrio-settings'
-					}
-				>
-					<Icon
-						name={ seoData.company ? 'building' : 'admin-generic' }
-					/>
-					<span className="barrio-button__text">
-						{ seoData.company
-							? __( 'Company details', 'barrio-suite' )
-							: __( 'Settings', 'barrio-suite' ) }
-					</span>
-				</a>
-			),
-		} }
-	/>
-);
+const CompanyNotice = () =>
+	! seoData.company && (
+		<Notice
+			notice={ {
+				status: 'info',
+				message: __(
+					'The name, contacts, VAT number, address and profiles of the business are in the Company details module, which is off: the schema still reads them, but they can be changed only with the module on.',
+					'barrio-suite'
+				),
+				action: (
+					<a className="barrio-button" href="?page=barrio-settings">
+						<Icon name="admin-generic" />
+						<span className="barrio-button__text">
+							{ __( 'Settings', 'barrio-suite' ) }
+						</span>
+					</a>
+				),
+			} }
+		/>
+	);
 
 function OrganizationCards( { seo, lang, texts, setSeo, setText } ) {
 	const o = seo.organization;
@@ -178,10 +163,6 @@ function OrganizationCards( { seo, lang, texts, setSeo, setText } ) {
 					<Fixed lang={ lang }>
 						<Select
 							label={ __( 'Type', 'barrio-suite' ) }
-							help={ __(
-								'The schema.org type that best describes the business.',
-								'barrio-suite'
-							) }
 							value={ o.type }
 							options={ seoData.organizations.map(
 								( value ) => ( {

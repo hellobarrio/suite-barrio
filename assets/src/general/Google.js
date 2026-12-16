@@ -166,29 +166,6 @@ function AiFields( { google, ai, setAi, onNotice } ) {
 	return (
 		<fieldset className="barrio-fixed" disabled={ ! connected }>
 			<Select
-				label={ __( 'Region', 'barrio-suite' ) }
-				help={
-					loading ||
-					__(
-						'Where Google processes the requests. Automatic picks the region with free capacity; choose a European one to keep the data in Europe.',
-						'barrio-suite'
-					)
-				}
-				value={ ai.location }
-				options={ [
-					{
-						value: '',
-						label: __( 'Automatic (global)', 'barrio-suite' ),
-					},
-					...withSaved(
-						choices?.locations,
-						ai.location,
-						ai.location
-					),
-				] }
-				onChange={ setAi( 'location' ) }
-			/>
-			<Select
 				label={ __( 'Model', 'barrio-suite' ) }
 				help={
 					loading ||
@@ -208,25 +185,6 @@ function AiFields( { google, ai, setAi, onNotice } ) {
 				] }
 				onChange={ setAi( 'model' ) }
 			/>
-			{ window.barrioAdmin.agents && (
-				<Select
-					label={ __( 'Embedding model', 'barrio-suite' ) }
-					help={
-						loading ||
-						__(
-							'Used by the chat to search the past conversations. Changing it recomputes the vectors of all the saved conversations in the background, with one billed request to Google for each piece of a message; until then, the search in the past conversations finds less.',
-							'barrio-suite'
-						)
-					}
-					value={ ai.embedding }
-					options={ withSaved(
-						choices?.embeddings,
-						ai.embedding,
-						ai.embedding.split( '/' ).pop()
-					) }
-					onChange={ setAi( 'embedding' ) }
-				/>
-			) }
 			<Text
 				multiline
 				rows={ 4 }
@@ -238,6 +196,50 @@ function AiFields( { google, ai, setAi, onNotice } ) {
 				value={ ai.instructions }
 				onChange={ setAi( 'instructions' ) }
 			/>
+			<Details title={ __( 'Advanced', 'barrio-suite' ) }>
+				<Select
+					label={ __( 'Region', 'barrio-suite' ) }
+					help={
+						loading ||
+						__(
+							'Where Google processes the requests. Automatic picks the region with free capacity; choose a European one to keep the data in Europe.',
+							'barrio-suite'
+						)
+					}
+					value={ ai.location }
+					options={ [
+						{
+							value: '',
+							label: __( 'Automatic (global)', 'barrio-suite' ),
+						},
+						...withSaved(
+							choices?.locations,
+							ai.location,
+							ai.location
+						),
+					] }
+					onChange={ setAi( 'location' ) }
+				/>
+				{ window.barrioAdmin.agents && (
+					<Select
+						label={ __( 'Embedding model', 'barrio-suite' ) }
+						help={
+							loading ||
+							__(
+								'Used by the chat to search the past conversations. Changing it recomputes the vectors of all the saved conversations in the background, with one billed request to Google for each piece of a message; until then, the search in the past conversations finds less.',
+								'barrio-suite'
+							)
+						}
+						value={ ai.embedding }
+						options={ withSaved(
+							choices?.embeddings,
+							ai.embedding,
+							ai.embedding.split( '/' ).pop()
+						) }
+						onChange={ setAi( 'embedding' ) }
+					/>
+				) }
+			</Details>
 		</fieldset>
 	);
 }

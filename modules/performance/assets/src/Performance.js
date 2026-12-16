@@ -38,7 +38,7 @@ const MODES = {
 
 const HEAD = {
 	emoji: __( 'Remove the emoji script and styles', 'barrio-suite' ),
-	generator: __( 'Remove the WordPress version (generator)', 'barrio-suite' ),
+	generator: __( 'Remove the WordPress version', 'barrio-suite' ),
 	rsd: __( 'Remove the RSD link', 'barrio-suite' ),
 	shortlink: __( 'Remove the shortlink', 'barrio-suite' ),
 	dashicons: __( 'Remove Dashicons for visitors', 'barrio-suite' ),

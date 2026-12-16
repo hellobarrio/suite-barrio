@@ -6,12 +6,14 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 
 import {
 	Card,
+	Details,
 	Fixed,
 	Group,
 	Icon,
 	Notice,
 	SectionHead,
 	Select,
+	Switches,
 	Text,
 	Toggle,
 	errorMessage,
@@ -65,43 +67,34 @@ function GenerateIntro( { lang, onText, onNotice } ) {
 	);
 }
 
-// Indicizza e segui di un tipo, di una tassonomia o di un archivio, con il robots che ne risulta e cosa
-// mette nella sitemap.
-// Gli interruttori sul bordo destro della card, il riassunto sotto l'etichetta, come un interruttore da solo.
-function Robots( { label, value, onChange, inSitemap } ) {
-	return (
-		<Group
-			label={
-				<>
-					{ label }
-					<span className="barrio-field__help">
-						{ [
-							`${ value.index ? 'index' : 'noindex' }, ${
-								value.follow ? 'follow' : 'nofollow'
-							}`,
-							inSitemap,
-						]
-							.filter( Boolean )
-							.join( ' · ' ) }
-					</span>
-				</>
-			}
-		>
-			<div className="barrio-checks" role="group" aria-label={ label }>
-				<Toggle
-					label={ __( 'Show in search results', 'barrio-suite' ) }
-					checked={ value.index }
-					onChange={ ( index ) => onChange( { ...value, index } ) }
-				/>
-				<Toggle
-					label={ __( 'Follow the links', 'barrio-suite' ) }
-					checked={ value.follow }
-					onChange={ ( follow ) => onChange( { ...value, follow } ) }
-				/>
-			</div>
-		</Group>
-	);
-}
+// Indicizza e segui, sotto i loro nomi una volta per gruppo.
+const ROBOTS = [
+	[ 'index', __( 'In results', 'barrio-suite' ) ],
+	[ 'follow', __( 'Follow links', 'barrio-suite' ) ],
+];
+
+// La riga di un tipo, di una tassonomia o di un archivio, con il robots che ne risulta e cosa mette nella sitemap.
+const robotsRow = ( key, label, value, onChange, inSitemap ) => ( {
+	key,
+	label,
+	help: [
+		`${ value.index ? 'index' : 'noindex' }, ${
+			value.follow ? 'follow' : 'nofollow'
+		}`,
+		inSitemap,
+	]
+		.filter( Boolean )
+		.join( ' · ' ),
+	switches: Object.fromEntries(
+		ROBOTS.map( ( [ name ] ) => [
+			name,
+			{
+				checked: value[ name ],
+				onChange: ( on ) => onChange( { ...value, [ name ]: on } ),
+			},
+		] )
+	),
+} );
 
 const DESCRIPTION = {
 	label: __( 'Default description', 'barrio-suite' ),
@@ -308,103 +301,118 @@ function SettingsCards( {
 					{ groups.map( ( [ group, title ] ) => (
 						<Fragment key={ group }>
 							<SectionHead title={ title } level={ 3 } />
-							{ types
-								.filter( ( type ) => type.group === group )
-								.map( ( type ) => (
-									<Robots
-										key={ type.name }
-										label={ type.label }
-										value={ robotsOf(
-											seo.index,
-											group,
-											type.name
-										) }
-										onChange={ setRobots(
-											group,
-											type.name
-										) }
-										inSitemap={ inSitemap(
-											group,
-											type.name
-										) }
-									/>
-								) ) }
+							<Switches
+								columns={ ROBOTS }
+								rows={ [
+									...types
+										.filter(
+											( type ) => type.group === group
+										)
+										.map( ( type ) =>
+											robotsRow(
+												type.name,
+												type.label,
+												robotsOf(
+													seo.index,
+													group,
+													type.name
+												),
+												setRobots( group, type.name ),
+												inSitemap( group, type.name )
+											)
+										),
+									...( 'post_types' === group && attachments
+										? [
+												robotsRow(
+													'attachment',
+													__(
+														'Attachment pages',
+														'barrio-suite'
+													),
+													robotsOf(
+														seo.index,
+														'post_types',
+														'attachment'
+													),
+													setRobots(
+														'post_types',
+														'attachment'
+													)
+												),
+											]
+										: [] ),
+								] }
+							/>
 						</Fragment>
 					) ) }
-					{ attachments && (
-						<Robots
-							label={ __( 'Attachment pages', 'barrio-suite' ) }
-							value={ robotsOf(
-								seo.index,
-								'post_types',
-								'attachment'
-							) }
-							onChange={ setRobots( 'post_types', 'attachment' ) }
-						/>
-					) }
 					<SectionHead
 						title={ __( 'Archives', 'barrio-suite' ) }
 						level={ 3 }
 					/>
-					<Robots
-						label={ __( 'Authors', 'barrio-suite' ) }
-						value={ seo.index.archives.author }
-						onChange={ setArchive( 'author' ) }
-						inSitemap={ inSitemap( 'archives', 'author' ) }
-					/>
-					<Robots
-						label={ __( 'Dates', 'barrio-suite' ) }
-						value={ seo.index.archives.date }
-						onChange={ setArchive( 'date' ) }
-					/>
-					<SectionHead
-						title={ __( 'Sitemap', 'barrio-suite' ) }
-						level={ 3 }
+					<Switches
+						columns={ ROBOTS }
+						rows={ [
+							robotsRow(
+								'author',
+								__( 'Authors', 'barrio-suite' ),
+								seo.index.archives.author,
+								setArchive( 'author' ),
+								inSitemap( 'archives', 'author' )
+							),
+							robotsRow(
+								'date',
+								__( 'Dates', 'barrio-suite' ),
+								seo.index.archives.date,
+								setArchive( 'date' )
+							),
+						] }
 					/>
 				</Fixed>
-				<Group
-					label={ __( 'Files', 'barrio-suite' ) }
-					help={ [
-						counts?.error ??
-							( counts &&
-								sprintf(
-									/* translators: %d: number of addresses. */
-									_n(
-										'%d address in all.',
-										'%d addresses in all.',
-										counts.total,
+				<Details title={ __( 'Sitemap', 'barrio-suite' ) }>
+					<Group
+						label={ __( 'Files', 'barrio-suite' ) }
+						help={ [
+							counts?.error ??
+								( counts &&
+									sprintf(
+										/* translators: %d: number of addresses. */
+										_n(
+											'%d address in all.',
+											'%d addresses in all.',
+											counts.total,
+											'barrio-suite'
+										),
+										counts.total
+									) ),
+							sitemap.enabled
+								? __(
+										'WordPress publishes it with only what is indexed and lists it in robots.txt: submit it in Google Search Console.',
+										'barrio-suite'
+									)
+								: __(
+										'WordPress does not publish it while the site asks search engines not to index it (Settings → Reading).',
 										'barrio-suite'
 									),
-									counts.total
-								) ),
-						sitemap.enabled
-							? __(
-									'WordPress publishes it with only what is indexed and lists it in robots.txt: submit it in Google Search Console.',
-									'barrio-suite'
-								)
-							: __(
-									'WordPress does not publish it while the site asks search engines not to index it (Settings → Reading).',
-									'barrio-suite'
-								),
-					]
-						.filter( Boolean )
-						.join( ' ' ) }
-				>
-					<div className="barrio-row">
-						{ [ sitemap.enabled && sitemap.url, robots.url ]
+						]
 							.filter( Boolean )
-							.map( ( url ) => (
-								<a
-									key={ url }
-									href={ url }
-									target="_blank"
-									rel="noreferrer"
-								>
-									{ url.split( '/' ).pop() }
-								</a>
-							) ) }
-					</div>
-				</Group>
+							.join( ' ' ) }
+					>
+						<div className="barrio-row">
+							{ [ sitemap.enabled && sitemap.url, robots.url ]
+								.filter( Boolean )
+								.map( ( url ) => (
+									<a
+										key={ url }
+										href={ url }
+										target="_blank"
+										rel="noreferrer"
+									>
+										{ url.split( '/' ).pop() }
+									</a>
+								) ) }
+						</div>
+					</Group>
+				</Details>
 				{ robots.file && (
 					<Notice
 						notice={ {
@@ -465,30 +473,31 @@ function SettingsCards( {
 						/>
 					}
 				/>
-				<SectionHead title="llms.txt" level={ 3 } />
-				<Group
-					label={ __( 'Files', 'barrio-suite' ) }
-					help={
-						! llms.length &&
-						__(
-							'WordPress does not publish them while the site asks search engines not to index it (Settings → Reading) or uses plain permalinks (Settings → Permalinks).',
-							'barrio-suite'
-						)
-					}
-				>
-					<div className="barrio-row">
-						{ llms.map( ( url ) => (
-							<a
-								key={ url }
-								href={ url }
-								target="_blank"
-								rel="noreferrer"
-							>
-								{ url.split( '/' ).pop() }
-							</a>
-						) ) }
-					</div>
-				</Group>
+				<Details title="LLMs">
+					<Group
+						label={ __( 'Files', 'barrio-suite' ) }
+						help={
+							! llms.length &&
+							__(
+								'WordPress does not publish them while the site asks search engines not to index it (Settings → Reading) or uses plain permalinks (Settings → Permalinks).',
+								'barrio-suite'
+							)
+						}
+					>
+						<div className="barrio-row">
+							{ llms.map( ( url ) => (
+								<a
+									key={ url }
+									href={ url }
+									target="_blank"
+									rel="noreferrer"
+								>
+									{ url.split( '/' ).pop() }
+								</a>
+							) ) }
+						</div>
+					</Group>
+				</Details>
 			</Card>
 
 			<Card

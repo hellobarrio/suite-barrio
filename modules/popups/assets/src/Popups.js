@@ -195,20 +195,16 @@ function ContentIn( { popup, lang, onChange } ) {
 		<Group
 			label={ __( 'Text', 'barrio-suite' ) }
 			help={
-				lang === main
-					? __(
-							'Optional. A form goes here with its shortcode, like [barrio_form id="3"]: once sent, the popup closes and does not come back.',
-							'barrio-suite'
-						)
-					: ! own &&
-						sprintf(
-							/* translators: %s: code of the main language, like IT. */
-							__(
-								'Not translated: this is the text in %s. Change it to translate it.',
-								'barrio-suite'
-							),
-							MAIN
-						)
+				lang !== main &&
+				! own &&
+				sprintf(
+					/* translators: %s: code of the main language, like IT. */
+					__(
+						'Not translated: this is the text in %s. Change it to translate it.',
+						'barrio-suite'
+					),
+					MAIN
+				)
 			}
 		>
 			<RichText
@@ -291,12 +287,6 @@ function Preview( { popup, lang } ) {
 					/>
 				) }
 			</div>
-			<p className="barrio-field__help">
-				{ __(
-					'As on the site, without the styles of the theme. A form in the text is not sent.',
-					'barrio-suite'
-				) }
-			</p>
 		</Card>
 	);
 }
@@ -335,10 +325,6 @@ const PopupEditor = ( { id } ) => (
 				<Fixed lang={ lang }>
 					<MediaField
 						label={ __( 'Image', 'barrio-suite' ) }
-						help={ __(
-							'Optional, above the title.',
-							'barrio-suite'
-						) }
 						value={ popup.image_id ?? 0 }
 						onChange={ ( image ) =>
 							set( { image_id: image || null } )

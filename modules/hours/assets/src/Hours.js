@@ -14,6 +14,7 @@ import {
 	Card,
 	Details,
 	Dialog,
+	Empty,
 	Fixed,
 	Group,
 	Icon,
@@ -282,10 +283,6 @@ function SpecialModal( { special, lang, onSave, onClose } ) {
 				<div className="barrio-hours-day">
 					<Toggle
 						label={ __( 'Open', 'barrio-suite' ) }
-						help={
-							! value.hours.length &&
-							__( 'Closed all day.', 'barrio-suite' )
-						}
 						checked={ value.hours.length > 0 }
 						onChange={ ( open ) =>
 							set( 'hours' )( open ? [ SLOT ] : [] )
@@ -348,9 +345,7 @@ function SpecialCard( { exceptions, lang, google, onChange } ) {
 			}
 		>
 			{ ! exceptions.length && (
-				<p className="barrio-field__help">
-					{ __( 'No special days.', 'barrio-suite' ) }
-				</p>
+				<Empty>{ __( 'No special days.', 'barrio-suite' ) }</Empty>
 			) }
 			<div className="barrio-order">
 				{ exceptions.map( ( special, index ) => (
@@ -501,6 +496,21 @@ function SourceCard( { data, draft, set, onData, onNotice } ) {
 							set( { ...draft, place_id: placeId.trim() } )
 						}
 						spellCheck={ false }
+						actions={
+							<button
+								type="button"
+								className="barrio-button"
+								disabled={ ! saved || busy }
+								onClick={ sync }
+							>
+								<Icon name="update" />
+								<span className="barrio-button__text">
+									{ busy
+										? __( 'Updating…', 'barrio-suite' )
+										: __( 'Update now', 'barrio-suite' ) }
+								</span>
+							</button>
+						}
 					/>
 					{ ! data.account && (
 						<Notice
@@ -534,21 +544,6 @@ function SourceCard( { data, draft, set, onData, onNotice } ) {
 							) }
 						</p>
 					) }
-					<div className="barrio-row">
-						<button
-							type="button"
-							className="barrio-button"
-							disabled={ ! saved || busy }
-							onClick={ sync }
-						>
-							<Icon name="update" />
-							<span className="barrio-button__text">
-								{ busy
-									? __( 'Updating…', 'barrio-suite' )
-									: __( 'Update now', 'barrio-suite' ) }
-							</span>
-						</button>
-					</div>
 				</>
 			) }
 		</Card>
@@ -607,12 +602,12 @@ function Preview( { week, exceptions, lang, onNotice } ) {
 				<Notice notice={ { status: 'error', message: error } } />
 			) }
 			{ '' === html ? (
-				<p className="barrio-field__help">
+				<Empty>
 					{ __(
 						'Nothing is shown until there are opening hours.',
 						'barrio-suite'
 					) }
-				</p>
+				</Empty>
 			) : (
 				<div
 					// L'HTML del blocco, scritto dal server con i testi già codificati.
