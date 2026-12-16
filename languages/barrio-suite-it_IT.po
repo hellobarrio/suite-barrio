@@ -685,7 +685,7 @@ msgstr "Estensioni"
 msgid "Settings"
 msgstr "Impostazioni"
 
-#: src/Admin.php:162
+#: src/Admin.php:163
 msgid "This page has not been built: run npm run build."
 msgstr "Questa pagina non è stata compilata: esegui npm run build."
 
