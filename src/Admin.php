@@ -72,20 +72,21 @@ final class Admin {
 	}
 
 	/**
-	 * I tipi di contenuto e le tassonomie degli strumenti di Funzionalità: quelli con l'interfaccia di WordPress, senza
-	 * gli allegati. Le tassonomie solo di quei tipi (non le categorie dei link), con i nomi dei tipi che le usano:
-	 * due possono chiamarsi entrambe "Categorie". viewable: ha pagine nel sito.
+	 * I tipi di contenuto e le tassonomie degli strumenti di Funzionalità: quelli nel menu dell'admin, senza gli
+	 * allegati. Fuori quelli interni, che hanno l'interfaccia ma non il menu: pattern, menu di navigazione, i gruppi di
+	 * campi di ACF. Le tassonomie solo di quei tipi (non le categorie dei link), con i nomi dei tipi che le usano: due
+	 * possono chiamarsi entrambe "Categorie". viewable: ha pagine nel sito.
 	 *
 	 * @return array{post_types: list<array{name: string, label: string, viewable: bool}>, taxonomies: list<array{name: string, label: string, viewable: bool, types: list<string>}>}
 	 */
 	public static function content_types(): array {
-		$types = get_post_types( [ 'show_ui' => true ], 'objects' );
+		$types = array_filter( get_post_types( [ 'show_ui' => true ], 'objects' ), static fn( WP_Post_Type $type ): bool => (bool) $type->show_in_menu );
 		unset( $types['attachment'] );
 		$label      = static fn( WP_Post_Type $type ): string => $type->labels->name;
 		$taxonomies = [];
 		foreach ( get_taxonomies( [ 'show_ui' => true ], 'objects' ) as $taxonomy ) {
 			$used = array_intersect_key( $types, array_flip( $taxonomy->object_type ) );
-			if ( $used ) {
+			if ( $used && $taxonomy->show_in_menu ) {
 				$taxonomies[] = [
 					'name'     => $taxonomy->name,
 					'label'    => $taxonomy->labels->name,

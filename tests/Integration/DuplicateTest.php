@@ -338,12 +338,23 @@ final class DuplicateTest extends WP_UnitTestCase {
 			$this->types( rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/duplicate' ) ) ),
 			'Nothing chosen.'
 		);
-		$pattern = get_post( self::factory()->post->create( [ 'post_type' => 'wp_block' ] ) );
-		$this->assertSame( [], Module::post_row_actions( [], $pattern ), 'A pattern has no page on the site.' );
+		register_post_type(
+			'note',
+			[
+				'show_ui' => true,
+				'label'   => 'Notes',
+			]
+		);
+		$note = get_post( self::factory()->post->create( [ 'post_type' => 'note' ] ) );
+		$this->assertSame( [], Module::post_row_actions( [], $note ), 'A note has no page on the site.' );
 		$this->assertArrayHasKey( 'barrio_duplicate', Module::post_row_actions( [], get_post( self::factory()->post->create( [ 'post_type' => 'book' ] ) ) ) );
 
+		$this->put( [ 'post_types' => [ 'note' => true ] ] );
+		$this->assertArrayHasKey( 'barrio_duplicate', Module::post_row_actions( [], $note ), 'Turned on by hand.' );
+
+		$pattern = get_post( self::factory()->post->create( [ 'post_type' => 'wp_block' ] ) );
 		$this->put( [ 'post_types' => [ 'wp_block' => true ] ] );
-		$this->assertArrayHasKey( 'barrio_duplicate', Module::post_row_actions( [], $pattern ), 'Turned on by hand.' );
+		$this->assertSame( [], Module::post_row_actions( [], $pattern ), 'Not a pattern, an internal type, even turned on.' );
 	}
 
 	public function test_settings_turn_duplicate_off_for_a_type_and_are_validated(): void {
@@ -412,7 +423,8 @@ final class DuplicateTest extends WP_UnitTestCase {
 			],
 			$types['post_types']
 		);
-		$this->assertFalse( array_column( $types['post_types'], 'viewable', 'name' )['wp_block'] );
+		$this->assertSame( [], array_intersect( [ 'wp_block', 'wp_navigation' ], array_column( $types['post_types'], 'name' ) ), 'Not the internal types: in no menu.' );
+		$this->assertNotContains( 'wp_pattern_category', array_column( $types['taxonomies'], 'name' ), 'Nor the taxonomies only of them.' );
 		$this->assertNotContains( 'attachment', array_column( $types['post_types'], 'name' ) );
 		$this->assertContains(
 			[

@@ -300,10 +300,9 @@ final class Module {
 
 	/** @return array<string, mixed> */
 	private static function available(): array {
-		// I tipi del core (pattern, menu di navigazione) esistono per l'editor a blocchi.
 		$types  = array_filter(
 			Admin::content_types()['post_types'],
-			static fn( array $type ): bool => ! str_starts_with( $type['name'], 'wp_' ) && post_type_supports( $type['name'], 'editor' )
+			static fn( array $type ): bool => post_type_supports( $type['name'], 'editor' )
 		);
 		$blocks = [];
 		foreach ( WP_Block_Type_Registry::get_instance()->get_all_registered() as $block ) {

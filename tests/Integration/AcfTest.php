@@ -2,6 +2,7 @@
 
 namespace BarrioSuite\Tests\Integration;
 
+use BarrioSuite\Admin;
 use BarrioSuite\Agents\Abilities;
 use BarrioSuite\Agents\Changes;
 use BarrioSuite\Agents\Log;
@@ -872,6 +873,13 @@ final class AcfTest extends WP_UnitTestCase {
 		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/acf' ) )->get_status(), 'Only with the capability of ACF.' );
 		$this->assertFalse( Abilities::usable( Abilities::rows()['acf-field-types'] ), 'Not among the tools of who cannot use it.' );
 		$this->assertSame( 403, $this->status( $this->ability( 'acf-field-types', [ 'types' => [ 'text' ] ] ) ) );
+	}
+
+	public function test_the_internal_types_of_acf_are_not_in_features(): void {
+		$this->assertTrue( post_type_exists( 'acf-field-group' ) );
+		$names = array_column( Admin::content_types()['post_types'], 'name' );
+		$this->assertSame( [], array_intersect( [ 'acf-field-group', 'acf-post-type', 'acf-taxonomy', 'acf-ui-options-page' ], $names ), 'Only the types in the menu.' );
+		$this->assertContains( 'book', $names );
 	}
 
 	public function test_the_types_of_acf_take_their_own_permissions(): void {
