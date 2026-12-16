@@ -118,11 +118,64 @@ html:has(.barrio-bar) {
 	line-height: 1.2;
 }
 
-.barrio-header h1 span {
-	margin-left: 8px;
+/* Il testo accanto al logo si stringe: un nome lungo finisce con …. */
+.barrio-header > div {
+	min-width: 0;
+}
+
+/* Le briciole: Barrio Suite grande, il resto a 16px, / a 8px dai due lati. */
+.barrio-crumbs ol {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.barrio-crumbs li {
+	display: flex;
+	align-items: baseline;
+	min-width: 0;
+	max-width: 100%;
+	margin: 0;
 	color: var(--barrio-muted);
 	font-size: 16px;
+	line-height: 1.2;
+}
+
+.barrio-crumbs li + li::before {
+	margin: 0 8px;
+	content: "/";
+}
+
+.barrio-crumbs li:first-child {
+	color: var(--barrio-ink);
+	font-size: 24px;
+	font-weight: 700;
+}
+
+.barrio-crumbs a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.barrio-crumbs a:hover {
+	color: var(--barrio-ink);
+	text-decoration: underline;
+}
+
+/* Il posto in cui si è, l'h1 della pagina, come le altre briciole; se non
+   ci sta, finisce con …. */
+.barrio-admin .barrio-header .barrio-crumbs h1 {
+	overflow: hidden;
+	min-width: 0;
+	color: inherit;
+	font-size: inherit;
 	font-weight: 400;
+	line-height: inherit;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .barrio-header p {
@@ -133,6 +186,7 @@ html:has(.barrio-bar) {
 
 /* La versione, nella Bacheca. */
 .barrio-header h1 .barrio-badge {
+	margin-left: 8px;
 	border: 1px solid var(--barrio-line);
 	font-size: 12px;
 	font-weight: 600;
@@ -358,6 +412,7 @@ html:has(.barrio-bar) {
 .barrio-admin .barrio-details summary:focus-visible,
 .barrio-admin .barrio-switch:focus-visible,
 .barrio-nav a:focus-visible,
+.barrio-crumbs a:focus-visible,
 .barrio-table th button:focus-visible {
 	outline: 2px solid var(--barrio-accent);
 	outline-offset: 2px;

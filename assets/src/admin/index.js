@@ -1,7 +1,7 @@
 // Le pagine Barrio (src/Admin.php): l'intestazione e la pagina scelta da ?page=. Bacheca, Estensioni e
 // Impostazioni sono della suite; ogni modulo acceso ha la sua pagina, con le sue schede. Ogni vista è
 // un URL: link normali, niente router.
-import { createRoot } from '@wordpress/element';
+import { createRoot, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import {
@@ -52,7 +52,8 @@ import { General } from '../general/General.js';
 import { Roles } from '../general/Roles.js';
 import { Launch } from '../launch/Launch.js';
 import { Migration } from '../migration/Migration.js';
-import { Tabs } from './ui.js';
+import { crumbs } from './trail.js';
+import { Tabs, TrailProvider } from './ui.js';
 import './admin.css';
 
 const params = new URLSearchParams( window.location.search );
@@ -265,37 +266,66 @@ PAGES[ 'barrio-overview' ] = {
 	description: PAGES[ 'barrio-analytics' ].description,
 	page: <Overview />,
 };
-const { title, description, page } = PAGES[ params.get( 'page' ) ];
+const slug = params.get( 'page' );
+const { title, description, page } = PAGES[ slug ];
 
-createRoot( document.getElementById( 'barrio-admin' ) ).render(
-	<div className="barrio-admin">
-		<header className="barrio-header">
-			{ /* L'icona del prototipo, come nel menu di WordPress. */ }
-			<span className="barrio-header__logo">
-				<svg
-					width="26"
-					height="26"
-					viewBox="0 0 20 20"
-					fill="currentColor"
-					aria-hidden="true"
-				>
-					<path d="M5,5h2.5v2.5H5ZM0,8.75h2.5v2.5H0ZM2.5,11.25h2.5v2.5H2.5ZM5,13.75h10v2.5H5ZM17.5,8.75h2.5v2.5H17.5ZM15,11.25h2.5v2.5H15ZM12.5,5h2.5v2.5H12.5Z" />
-				</svg>
-			</span>
-			<div>
-				<h1>
-					Barrio Suite{ ' ' }
+// Le briciole seguono chi entra in una scheda o in un elemento (useTrail in ui.js). Una sola h1: il posto in cui si
+// è, o Barrio Suite nella Bacheca, con la versione.
+function Admin() {
+	const [ trail, setTrail ] = useState( {} );
+	return (
+		<div className="barrio-admin">
+			<header className="barrio-header">
+				{ /* L'icona del prototipo, come nel menu di WordPress. */ }
+				<span className="barrio-header__logo">
+					<svg
+						width="26"
+						height="26"
+						viewBox="0 0 20 20"
+						fill="currentColor"
+						aria-hidden="true"
+					>
+						<path d="M5,5h2.5v2.5H5ZM0,8.75h2.5v2.5H0ZM2.5,11.25h2.5v2.5H2.5ZM5,13.75h10v2.5H5ZM17.5,8.75h2.5v2.5H17.5ZM15,11.25h2.5v2.5H15ZM12.5,5h2.5v2.5H12.5Z" />
+					</svg>
+				</span>
+				<div>
 					{ title ? (
-						<span>/ { title }</span>
+						<nav
+							className="barrio-crumbs"
+							aria-label={ __( 'Breadcrumb', 'barrio-suite' ) }
+						>
+							<ol>
+								{ crumbs( slug, title, trail ).map(
+									( crumb, index ) => (
+										<li key={ index }>
+											{ crumb.href ? (
+												<a href={ crumb.href }>
+													{ crumb.label }
+												</a>
+											) : (
+												<h1 aria-current="page">
+													{ crumb.label }
+												</h1>
+											) }
+										</li>
+									)
+								) }
+							</ol>
+						</nav>
 					) : (
-						<span className="barrio-badge">
-							v{ window.barrioAdmin.version }
-						</span>
+						<h1>
+							Barrio Suite{ ' ' }
+							<span className="barrio-badge">
+								v{ window.barrioAdmin.version }
+							</span>
+						</h1>
 					) }
-				</h1>
-				<p>{ description }</p>
-			</div>
-		</header>
-		{ page }
-	</div>
-);
+					<p>{ description }</p>
+				</div>
+			</header>
+			<TrailProvider value={ setTrail }>{ page }</TrailProvider>
+		</div>
+	);
+}
+
+createRoot( document.getElementById( 'barrio-admin' ) ).render( <Admin /> );

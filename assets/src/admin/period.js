@@ -32,6 +32,7 @@ import {
 	discard,
 	errorMessage,
 	langOption,
+	useTrail,
 	useUnsavedWarning,
 } from './ui.js';
 
@@ -367,6 +368,7 @@ const fillTexts = ( record ) => ( {
  *
  * @param {Object}                     props
  * @param {string}                     props.name      popups o banners, come in PeriodList.
+ * @param {(item: Object) => string}   props.label     Il nome, come in PeriodList: nelle briciole.
  * @param {number}                     [props.id]      Senza, uno nuovo.
  * @param {() => Object}               props.blank     Quello nuovo.
  * @param {(data: Object) => ?string}  props.check     Con i testi completi, l'errore che impedisce di salvare.
@@ -378,6 +380,7 @@ const fillTexts = ( record ) => ( {
  */
 export function PeriodEditor( {
 	name,
+	label,
 	id,
 	blank,
 	check,
@@ -410,6 +413,11 @@ export function PeriodEditor( {
 
 	const dirty = JSON.stringify( item ) !== JSON.stringify( saved );
 	useUnsavedWarning( dirty );
+	// Senza nome, come nell'elenco; uno nuovo, come nella barra.
+	useTrail(
+		'item',
+		item && ( label( item ) || ( item.id ? `#${ item.id }` : texts.add ) )
+	);
 
 	if ( ! item ) {
 		return notice ? <Notice notice={ notice } /> : <Loading />;

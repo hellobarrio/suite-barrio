@@ -15,6 +15,7 @@ import {
 	Text,
 	errorMessage,
 	restLink,
+	useTrail,
 	useUnsavedWarning,
 } from '../../../../../assets/src/admin/ui.js';
 import { entriesUrl } from '../ui.js';
@@ -96,6 +97,14 @@ export function Entry( { id } ) {
 	const [ notice, setNotice ] = useState( null );
 	const [ busy, setBusy ] = useState( null );
 	useUnsavedWarning( '' !== note.trim() );
+	useTrail(
+		'item',
+		sprintf(
+			/* translators: %d: entry number. */
+			__( 'Entry #%d', 'barrio-suite' ),
+			id
+		)
+	);
 
 	const fail = ( error ) =>
 		setNotice( { status: 'error', message: errorMessage( error ) } );
