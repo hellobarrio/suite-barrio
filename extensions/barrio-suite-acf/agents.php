@@ -11,6 +11,7 @@
 
 use BarrioSuite\Agents\Abilities;
 use BarrioSuite\Agents\ObjectType;
+use BarrioSuite\Roles;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -109,7 +110,7 @@ function barrio_acf_agents_input(): array {
 	return [
 		'type' => [
 			'type'        => 'string',
-			'enum'        => Abilities::types(),
+			'enum'        => Abilities::types( true ),
 			'description' => __( 'A content type, such as page or post: the fields of a new content.', 'barrio-suite-acf' ),
 		],
 		'id'   => [
@@ -139,7 +140,7 @@ function barrio_acf_agents_describe( array $input ): array|WP_Error {
 	$type  = (string) ( $id ? get_post_type( $id ) : $input['type'] ?? '' );
 	$cap   = get_post_type_object( $type )?->cap->edit_posts;
 	$can   = match ( true ) {
-		'' !== $block => current_user_can( 'edit_posts' ),
+		'' !== $block => Roles::writes(),
 		$id > 0       => current_user_can( 'edit_post', $id ),
 		default       => is_string( $cap ) && current_user_can( $cap ), // phpcs:ignore WordPress.WP.Capabilities.Undetermined -- la capability del tipo.
 	};

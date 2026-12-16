@@ -778,14 +778,22 @@ export const Dialog = ( {
 	</Modal>
 );
 
-// Una sezione di una card chiusa all'inizio, per ciò che serve di rado (le impostazioni avanzate).
-export const Details = ( { title, children } ) => (
+// Una sezione di una card chiusa all'inizio, per ciò che serve di rado (le impostazioni avanzate). actions (la ricerca,
+// Tutti e Nessuno) a destra in cima, quando è aperta: nel titolo un campo lo aprirebbe e chiuderebbe.
+export const Details = ( { title, actions, children } ) => (
 	<details className="barrio-details">
 		<summary>
 			<h3>{ title }</h3>
 			<Icon name="arrow-down-alt2" />
 		</summary>
-		<div className="barrio-details__body">{ children }</div>
+		<div className="barrio-details__body">
+			{ actions && (
+				<div className="barrio-row is-nowrap barrio-details__actions">
+					{ actions }
+				</div>
+			) }
+			{ children }
+		</div>
 	</details>
 );
 

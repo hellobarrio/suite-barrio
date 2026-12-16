@@ -181,7 +181,7 @@ final class Library {
 		$id = (int) $data['post']['ID'];
 		return current_user_can( 'upload_files' ) && ( 'attachment' === get_post_type( $id )
 			? current_user_can( 'edit_post', $id )
-			: get_current_user_id() === (int) $data['post']['post_author'] || current_user_can( 'edit_others_posts' ) );
+			: get_current_user_id() === (int) $data['post']['post_author'] || current_user_can( (string) get_post_type_object( 'attachment' )?->cap->edit_others_posts ) ); // phpcs:ignore WordPress.WP.Capabilities.Undetermined -- la capability dei media.
 	}
 
 	/**

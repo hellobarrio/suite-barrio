@@ -37,6 +37,7 @@ final class Plugin {
 		Extensions::boot();
 		Launch::boot();
 		Uninstall::boot();
+		Roles::boot();
 		$server = null;
 		foreach ( Modules::ALL as $module => $module_class ) {
 			$migrator = Modules::migrator( $module );

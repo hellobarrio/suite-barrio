@@ -14,6 +14,7 @@ use BarrioSuite\Forms\Model\Notification;
 use BarrioSuite\Forms\Notifications;
 use BarrioSuite\Forms\Repository\FormRepository;
 use BarrioSuite\I18n;
+use BarrioSuite\Roles;
 use InvalidArgumentException;
 use WP_Error;
 use WP_REST_Request;
@@ -35,7 +36,7 @@ final class RestForms {
 					'methods'             => 'GET',
 					'callback'            => [ self::class, 'list' ],
 					// Anche per il blocco barrio/form, che sceglie il form dall'elenco, e per le registrazioni.
-					'permission_callback' => static fn(): bool => current_user_can( 'edit_posts' ) || current_user_can( 'barrio_manage_entries' ) || current_user_can( 'barrio_manage_forms' ),
+					'permission_callback' => static fn(): bool => Roles::writes() || current_user_can( 'barrio_manage_entries' ) || current_user_can( 'barrio_manage_forms' ),
 				],
 				[
 					'methods'             => 'POST',
@@ -110,7 +111,7 @@ final class RestForms {
 
 	public static function list(): WP_REST_Response {
 		$format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
-		// Chi ha solo edit_posts sceglie il form del blocco, senza vederne le registrazioni.
+		// Chi scrive solo i contenuti sceglie il form del blocco, senza vederne le registrazioni.
 		$counts = current_user_can( 'barrio_manage_forms' ) || current_user_can( 'barrio_manage_entries' );
 		$forms  = [];
 		foreach ( FormRepository::all() as $form ) {

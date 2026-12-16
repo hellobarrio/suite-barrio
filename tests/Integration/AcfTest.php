@@ -13,6 +13,7 @@ use BarrioSuite\Columns\Format;
 use BarrioSuite\Columns\ListScreen;
 use BarrioSuite\Columns\Sources;
 use BarrioSuite\Database\Db;
+use BarrioSuite\Roles;
 use BarrioSuite\Seo\Module as Seo;
 use WP_Error;
 use WP_Hook;
@@ -150,6 +151,7 @@ final class AcfTest extends WP_UnitTestCase {
 			// Fuori dai test del core WordPress non li toglie, e i test dopo (BlocksTest) li vedrebbero.
 			unregister_taxonomy( 'genre' );
 			unregister_post_type( 'book' );
+			unregister_taxonomy( 'collana' );
 			if ( post_type_exists( 'libro' ) ) {
 				unregister_post_type( 'libro' );
 			}
@@ -158,6 +160,8 @@ final class AcfTest extends WP_UnitTestCase {
 		unset( $_GET['barrio_filter'] );
 		set_current_screen( 'front' );
 		parent::tear_down();
+		self::flush_cache();
+		wp_roles()->for_site();
 	}
 
 	public function test_the_fields_of_the_groups_of_the_list_are_its_columns(): void {
@@ -868,6 +872,57 @@ final class AcfTest extends WP_UnitTestCase {
 		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/acf' ) )->get_status(), 'Only with the capability of ACF.' );
 		$this->assertFalse( Abilities::usable( Abilities::rows()['acf-field-types'] ), 'Not among the tools of who cannot use it.' );
 		$this->assertSame( 403, $this->status( $this->ability( 'acf-field-types', [ 'types' => [ 'text' ] ] ) ) );
+	}
+
+	public function test_the_types_of_acf_take_their_own_permissions(): void {
+		$roles = static fn(): array => rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/roles' ) )->get_data();
+		$this->assertSame( 'manage_options', acf_get_setting( 'capability' ), 'ACF stays with administrators.' );
+		$this->assertSame( [], array_intersect( [ 'acf-field-group', 'acf-post-type', 'acf-taxonomy' ], array_keys( (array) $roles()['types'] ) ), 'Not the types of ACF itself.' );
+
+		$register = static function (): void {
+			acf_get_internal_post_type_instance( 'acf-post-type' )->register_post_types();
+			acf_get_internal_post_type_instance( 'acf-taxonomy' )->register_taxonomies();
+		};
+		acf_update_internal_post_type(
+			[
+				'key'       => 'post_type_libro',
+				'title'     => 'Libri',
+				'post_type' => 'libro',
+				'labels'    => [
+					'name'          => 'Libri',
+					'singular_name' => 'Libro',
+				],
+			],
+			'acf-post-type'
+		);
+		acf_update_internal_post_type(
+			[
+				'key'         => 'taxonomy_collana',
+				'title'       => 'Collane',
+				'taxonomy'    => 'collana',
+				'object_type' => [ 'libro' ],
+				'labels'      => [
+					'name'          => 'Collane',
+					'singular_name' => 'Collana',
+				],
+			],
+			'acf-taxonomy'
+		);
+		$register();
+		$this->assertSame( 'edit_posts', get_post_type_object( 'libro' )->cap->edit_posts );
+		$this->assertContains( 'libro', array_column( $roles()['switchable'], 'name' ) );
+		$request = new WP_REST_Request( 'PUT', '/barrio/v1/roles/types/libro' );
+		$request->set_body_params( [ 'own' => true ] );
+		$this->assertSame( 200, rest_do_request( $request )->get_status() );
+		$this->assertSame( [ 'libro' ], get_option( Roles::OPTION ) );
+		unregister_taxonomy( 'collana' );
+		unregister_post_type( 'libro' );
+		$register();
+		$this->assertSame( [ 'edit_libros', 'publish_libros' ], [ get_post_type_object( 'libro' )->cap->edit_posts, get_post_type_object( 'libro' )->cap->publish_posts ] );
+		$this->assertSame( 'edit_libros', get_taxonomy( 'collana' )->cap->assign_terms );
+		$this->assertTrue( get_role( 'author' )->has_cap( 'publish_libros' ) );
+		$this->assertFalse( get_role( 'author' )->has_cap( 'edit_others_libros' ) );
+		$this->assertSame( 'Libri', ( (array) $roles()['types'] )['libro']['label'] ?? null, 'In Content types.' );
 	}
 
 	// Tutti gli interruttori accesi e le rotte dei libri. Con i meta del SEO, come in AgentsTest: lo schema dei
