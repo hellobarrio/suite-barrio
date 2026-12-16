@@ -342,26 +342,16 @@ final class AnalyticsTest extends WP_UnitTestCase {
 		$this->assertFalse( $this->widget() );
 	}
 
-	public function test_the_schema_rejects_an_invalid_property_and_the_permissions_choose_the_roles(): void {
+	public function test_the_schema_rejects_an_invalid_property(): void {
 		foreach ( [ '123456', 'properties/abc', 'properties/1/../2', 'accounts/1' ] as $property ) {
 			$this->assertSame( 400, $this->request( 'PUT', '/barrio/v1/analytics', compact( 'property' ) )->get_status(), $property );
 		}
 		$this->assertSame( 'properties/123456', Module::settings()['property'] );
 
-		$saved = $this->request(
-			'PUT',
-			'/barrio/v1/analytics',
-			[
-				'roles' => [
-					'editor' => [],
-					'author' => [ 'barrio_view_analytics' ],
-				],
-			]
-		)->get_data();
+		$saved = $this->request( 'PUT', '/barrio/v1/analytics', [ 'replace_dashboard' => true ] )->get_data();
 		$this->assertSame( 'properties/123456', $saved['property'], 'A missing value stays as it is.' );
 		$this->assertSame( self::EMAIL, $saved['email'] );
-		$this->assertSame( [ 'barrio_view_analytics' ], $saved['roles']['author'] );
-		$this->assertFalse( get_role( 'editor' )->has_cap( 'barrio_view_analytics' ) );
+		$this->assertArrayNotHasKey( 'roles', $saved, 'In Settings → Roles.' );
 
 		$this->assertSame( '', $this->request( 'PUT', '/barrio/v1/analytics', [ 'property' => '' ] )->get_data()['property'] );
 		$this->assertArrayNotHasKey( 'barrio_analytics', wp_load_alloptions(), 'Read only in the admin.' );

@@ -1,7 +1,7 @@
 // La pagina Barrio → Orari (modules/hours/src/Module.php): fonte (agli amministratori), settimana e giorni speciali,
-// con un solo Salva; a destra come appaiono nel sito e come inserirli. Con la fonte Google settimana e giorni speciali
-// si vedono senza modificarli. La lingua nella barra serve solo alle note dei giorni speciali. Impostazioni, agli
-// amministratori: i Permessi. E la card della Bacheca.
+// con un solo Salva; a destra come appaiono nel sito. Con la fonte Google settimana e giorni speciali si vedono senza
+// modificarli. La lingua nella barra serve solo alle note dei giorni speciali. Impostazioni, agli amministratori: la
+// fonte. E la card della Bacheca.
 import apiFetch from '@wordpress/api-fetch';
 import { dateI18n, getSettings, gmdateI18n } from '@wordpress/date';
 import { useEffect, useState } from '@wordpress/element';
@@ -12,18 +12,19 @@ import {
 	ApplyButton,
 	CancelButton,
 	Card,
+	Details,
 	Dialog,
 	Fixed,
-	HowTo,
+	Group,
 	Icon,
 	LangNotice,
 	LangPicker,
 	Menu,
 	ModuleCard,
 	Notice,
-	Permissions,
 	RemoveButton,
 	Select,
+	Shortcode,
 	Text,
 	Toggle,
 	discard,
@@ -46,9 +47,6 @@ const hoursData = window.barrioAdmin.hours;
 
 const { canManageOptions, languages } = window.barrioAdmin;
 const [ main ] = languages;
-
-// La capability del modulo, nei Permessi (Module::CAP).
-const CAPS = { barrio_manage_hours: __( 'Edit', 'barrio-suite' ) };
 
 // I giorni ISO (1 = lunedì) dal primo della settimana del sito, con i nomi della sua lingua.
 const { weekdays, startOfWeek } = getSettings().l10n;
@@ -557,8 +555,28 @@ function SourceCard( { data, draft, set, onData, onNotice } ) {
 	);
 }
 
-// Come appare nel sito la settimana, anche non salvata: la scrive il server, come il blocco.
-function Preview( { week, exceptions, lang } ) {
+// Le altre forme degli orari (modules/hours/src/Render.php), come nel blocco: la settimana è nella barra.
+const CODES = [
+	[
+		__( 'The week, grouping the days with the same hours', 'barrio-suite' ),
+		'[barrio_hours group="1"]',
+	],
+	[ __( 'Today', 'barrio-suite' ), '[barrio_hours show="today"]' ],
+	[
+		__( 'Open or closed now', 'barrio-suite' ),
+		'[barrio_hours show="status"]',
+	],
+];
+
+const copied = ( onNotice ) => () =>
+	onNotice( {
+		status: 'success',
+		message: __( 'Shortcode copied.', 'barrio-suite' ),
+	} );
+
+// Come appare nel sito la settimana, anche non salvata: la scrive il server, come il blocco. Sotto, gli altri
+// shortcode da copiare.
+function Preview( { week, exceptions, lang, onNotice } ) {
 	const [ html, setHtml ] = useState( null );
 	const [ error, setError ] = useState( null );
 	useEffect( () => {
@@ -601,6 +619,18 @@ function Preview( { week, exceptions, lang } ) {
 					dangerouslySetInnerHTML={ { __html: html ?? '' } }
 				/>
 			) }
+			<Details title={ __( 'Other shortcodes', 'barrio-suite' ) }>
+				<div className="barrio-codes">
+					{ CODES.map( ( [ label, code ] ) => (
+						<Group key={ code } label={ label }>
+							<Shortcode
+								code={ code }
+								onCopy={ copied( onNotice ) }
+							/>
+						</Group>
+					) ) }
+				</div>
+			</Details>
 		</Card>
 	);
 }
@@ -639,7 +669,7 @@ function GoogleNotice( { google } ) {
 	);
 }
 
-function HoursCards( { data, draft, set, view } ) {
+function HoursCards( { data, draft, set, view, onNotice } ) {
 	const lang = view.lang ?? main;
 	const google = 'google' === data.source;
 	const week = draft.week ?? data.week;
@@ -669,6 +699,7 @@ function HoursCards( { data, draft, set, view } ) {
 						week={ week }
 						exceptions={ exceptions }
 						lang={ lang }
+						onNotice={ onNotice }
 					/>
 				</div>
 			</div>
@@ -683,59 +714,29 @@ export const hoursSection = {
 	value: editable,
 	save: ( draft ) =>
 		apiFetch( { path: '/barrio/v1/hours', method: 'PUT', data: draft } ),
-	Tools: ( { view, setView } ) => (
-		<LangPicker
-			value={ view.lang ?? main }
-			onChange={ ( lang ) => setView( { ...view, lang } ) }
-		/>
+	Tools: ( { view, setView, onNotice } ) => (
+		<>
+			<Shortcode code="[barrio_hours]" onCopy={ copied( onNotice ) } />
+			<LangPicker
+				value={ view.lang ?? main }
+				onChange={ ( lang ) => setView( { ...view, lang } ) }
+			/>
+		</>
 	),
 	Cards: HoursCards,
 };
 
-// La scheda Impostazioni, agli amministratori: come mostrarli, la fonte e i Permessi, con un solo Salva.
+// La scheda Impostazioni, agli amministratori: la fonte.
 export const hoursSettingsSection = {
 	id: 'hours-settings',
 	load: () => apiFetch( { path: '/barrio/v1/hours' } ),
 	value: ( data ) => ( {
 		source: data.source,
 		place_id: data.place_id,
-		roles: data.roles,
 	} ),
 	save: ( draft ) =>
 		apiFetch( { path: '/barrio/v1/hours', method: 'PUT', data: draft } ),
-	Cards: ( { data, draft, set, onData, onNotice } ) => (
-		<>
-			<HowTo
-				description={ __(
-					'The Opening hours block, or a shortcode.',
-					'barrio-suite'
-				) }
-				codes={ [
-					'[barrio_hours]',
-					'[barrio_hours group="1"]',
-					'[barrio_hours show="today"]',
-					'[barrio_hours show="status"]',
-				] }
-			/>
-			<SourceCard
-				data={ data }
-				draft={ draft }
-				set={ set }
-				onData={ onData }
-				onNotice={ onNotice }
-			/>
-			<Permissions
-				description={ __(
-					'Who can edit the opening hours and the special days. Administrators can always do everything; only administrators choose the source and change these settings.',
-					'barrio-suite'
-				) }
-				caps={ CAPS }
-				names={ data.role_names }
-				roles={ draft.roles }
-				onChange={ ( roles ) => set( { ...draft, roles } ) }
-			/>
-		</>
-	),
+	Cards: SourceCard,
 };
 
 // Nella Bacheca: oggi, il prossimo giorno speciale, la fonte e l'errore di Google.

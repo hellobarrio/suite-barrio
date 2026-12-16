@@ -25,7 +25,7 @@ function barrio_migration_analytics_run( bool $dry_run, array &$report ): ?WP_Er
 	} else {
 		$report['notes'][] = 'Analytics: property ' . ( $property ?: 'none' ) . ', replace the WordPress Dashboard ' . ( $replace ? 'on' : 'off' ) . '.';
 		if ( $replace ) {
-			$report['notes'][] = 'Analytics: the WordPress Dashboard is replaced only for who reads the statistics (barrio_view_analytics, administrators and editors, Analytics → Settings → Permissions): the others get the WordPress Dashboard back.';
+			$report['notes'][] = 'Analytics: the WordPress Dashboard is replaced only for who reads the statistics (barrio_view_analytics, administrators and editors, Barrio → Settings → Roles): the others get the WordPress Dashboard back.';
 		}
 		if ( ! $dry_run ) {
 			update_option(

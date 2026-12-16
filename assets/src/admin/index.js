@@ -10,7 +10,6 @@ import {
 	AgentsLog,
 	agentsData,
 	agentsSection,
-	agentsSettingsSection,
 } from '../../../modules/agents/assets/src/Agents.js';
 import { whatsappSection } from '../../../modules/agents/assets/src/Whatsapp.js';
 import {
@@ -26,12 +25,10 @@ import {
 import {
 	BANNERS,
 	BannersTab,
-	bannersSettingsSection,
 } from '../../../modules/banners/assets/src/Banners.js';
 import {
 	COMPANY,
 	companySection,
-	companySettingsSection,
 } from '../../../modules/company/assets/src/Company.js';
 import { formsPage } from '../../../modules/forms/assets/src/forms/Forms.js';
 import {
@@ -42,12 +39,10 @@ import {
 import {
 	PERFORMANCE,
 	performanceSection,
-	performanceSettingsSection,
 } from '../../../modules/performance/assets/src/Performance.js';
 import {
 	POPUPS,
 	PopupsTab,
-	popupsSettingsSection,
 } from '../../../modules/popups/assets/src/Popups.js';
 import { seoPage } from '../../../modules/seo/assets/src/seo/Seo.js';
 import { contentsPage } from '../contents/Contents.js';
@@ -115,21 +110,9 @@ const PAGES = {
 			'barrio-suite'
 		),
 		page: (
-			<Tabs
-				page="barrio-performance"
-				tabs={ [
-					[
-						'',
-						PERFORMANCE.title,
-						() => (
-							<General
-								title={ PERFORMANCE.title }
-								sections={ PERFORMANCE_SECTIONS }
-							/>
-						),
-					],
-					settingsTab( performanceSettingsSection ),
-				].filter( Boolean ) }
+			<General
+				title={ PERFORMANCE.title }
+				sections={ PERFORMANCE_SECTIONS }
 			/>
 		),
 	},
@@ -187,15 +170,7 @@ const PAGES = {
 			'A window in the middle of every page, each with its opening and its period. With more popups on, the most recent one opens.',
 			'barrio-suite'
 		),
-		page: (
-			<Tabs
-				page="barrio-popups"
-				tabs={ [
-					[ '', POPUPS.title, PopupsTab ],
-					settingsTab( popupsSettingsSection ),
-				].filter( Boolean ) }
-			/>
-		),
+		page: <PopupsTab />,
 	},
 	'barrio-banners': {
 		title: BANNERS.title,
@@ -203,15 +178,7 @@ const PAGES = {
 			'Announcements in a scrolling line at the top of every page, each with its period.',
 			'barrio-suite'
 		),
-		page: (
-			<Tabs
-				page="barrio-banners"
-				tabs={ [
-					[ '', BANNERS.title, BannersTab ],
-					settingsTab( bannersSettingsSection ),
-				].filter( Boolean ) }
-			/>
-		),
+		page: <BannersTab />,
 	},
 	'barrio-hours': {
 		title: HOURS.title,
@@ -244,24 +211,7 @@ const PAGES = {
 			'Name, contacts, legal details, offices and profiles of the company, for the footer of the site, the schema of the organization and the headless frontend.',
 			'barrio-suite'
 		),
-		page: (
-			<Tabs
-				page="barrio-company"
-				tabs={ [
-					[
-						'',
-						COMPANY.title,
-						() => (
-							<General
-								title={ COMPANY.title }
-								sections={ COMPANY_SECTIONS }
-							/>
-						),
-					],
-					settingsTab( companySettingsSection ),
-				].filter( Boolean ) }
-			/>
-		),
+		page: <General title={ COMPANY.title } sections={ COMPANY_SECTIONS } />,
 	},
 	'barrio-agents': {
 		title: AGENTS.title,
@@ -290,7 +240,6 @@ const PAGES = {
 						AgentsChat,
 					],
 					[ 'log', __( 'Log', 'barrio-suite' ), AgentsLog ],
-					settingsTab( agentsSettingsSection ),
 				].filter( Boolean ) }
 			/>
 		) : (

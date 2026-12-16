@@ -638,8 +638,9 @@ html:has(.barrio-bar) {
 }
 
 /*
- * Più interruttori in riga (i Permessi, l'Indicizzazione del SEO), all'altezza
- * dell'etichetta e sul bordo destro della card, come gli altri.
+ * Più interruttori in riga (i canali degli Agenti AI, l'Indicizzazione del
+ * SEO), all'altezza dell'etichetta e sul bordo destro della card, come gli
+ * altri.
  */
 .barrio-checks {
 	display: flex;
@@ -1081,6 +1082,61 @@ html:has(.barrio-bar) {
 	text-overflow: ellipsis;
 }
 
+/* In un campo (Orari, Dati aziendali) è largo quanto il testo, al massimo
+   quanto il campo. */
+.barrio-field__control > .barrio-chip {
+	justify-self: start;
+	min-width: 0;
+	max-width: 100%;
+}
+
+/*
+ * Altri shortcode (Orari, Dati aziendali): larghi uguali, quanto il più
+ * lungo, con l'icona sul bordo destro. L'etichetta, sopra o a sinistra come
+ * negli altri campi, non conta nella larghezza.
+ */
+.barrio-codes {
+	display: grid;
+	grid-template-columns: minmax(0, max-content) 1fr;
+	gap: 16px 8px;
+}
+
+.barrio-codes .barrio-field {
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+}
+
+.barrio-codes .barrio-field__label {
+	grid-column: 1 / -1;
+}
+
+.barrio-codes .barrio-field__control {
+	grid-column: 1;
+}
+
+.barrio-codes .barrio-chip {
+	justify-content: space-between;
+	justify-self: stretch;
+}
+
+@media (min-width: 783px) {
+
+	/* La colonna dell'etichetta come in .barrio-wide .barrio-field. */
+	.barrio-wide .barrio-codes {
+		grid-template-columns:
+			max(140px, calc((100% - 8px) / 3))
+			minmax(0, max-content) 1fr;
+	}
+
+	.barrio-wide .barrio-codes .barrio-field__label {
+		grid-column: 1;
+	}
+
+	.barrio-wide .barrio-codes .barrio-field__control {
+		grid-column: 2;
+	}
+}
+
 /* Titolo di sezione a sinistra e le sue azioni ("Aggiungi…") a destra. */
 .barrio-section-head {
 	display: flex;
@@ -1297,6 +1353,7 @@ html:has(.barrio-bar) {
 
 .barrio-details__body {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 16px;
 	margin-top: 16px;
 }
@@ -1496,8 +1553,8 @@ body:has(#barrio-admin) #wpfooter {
 	padding-left: 36px;
 }
 
-/* La ricerca di un SectionHead o di un Details si stringe sui telefoni. */
-:is(.barrio-section-head, .barrio-details__actions) .barrio-search {
+/* La ricerca di un Details (i blocchi, i permessi) si stringe sui telefoni. */
+.barrio-details__actions .barrio-search {
 	flex: 0 1 260px;
 	width: auto;
 	min-width: 0;

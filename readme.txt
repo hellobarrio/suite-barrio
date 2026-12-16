@@ -27,7 +27,7 @@ And an SEO module: titles and meta descriptions, Open Graph, JSON-LD (organizati
 
 And a Performance module, with what WordPress already provides and no external services: new JPEG images in WebP or AVIF, speculative loading of the next page, and a lighter page head, without the emoji script and styles, the generator tag, the RSD link and the shortlink.
 
-And a Blocks module, for the block editor, chosen role by role in Barrio → Features: the blocks people can insert, and restrictions such as no heading 1, only the colors and font sizes of the theme or no code editor. Administrators always have everything, and the contents do not change. It also chooses the editor of each content type (block, classic or none) and can turn off the patterns from WordPress.org and the Openverse images.
+And a Blocks module, for the block editor, chosen role by role in Barrio → Settings → Roles: the blocks people can insert, and restrictions such as no heading 1, only the colors and font sizes of the theme or no code editor. Administrators always have everything, and the contents do not change. In Barrio → Features it also chooses the editor of each content type (block, classic or none) and can turn off the patterns from WordPress.org and the Openverse images.
 
 And an Ordering module: a manual order for the content types and taxonomies you choose in Barrio → Features, dragged (with the keyboard too) from a Reorder button next to Add, with the hierarchy of pages and categories. It applies wherever the site lists those items without another order, WPGraphQL included.
 
@@ -43,7 +43,7 @@ And a Banners module: a line of scrolling text at the top of every page, with a 
 
 And an Analytics module: the visits of the site from Google Analytics 4, in Barrio → Analytics and in a widget of the WordPress dashboard: the main numbers compared with the period before, the trend and the most viewed pages, channels, sources, devices and countries. It reads the GA4 property with the Google service account of Barrio → Settings: no Google sign-in, no tracking code and no copy of the data, which is kept for an hour. If you want, it replaces the WordPress dashboard with its overview.
 
-And a Duplication module: a Duplicate link in the lists of contents and terms, in the bulk actions and in the editors. The copy is a draft of whoever duplicates it, with the content, the custom fields (ACF included) and the terms of the original, and only those who can edit the original can duplicate it. Choose the content types, the taxonomies and the roles in Barrio → Features.
+And a Duplication module: a Duplicate link in the lists of contents and terms, in the bulk actions and in the editors. The copy is a draft of whoever duplicates it, with the content, the custom fields (ACF included) and the terms of the original, and only those who can edit the original can duplicate it. Choose the content types and the taxonomies in Barrio → Features.
 
 And a Columns module: the columns of the lists of contents, chosen in each list with the Columns button next to Add. Move, rename and remove them, those of other plugins too, and add others, such as the ID, the featured image, the taxonomies or a custom field shown as text, number, date, image and more. Most of them sort with a click on their title and filter from the Filters button, and the filters stay in the address, so a filtered list can be bookmarked.
 

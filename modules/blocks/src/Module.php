@@ -13,7 +13,8 @@ use WP_Theme_JSON_Data;
 /**
  * Cosa trova nell'editor chi scrive: i blocchi e le restrizioni per ruolo, l'editor per tipo di
  * contenuto, i contenuti esterni. Ognuna è un filtro del core, tranne l'H1 (assets/editor/no-h1.js). Nel sito e nei
- * contenuti già salvati non cambia niente. Si sceglie in Barrio → Funzionalità → Blocchi.
+ * contenuti già salvati non cambia niente. I blocchi e le restrizioni di un ruolo si scelgono nella sua pagina di
+ * Barrio → Impostazioni → Ruoli, il resto in Barrio → Funzionalità → Blocchi.
  *
  * @phpstan-type Role array{disabled: list<string>, h1: bool, styles: bool, code: bool, lock: bool, panels: bool}
  * @phpstan-type Settings array{roles: array<string, Role>, editors: array<string, 'blocks'|'classic'|'none'>, remote_patterns: bool, openverse: bool}
@@ -139,7 +140,7 @@ final class Module {
 		return array_intersect_key( (array) get_option( self::OPTION, [] ), self::DEFAULTS ) + self::DEFAULTS;
 	}
 
-	// available: i ruoli, i tipi di contenuto e i blocchi tra cui scegliere.
+	// available: i tipi di contenuto e i blocchi tra cui scegliere.
 	public static function get(): WP_REST_Response {
 		return new WP_REST_Response( self::output( self::settings() ) + [ 'available' => self::available() ] );
 	}
@@ -299,8 +300,6 @@ final class Module {
 
 	/** @return array<string, mixed> */
 	private static function available(): array {
-		// Anche l'amministratore, che non si salva: nel menu dei ruoli è il primo e cambia ciò che vale per tutti.
-		$roles = wp_roles()->get_names();
 		// I tipi del core (pattern, menu di navigazione) esistono per l'editor a blocchi.
 		$types  = array_filter(
 			Admin::content_types()['post_types'],
@@ -319,7 +318,6 @@ final class Module {
 			}
 		}
 		return [
-			'roles'      => array_map( 'translate_user_role', $roles ),
 			'types'      => array_values(
 				array_map(
 					static fn( array $type ): array => $type + [ 'blocks' => (bool) get_post_type_object( $type['name'] )?->show_in_rest ],

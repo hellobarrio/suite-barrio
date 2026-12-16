@@ -4,7 +4,6 @@ namespace BarrioSuite\Company;
 
 use BarrioSuite\Admin;
 use BarrioSuite\Roles;
-use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -21,7 +20,7 @@ use WP_REST_Response;
  */
 final class Module {
 
-	// Chi modifica i dati aziendali (Permessi). Dalla migrazione 0002, agli amministratori.
+	// Chi modifica i dati aziendali (Impostazioni → Ruoli). Dalla migrazione 0002, agli amministratori.
 	public const CAP = 'barrio_manage_company';
 
 	// In autoload: la legge ogni pagina con il blocco o con lo schema. Nasce dalla migrazione 0001.
@@ -121,7 +120,7 @@ final class Module {
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'put' ],
 					'permission_callback' => [ self::class, 'can' ],
-					'args'                => self::schema() + [ 'roles' => Roles::schema( [ self::CAP ] ) ],
+					'args'                => self::schema(),
 				],
 			]
 		);
@@ -268,23 +267,15 @@ final class Module {
 		return array_filter( array_diff_key( $place, array_flip( [ 'name', 'country', 'maps_url', 'phones', 'emails' ] ) ) ) ? $place : null;
 	}
 
-	// I Permessi agli amministratori.
 	public static function get(): WP_REST_Response {
-		$data = self::settings();
-		return new WP_REST_Response( current_user_can( 'manage_options' ) ? $data + Roles::get( [ self::CAP ] ) : $data );
+		return new WP_REST_Response( self::settings() );
 	}
 
 	// Un valore assente resta com'è.
-	public static function put( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		if ( $request->has_param( 'roles' ) && ! current_user_can( 'manage_options' ) ) {
-			return new WP_Error( 'rest_forbidden', __( 'Only administrators can change the permissions.', 'barrio-suite' ), [ 'status' => 403 ] );
-		}
+	public static function put( WP_REST_Request $request ): WP_REST_Response {
 		$settings = array_replace( self::settings(), array_intersect_key( $request->get_params(), self::DEFAULTS ) );
 		if ( update_option( self::OPTION, $settings, true ) ) {
 			do_action( 'barrio_company_changed' );
-		}
-		if ( is_array( $request['roles'] ) ) {
-			Roles::save( [ self::CAP ], $request['roles'] );
 		}
 		return self::get();
 	}

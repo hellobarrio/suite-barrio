@@ -295,16 +295,13 @@ final class OrderingTest extends WP_UnitTestCase {
 		$this->assertSame( 403, $this->request( 'GET', '/ordering/post/attachment' )->get_status(), 'Not the attachments.' );
 	}
 
-	public function test_only_the_roles_chosen_in_the_permissions_reorder(): void {
+	public function test_only_the_roles_with_the_capability_reorder(): void {
 		$this->request( 'PUT', '/ordering/settings', [ 'post_types' => [ 'page' ] ] );
-		$settings = $this->request( 'GET', '/ordering/settings' )->get_data();
-		$this->assertSame( [ 'barrio_reorder' ], $settings['roles']['editor'], 'From migration 0001: whoever edits the contents of others.' );
-		$this->assertSame( [], $settings['roles']['author'] );
-		$this->assertArrayNotHasKey( 'administrator', $settings['roles'] );
-		$this->assertSame( 400, $this->request( 'PUT', '/ordering/settings', [ 'roles' => [ 'editor' => [ 'manage_options' ] ] ] )->get_status() );
+		$this->assertTrue( get_role( 'editor' )->has_cap( 'barrio_reorder' ), 'From migration 0001: whoever edits the contents of others.' );
+		$this->assertFalse( get_role( 'author' )->has_cap( 'barrio_reorder' ) );
+		$this->assertArrayNotHasKey( 'roles', $this->request( 'GET', '/ordering/settings' )->get_data(), 'In Settings → Roles.' );
 
-		$this->assertSame( [], $this->request( 'PUT', '/ordering/settings', [ 'roles' => [ 'editor' => [] ] ] )->get_data()['roles']['editor'] );
-		$this->assertTrue( get_role( 'administrator' )->has_cap( 'barrio_reorder' ), 'Administrators keep everything.' );
+		get_role( 'editor' )->remove_cap( 'barrio_reorder' );
 		wp_set_current_user( $this->editor );
 		$this->assertSame( 403, $this->request( 'GET', '/ordering/post/page' )->get_status() );
 		$this->assertSame( 403, $this->request( 'GET', '/ordering/term/category' )->get_status() );

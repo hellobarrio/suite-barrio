@@ -5,7 +5,6 @@ namespace BarrioSuite\Forms\Api;
 use BarrioSuite\Forms\Integrations;
 use BarrioSuite\Forms\Notifications;
 use BarrioSuite\Forms\Privacy;
-use BarrioSuite\Roles;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -17,7 +16,7 @@ use WP_REST_Server;
  */
 final class RestAdmin {
 
-	// Le capability del modulo, che si assegnano ai ruoli nei Permessi.
+	// Le capability del modulo, che si assegnano ai ruoli in Impostazioni → Ruoli.
 	public const CAPS = [ 'barrio_manage_forms', 'barrio_manage_entries' ];
 
 	public static function register(): void {
@@ -38,7 +37,6 @@ final class RestAdmin {
 						'email'        => Notifications::schema(),
 						'privacy'      => Privacy::schema(),
 						'integrations' => Integrations::schema(),
-						'roles'        => Roles::schema( self::CAPS ),
 					],
 				],
 			]
@@ -50,7 +48,7 @@ final class RestAdmin {
 			[
 				'email'   => Notifications::settings(),
 				'privacy' => Privacy::settings(),
-			] + Integrations::view() + Roles::get( self::CAPS )
+			] + Integrations::view()
 		);
 	}
 
@@ -63,9 +61,6 @@ final class RestAdmin {
 		}
 		if ( is_array( $request['integrations'] ) ) {
 			Integrations::save_settings( $request['integrations'] );
-		}
-		if ( is_array( $request['roles'] ) ) {
-			Roles::save( self::CAPS, $request['roles'] );
 		}
 		return self::settings();
 	}

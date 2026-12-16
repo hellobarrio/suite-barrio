@@ -4,6 +4,12 @@ import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useId, useState } from '@wordpress/element';
 import { __, _n, _x, sprintf } from '@wordpress/i18n';
 
+import {
+	BlocksCard,
+	blocksData,
+	blocksOf,
+	withBlocks,
+} from '../../../modules/blocks/assets/src/Blocks.js';
 import { initialQuery, localQuery } from '../admin/query.js';
 import {
 	AllNone,
@@ -30,6 +36,7 @@ import {
 import { levelOf, withLevel } from './levels.js';
 
 const PATH = '/barrio/v1/roles';
+const BLOCKS = '/barrio/v1/blocks';
 const ADMIN = 'administrator';
 
 // Le capability di Roles::modules(), per chiave: come WORDPRESS, il nome dice anche il modulo.
@@ -657,6 +664,9 @@ function SinglePermissions( { types, caps, onChange } ) {
 function RoleEditor( { id } ) {
 	const [ data, setData ] = useState( null );
 	const [ caps, setCaps ] = useState( [] );
+	// GET /blocks, con il modulo Blocchi acceso, e le restrizioni del ruolo che si stanno cambiando.
+	const [ blocks, setBlocks ] = useState( null );
+	const [ restrictions, setRestrictions ] = useState( null );
 	const [ notice, setNotice ] = useState( null );
 	const [ busy, setBusy ] = useState( false );
 	const role = data?.roles.find( ( item ) => item.id === id );
@@ -666,22 +676,38 @@ function RoleEditor( { id } ) {
 		setData( next );
 		setCaps( capsOf( next, id ) );
 	};
+	const loadBlocks = ( next ) => {
+		setBlocks( next );
+		setRestrictions( blocksOf( next.roles, id ) );
+	};
 	const fail = ( error ) =>
 		setNotice( { status: 'error', message: errorMessage( error ) } );
 	useEffect( () => {
-		apiFetch( { path: PATH } )
-			.then( ( next ) => {
+		Promise.all( [
+			apiFetch( { path: PATH } ),
+			blocksData && apiFetch( { path: BLOCKS } ),
+		] )
+			.then( ( [ next, nextBlocks ] ) => {
 				setData( next );
 				setCaps( capsOf( next, id ) );
+				if ( nextBlocks ) {
+					setBlocks( nextBlocks );
+					setRestrictions( blocksOf( nextBlocks.roles, id ) );
+				}
 			} )
 			.catch( ( error ) =>
 				setNotice( { status: 'error', message: errorMessage( error ) } )
 			);
 	}, [ id ] );
 
-	const dirty =
+	const capsDirty =
 		!! role &&
 		JSON.stringify( caps ) !== JSON.stringify( sorted( role.caps ) );
+	const blocksDirty =
+		!! blocks &&
+		JSON.stringify( restrictions ) !==
+			JSON.stringify( blocksOf( blocks.roles, id ) );
+	const dirty = capsDirty || blocksDirty;
 	useUnsavedWarning( dirty && ! busy );
 
 	const title = (
@@ -743,14 +769,26 @@ function RoleEditor( { id } ) {
 	const save = () => {
 		setBusy( true );
 		setNotice( null );
-		apiFetch( { path, method: 'PUT', data: { caps } } )
-			.then( ( next ) => {
-				load( next );
+		Promise.all( [
+			capsDirty &&
+				apiFetch( { path, method: 'PUT', data: { caps } } ).then(
+					load
+				),
+			blocksDirty &&
+				apiFetch( {
+					path: BLOCKS,
+					method: 'PUT',
+					data: {
+						roles: withBlocks( blocks.roles, id, restrictions ),
+					},
+				} ).then( loadBlocks ),
+		] )
+			.then( () =>
 				setNotice( {
 					status: 'success',
 					message: __( 'Role saved.', 'barrio-suite' ),
-				} );
-			} )
+				} )
+			)
 			.catch( fail )
 			.finally( () => setBusy( false ) );
 	};
@@ -845,6 +883,13 @@ function RoleEditor( { id } ) {
 						/>
 					) ) }
 				</Card>
+			) }
+			{ blocks && (
+				<BlocksCard
+					available={ blocks.available }
+					value={ restrictions }
+					onChange={ setRestrictions }
+				/>
 			) }
 		</div>
 	);

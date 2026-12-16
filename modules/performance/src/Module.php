@@ -4,7 +4,6 @@ namespace BarrioSuite\Performance;
 
 use BarrioSuite\Admin;
 use BarrioSuite\Roles;
-use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -18,7 +17,7 @@ use WP_REST_Response;
  */
 final class Module {
 
-	// Chi cambia le impostazioni (Permessi). Dalla migrazione 0002.
+	// Chi cambia le impostazioni (Impostazioni → Ruoli). Dalla migrazione 0002.
 	public const CAP = 'barrio_manage_performance';
 
 	// In autoload: si legge a ogni pagina.
@@ -129,7 +128,7 @@ final class Module {
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'put' ],
 					'permission_callback' => [ self::class, 'can' ],
-					'args'                => self::SCHEMA + [ 'roles' => Roles::schema( [ self::CAP ] ) ],
+					'args'                => self::SCHEMA,
 				],
 			]
 		);
@@ -141,7 +140,7 @@ final class Module {
 		return array_intersect_key( (array) get_option( self::OPTION, [] ), self::DEFAULTS ) + self::DEFAULTS;
 	}
 
-	// formats: quelli che l'editor di immagini del server sa scrivere, tra WebP e AVIF. I Permessi agli amministratori.
+	// formats: quelli che l'editor di immagini del server sa scrivere, tra WebP e AVIF.
 	public static function get(): WP_REST_Response {
 		$data = self::settings() + [
 			'formats' => array_values(
@@ -151,19 +150,13 @@ final class Module {
 				)
 			),
 		];
-		return new WP_REST_Response( current_user_can( 'manage_options' ) ? $data + Roles::get( [ self::CAP ] ) : $data );
+		return new WP_REST_Response( $data );
 	}
 
 	// Un'impostazione assente resta com'è. Vale dalla richiesta successiva: gli hook si scelgono al boot.
-	public static function put( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		if ( $request->has_param( 'roles' ) && ! current_user_can( 'manage_options' ) ) {
-			return new WP_Error( 'rest_forbidden', __( 'Only administrators can change the permissions.', 'barrio-suite' ), [ 'status' => 403 ] );
-		}
+	public static function put( WP_REST_Request $request ): WP_REST_Response {
 		$values = array_intersect_key( $request->get_params(), self::DEFAULTS );
 		update_option( self::OPTION, $values + self::settings(), true );
-		if ( is_array( $request['roles'] ) ) {
-			Roles::save( [ self::CAP ], $request['roles'] );
-		}
 		return self::get();
 	}
 

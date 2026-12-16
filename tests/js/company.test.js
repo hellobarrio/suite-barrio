@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import {
 	OFFICE,
 	body,
-	editable,
 	officeTitle,
 	problem,
 } from '../../modules/company/assets/src/model.js';
@@ -21,10 +20,8 @@ const saved = {
 	profiles: [],
 };
 
-test( 'the permissions are not part of the page, and nothing changes on the way back', () => {
-	const draft = editable( { ...saved, roles: {}, role_names: {} } );
-	assert.equal( 'roles' in draft, false );
-	assert.deepEqual( body( draft ), saved );
+test( 'nothing changes on the way back', () => {
+	assert.deepEqual( body( saved ), saved );
 } );
 
 test( 'empty operating offices are dropped, the others keep their order', () => {

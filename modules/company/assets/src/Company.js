@@ -1,5 +1,5 @@
 // La pagina Barrio → Dati aziendali (modules/company/src/Module.php): l'azienda, i contatti, le sedi e i profili, con
-// un solo Salva. Lo schema del SEO li legge da qui. Impostazioni, agli amministratori: come mostrarli e i Permessi.
+// un solo Salva. Lo schema del SEO li legge da qui.
 import apiFetch from '@wordpress/api-fetch';
 import { __, sprintf } from '@wordpress/i18n';
 
@@ -7,15 +7,15 @@ import {
 	AddButton,
 	Card,
 	Details,
-	HowTo,
+	Group,
 	Icon,
-	Permissions,
 	RemoveButton,
 	SectionHead,
+	Shortcode,
 	Text,
 	TextList,
 } from '../../../../assets/src/admin/ui.js';
-import { OFFICE, body, editable, officeTitle, problem } from './model.js';
+import { OFFICE, body, officeTitle, problem } from './model.js';
 
 // Anche nella card Moduli di Barrio → Impostazioni.
 export const COMPANY = {
@@ -32,9 +32,6 @@ const { canManageOptions } = window.barrioAdmin;
 
 // Module::admin_data(), a chi modifica i dati aziendali. Con il modulo spento manca.
 const companyData = window.barrioAdmin.company;
-
-// La capability del modulo, nei Permessi (Module::CAP).
-const CAPS = { barrio_manage_company: __( 'Edit', 'barrio-suite' ) };
 
 // I nomi dei dati, per lo shortcode: quelli di Module::data().
 const FIELDS = [
@@ -205,7 +202,29 @@ const WITH_ADDRESS = __(
 	'barrio-suite'
 );
 
-function CompanyCards( { draft, set } ) {
+// Le altre forme dei dati nel sito, come nel blocco (Module::html()): la riga legale, senza attributi, è nella barra.
+const CODES = [
+	[
+		__( 'The legal details, as a list', 'barrio-suite' ),
+		'[barrio_company layout="list"]',
+	],
+	[
+		__( 'Company name and VAT number', 'barrio-suite' ),
+		'[barrio_company fields="legal_name,vat_id"]',
+	],
+	[
+		__( 'The legal details, without labels', 'barrio-suite' ),
+		'[barrio_company labels="false"]',
+	],
+];
+
+const copied = ( onNotice ) => () =>
+	onNotice( {
+		status: 'success',
+		message: __( 'Shortcode copied.', 'barrio-suite' ),
+	} );
+
+function CompanyCards( { draft, set, onNotice } ) {
 	const field = ( name ) => ( value ) => set( { ...draft, [ name ]: value } );
 	const setOffices = field( 'offices' );
 	return (
@@ -274,6 +293,18 @@ function CompanyCards( { draft, set } ) {
 					value={ draft.invoice_code }
 					onChange={ field( 'invoice_code' ) }
 				/>
+				<Details title={ __( 'Other shortcodes', 'barrio-suite' ) }>
+					<div className="barrio-codes">
+						{ CODES.map( ( [ label, code ] ) => (
+							<Group key={ code } label={ label }>
+								<Shortcode
+									code={ code }
+									onCopy={ copied( onNotice ) }
+								/>
+							</Group>
+						) ) }
+					</div>
+				</Details>
 			</Card>
 
 			<Card
@@ -439,7 +470,7 @@ function problemMessage( [ field, type, index ], data ) {
 export const companySection = {
 	id: 'company',
 	load: () => apiFetch( { path: '/barrio/v1/company' } ),
-	value: editable,
+	value: ( data ) => data,
 	save: ( draft ) => {
 		const data = body( draft );
 		const wrong = problem( data );
@@ -447,46 +478,10 @@ export const companySection = {
 			? Promise.reject( new Error( problemMessage( wrong, data ) ) )
 			: apiFetch( { path: '/barrio/v1/company', method: 'PUT', data } );
 	},
-	Cards: CompanyCards,
-};
-
-// La scheda Impostazioni, agli amministratori: come mostrarli e i Permessi.
-export const companySettingsSection = {
-	id: 'company-settings',
-	load: () => apiFetch( { path: '/barrio/v1/company' } ),
-	value: ( data ) => data.roles,
-	save: ( roles ) =>
-		apiFetch( {
-			path: '/barrio/v1/company',
-			method: 'PUT',
-			data: { roles },
-		} ),
-	Cards: ( { data, draft, set } ) => (
-		<>
-			<HowTo
-				description={ __(
-					'The Company details block, or a shortcode.',
-					'barrio-suite'
-				) }
-				codes={ [
-					'[barrio_company]',
-					'[barrio_company layout="list"]',
-					'[barrio_company fields="legal_name,vat_id"]',
-					'[barrio_company labels="false"]',
-				] }
-			/>
-			<Permissions
-				description={ __(
-					'Who can edit the company details. Administrators can always do everything; only administrators change these settings.',
-					'barrio-suite'
-				) }
-				caps={ CAPS }
-				names={ data.role_names }
-				roles={ draft }
-				onChange={ set }
-			/>
-		</>
+	Tools: ( { onNotice } ) => (
+		<Shortcode code="[barrio_company]" onCopy={ copied( onNotice ) } />
 	),
+	Cards: CompanyCards,
 };
 
 // Nella Bacheca, larga sotto la messa online: i dati principali in una riga, con — dove mancano.

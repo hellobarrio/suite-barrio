@@ -160,15 +160,10 @@ final class PopupsTest extends WP_UnitTestCase {
 
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
 		$this->assertSame( 200, $this->request( 'GET', '/barrio/v1/popups' )->get_status() );
-		$this->assertSame( 403, $this->request( 'GET', '/barrio/v1/popups/settings' )->get_status(), 'Only administrators change the permissions.' );
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
 		$this->assertSame( 403, $this->request( 'GET', '/barrio/v1/popups' )->get_status() );
 		$this->assertSame( 403, $this->request( 'POST', '/barrio/v1/popups/preview', [] )->get_status() );
 		$this->assertArrayNotHasKey( 'popups', apply_filters( 'barrio_admin_data', [] ) );
-
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
-		$this->request( 'PUT', '/barrio/v1/popups/settings', [ 'roles' => [ 'editor' => [] ] ] );
-		$this->assertFalse( get_role( 'editor' )->has_cap( Module::CAP ) );
 	}
 
 	public function test_a_popup_in_two_languages_opens_only_when_it_must(): void {

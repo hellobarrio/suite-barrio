@@ -39,7 +39,7 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->kept = glob( Library::dir() . '/*', GLOB_ONLYDIR ) ?: [];
 	}
 
-	// I ruoli cambiati dai Permessi restano in memoria: si rileggono dal database, tornato com'era.
+	// I ruoli cambiati dai test restano in memoria: si rileggono dal database, tornato com'era.
 	public function tear_down(): void {
 		unregister_taxonomy( 'genre' );
 		unregister_post_type( 'book' );
@@ -1589,7 +1589,7 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'analytics', Abilities::tools() );
 	}
 
-	public function test_the_page_needs_its_capability_and_the_permissions_stay_to_administrators(): void {
+	public function test_the_page_needs_its_capability(): void {
 		$editor = self::factory()->user->create( [ 'role' => 'editor' ] );
 		wp_set_current_user( $editor );
 		$this->assertSame( 403, $this->rest( 'GET', '/barrio/v1/agents' )->get_status() );
@@ -1599,7 +1599,6 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'roles', $data );
 		$this->assertSame( [ 'read', 'write', 'publish' ], array_keys( $data['tools']['content'] ) );
 		$this->assertContains( 'Get the site', $data['tools']['site']['read'] );
-		$this->assertSame( 403, $this->rest( 'PUT', '/barrio/v1/agents', [ 'roles' => [ 'editor' => [ Module::CHAT_CAP ] ] ] )->get_status() );
 		$this->assertSame( 400, $this->rest( 'PUT', '/barrio/v1/agents', [ 'settings' => [ 'mcp' => [ 'site' => [ 'write' => true ] ] ] ] )->get_status() );
 
 		$saved = $this->rest( 'PUT', '/barrio/v1/agents', [ 'settings' => [ 'chat' => [ 'seo' => [ 'read' => true ] ] ] ] )->get_data();
@@ -1609,9 +1608,7 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertSame( 'off', $GLOBALS['wpdb']->get_var( "SELECT autoload FROM {$GLOBALS['wpdb']->options} WHERE option_name = 'barrio_agents'" ), 'Only the admin and the MCP server read it.' );
 
 		$this->admin();
-		$this->assertArrayHasKey( 'editor', $this->rest( 'GET', '/barrio/v1/agents' )->get_data()['roles'] );
-		$this->rest( 'PUT', '/barrio/v1/agents', [ 'roles' => [ 'editor' => [ Module::CHAT_CAP ] ] ] );
-		$this->assertSame( [ false, true ], [ get_role( 'editor' )->has_cap( Module::CAP ), get_role( 'editor' )->has_cap( Module::CHAT_CAP ) ] );
+		$this->assertArrayNotHasKey( 'roles', $this->rest( 'GET', '/barrio/v1/agents' )->get_data(), 'In Settings → Roles.' );
 
 		update_option( Modules::OPTION, [ 'seo', 'forms' ] );
 		$this->assertSame( [ 'content', 'media', 'menus', 'appearance', 'popups', 'banners', 'hours', 'company', 'analytics', 'site' ], array_keys( Abilities::tools() ), 'A group of a module turned off is not there.' );

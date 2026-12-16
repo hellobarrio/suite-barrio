@@ -1,5 +1,5 @@
 // Scheda Impostazioni: template delle email, privacy (con l'eliminazione di tutte le registrazioni,
-// subito e senza Salva), come mostrarli, cosa può fare ogni ruolo e le impostazioni globali delle integrazioni (i campi
+// subito e senza Salva) e le impostazioni globali delle integrazioni (i campi
 // sono in Sections.js). Legge e salva con GET/PUT /barrio/v1/settings; i segreti delle integrazioni non
 // tornano mai dal server, se ne conosce solo lo stato. L'SMTP è in Barrio → Impostazioni.
 import apiFetch from '@wordpress/api-fetch';
@@ -10,11 +10,9 @@ import {
 	Bar,
 	Card,
 	Group,
-	HowTo,
 	Icon,
 	Loading,
 	Notice,
-	Permissions,
 	SaveButton,
 	errorMessage,
 	iconOf,
@@ -28,19 +26,11 @@ const GLOBAL = Object.entries( formsData.integrations ).filter(
 	( [ , definition ] ) => Object.keys( definition.global_settings ).length
 );
 
-// Le capability del modulo, nei Permessi (RestAdmin::CAPS).
-const CAPS = {
-	barrio_manage_forms: __( 'Create and edit forms', 'barrio-suite' ),
-	barrio_manage_entries: __( 'See and manage entries', 'barrio-suite' ),
-};
-
-// integrations: le impostazioni globali per slug (i segreti solo se appena scritti); roles: per
-// ruolo le capability (gli amministratori hanno sempre tutto).
-const editable = ( { email, privacy, integrations, roles } ) => ( {
+// integrations: le impostazioni globali per slug (i segreti solo se appena scritti).
+const editable = ( { email, privacy, integrations } ) => ( {
 	email,
 	privacy,
 	integrations,
-	roles,
 } );
 
 export function Settings() {
@@ -69,7 +59,7 @@ export function Settings() {
 		return notice ? <Notice notice={ notice } /> : <Loading />;
 	}
 
-	const { roles, integrations } = draft;
+	const { integrations } = draft;
 	const set = ( key ) => ( value ) =>
 		setDraft( { ...draft, [ key ]: value } );
 	const request = ( kind, options, then ) => {
@@ -173,13 +163,6 @@ export function Settings() {
 				/>
 			</Bar>
 			<Notice notice={ notice } onClose={ () => setNotice( null ) } />
-			<HowTo
-				description={ __(
-					'The Form block, or the shortcode of the form, also in the text of a popup.',
-					'barrio-suite'
-				) }
-				codes={ [ '[barrio_form id="3"]' ] }
-			/>
 			<Card
 				className="barrio-wide"
 				icon="art"
@@ -230,17 +213,6 @@ export function Settings() {
 					</button>
 				</Group>
 			</Card>
-
-			<Permissions
-				description={ __(
-					'What each role can do in Forms. Administrators can always do everything; only administrators change these settings.',
-					'barrio-suite'
-				) }
-				caps={ CAPS }
-				names={ saved.role_names }
-				roles={ roles }
-				onChange={ set( 'roles' ) }
-			/>
 
 			{ GLOBAL.map( ( [ slug, definition ] ) => (
 				<Card

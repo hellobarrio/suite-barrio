@@ -249,9 +249,11 @@ un'opzione che non esiste costa una query a ogni richiesta.
 Nessuna tabella: un solo record, l'opzione `barrio_blocks` (non in autoload: si legge solo nell'editor e nella sua
 REST), validata dallo schema della rotta `PUT /blocks`. `roles` ha per ruolo i blocchi spenti (non quelli ammessi:
 un blocco nuovo resta disponibile) e le restrizioni `h1`, `styles`, `code`, `lock`, `panels`, sempre tutte; un ruolo
-senza restrizioni e `administrator` non si salvano. `editors` ha per tipo di contenuto `blocks`, `classic` o `none`
-(assente: la scelta di WordPress); `remote_patterns` e `openverse` sono accesi di default. Nessun dato nei contenuti:
-spegnere il modulo o una restrizione riporta l'editor com'era.
+senza restrizioni e `administrator` non si salvano. Lo cambia la pagina di un ruolo in Barrio → Impostazioni → Ruoli,
+che manda tutti i ruoli; la scheda Blocchi di Barrio → Funzionalità manda il resto, e ciò che una richiesta non manda
+resta. `editors` ha per tipo di contenuto `blocks`, `classic` o `none` (assente: la scelta di WordPress);
+`remote_patterns` e `openverse` sono accesi di default. Nessun dato nei contenuti: spegnere il modulo o una
+restrizione riporta l'editor com'era.
 
 ## Modulo Ordinamento
 

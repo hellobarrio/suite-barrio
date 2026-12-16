@@ -26,7 +26,7 @@ use WP_REST_Response;
  */
 final class Module {
 
-	// Chi modifica gli orari (Permessi). Dalla migrazione 0001. Fonte e Place ID solo con manage_options.
+	// Chi modifica gli orari (Impostazioni → Ruoli). Dalla migrazione 0001. Fonte e Place ID solo con manage_options.
 	public const CAP = 'barrio_manage_hours';
 
 	// In autoload: la legge ogni pagina con il blocco, e init per WP-Cron.
@@ -140,8 +140,7 @@ final class Module {
 	}
 
 	public static function register(): void {
-		$schema = self::schema();
-		$args   = $schema + [ 'roles' => Roles::schema( [ self::CAP ] ) ];
+		$args = self::schema();
 
 		$args['week']['validate_callback']       = [ self::class, 'validate' ];
 		$args['exceptions']['validate_callback'] = [ self::class, 'validate' ];
@@ -309,7 +308,7 @@ final class Module {
 			'google'     => $settings['google'] + [ 'synced' => $synced ? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $synced ) : '' ],
 		];
 		if ( current_user_can( 'manage_options' ) ) {
-			$data += Roles::get( [ self::CAP ] ) + [ 'account' => null !== Google::account() ];
+			$data += [ 'account' => null !== Google::account() ];
 		}
 		return new WP_REST_Response( $data );
 	}
@@ -324,8 +323,8 @@ final class Module {
 		$before = self::settings();
 		// Rimandare la fonte com'è non la cambia: lo fa chi riscrive ciò che ha letto, come Annulla degli Agenti AI.
 		$changed = static fn( string $key ): bool => $request->has_param( $key ) && $request[ $key ] !== $before[ $key ];
-		if ( ! current_user_can( 'manage_options' ) && ( $changed( 'source' ) || $changed( 'place_id' ) || $request->has_param( 'roles' ) ) ) {
-			return new WP_Error( 'rest_forbidden', __( 'Only administrators can change the source and the permissions.', 'barrio-suite' ), [ 'status' => 403 ] );
+		if ( ! current_user_can( 'manage_options' ) && ( $changed( 'source' ) || $changed( 'place_id' ) ) ) {
+			return new WP_Error( 'rest_forbidden', __( 'Only administrators can change the source.', 'barrio-suite' ), [ 'status' => 403 ] );
 		}
 		$keys = 'manual' === ( $params['source'] ?? $before['source'] ) ? [ 'source', 'place_id', 'week', 'exceptions' ] : [ 'source', 'place_id' ];
 		/** @var Settings $settings Già validati dagli args della rotta. */
@@ -339,9 +338,6 @@ final class Module {
 		self::write( $settings );
 		if ( 'google' === $settings['source'] && ( 'google' !== $before['source'] || $settings['place_id'] !== $before['place_id'] ) ) {
 			self::sync();
-		}
-		if ( is_array( $request['roles'] ) ) {
-			Roles::save( [ self::CAP ], $request['roles'] );
 		}
 		return self::get();
 	}

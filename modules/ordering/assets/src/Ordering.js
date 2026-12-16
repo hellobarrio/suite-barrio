@@ -4,7 +4,7 @@
 import apiFetch from '@wordpress/api-fetch';
 import { __ } from '@wordpress/i18n';
 
-import { Permissions, TypeCards } from '../../../../assets/src/admin/ui.js';
+import { TypeCards } from '../../../../assets/src/admin/ui.js';
 
 // Anche nella card Moduli di Barrio → Impostazioni.
 export const ORDERING = {
@@ -37,9 +37,6 @@ const CARDS = {
 	},
 };
 
-// La capability del modulo, nei Permessi (Module::CAP).
-const CAPS = { barrio_reorder: __( 'Reorder', 'barrio-suite' ) };
-
 // Per la card Funzionalità della Bacheca, dalle impostazioni salvate.
 export const orderingStats = () => [
 	[
@@ -62,7 +59,7 @@ const sorted = ( list ) => [ ...list ].sort();
 export const orderingSection = {
 	id: 'ordering',
 	load: () => apiFetch( { path: '/barrio/v1/ordering/settings' } ),
-	value: ( { role_names: names, ...settings } ) => ( {
+	value: ( settings ) => ( {
 		...settings,
 		post_types: sorted( settings.post_types ),
 		taxonomies: sorted( settings.taxonomies ),
@@ -73,37 +70,22 @@ export const orderingSection = {
 			method: 'PUT',
 			data: draft,
 		} ),
-	Cards: ( { data, draft, set } ) => (
-		<>
-			<TypeCards
-				cards={ CARDS }
-				checked={ ( group, name ) => draft[ group ].includes( name ) }
-				onChange={ ( group, names, on ) =>
-					set( {
-						...draft,
-						[ group ]: on
-							? sorted( [
-									...new Set( [
-										...draft[ group ],
-										...names,
-									] ),
-								] )
-							: draft[ group ].filter(
-									( item ) => ! names.includes( item )
-								),
-					} )
-				}
-			/>
-			<Permissions
-				description={ __(
-					'Who can reorder the lists in manual order. They also need to be able to edit the contents of others, or the terms: authors and contributors cannot. Administrators can always do everything; only administrators change these settings.',
-					'barrio-suite'
-				) }
-				caps={ CAPS }
-				names={ data.role_names }
-				roles={ draft.roles }
-				onChange={ ( roles ) => set( { ...draft, roles } ) }
-			/>
-		</>
+	Cards: ( { draft, set } ) => (
+		<TypeCards
+			cards={ CARDS }
+			checked={ ( group, name ) => draft[ group ].includes( name ) }
+			onChange={ ( group, names, on ) =>
+				set( {
+					...draft,
+					[ group ]: on
+						? sorted( [
+								...new Set( [ ...draft[ group ], ...names ] ),
+							] )
+						: draft[ group ].filter(
+								( item ) => ! names.includes( item )
+							),
+				} )
+			}
+		/>
 	),
 };

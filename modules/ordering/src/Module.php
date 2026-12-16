@@ -20,7 +20,7 @@ use WP_REST_Response;
  */
 final class Module {
 
-	// Chi può riordinare (Permessi), oltre ai permessi di WordPress sull'elenco. Dalla migrazione 0001.
+	// Chi può riordinare (Impostazioni → Ruoli), oltre ai permessi di WordPress sull'elenco. Dalla migrazione 0001.
 	public const CAP = 'barrio_reorder';
 
 	// In autoload: lo leggono le query del sito. Salva i tipi e le tassonomie in ordine manuale.
@@ -121,7 +121,6 @@ final class Module {
 					'args'                => [
 						'post_types' => $names,
 						'taxonomies' => $names,
-						'roles'      => Roles::schema( [ self::CAP ] ),
 					],
 				],
 			]
@@ -162,7 +161,7 @@ final class Module {
 	}
 
 	public static function get_settings(): WP_REST_Response {
-		return new WP_REST_Response( self::settings() + Roles::get( [ self::CAP ] ) );
+		return new WP_REST_Response( self::settings() );
 	}
 
 	// Un elenco assente resta com'è. Un tipo che non c'è più resta in ordine manuale, se torna.
@@ -170,9 +169,6 @@ final class Module {
 		$before = self::settings();
 		$after  = array_intersect_key( $request->get_params(), self::DEFAULTS ) + $before;
 		update_option( self::OPTION, $after, true );
-		if ( is_array( $request['roles'] ) ) {
-			Roles::save( [ self::CAP ], $request['roles'] );
-		}
 		foreach ( self::KINDS as $kind => $group ) {
 			foreach ( [ ...array_diff( $after[ $group ], $before[ $group ] ), ...array_diff( $before[ $group ], $after[ $group ] ) ] as $name ) {
 				do_action( 'barrio_ordering_changed', $kind, $name );

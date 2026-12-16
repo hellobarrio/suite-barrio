@@ -48,37 +48,18 @@ final class SettingsTest extends WP_UnitTestCase {
 		$this->assertSame( 403, $this->put( [ 'privacy' => [ 'retention_days' => 1 ] ] )->get_status() );
 	}
 
-	// Permessi: cosa può fare ogni ruolo, nei ruoli di WordPress. Gli amministratori hanno sempre tutto.
-	public function test_each_role_gets_the_capabilities_chosen_in_the_settings(): void {
-		$settings = $this->get();
-		$this->assertSame( [ 'barrio_manage_entries' ], $settings['roles']['editor'], 'From migration 0002.' );
-		$this->assertSame( [], $settings['roles']['author'] );
-		$this->assertArrayNotHasKey( 'administrator', $settings['roles'] );
-		$this->assertSame( 'Administrator', $settings['role_names']['administrator'] );
-
-		$response = $this->put(
-			[
-				'roles' => [
-					'editor'        => [ 'barrio_manage_forms' ],
-					'author'        => [ 'barrio_manage_entries' ],
-					'administrator' => [],
-					'unknown'       => [ 'barrio_manage_forms' ],
-				],
-			]
-		);
-
-		$this->assertSame( [ 'barrio_manage_forms' ], $response->get_data()['roles']['editor'] );
-		$this->assertFalse( get_role( 'editor' )->has_cap( 'barrio_manage_entries' ) );
-		$this->assertTrue( get_role( 'author' )->has_cap( 'barrio_manage_entries' ) );
-		$this->assertTrue( get_role( 'administrator' )->has_cap( 'barrio_manage_forms' ), 'Administrators keep everything.' );
-		$this->assertSame( [], $response->get_data()['roles']['contributor'], 'Roles not sent stay as they are.' );
-		$this->assertSame( 400, $this->put( [ 'roles' => [ 'editor' => [ 'manage_options' ] ] ] )->get_status(), 'Only the capabilities of the module.' );
+	// I permessi dei form sono nei ruoli di WordPress (Impostazioni → Ruoli). Gli amministratori hanno sempre tutto.
+	public function test_each_role_does_what_its_capabilities_allow(): void {
+		$this->assertArrayNotHasKey( 'roles', $this->get(), 'In Settings → Roles.' );
+		$this->assertTrue( get_role( 'editor' )->has_cap( 'barrio_manage_entries' ), 'From migration 0002.' );
+		$this->assertFalse( get_role( 'author' )->has_cap( 'barrio_manage_entries' ) );
 
 		// Chi gestisce solo i form vede l'elenco, non le registrazioni.
+		get_role( 'editor' )->remove_cap( 'barrio_manage_entries' );
+		get_role( 'editor' )->add_cap( 'barrio_manage_forms' );
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
 		$this->assertSame( 200, rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/forms' ) )->get_status() );
 		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/forms/1/entries' ) )->get_status() );
-		$this->assertSame( 403, $this->put( [ 'roles' => [ 'editor' => [ 'barrio_manage_entries' ] ] ] )->get_status() );
 	}
 
 	/** @return array<string, mixed> */

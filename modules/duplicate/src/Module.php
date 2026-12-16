@@ -21,7 +21,7 @@ use WP_Term;
  */
 final class Module {
 
-	// Chi può duplicare (Permessi), oltre ai permessi di WordPress sull'originale. Dalla migrazione 0001.
+	// Chi può duplicare (Impostazioni → Ruoli), oltre ai permessi di WordPress sull'originale. Dalla migrazione 0001.
 	public const CAP = 'barrio_duplicate';
 
 	// Non in autoload: si legge solo nell'admin. Salva solo le scelte, { nome: acceso }: un tipo nuovo ha il suo default.
@@ -114,7 +114,6 @@ final class Module {
 					'args'                => [
 						'post_types' => $names,
 						'taxonomies' => $names,
-						'roles'      => Roles::schema( [ self::CAP ] ),
 					],
 				],
 			]
@@ -128,15 +127,12 @@ final class Module {
 	}
 
 	public static function get(): WP_REST_Response {
-		return new WP_REST_Response( self::json( self::settings() ) + Roles::get( [ self::CAP ] ) );
+		return new WP_REST_Response( self::json( self::settings() ) );
 	}
 
 	// Un elenco assente resta com'è. Un tipo che non c'è più tiene la sua scelta, se torna.
 	public static function put( WP_REST_Request $request ): WP_REST_Response {
 		update_option( self::OPTION, array_intersect_key( $request->get_params(), self::DEFAULTS ) + self::settings(), false );
-		if ( is_array( $request['roles'] ) ) {
-			Roles::save( [ self::CAP ], $request['roles'] );
-		}
 		return self::get();
 	}
 

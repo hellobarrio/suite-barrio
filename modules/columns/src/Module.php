@@ -15,7 +15,7 @@ use WP_REST_Response;
  */
 final class Module {
 
-	// Chi cambia le colonne di una lista (Permessi). Dalla migrazione 0002.
+	// Chi cambia le colonne di una lista (Impostazioni → Ruoli). Dalla migrazione 0002.
 	public const CAP = 'barrio_manage_columns';
 
 	// Le chiavi della lista con lettere, cifre e _.:- (bcol_key_chk).
@@ -53,23 +53,6 @@ final class Module {
 	}
 
 	public static function register(): void {
-		register_rest_route(
-			'barrio/v1',
-			'/columns/settings',
-			[
-				[
-					'methods'             => 'GET',
-					'callback'            => [ self::class, 'get_settings' ],
-					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
-				],
-				[
-					'methods'             => 'PUT',
-					'callback'            => [ self::class, 'put_settings' ],
-					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
-					'args'                => [ 'roles' => Roles::schema( [ self::CAP ] ) ],
-				],
-			]
-		);
 		$key  = [
 			'type'    => 'string',
 			'pattern' => self::KEY,
@@ -139,17 +122,6 @@ final class Module {
 				'permission_callback' => static fn( WP_REST_Request $request ): bool => self::can( (string) $request['list'] ),
 			]
 		);
-	}
-
-	public static function get_settings(): WP_REST_Response {
-		return new WP_REST_Response( Roles::get( [ self::CAP ] ) );
-	}
-
-	public static function put_settings( WP_REST_Request $request ): WP_REST_Response {
-		if ( is_array( $request['roles'] ) ) {
-			Roles::save( [ self::CAP ], $request['roles'] );
-		}
-		return self::get_settings();
 	}
 
 	/**

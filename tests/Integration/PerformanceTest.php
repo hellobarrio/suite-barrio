@@ -13,12 +13,8 @@ use WP_UnitTestCase;
 // Il modulo Prestazioni: formato delle immagini, caricamento speculativo, head più leggero. Spento, il core com'è.
 final class PerformanceTest extends WP_UnitTestCase {
 
-	// Nella risposta della REST e non nelle impostazioni: i formati del server e, agli amministratori, i Permessi.
-	private const NOT_SETTINGS = [
-		'formats'    => true,
-		'roles'      => true,
-		'role_names' => true,
-	];
+	// Nella risposta della REST e non nelle impostazioni: i formati del server.
+	private const NOT_SETTINGS = [ 'formats' => true ];
 
 	/** @var array<string, WP_Hook> */
 	private array $hooks;
@@ -77,25 +73,18 @@ final class PerformanceTest extends WP_UnitTestCase {
 		$this->assertTrue( $data['generator'] );
 	}
 
-	public function test_editors_change_them_only_with_the_permission_and_never_change_the_permissions(): void {
-		$admin = get_current_user_id();
+	public function test_editors_change_them_only_with_the_permission(): void {
 		$this->assertFalse( get_role( 'editor' )->has_cap( Module::CAP ), 'Only administrators at the start.' );
-		$this->assertArrayHasKey( 'editor', $this->get()->get_data()['roles'] );
+		$this->assertArrayNotHasKey( 'roles', $this->get()->get_data(), 'In Settings → Roles.' );
 
-		$editor = self::factory()->user->create( [ 'role' => 'editor' ] );
-		wp_set_current_user( $editor );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
 		$this->assertSame( 403, $this->get()->get_status() );
 		$this->assertSame( 403, $this->put( [ 'rsd' => false ] )->get_status() );
 		$this->assertArrayNotHasKey( 'performance', apply_filters( 'barrio_admin_data', [] ), 'No card in the Dashboard.' );
 
-		wp_set_current_user( $admin );
-		$this->assertSame( 200, $this->put( [ 'roles' => [ 'editor' => [ Module::CAP ] ] ] )->get_status() );
-
-		wp_set_current_user( $editor );
-		$this->assertArrayNotHasKey( 'roles', $this->get()->get_data() );
+		get_role( 'editor' )->add_cap( Module::CAP );
+		wp_get_current_user()->get_role_caps();
 		$this->assertSame( 200, $this->put( [ 'rsd' => false ] )->get_status() );
-		$this->assertSame( 403, $this->put( [ 'roles' => [ 'editor' => [] ] ] )->get_status() );
-		$this->assertTrue( get_role( 'editor' )->has_cap( Module::CAP ) );
 		$this->assertArrayHasKey( 'performance', apply_filters( 'barrio_admin_data', [] ) );
 	}
 

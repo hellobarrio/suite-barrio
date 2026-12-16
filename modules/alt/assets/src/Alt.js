@@ -2,7 +2,7 @@
 // filtro e pagine sul server (GET /alt/images), all'inizio quelle senza testo alternativo. Genera e Modifica nel menu ⋯
 // di ogni riga aprono la modale, che salva con la REST del core. La massa e "Genera tutti" lavorano nel browser,
 // un'immagine alla volta: il server scrive solo dove manca, quindi si riprende da dove si era. Impostazioni, agli
-// amministratori: la generazione e i Permessi. E la card della Bacheca.
+// amministratori: la generazione. E la card della Bacheca.
 import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, _x, sprintf } from '@wordpress/i18n';
@@ -17,7 +17,6 @@ import {
 	Lucide,
 	ModuleCard,
 	Notice,
-	Permissions,
 	RowActions,
 	Table,
 	Text,
@@ -39,9 +38,6 @@ export const ALT = {
 
 // Module::admin_data(), a chi genera. Con il modulo spento manca.
 const altData = window.barrioAdmin.alt;
-
-// La capability del modulo, nei Permessi (Module::CAP).
-const CAPS = { barrio_generate_alt: __( 'Generate', 'barrio-suite' ) };
 
 const AI_SETUP = __(
 	'To use it, set up Google AI in Barrio → Settings.',
@@ -211,54 +207,42 @@ function AltModal( { row, start, onSaved, onClose } ) {
 export const altSection = {
 	id: 'alt',
 	load: () => apiFetch( { path: '/barrio/v1/alt/settings' } ),
-	value: ( { role_names: names, ...settings } ) => settings,
+	value: ( settings ) => settings,
 	save: ( draft ) =>
 		apiFetch( {
 			path: '/barrio/v1/alt/settings',
 			method: 'PUT',
 			data: draft,
 		} ),
-	Cards: ( { data, draft, set } ) => (
-		<>
-			<Card
-				className="barrio-wide"
-				icon="format-image"
-				title={ __( 'Generation', 'barrio-suite' ) }
-				description={ __(
-					'The alt text is written in the Media Library, and the site uses it wherever an image has none: featured images, images printed by the theme and those already placed in a content. An alt text written in a content stays as it is.',
+	Cards: ( { draft, set } ) => (
+		<Card
+			className="barrio-wide"
+			icon="format-image"
+			title={ __( 'Generation', 'barrio-suite' ) }
+			description={ __(
+				'The alt text is written in the Media Library, and the site uses it wherever an image has none: featured images, images printed by the theme and those already placed in a content. An alt text written in a content stays as it is.',
+				'barrio-suite'
+			) }
+		>
+			<Toggle
+				label={ __( 'Generate after the upload', 'barrio-suite' ) }
+				help={ __(
+					'For new images without alt text, whoever uploads them. Google is called in the background, so the upload does not wait.',
 					'barrio-suite'
 				) }
-			>
-				<Toggle
-					label={ __( 'Generate after the upload', 'barrio-suite' ) }
-					help={ __(
-						'For new images without alt text, whoever uploads them. Google is called in the background, so the upload does not wait.',
-						'barrio-suite'
-					) }
-					checked={ draft.on_upload }
-					onChange={ ( on ) => set( { ...draft, on_upload: on } ) }
-				/>
-				<Toggle
-					label={ __( 'Generate the title too', 'barrio-suite' ) }
-					help={ __(
-						'The Generate buttons suggest a title as well. After the upload and in bulk it replaces only a title that is still the file name.',
-						'barrio-suite'
-					) }
-					checked={ draft.title }
-					onChange={ ( title ) => set( { ...draft, title } ) }
-				/>
-			</Card>
-			<Permissions
-				description={ __(
-					'Who can generate, in this page and in the image details, for the images they can edit. They also need to be able to upload files: contributors cannot. Administrators can always do everything; only administrators change these settings.',
-					'barrio-suite'
-				) }
-				caps={ CAPS }
-				names={ data.role_names }
-				roles={ draft.roles }
-				onChange={ ( roles ) => set( { ...draft, roles } ) }
+				checked={ draft.on_upload }
+				onChange={ ( on ) => set( { ...draft, on_upload: on } ) }
 			/>
-		</>
+			<Toggle
+				label={ __( 'Generate the title too', 'barrio-suite' ) }
+				help={ __(
+					'The Generate buttons suggest a title as well. After the upload and in bulk it replaces only a title that is still the file name.',
+					'barrio-suite'
+				) }
+				checked={ draft.title }
+				onChange={ ( title ) => set( { ...draft, title } ) }
+			/>
+		</Card>
 	),
 };
 

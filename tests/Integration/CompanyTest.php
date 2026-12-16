@@ -11,7 +11,7 @@ use WP_REST_Response;
 use WP_UnitTestCase;
 
 // Il modulo Dati aziendali: l'anagrafica spostata dall'Organizzazione del SEO, lo schema dell'opzione, il blocco e lo
-// shortcode, lo schema SEO e i Permessi.
+// shortcode, lo schema SEO e il permesso.
 final class CompanyTest extends WP_UnitTestCase {
 
 	private const ADDRESS = [
@@ -386,24 +386,17 @@ final class CompanyTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'Trattoria Mario', '01234567890' ], [ $node()['name'], $node()['taxID'] ], 'They are written only there, so they stay.' );
 	}
 
-	public function test_editors_edit_them_only_with_the_permission_and_never_change_the_permissions(): void {
-		$admin = get_current_user_id();
+	public function test_editors_edit_them_only_with_the_permission(): void {
 		$this->assertFalse( get_role( 'editor' )->has_cap( Module::CAP ), 'Only administrators at the start.' );
-		$this->assertArrayHasKey( 'editor', $this->request( 'GET' )->get_data()['roles'] );
+		$this->assertArrayNotHasKey( 'roles', $this->request( 'GET' )->get_data(), 'In Settings → Roles.' );
 
-		$editor = self::factory()->user->create( [ 'role' => 'editor' ] );
-		wp_set_current_user( $editor );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
 		$this->assertSame( 403, $this->request( 'GET' )->get_status() );
 		$this->assertSame( 403, $this->request( 'PUT', [ 'tax_code' => '01234567890' ] )->get_status() );
 
-		wp_set_current_user( $admin );
-		$this->assertSame( 200, $this->request( 'PUT', [ 'roles' => [ 'editor' => [ Module::CAP ] ] ] )->get_status() );
-
-		wp_set_current_user( $editor );
-		$this->assertArrayNotHasKey( 'roles', $this->request( 'GET' )->get_data() );
+		get_role( 'editor' )->add_cap( Module::CAP );
+		wp_get_current_user()->get_role_caps();
 		$this->assertSame( 200, $this->request( 'PUT', [ 'tax_code' => '01234567890' ] )->get_status() );
-		$this->assertSame( 403, $this->request( 'PUT', [ 'roles' => [ 'editor' => [] ] ] )->get_status() );
-		$this->assertTrue( get_role( 'editor' )->has_cap( Module::CAP ) );
 	}
 
 	public function test_the_dashboard_card_has_the_details_only_for_who_edits_them(): void {
