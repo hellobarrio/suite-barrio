@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite WPGraphQL
  * Description:       The Barrio Suite forms, SEO, popups, banners, opening hours and company details in WPGraphQL, for headless frontends.
- * Version:           0.1.5
+ * Version:           0.1.6
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio

@@ -4,7 +4,7 @@ Tags: whatsapp, ai, chat, agents, messaging
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.5
+Stable tag: 0.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,12 @@ The router sends to Meta the messages for the linked numbers, the addresses of t
 The option `barrio_whatsapp` keeps the address of the router, the ID and the secret of the site (encrypted) and the WhatsApp number of the router. For each user, per site: the linked number, the number waiting for Link with its expiry, and the conversation in use on WhatsApp. The conversations are kept with those of the chat, marked as WhatsApp, and deleted 90 days after their last message. Remove key and uninstalling the extension delete all of it, except the conversations.
 
 == Changelog ==
+
+= 0.1.6 =
+* A suggested text for the privacy policy of the site, in Settings → Privacy.
+* A test copy of the site (staging or development) does not write to the router.
+* The router is always called as a public address, and an answer that is not JSON is an error.
+* A message says when the router has sent too many link messages for the day.
 
 = 0.1.5 =
 * No changes: released with Barrio Suite 0.1.5.
