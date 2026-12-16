@@ -18,6 +18,7 @@ import {
 	Buttons,
 	CancelButton,
 	Card,
+	Details,
 	Field,
 	Group,
 	Icon,
@@ -27,8 +28,8 @@ import {
 	Notice,
 	RemoveButton,
 	SectionHead,
+	Switches,
 	Table,
-	Toggle,
 	errorMessage,
 } from '../../../../assets/src/admin/ui.js';
 import { claudeCode, links } from './links.js';
@@ -481,13 +482,7 @@ function ConnectionCard( { passwords, onNotice } ) {
 							value={ mcp.url }
 						/>
 					</Field>
-					<Group
-						label="Claude Code"
-						help={ __(
-							'For example Claude Code, in a terminal, with the username of the user who connects and one of their application passwords in place of USERNAME and APPLICATION_PASSWORD.',
-							'barrio-suite'
-						) }
-					>
+					<Details title="Claude Code">
 						<Code label="Claude Code">
 							{ claudeCode( mcp.url ) }
 						</Code>
@@ -505,7 +500,13 @@ function ConnectionCard( { passwords, onNotice } ) {
 								</button>
 							</div>
 						) }
-					</Group>
+						<p className="barrio-field__help">
+							{ __(
+								'For example Claude Code, in a terminal, with the username of the user who connects and one of their application passwords in place of USERNAME and APPLICATION_PASSWORD.',
+								'barrio-suite'
+							) }
+						</p>
+					</Details>
 				</>
 			) }
 		</Card>
@@ -513,9 +514,9 @@ function ConnectionCard( { passwords, onNotice } ) {
 }
 
 /**
- * Per gruppo e azione un interruttore per canale, con gli strumenti sotto l'etichetta come l'Indicizzazione del SEO;
- * Web è solo della chat. Scrivere chiede di leggere, e pubblicare di scrivere: spegnerne uno spegne quelli dopo, nello
- * stesso canale.
+ * Per gruppo e azione un interruttore per canale (Switches), con gli strumenti sotto l'etichetta come l'Indicizzazione
+ * del SEO; Web è solo della chat. Scrivere chiede di leggere, e pubblicare di scrivere: spegnerne uno spegne quelli
+ * dopo, nello stesso canale.
  *
  * @param {Object}                     props
  * @param {Object}                     props.tools    Per gruppo dei moduli accesi, i nomi degli strumenti di ogni interruttore.
@@ -556,7 +557,7 @@ function ToolsCard( {
 			icon="admin-tools"
 			title={ __( 'Tools', 'barrio-suite' ) }
 			description={ __(
-				'What the AI can do, group by group, through MCP and in the chat: each has its own switches, and shows no tools until you turn some on. New contents are drafts, trashed contents can be restored, every change leaves a revision and is undone with a click, from the log or the chat.',
+				'MCP and the chat give the AI no tools until you turn some on. New contents are drafts, trashed contents can be restored, every change leaves a revision and is undone with a click, from the log or the chat.',
 				'barrio-suite'
 			) }
 			actions={
@@ -574,52 +575,45 @@ function ToolsCard( {
 						title={ GROUPS[ group ] ?? labels[ group ] }
 						level={ 3 }
 					/>
-					{ Object.keys( settings.chat[ group ] ).map( ( name ) => (
-						<Group
-							key={ name }
-							label={
-								<>
-									{ SWITCHES[ name ] }
-									<span className="barrio-field__help">
-										{ help( group, name ) }
-									</span>
-								</>
-							}
-						>
-							<div className="barrio-checks">
-								{ Object.entries( CHANNELS )
-									.filter(
-										( [ channel ] ) =>
-											settings[ channel ][ group ]
-									)
-									.map( ( [ channel, label ] ) => {
-										const switches =
-											settings[ channel ][ group ];
-										return (
-											<Toggle
-												key={ channel }
-												label={ label }
-												disabled={
-													( 'write' === name &&
-														! switches.read ) ||
-													( 'publish' === name &&
-														! switches.write )
-												}
-												checked={ switches[ name ] }
-												onChange={ ( on ) =>
-													set(
-														channel,
-														group,
-														name,
-														on
-													)
-												}
-											/>
-										);
-									} ) }
-							</div>
-						</Group>
-					) ) }
+					<Switches
+						columns={ Object.entries( CHANNELS ) }
+						rows={ Object.keys( settings.chat[ group ] ).map(
+							( name ) => ( {
+								key: name,
+								label: SWITCHES[ name ],
+								help: help( group, name ),
+								switches: Object.fromEntries(
+									Object.keys( CHANNELS )
+										.filter(
+											( channel ) =>
+												settings[ channel ][ group ]
+										)
+										.map( ( channel ) => {
+											const switches =
+												settings[ channel ][ group ];
+											return [
+												channel,
+												{
+													checked: switches[ name ],
+													disabled:
+														( 'write' === name &&
+															! switches.read ) ||
+														( 'publish' === name &&
+															! switches.write ),
+													onChange: ( on ) =>
+														set(
+															channel,
+															group,
+															name,
+															on
+														),
+												},
+											];
+										} )
+								),
+							} )
+						) }
+					/>
 				</Fragment>
 			) ) }
 			{ false === files && (

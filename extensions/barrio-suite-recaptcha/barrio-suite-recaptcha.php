@@ -53,11 +53,12 @@ add_action(
 				'label'           => 'reCAPTCHA',
 				'icon'            => 'shield',
 				'description'     => __( 'An invisible check by Google reCAPTCHA Enterprise on every form, with the Google service account of Barrio → Settings. It is off until a site key is chosen.', 'barrio-suite-recaptcha' ),
+				'setup'           => __( 'The service account needs the reCAPTCHA Enterprise Agent role, to check the submissions, and the reCAPTCHA Enterprise Viewer role, to list the keys; the key must allow the domains of the site.', 'barrio-suite-recaptcha' ),
 				'global_settings' => [
 					'site_key' => [
 						'type'        => 'string',
 						'title'       => __( 'Site key', 'barrio-suite-recaptcha' ),
-						'description' => __( 'The score-based keys of the Google Cloud project of the service account. The service account needs the reCAPTCHA Enterprise Agent role, to check the submissions, and the reCAPTCHA Enterprise Viewer role, to list the keys; the key must allow the domains of the site.', 'barrio-suite-recaptcha' ),
+						'description' => __( 'The score-based keys of the Google Cloud project of the service account.', 'barrio-suite-recaptcha' ),
 						'options'     => '/barrio/v1/recaptcha/keys',
 					],
 				],

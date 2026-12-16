@@ -4,14 +4,9 @@
 // Bacheca → Aggiornamenti. Questo file dipende dal branch, come src/Extensions.php: in con-updater porta
 // anche gli aggiornamenti (Updates.js) nella messa online e nelle Impostazioni.
 import apiFetch from '@wordpress/api-fetch';
-import {
-	createInterpolateElement,
-	useEffect,
-	useState,
-} from '@wordpress/element';
+import { useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { pageUrl } from '../../../modules/forms/assets/src/ui.js';
 import {
 	Bar,
 	Buttons,
@@ -193,22 +188,6 @@ export function Extensions() {
 					data.error && { status: 'error', message: data.error }
 				}
 			/>
-			<p className="barrio-field__help">
-				{ __(
-					'Every extension is a separate plugin: it can also be deactivated or deleted from Plugins.',
-					'barrio-suite'
-				) }
-				{ window.barrioAdmin.forms && ' ' }
-				{ window.barrioAdmin.forms &&
-					createInterpolateElement(
-						__(
-							'The account settings of the forms integrations, like API keys, are in <a>Forms → Settings</a>; each form chooses in its Integrations tab whether to use one and how.',
-							'barrio-suite'
-						),
-						// eslint-disable-next-line jsx-a11y/anchor-has-content -- il testo arriva da createInterpolateElement.
-						{ a: <a href={ pageUrl( { tab: 'settings' } ) } /> }
-					) }
-			</p>
 			{ found.map( ( extension ) => {
 				const update =
 					extension.installed &&

@@ -142,6 +142,7 @@ final class RecaptchaTest extends WP_UnitTestCase {
 		$this->assertSame( 'https://recaptchaenterprise.googleapis.com/v1/projects/barrio-site/keys?pageSize=100', $this->requests[0]['url'] );
 		$this->assertSame( 'Bearer ya29.test', $this->requests[0]['auth'] );
 		$this->assertSame( '/barrio/v1/recaptcha/keys', Integrations::definitions()['recaptcha']['global_settings']->site_key['options'] ?? null, 'The menu of Barrio → Forms → Settings.' );
+		$this->assertStringContainsString( 'reCAPTCHA Enterprise Agent', Integrations::definitions()['recaptcha']['setup'], 'The roles, in How to set it up.' );
 
 		$this->response = [
 			'code' => 403,

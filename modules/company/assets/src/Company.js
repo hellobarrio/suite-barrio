@@ -7,6 +7,7 @@ import {
 	AddButton,
 	Card,
 	Details,
+	Empty,
 	Group,
 	Icon,
 	RemoveButton,
@@ -286,10 +287,6 @@ function CompanyCards( { draft, set, onNotice } ) {
 				/>
 				<Text
 					label={ __( 'SDI code', 'barrio-suite' ) }
-					help={ __(
-						'The recipient code for electronic invoices.',
-						'barrio-suite'
-					) }
 					value={ draft.invoice_code }
 					onChange={ field( 'invoice_code' ) }
 				/>
@@ -333,7 +330,6 @@ function CompanyCards( { draft, set, onNotice } ) {
 				<Text
 					type="email"
 					label={ __( 'Certified email', 'barrio-suite' ) }
-					help={ __( 'The PEC of the company.', 'barrio-suite' ) }
 					value={ draft.certified_email }
 					onChange={ field( 'certified_email' ) }
 				/>
@@ -366,7 +362,7 @@ function CompanyCards( { draft, set, onNotice } ) {
 				icon="store"
 				title={ __( 'Operating offices', 'barrio-suite' ) }
 				description={ `${ __(
-					'The other offices of the company, such as branches, warehouses or shops. Without them, the registered office is the only one.',
+					'The other offices of the company, such as branches, warehouses or shops.',
 					'barrio-suite'
 				) } ${ WITH_ADDRESS }` }
 				actions={
@@ -378,6 +374,14 @@ function CompanyCards( { draft, set, onNotice } ) {
 					/>
 				}
 			>
+				{ ! draft.offices.length && (
+					<Empty>
+						{ __(
+							'No operating offices: the registered office is the only one.',
+							'barrio-suite'
+						) }
+					</Empty>
+				) }
 				{ draft.offices.map( ( office, index ) => (
 					<Details
 						// Con una sede in più o in meno i pannelli si rimontano chiusi: tolta una sede, la successiva non

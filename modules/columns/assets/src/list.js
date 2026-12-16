@@ -211,7 +211,7 @@ function ColumnsModal( { onClose } ) {
 		>
 			<p className="barrio-field__help">
 				{ __(
-					'Drag the columns by their handle, rename them or remove them, then save: they change for everyone who opens the list. Each person can still hide columns from Screen Options.',
+					'The columns change for everyone who opens the list. Each person can still hide columns from Screen Options.',
 					'barrio-suite'
 				) }{ ' ' }
 				{ full &&

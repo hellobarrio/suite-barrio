@@ -384,6 +384,82 @@ export function Toggle( { label, help, checked, onChange, disabled } ) {
 }
 
 /**
+ * Righe con più interruttori, come Toggle: i nomi degli interruttori una volta in testa, sopra le loro colonne.
+ * Ognuno si chiama con la riga e la colonna ("Leggere MCP").
+ *
+ * @param {Object}   props
+ * @param {Array[]}  props.columns [ chiave, nome ] di ogni colonna.
+ * @param {Object[]} props.rows    { key, label, help, switches }: switches ha per colonna { checked, onChange,
+ *                                 disabled }; senza, la cella resta vuota.
+ */
+export function Switches( { columns, rows } ) {
+	const id = useId();
+	return (
+		<div
+			className="barrio-switches"
+			style={ { '--barrio-switches': columns.length } }
+		>
+			<div className="barrio-switches__head" aria-hidden="true">
+				{ columns.map( ( [ key, name ] ) => (
+					<span key={ key } id={ `${ id }-${ key }` }>
+						{ name }
+					</span>
+				) ) }
+			</div>
+			{ rows.map( ( row ) => (
+				<div key={ row.key } className="barrio-switches__row">
+					<div>
+						<span
+							className="barrio-switches__label"
+							id={ `${ id }-row-${ row.key }` }
+						>
+							{ row.label }
+						</span>
+						{ row.help && (
+							<p
+								className="barrio-field__help"
+								id={ `${ id }-help-${ row.key }` }
+							>
+								{ row.help }
+							</p>
+						) }
+					</div>
+					{ columns.map( ( [ key ] ) => {
+						const cell = row.switches[ key ];
+						return cell ? (
+							<input
+								key={ key }
+								type="checkbox"
+								role="switch"
+								className="barrio-switch"
+								aria-labelledby={ `${ id }-row-${ row.key } ${ id }-${ key }` }
+								aria-describedby={
+									row.help
+										? `${ id }-help-${ row.key }`
+										: undefined
+								}
+								disabled={ cell.disabled }
+								checked={ !! cell.checked }
+								onChange={ ( event ) =>
+									cell.onChange( event.target.checked )
+								}
+							/>
+						) : (
+							<span key={ key } />
+						);
+					} ) }
+				</div>
+			) ) }
+		</div>
+	);
+}
+
+// Un elenco vuoto in una card: perché è vuoto, o cosa succede senza.
+export const Empty = ( { children } ) => (
+	<p className="barrio-empty">{ children }</p>
+);
+
+/**
  * Una card con intestazione (icona, titolo, azioni) e corpo. collapsible: il titolo apre e chiude il
  * corpo, per gli elenchi di card lunghe (notifiche, integrazioni).
  *
@@ -599,6 +675,9 @@ export const AllNone = ( { label, onChange } ) => (
 	</Buttons>
 );
 
+// Oltre queste righe una card dei tipi ha la ricerca; Tutti e Nessuno valgono per quelli trovati.
+const SEARCH_TYPES_ABOVE = 12;
+
 /**
  * Le card dei tipi di contenuto e delle tassonomie degli strumenti di Funzionalità (Admin::content_types()), con un
  * interruttore per tipo. Sotto ogni tassonomia i tipi che la usano: due possono chiamarsi entrambe "Categorie".
@@ -610,28 +689,61 @@ export const AllNone = ( { label, onChange } ) => (
  */
 export const TypeCards = ( { cards, checked, onChange } ) =>
 	Object.entries( cards ).map( ( [ group, card ] ) => (
-		<Card
+		<TypeCard
 			key={ group }
+			group={ group }
+			card={ card }
+			checked={ checked }
+			onChange={ onChange }
+		/>
+	) );
+
+function TypeCard( { group, card, checked, onChange } ) {
+	const [ search, setSearch ] = useState( '' );
+	const all = window.barrioAdmin.contentTypes[ group ];
+	const term = search.trim().toLowerCase();
+	const found = all.filter( ( type ) =>
+		type.label.toLowerCase().includes( term )
+	);
+	return (
+		<Card
 			className="barrio-wide"
 			{ ...card }
 			actions={
-				window.barrioAdmin.contentTypes[ group ].length > 1 && (
-					<AllNone
-						label={ card.title }
-						onChange={ ( on ) =>
-							onChange(
-								group,
-								window.barrioAdmin.contentTypes[ group ].map(
-									( { name } ) => name
-								),
-								on
-							)
-						}
-					/>
+				all.length > 1 && (
+					<>
+						{ all.length > SEARCH_TYPES_ABOVE && (
+							<Search
+								label={
+									'taxonomies' === group
+										? __(
+												'Search taxonomies',
+												'barrio-suite'
+											)
+										: __(
+												'Search content types',
+												'barrio-suite'
+											)
+								}
+								value={ search }
+								onChange={ setSearch }
+							/>
+						) }
+						<AllNone
+							label={ card.title }
+							onChange={ ( on ) =>
+								onChange(
+									group,
+									found.map( ( { name } ) => name ),
+									on
+								)
+							}
+						/>
+					</>
 				)
 			}
 		>
-			{ window.barrioAdmin.contentTypes[ group ].map( ( type ) => (
+			{ found.map( ( type ) => (
 				<Toggle
 					key={ type.name }
 					label={ type.label }
@@ -647,8 +759,12 @@ export const TypeCards = ( { cards, checked, onChange } ) =>
 					onChange={ ( on ) => onChange( group, [ type.name ], on ) }
 				/>
 			) ) }
+			{ ! found.length && (
+				<Empty>{ __( 'No results.', 'barrio-suite' ) }</Empty>
+			) }
 		</Card>
-	) );
+	);
+}
 
 /**
  * Ogni modale del plugin: l'intestazione resta in alto, sempre separata dal contenuto da una linea, e i bottoni
@@ -733,12 +849,12 @@ export function Shortcode( { code, onCopy } ) {
 }
 
 /**
- * Nella Bacheca, la card di un modulo acceso, con al massimo quattro numeri: le card restano alte uguali. La descrizione
+ * Nella Bacheca, la card di un modulo acceso, con al massimo tre numeri: le card restano alte uguali. La descrizione
  * e ogni numero stanno in una riga; il testo che non ci sta finisce con … e si legge intero al passaggio.
  *
  * @param {Object}                          props
  * @param {Object}                          props.module   icon, title, description e color del modulo.
- * @param {Array<[string, number]>|null}    props.stats    [ etichetta, numero ]; null mentre si caricano. Oltre il quarto non si mostrano.
+ * @param {Array<[string, number]>|null}    props.stats    [ etichetta, numero ]; null mentre si caricano. Oltre il terzo non si mostrano.
  * @param {Array<[string, string, string]>} props.actions  [ testo, link, icona ], la prima è la principale.
  * @param {Object}                          [props.notice] Un errore nel caricare i numeri.
  */
@@ -760,7 +876,7 @@ export const ModuleCard = ( { module, stats, actions, notice } ) => (
 			<Notice notice={ notice } />
 			{ stats ? (
 				<dl className="barrio-module__stats">
-					{ stats.slice( 0, 4 ).map( ( [ label, value ] ) => (
+					{ stats.slice( 0, 3 ).map( ( [ label, value ] ) => (
 						<div key={ label }>
 							<dt>{ label }</dt>
 							<dd title={ value.toLocaleString() }>

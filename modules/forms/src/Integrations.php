@@ -26,7 +26,7 @@ use WP_Error;
  * - field_map: coppie [nome nel servizio, chiave del campo].
  *
  * @phpstan-type Schema array<string, mixed>
- * @phpstan-type Definition array{label: string, description: string, icon: string, global_settings: array<string, Schema>, form_settings: array<string, Schema>, process: (callable(Entry, Form, array<string, mixed>, array<string, mixed>, array<string, mixed>): mixed)|null}
+ * @phpstan-type Definition array{label: string, description: string, setup: string, icon: string, global_settings: array<string, Schema>, form_settings: array<string, Schema>, process: (callable(Entry, Form, array<string, mixed>, array<string, mixed>, array<string, mixed>): mixed)|null}
  */
 final class Integrations {
 
@@ -35,11 +35,12 @@ final class Integrations {
 	/** @var array<string, Definition> */
 	private static array $registered = [];
 
-	/** @param array<string, mixed> $definition label, description, icon, global_settings, form_settings, process. */
+	/** @param array<string, mixed> $definition label, description, setup, icon, global_settings, form_settings, process. */
 	public static function register( string $slug, array $definition ): void {
 		$definition += [
 			'label'           => $slug,
 			'description'     => '',
+			'setup'           => '',
 			'icon'            => '',
 			'global_settings' => [],
 			'form_settings'   => [],
@@ -63,6 +64,7 @@ final class Integrations {
 			static fn( array $definition ): array => [
 				'label'           => $definition['label'],
 				'description'     => $definition['description'],
+				'setup'           => $definition['setup'],
 				'icon'            => $definition['icon'],
 				// Oggetti anche se vuoti: [] in JSON sarebbe una lista.
 				'global_settings' => (object) $definition['global_settings'],

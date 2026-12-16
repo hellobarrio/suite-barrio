@@ -9,6 +9,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import {
 	Bar,
 	Card,
+	Details,
 	Group,
 	Icon,
 	Loading,
@@ -167,10 +168,6 @@ export function Settings() {
 				className="barrio-wide"
 				icon="art"
 				title={ __( 'Email template', 'barrio-suite' ) }
-				description={ __(
-					'Logo, colors and footer of the form notifications.',
-					'barrio-suite'
-				) }
 			>
 				<TemplateFields
 					email={ draft.email }
@@ -233,6 +230,13 @@ export function Settings() {
 							} )
 						}
 					/>
+					{ definition.setup && (
+						<Details
+							title={ __( 'How to set it up', 'barrio-suite' ) }
+						>
+							<p>{ definition.setup }</p>
+						</Details>
+					) }
 				</Card>
 			) ) }
 		</div>

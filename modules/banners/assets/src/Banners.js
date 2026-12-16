@@ -161,12 +161,6 @@ function Preview( { banner, lang } ) {
 					<span />
 				</div>
 			</div>
-			<p className="barrio-field__help">
-				{ __(
-					'The preview follows what you write. Move the mouse over the banner: as on the site, it slows down and stops.',
-					'barrio-suite'
-				) }
-			</p>
 		</Card>
 	);
 }
