@@ -455,31 +455,6 @@ export function Card( {
 }
 
 /**
- * Nelle Impostazioni di un modulo, come il suo contenuto arriva nel sito. Shortcode e link sono etichette che si
- * selezionano e si copiano, come i merge tag delle email.
- *
- * @param {Object}   props
- * @param {string}   props.description
- * @param {string[]} [props.codes]     Gli esempi da copiare.
- */
-export const HowTo = ( { description, codes = [] } ) => (
-	<Card
-		className="barrio-wide"
-		icon="editor-code"
-		title={ __( 'How to show them', 'barrio-suite' ) }
-		description={ description }
-	>
-		{ codes.length > 0 && (
-			<div className="barrio-merge-tags">
-				{ codes.map( ( code ) => (
-					<code key={ code }>{ code }</code>
-				) ) }
-			</div>
-		) }
-	</Card>
-);
-
-/**
  * "Aggiungi" nell'intestazione di un elenco: il titolo dice già cosa, così è largo uguale ovunque. Il nome completo
  * resta a chi usa un lettore di schermo.
  *
@@ -674,78 +649,6 @@ export const TypeCards = ( { cards, checked, onChange } ) =>
 	) );
 
 /**
- * La card Permessi di un modulo (src/Roles.php): per ogni ruolo un interruttore per capability. Con una capability
- * sola ogni riga è il ruolo e il suo interruttore: cosa permette lo dice la descrizione. Gli amministratori non sono
- * in roles: tutto acceso e fisso.
- *
- * @param {Object}                  props
- * @param {string}                  props.description
- * @param {Object}                  props.caps        { capability: etichetta }, nell'ordine in cui si salvano.
- * @param {Object}                  props.names       I nomi tradotti di tutti i ruoli (role_names).
- * @param {Object}                  props.roles       Per ruolo le capability che ha.
- * @param {(roles: Object) => void} props.onChange
- */
-export function Permissions( { description, caps, names, roles, onChange } ) {
-	const keys = Object.keys( caps );
-	const toggle = ( role, cap, label ) => (
-		<Toggle
-			key={ `${ role }-${ cap }` }
-			label={ label }
-			disabled={ ! roles[ role ] }
-			checked={ ! roles[ role ] || roles[ role ].includes( cap ) }
-			// Nell'ordine di caps, così il confronto con quelle salvate non dipende dall'ordine dei clic.
-			onChange={ ( on ) =>
-				onChange( {
-					...roles,
-					[ role ]: keys.filter( ( key ) =>
-						key === cap ? on : roles[ role ].includes( key )
-					),
-				} )
-			}
-		/>
-	);
-	return (
-		<Card
-			className="barrio-wide"
-			icon="groups"
-			title={ __( 'Permissions', 'barrio-suite' ) }
-			description={ description }
-			actions={
-				Object.keys( roles ).length * keys.length > 1 && (
-					<AllNone
-						label={ __( 'Permissions', 'barrio-suite' ) }
-						onChange={ ( on ) =>
-							onChange(
-								Object.fromEntries(
-									Object.keys( roles ).map( ( role ) => [
-										role,
-										on ? keys : [],
-									] )
-								)
-							)
-						}
-					/>
-				)
-			}
-		>
-			{ Object.entries( names ).map( ( [ role, name ] ) =>
-				1 === keys.length ? (
-					toggle( role, keys[ 0 ], name )
-				) : (
-					<Group key={ role } label={ name }>
-						<div className="barrio-checks">
-							{ keys.map( ( cap ) =>
-								toggle( role, cap, caps[ cap ] )
-							) }
-						</div>
-					</Group>
-				)
-			) }
-		</Card>
-	);
-}
-
-/**
  * Ogni modale del plugin: l'intestazione resta in alto, sempre separata dal contenuto da una linea, e i bottoni
  * (footer) restano in fondo. Scorre solo il corpo, così la scrollbar non passa sui bottoni. Il corpo è una pila
  * (admin.css): i campi hanno già lo spazio tra loro. WordPress la mette in fondo alla pagina, fuori da
@@ -796,6 +699,36 @@ export const Details = ( { title, actions, children } ) => (
 		</div>
 	</details>
 );
+
+// Uno shortcode da copiare con un clic dove il browser lo permette (HTTPS o localhost); altrimenti si seleziona.
+export function Shortcode( { code, onCopy } ) {
+	if ( ! window.navigator.clipboard ) {
+		return (
+			<code className="barrio-chip">
+				<span className="barrio-chip__text">{ code }</span>
+			</code>
+		);
+	}
+	return (
+		<button
+			type="button"
+			className="barrio-chip"
+			aria-label={ sprintf(
+				/* translators: %s: a shortcode, like [barrio_hours]. */
+				__( 'Copy %s', 'barrio-suite' ),
+				code
+			) }
+			onClick={ () =>
+				window.navigator.clipboard.writeText( code ).then( onCopy )
+			}
+		>
+			<span className="barrio-button__text barrio-chip__text">
+				{ code }
+			</span>
+			<Icon name="admin-page" />
+		</button>
+	);
+}
 
 /**
  * Nella Bacheca, la card di un modulo acceso, con al massimo quattro numeri: le card restano alte uguali. La descrizione

@@ -109,9 +109,10 @@ final class SeoDataTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
 		$settings = $this->settings()->get_data();
 		$this->assertSame(
-			[ '—', 'page_site', false, true, 'LocalBusiness', [ 'barrio_edit_seo' ] ],
-			[ $settings['title']['separator'], $settings['title']['order'], $settings['index']['archives']['date']['index'], $settings['auto_redirects'], $settings['organization']['type'], $settings['roles']['editor'] ]
+			[ '—', 'page_site', false, true, 'LocalBusiness' ],
+			[ $settings['title']['separator'], $settings['title']['order'], $settings['index']['archives']['date']['index'], $settings['auto_redirects'], $settings['organization']['type'] ]
 		);
+		$this->assertArrayNotHasKey( 'roles', $settings, 'In Settings → Roles.' );
 
 		$organization = [
 			'type' => 'Restaurant',
@@ -214,15 +215,9 @@ final class SeoDataTest extends WP_UnitTestCase {
 		$this->assertSame( [], get_option( 'barrio_seo' ) );
 	}
 
-	public function test_only_administrators_manage_settings_and_permissions(): void {
+	public function test_only_administrators_manage_settings(): void {
 		$this->assertSame( 403, $this->settings()->get_status() );
 		$this->assertSame( 403, $this->settings( [ 'auto_redirects' => false ] )->get_status() );
-
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
-		$roles = $this->settings( [ 'roles' => [ 'author' => [ 'barrio_edit_seo' ] ] ] )->get_data()['roles'];
-		$this->assertSame( [ 'barrio_edit_seo' ], $roles['author'] );
-		$this->assertTrue( get_role( 'author' )->has_cap( 'barrio_edit_seo' ) );
-		$this->assertSame( 400, $this->settings( [ 'roles' => [ 'author' => [ 'barrio_manage_forms' ] ] ] )->get_status(), 'Only the capabilities of the module.' );
 	}
 
 	public function test_redirects_are_written_and_read_by_the_repository(): void {

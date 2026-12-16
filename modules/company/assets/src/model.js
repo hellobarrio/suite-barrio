@@ -29,10 +29,6 @@ export const officeTitle = ( office ) =>
 		.filter( Boolean )
 		.join( ', ' );
 
-// I Permessi sono della scheda Impostazioni.
-export const editable = ( { roles, role_names: names, ...settings } ) =>
-	settings;
-
 // Un indirizzo incollato senza protocollo ("instagram.com/x") è l'errore più comune: il server vuole http(s)://.
 const url = ( text ) => {
 	const address = text.trim();

@@ -360,12 +360,9 @@ final class ColumnsListTest extends WP_UnitTestCase {
 		$this->assertSame( 403, $this->request( 'DELETE', '/columns/post/book' )->get_status() );
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
 		$this->assertSame( 403, $this->request( 'PUT', '/columns/post/book', compact( 'columns' ) )->get_status() );
-		$this->assertSame( 403, $this->request( 'GET', '/columns/settings' )->get_status() );
 		$this->assertCount( 4, ColumnRepository::get( 'post/book' )['shown'] );
 
 		wp_set_current_user( 1 );
-		$this->assertSame( 400, $this->request( 'PUT', '/columns/settings', [ 'roles' => [ 'author' => [ 'manage_options' ] ] ] )->get_status() );
-		$this->assertSame( [ Module::CAP ], $this->request( 'PUT', '/columns/settings', [ 'roles' => [ 'author' => [ Module::CAP ] ] ] )->get_data()['roles']['author'] );
 		$this->assertSame( 403, $this->request( 'PUT', '/columns/post/attachment', [ 'columns' => [ [ 'key' => 'title' ] ] ] )->get_status(), 'Not the attachments: that is the list of the media.' );
 		$this->assertSame( 403, $this->request( 'PUT', '/columns/post/gone', [ 'columns' => [ [ 'key' => 'title' ] ] ] )->get_status() );
 	}

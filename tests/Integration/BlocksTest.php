@@ -70,8 +70,7 @@ final class BlocksTest extends WP_UnitTestCase {
 		$this->assertNotContains( 'core/list-item', $names, 'A block that exists only inside another follows it.' );
 		$this->assertNotContains( 'core/missing', $names, 'A block that cannot be inserted is there to open the contents.' );
 		$this->assertContains( 'text', array_column( $available['categories'], 'slug' ) );
-		$this->assertSame( 'Administrator', array_values( $available['roles'] )[0], 'First, for the settings of every role.' );
-		$this->assertSame( 'Editor', $available['roles']['editor'] );
+		$this->assertArrayNotHasKey( 'roles', $available, 'The roles are in Settings → Roles.' );
 		$this->assertSame(
 			[
 				[
@@ -242,7 +241,8 @@ final class BlocksTest extends WP_UnitTestCase {
 		)->get_data();
 		$this->assertEquals( (object) [ 'editor' => $this->role( [ 'lock' => true ] ) ], $saved['roles'], 'Administrators always have everything, and a role without restrictions is not saved.' );
 		$this->assertArrayNotHasKey( 'barrio_blocks', wp_load_alloptions(), 'Read only in the editor.' );
-		$this->assertEquals( (object) [ 'page' => 'classic' ], $this->put( [ 'openverse' => false ] )->get_data()['editors'], 'What is not sent stays.' );
+		$kept = $this->put( [ 'openverse' => false ] )->get_data();
+		$this->assertEquals( [ (object) [ 'page' => 'classic' ], $saved['roles'] ], [ $kept['editors'], $kept['roles'] ], 'What is not sent stays: the roles too, which the tab of Blocks does not send.' );
 
 		$this->as( 'editor' );
 		$this->assertSame( 403, $this->request( 'GET', '/blocks' )->get_status() );

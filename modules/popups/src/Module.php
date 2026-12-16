@@ -21,7 +21,7 @@ use WP_REST_Response;
  */
 final class Module {
 
-	// Chi gestisce i popup (Permessi). Dalla migrazione 0002.
+	// Chi gestisce i popup (Impostazioni → Ruoli). Dalla migrazione 0002.
 	public const CAP = 'barrio_manage_popups';
 
 	// L'HTML del popup, scritto su wp_enqueue_scripts: un form nel testo carica lì i suoi asset.
@@ -253,23 +253,6 @@ final class Module {
 				'permission_callback' => [ self::class, 'can' ],
 			]
 		);
-		register_rest_route(
-			'barrio/v1',
-			'/popups/settings',
-			[
-				[
-					'methods'             => 'GET',
-					'callback'            => [ self::class, 'settings' ],
-					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
-				],
-				[
-					'methods'             => 'PUT',
-					'callback'            => [ self::class, 'save_settings' ],
-					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
-					'args'                => [ 'roles' => Roles::schema( [ self::CAP ] ) + [ 'required' => true ] ],
-				],
-			]
-		);
 	}
 
 	public static function index(): WP_REST_Response {
@@ -341,15 +324,6 @@ final class Module {
 				),
 			]
 		);
-	}
-
-	public static function settings(): WP_REST_Response {
-		return new WP_REST_Response( Roles::get( [ self::CAP ] ) );
-	}
-
-	public static function save_settings( WP_REST_Request $request ): WP_REST_Response {
-		Roles::save( [ self::CAP ], (array) $request['roles'] );
-		return self::settings();
 	}
 
 	private static function response( int $id, int $status = 200 ): WP_REST_Response|WP_Error {

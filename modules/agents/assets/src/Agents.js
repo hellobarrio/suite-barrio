@@ -1,6 +1,6 @@
 // La pagina Barrio → Agenti AI (modules/agents/src/Module.php): il collegamento di un client MCP e gli interruttori
 // degli strumenti, con un solo Salva; la chat con Gemini, che è tutta la pagina per chi ha solo quella; il registro
-// delle chiamate; Impostazioni, agli amministratori: i Permessi. E la card della Bacheca.
+// delle chiamate. E la card della Bacheca.
 import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 import {
@@ -25,7 +25,6 @@ import {
 	Menu,
 	ModuleCard,
 	Notice,
-	Permissions,
 	RemoveButton,
 	SectionHead,
 	Table,
@@ -50,12 +49,6 @@ export const AGENTS = {
 // barrio-suite-mcp: senza, l'estensione non c'è; senza adapter, il server non c'è.
 export const agentsData = window.barrioAdmin.agents;
 const { canManageOptions, mcp } = window.barrioAdmin;
-
-// Le capability del modulo, nei Permessi (Module::CAPS).
-const CAPS = {
-	barrio_manage_agents: __( 'Manage', 'barrio-suite' ),
-	barrio_use_chat: __( 'Chat', 'barrio-suite' ),
-};
 
 // I gruppi di Module::GROUPS e WEB: quelli delle estensioni hanno il nome da GET /agents (labels).
 const GROUPS = {
@@ -666,27 +659,6 @@ export const agentsSection = {
 				onChange={ ( settings ) => set( { ...draft, settings } ) }
 			/>
 		</>
-	),
-};
-
-// La scheda Impostazioni, agli amministratori: i Permessi.
-export const agentsSettingsSection = {
-	id: 'agents-settings',
-	load: () => apiFetch( { path: '/barrio/v1/agents' } ),
-	value: ( data ) => ( { roles: data.roles } ),
-	save: ( draft ) =>
-		apiFetch( { path: '/barrio/v1/agents', method: 'PUT', data: draft } ),
-	Cards: ( { data, draft, set } ) => (
-		<Permissions
-			description={ __(
-				'Who can open this page and who can use the chat, which opens this page with the chat only. The AI acts with the permissions of its user: an editor who cannot manage the SEO cannot change it through the AI either. Administrators can always do everything.',
-				'barrio-suite'
-			) }
-			caps={ CAPS }
-			names={ data.role_names }
-			roles={ draft.roles }
-			onChange={ ( roles ) => set( { ...draft, roles } ) }
-		/>
 	),
 };
 

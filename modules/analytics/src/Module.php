@@ -23,7 +23,7 @@ use WP_REST_Response;
  */
 final class Module {
 
-	// Chi legge le statistiche (Permessi). Dalla migrazione 0001.
+	// Chi legge le statistiche (Impostazioni → Ruoli). Dalla migrazione 0001.
 	public const CAP = 'barrio_view_analytics';
 
 	// Non in autoload: si legge solo nell'admin.
@@ -173,7 +173,7 @@ final class Module {
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'put' ],
 					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
-					'args'                => self::schema() + [ 'roles' => Roles::schema( [ self::CAP ] ) ],
+					'args'                => self::schema(),
 				],
 			]
 		);
@@ -215,15 +215,12 @@ final class Module {
 
 	// Con l'email del service account, da aggiungere come Visualizzatore; vuota senza service account.
 	public static function get(): WP_REST_Response {
-		return new WP_REST_Response( self::settings() + [ 'email' => Google::account()['client_email'] ?? '' ] + Roles::get( [ self::CAP ] ) );
+		return new WP_REST_Response( self::settings() + [ 'email' => Google::account()['client_email'] ?? '' ] );
 	}
 
 	// Un valore assente resta com'è. Un'altra proprietà ha altre chiavi di cache: i dati di prima non si mostrano.
 	public static function put( WP_REST_Request $request ): WP_REST_Response {
 		update_option( self::OPTION, array_intersect_key( $request->get_params(), self::settings() ) + self::settings(), false );
-		if ( is_array( $request['roles'] ) ) {
-			Roles::save( [ self::CAP ], $request['roles'] );
-		}
 		return self::get();
 	}
 

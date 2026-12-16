@@ -1,5 +1,5 @@
-// La pagina Barrio → Popup (modules/popups/src/Module.php): l'elenco o, con ?popup=ID (o new), l'editor con l'anteprima;
-// agli amministratori la scheda Impostazioni con i Permessi. E la card della Bacheca.
+// La pagina Barrio → Popup (modules/popups/src/Module.php): l'elenco o, con ?popup=ID (o new), l'editor con l'anteprima.
+// E la card della Bacheca.
 import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -14,11 +14,9 @@ import {
 	Card,
 	Fixed,
 	Group,
-	HowTo,
 	Loading,
 	ModuleCard,
 	Notice,
-	Permissions,
 	Text,
 	errorMessage,
 } from '../../../../assets/src/admin/ui.js';
@@ -40,9 +38,6 @@ const popupsData = window.barrioAdmin.popups;
 const { languages } = window.barrioAdmin;
 const [ main ] = languages;
 const MAIN = main.toUpperCase();
-
-// La capability del modulo, nei Permessi (Module::CAP).
-const CAPS = { barrio_manage_popups: __( 'Manage', 'barrio-suite' ) };
 
 // Un popup nuovo: chi lo chiude non lo rivede per una settimana.
 const blank = () => ( {
@@ -434,40 +429,6 @@ export function PopupsTab() {
 		<PeriodList name="popups" label={ titleOf } texts={ TEXTS } />
 	);
 }
-
-// La scheda Impostazioni, agli amministratori: come mostrarli e i Permessi.
-export const popupsSettingsSection = {
-	id: 'popups-settings',
-	load: () => apiFetch( { path: '/barrio/v1/popups/settings' } ),
-	value: ( data ) => data.roles,
-	save: ( roles ) =>
-		apiFetch( {
-			path: '/barrio/v1/popups/settings',
-			method: 'PUT',
-			data: { roles },
-		} ),
-	Cards: ( { data, draft, set } ) => (
-		<>
-			<HowTo
-				description={ __(
-					'They open by themselves on every page, and also from a link or a button with the ID of the popup.',
-					'barrio-suite'
-				) }
-				codes={ [ '#barrio-popup-12', 'data-barrio-popup="12"' ] }
-			/>
-			<Permissions
-				description={ __(
-					'Who can create, change and delete the popups. Administrators can always do everything; only administrators change these settings.',
-					'barrio-suite'
-				) }
-				caps={ CAPS }
-				names={ data.role_names }
-				roles={ draft }
-				onChange={ set }
-			/>
-		</>
-	),
-};
 
 // Nella Bacheca: quelli attivi ora, i programmati e tutti.
 export function PopupsCard() {

@@ -165,8 +165,9 @@ const same = ( a, b ) => JSON.stringify( a ) === JSON.stringify( b );
 
 /**
  * Anche per la pagina di un modulo che ha solo impostazioni, come Prestazioni: le sue sezioni con la stessa barra.
- * Tools di una sezione va nella barra, prima di Salva; view è ciò che Tools e Cards scelgono e non si salva (il ruolo
- * di Blocchi).
+ * Tools di una sezione va nella barra, prima di Salva; view è ciò che Tools e Cards scelgono e non si salva (la
+ * lingua degli Orari). Una sezione senza load ha solo le sue card, come le Liste di Colonne; senza sezioni da
+ * salvare non c'è Salva.
  *
  * @param {Object}   props
  * @param {string}   props.title
@@ -189,12 +190,14 @@ export function General( {
 		// Una sezione che chi guarda non può leggere (gli aggiornamenti senza activate_plugins) non compare.
 		Promise.all(
 			sections.map( ( section ) =>
-				section.load().catch( ( error ) => {
-					if ( 'rest_forbidden' !== error.code ) {
-						fail( error );
+				( section.load?.() ?? Promise.resolve( {} ) ).catch(
+					( error ) => {
+						if ( 'rest_forbidden' !== error.code ) {
+							fail( error );
+						}
+						return null;
 					}
-					return null;
-				} )
+				)
 			)
 		).then( ( loaded ) => {
 			const next = Object.fromEntries(
@@ -205,7 +208,7 @@ export function General( {
 				Object.fromEntries(
 					sections.map( ( { id, value } ) => [
 						id,
-						next[ id ] && value( next[ id ] ),
+						next[ id ] && value?.( next[ id ] ),
 					] )
 				)
 			);
@@ -216,7 +219,9 @@ export function General( {
 	const changed = data
 		? sections.filter(
 				( { id, value } ) =>
-					data[ id ] && ! same( draft[ id ], value( data[ id ] ) )
+					value &&
+					data[ id ] &&
+					! same( draft[ id ], value( data[ id ] ) )
 			)
 		: [];
 	useUnsavedWarning( changed.length > 0 && ! busy );
@@ -274,14 +279,17 @@ export function General( {
 								data={ data[ id ] }
 								view={ view }
 								setView={ setView }
+								onNotice={ setNotice }
 							/>
 						)
 				) }
-				<SaveButton
-					busy={ busy }
-					disabled={ ! changed.length }
-					onClick={ save }
-				/>
+				{ sections.some( ( { save: saves } ) => saves ) && (
+					<SaveButton
+						busy={ busy }
+						disabled={ ! changed.length }
+						onClick={ save }
+					/>
+				) }
 			</Bar>
 			<Notice notice={ notice } onClose={ () => setNotice( null ) } />
 			{ sections.map(

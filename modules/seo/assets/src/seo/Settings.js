@@ -10,7 +10,6 @@ import {
 	Group,
 	Icon,
 	Notice,
-	Permissions,
 	SectionHead,
 	Select,
 	Text,
@@ -23,15 +22,6 @@ import { SeoText, SettingsPage, editable, main } from './SettingsPage.js';
 import { MediaField, seoData } from './ui.js';
 
 const { types, llms, sitemap, robots, ai, attachments } = seoData;
-
-// Le capability del modulo, nei Permessi (Module::CAPS).
-const CAPS = {
-	barrio_manage_seo: __( 'Use Contents and Redirects', 'barrio-suite' ),
-	barrio_edit_seo: __(
-		'Edit the SEO of the contents they can edit',
-		'barrio-suite'
-	),
-};
 
 const SEPARATORS = [ '—', '–', '-', '|', '·', '•', '»', '/' ];
 
@@ -522,18 +512,7 @@ function SettingsCards( {
 				</Fixed>
 			</Card>
 
-			<Fixed lang={ lang }>
-				<Permissions
-					description={ __(
-						'What each role can do in SEO. Administrators can always do everything; only administrators change these settings.',
-						'barrio-suite'
-					) }
-					caps={ CAPS }
-					names={ saved.seo.role_names }
-					roles={ seo.roles }
-					onChange={ setSeo( 'roles' ) }
-				/>
-			</Fixed>
+			<Fixed lang={ lang }></Fixed>
 		</>
 	);
 }

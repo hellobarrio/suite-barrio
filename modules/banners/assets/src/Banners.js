@@ -1,6 +1,6 @@
 // La pagina Barrio → Banner (modules/banners/src/Module.php): l'elenco o, con ?banner=ID (o new), l'editor con
-// l'anteprima; agli amministratori la scheda Impostazioni con i Permessi. E la card della Bacheca. I testi si traducono
-// come nel builder dei form (TextIn): nelle altre lingue un testo vuoto vale quello della lingua principale.
+// l'anteprima. E la card della Bacheca. I testi si traducono come nel builder dei form (TextIn): nelle altre lingue un
+// testo vuoto vale quello della lingua principale.
 import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -13,9 +13,7 @@ import {
 } from '../../../../assets/src/admin/period.js';
 import {
 	Card,
-	HowTo,
 	ModuleCard,
-	Permissions,
 	errorMessage,
 } from '../../../../assets/src/admin/ui.js';
 import { textIn } from '../../../../assets/src/admin/i18n.js';
@@ -34,9 +32,6 @@ const bannersData = window.barrioAdmin.banners;
 
 const { languages } = window.barrioAdmin;
 const [ main ] = languages;
-
-// La capability del modulo, nei Permessi (Module::CAP).
-const CAPS = { barrio_manage_banners: __( 'Manage', 'barrio-suite' ) };
 
 const blank = () => ( {
 	is_enabled: true,
@@ -229,39 +224,6 @@ export function BannersTab() {
 		<PeriodList name="banners" label={ textOf } texts={ TEXTS } />
 	);
 }
-
-// La scheda Impostazioni, agli amministratori: come mostrarli e i Permessi.
-export const bannersSettingsSection = {
-	id: 'banners-settings',
-	load: () => apiFetch( { path: '/barrio/v1/banners/settings' } ),
-	value: ( data ) => data.roles,
-	save: ( roles ) =>
-		apiFetch( {
-			path: '/barrio/v1/banners/settings',
-			method: 'PUT',
-			data: { roles },
-		} ),
-	Cards: ( { data, draft, set } ) => (
-		<>
-			<HowTo
-				description={ __(
-					'They show up by themselves at the top of every page.',
-					'barrio-suite'
-				) }
-			/>
-			<Permissions
-				description={ __(
-					'Who can create, change and delete the banners. Administrators can always do everything; only administrators change these settings.',
-					'barrio-suite'
-				) }
-				caps={ CAPS }
-				names={ data.role_names }
-				roles={ draft }
-				onChange={ set }
-			/>
-		</>
-	),
-};
 
 // Nella Bacheca: quelli attivi ora, i programmati e tutti.
 export function BannersCard() {

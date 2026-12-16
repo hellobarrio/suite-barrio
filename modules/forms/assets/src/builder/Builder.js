@@ -23,13 +23,14 @@ import {
 	SaveButton,
 	SectionHead,
 	Select,
+	Shortcode,
 	Text,
 	Toggle,
 	errorMessage,
 	useScrollIntoView,
 	useUnsavedWarning,
 } from '../../../../../assets/src/admin/ui.js';
-import { Shortcode, pageUrl } from '../ui.js';
+import { pageUrl, shortcode } from '../ui.js';
 import {
 	fillTranslations,
 	plainLabel,
@@ -215,7 +216,7 @@ export function Builder( { id } ) {
 			>
 				{ form.id && (
 					<Shortcode
-						id={ form.id }
+						code={ shortcode( form.id ) }
 						onCopy={ () =>
 							setNotice( {
 								status: 'success',

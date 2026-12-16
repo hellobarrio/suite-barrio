@@ -391,10 +391,6 @@ final class HoursTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
 		$this->assertSame( 403, $this->request( 'GET', '/barrio/v1/hours' )->get_status() );
 		$this->assertArrayNotHasKey( 'hours', apply_filters( 'barrio_admin_data', [] ) );
-
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
-		$this->request( 'PUT', '/barrio/v1/hours', [ 'roles' => [ 'editor' => [] ] ] );
-		$this->assertFalse( get_role( 'editor' )->has_cap( Module::CAP ) );
 	}
 
 	public function test_the_organization_has_the_opening_hours_as_google_wants_them(): void {

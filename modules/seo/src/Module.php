@@ -18,7 +18,7 @@ use WP_Taxonomy;
 
 final class Module {
 
-	// Le capability del modulo, che si assegnano ai ruoli nei Permessi.
+	// Le capability del modulo, che si assegnano ai ruoli in Impostazioni → Ruoli.
 	public const CAPS = [ 'barrio_manage_seo', 'barrio_edit_seo' ];
 
 	// I meta SEO di contenuti e termini, con il prefisso _barrio_seo_. Un meta assente vuol dire "eredita".

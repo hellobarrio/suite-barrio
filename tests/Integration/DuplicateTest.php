@@ -375,18 +375,12 @@ final class DuplicateTest extends WP_UnitTestCase {
 		$this->assertSame( 403, $this->put( [ 'post_types' => [] ] )->get_status() );
 	}
 
-	public function test_only_the_roles_chosen_in_the_permissions_duplicate(): void {
-		$settings = rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/duplicate' ) )->get_data();
-		$this->assertSame( [ 'barrio_duplicate' ], $settings['roles']['contributor'], 'From migration 0001: whoever writes contents.' );
-		$this->assertSame( [], $settings['roles']['subscriber'] );
-		$this->assertArrayNotHasKey( 'administrator', $settings['roles'] );
-		$this->assertSame( 'Administrator', $settings['role_names']['administrator'] );
+	public function test_only_the_roles_with_the_capability_duplicate(): void {
+		$this->assertTrue( get_role( 'contributor' )->has_cap( 'barrio_duplicate' ), 'From migration 0001: whoever writes contents.' );
+		$this->assertFalse( get_role( 'subscriber' )->has_cap( 'barrio_duplicate' ) );
+		$this->assertArrayNotHasKey( 'roles', rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/duplicate' ) )->get_data(), 'In Settings → Roles.' );
 
-		$response = $this->put( [ 'roles' => [ 'editor' => [] ] ] );
-		$this->assertSame( [], $response->get_data()['roles']['editor'] );
-		$this->assertSame( [ 'barrio_duplicate' ], $response->get_data()['roles']['author'], 'Roles not sent stay as they are.' );
-		$this->assertTrue( get_role( 'administrator' )->has_cap( 'barrio_duplicate' ), 'Administrators keep everything.' );
-		$this->assertSame( 400, $this->put( [ 'roles' => [ 'editor' => [ 'manage_options' ] ] ] )->get_status(), 'Only the capability of the module.' );
+		get_role( 'editor' )->remove_cap( 'barrio_duplicate' );
 
 		$post = get_post( self::factory()->post->create( [ 'post_author' => $this->editor ] ) );
 		$term = get_term( self::factory()->tag->create() );
@@ -396,7 +390,6 @@ final class DuplicateTest extends WP_UnitTestCase {
 		$this->assertSame( [], Module::bulk_actions( [] ) );
 		$this->assertInstanceOf( WP_Error::class, Module::post( $post->ID ) );
 		$this->assertInstanceOf( WP_Error::class, Module::term( $term->term_id ) );
-		$this->assertSame( 403, $this->put( [ 'roles' => [ 'editor' => [ 'barrio_duplicate' ] ] ] )->get_status() );
 	}
 
 	public function test_the_contents_page_has_the_tab_for_administrators(): void {

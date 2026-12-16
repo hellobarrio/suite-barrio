@@ -1,6 +1,6 @@
 // La pagina Barrio → Statistiche (modules/analytics/src/Module.php). Panoramica: il periodo nella barra, i numeri con la
 // variazione, l'andamento e gli elenchi, da GET /analytics/report (Google, o la cache di un'ora); la pagina si mostra
-// prima che arrivino. Impostazioni, agli amministratori: la proprietà GA4 e i Permessi. La card della Bacheca e il
+// prima che arrivino. Impostazioni, agli amministratori: la proprietà GA4 e la Bacheca. La card della Bacheca e il
 // widget della Bacheca di WordPress (widget.js) leggono gli ultimi 28 giorni dalla stessa rotta e dalla stessa cache.
 import apiFetch from '@wordpress/api-fetch';
 import {
@@ -19,7 +19,6 @@ import {
 	Loading,
 	ModuleCard,
 	Notice,
-	Permissions,
 	Picker,
 	Select,
 	Text,
@@ -42,9 +41,6 @@ export const ANALYTICS = {
 // Module::admin_data(), a chi legge le statistiche: missing ('account', 'property' o ''), yesterday e first. Con il modulo
 // spento manca; nel widget non c'è window.barrioAdmin, e non serve.
 const analyticsData = () => window.barrioAdmin?.analytics;
-
-// La capability del modulo, nei Permessi (Module::CAP).
-const CAPS = { barrio_view_analytics: __( 'View', 'barrio-suite' ) };
 
 // I numeri, le date e i paesi nella lingua di chi guarda.
 const locale = document.documentElement.lang || undefined;
@@ -925,14 +921,13 @@ function Property( { email, value, onChange, onNotice } ) {
 	);
 }
 
-// GET e PUT /barrio/v1/analytics, con il Salva della barra (general/General.js): la proprietà e i ruoli.
+// GET e PUT /barrio/v1/analytics, con il Salva della barra (general/General.js): la proprietà e la Bacheca.
 export const analyticsSection = {
 	id: 'analytics',
 	load: () => apiFetch( { path: '/barrio/v1/analytics' } ),
-	value: ( { property, replace_dashboard: replace, roles } ) => ( {
+	value: ( { property, replace_dashboard: replace } ) => ( {
 		property,
 		replace_dashboard: replace,
-		roles,
 	} ),
 	save: ( draft ) =>
 		apiFetch( {
@@ -1007,16 +1002,6 @@ export const analyticsSection = {
 					}
 				/>
 			</Card>
-			<Permissions
-				description={ __(
-					'Who can see the analytics, in Barrio → Analytics, in the Barrio dashboard and in the dashboard of WordPress. Administrators can always do everything; only administrators change these settings.',
-					'barrio-suite'
-				) }
-				caps={ CAPS }
-				names={ data.role_names }
-				roles={ draft.roles }
-				onChange={ ( roles ) => set( { ...draft, roles } ) }
-			/>
 		</>
 	),
 };

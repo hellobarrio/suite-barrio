@@ -6,7 +6,6 @@ import { __ } from '@wordpress/i18n';
 import {
 	Card,
 	ModuleCard,
-	Permissions,
 	Select,
 	Toggle,
 } from '../../../../assets/src/admin/ui.js';
@@ -30,9 +29,6 @@ const FORMATS = {
 };
 
 const AS_UPLOADED = __( 'As uploaded', 'barrio-suite' );
-
-// La capability del modulo, nei Permessi (Module::CAP).
-const CAPS = { barrio_manage_performance: __( 'Edit', 'barrio-suite' ) };
 
 const MODES = {
 	auto: __( 'WordPress default', 'barrio-suite' ),
@@ -58,7 +54,7 @@ const options = ( labels ) =>
 export const performanceSection = {
 	id: 'performance',
 	load: () => apiFetch( { path: '/barrio/v1/performance' } ),
-	value: ( { formats, roles, role_names: names, ...settings } ) => settings,
+	value: ( { formats, ...settings } ) => settings,
 	save: ( draft ) =>
 		apiFetch( {
 			path: '/barrio/v1/performance',
@@ -161,31 +157,6 @@ export const performanceSection = {
 			</>
 		);
 	},
-};
-
-// La scheda Impostazioni, agli amministratori: i Permessi.
-export const performanceSettingsSection = {
-	id: 'performance-settings',
-	load: () => apiFetch( { path: '/barrio/v1/performance' } ),
-	value: ( data ) => data.roles,
-	save: ( roles ) =>
-		apiFetch( {
-			path: '/barrio/v1/performance',
-			method: 'PUT',
-			data: { roles },
-		} ),
-	Cards: ( { data, draft, set } ) => (
-		<Permissions
-			description={ __(
-				'Who can change the performance settings. Administrators can always do everything; only administrators change these settings.',
-				'barrio-suite'
-			) }
-			caps={ CAPS }
-			names={ data.role_names }
-			roles={ draft }
-			onChange={ set }
-		/>
-	),
 };
 
 // Le impostazioni arrivano con la pagina (barrio_admin_data), a chi può cambiarle: con il modulo spento non ci sono.

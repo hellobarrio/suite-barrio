@@ -1,18 +1,16 @@
-// La scheda Blocchi di Barrio → Funzionalità (modules/blocks/src/Module.php): blocchi e restrizioni per ruolo, l'editor
-// per tipo di contenuto e i contenuti esterni. E i suoi numeri nella card Funzionalità della Bacheca.
+// La scheda Blocchi di Barrio → Funzionalità (modules/blocks/src/Module.php): l'editor per tipo di contenuto e i
+// contenuti esterni; i blocchi e le restrizioni di un ruolo sono nella sua pagina di Barrio → Impostazioni → Ruoli
+// (BlocksCard). E i suoi numeri nella card Funzionalità della Bacheca.
 import apiFetch from '@wordpress/api-fetch';
 import { useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 
 import {
 	AllNone,
 	Card,
-	Fixed,
+	Details,
 	Group,
-	Notice,
-	Picker,
 	Search,
-	SectionHead,
 	Select,
 	Toggle,
 } from '../../../../assets/src/admin/ui.js';
@@ -83,7 +81,8 @@ export const blocksStats = () => [
 	],
 ];
 
-// I blocchi di un ruolo, per categoria. Tutti e Nessuno valgono per quelli trovati dalla ricerca.
+// I blocchi di un ruolo, per categoria, chiusi all'inizio come i Permessi singoli. Tutti e Nessuno valgono per quelli
+// trovati dalla ricerca.
 function BlockList( { blocks, categories, disabled, onChange } ) {
 	const [ search, setSearch ] = useState( '' );
 	const term = search.trim().toLowerCase();
@@ -105,29 +104,30 @@ function BlockList( { blocks, categories, disabled, onChange } ) {
 	// In ordine, così lo stesso elenco salvato non risulta cambiato.
 	const change = ( list ) => onChange( [ ...new Set( list ) ].sort() );
 	return (
-		<>
-			<SectionHead
-				title={ __( 'Available blocks', 'barrio-suite' ) }
-				level={ 3 }
-			>
-				<Search
-					label={ __( 'Search blocks', 'barrio-suite' ) }
-					value={ search }
-					onChange={ setSearch }
-				/>
-				<AllNone
-					label={ __( 'Available blocks', 'barrio-suite' ) }
-					onChange={ ( on ) =>
-						change(
-							on
-								? disabled.filter(
-										( name ) => ! names.includes( name )
-									)
-								: [ ...disabled, ...names ]
-						)
-					}
-				/>
-			</SectionHead>
+		<Details
+			title={ __( 'Available blocks', 'barrio-suite' ) }
+			actions={
+				<>
+					<Search
+						label={ __( 'Search blocks', 'barrio-suite' ) }
+						value={ search }
+						onChange={ setSearch }
+					/>
+					<AllNone
+						label={ __( 'Available blocks', 'barrio-suite' ) }
+						onChange={ ( on ) =>
+							change(
+								on
+									? disabled.filter(
+											( name ) => ! names.includes( name )
+										)
+									: [ ...disabled, ...names ]
+							)
+						}
+					/>
+				</>
+			}
+		>
 			{ groups.map( ( [ title, list ] ) => (
 				<Group key={ title } label={ title }>
 					<div className="barrio-blocks">
@@ -154,114 +154,77 @@ function BlockList( { blocks, categories, disabled, onChange } ) {
 			{ ! groups.length && (
 				<p>{ __( 'No results.', 'barrio-suite' ) }</p>
 			) }
-		</>
+		</Details>
 	);
 }
 
-// Come la lingua principale: ha sempre tutto, e con lui si cambiano le impostazioni uguali per tutti i ruoli.
-const ADMIN = 'administrator';
-
-// Le scelte per nome nell'ordine dei ruoli o dei tipi che esistono, come le salva il server. Quelle di un ruolo o di
-// un tipo che ora non c'è (il suo plugin è spento) restano in fondo, come in Ordinamento.
+// Le scelte per nome nell'ordine dei tipi che esistono, come le salva il server. Quelle di un tipo che ora non c'è (il
+// suo plugin è spento) restano in fondo, come in Ordinamento.
 const ordered = ( values, names ) =>
 	[
 		...names,
 		...Object.keys( values ).filter( ( name ) => ! names.includes( name ) ),
 	].map( ( name ) => [ name, values[ name ] ] );
 
-// Il ruolo scelto nella barra (Tools); all'inizio l'amministratore.
-const roleOf = ( { roles }, view ) =>
-	view.role ?? ( roles[ ADMIN ] ? ADMIN : Object.keys( roles )[ 0 ] );
+// Le restrizioni salvate di un ruolo, con le chiavi e i blocchi sempre nello stesso ordine, per il confronto.
+export const blocksOf = ( roles, role ) => {
+	const value = { ...NONE, ...roles[ role ] };
+	return { ...value, disabled: [ ...value.disabled ].sort() };
+};
 
-// Le card uguali per tutti i ruoli si cambiano con l'amministratore; un sito senza quel ruolo le cambia con tutti.
-const shared = ( { roles }, role ) => role === ADMIN || ! roles[ ADMIN ];
+// Tutti i ruoli per PUT /blocks, con quello cambiato: senza i ruoli senza restrizioni, come li salva il server.
+export const withBlocks = ( roles, role, value ) =>
+	Object.fromEntries(
+		Object.entries( { ...roles, [ role ]: value } ).filter(
+			( [ , item ] ) => restricted( item )
+		)
+	);
 
-function RolesCard( { available, role, draft, set } ) {
-	if ( ! role ) {
-		return null;
-	}
-	const names = Object.keys( available.roles );
-	const current = draft.roles[ role ] ?? NONE;
-	// Senza i ruoli senza restrizioni, come li salva il server.
-	const change = ( values ) =>
-		set( {
-			...draft,
-			roles: Object.fromEntries(
-				ordered(
-					{ ...draft.roles, [ role ]: { ...current, ...values } },
-					names
-				).filter( ( [ , value ] ) => value && restricted( value ) )
-			),
-		} );
+// Nella pagina di un ruolo (assets/src/general/Roles.js), con il modulo acceso. Gli amministratori lì non si cambiano:
+// hanno sempre tutto.
+export function BlocksCard( { available, value, onChange } ) {
+	const change = ( values ) => onChange( { ...value, ...values } );
 	return (
 		<Card
 			className="barrio-wide"
 			icon="block-default"
-			title={ sprintf(
-				/* translators: %s: role name, such as Editor. */
-				__( 'Blocks and restrictions for %s', 'barrio-suite' ),
-				available.roles[ role ]
-			) }
+			title={ BLOCKS.title }
 			description={ __(
-				'What the users with the role chosen at the top find in the editor. Administrators always have everything, and nothing changes on the site.',
+				'What the users of the role find in the editor. Nothing changes on the site.',
 				'barrio-suite'
 			) }
 		>
-			{ /* Gli amministratori non si salvano: tutto acceso e fisso. */ }
-			<Fixed disabled={ ADMIN === role }>
-				{ Object.entries( RESTRICTIONS ).map(
-					( [ key, [ label, help ] ] ) => (
-						<Toggle
-							key={ key }
-							label={ label }
-							help={ help }
-							checked={ current[ key ] }
-							onChange={ ( on ) => change( { [ key ]: on } ) }
-						/>
-					)
-				) }
-				<BlockList
-					blocks={ available.blocks }
-					categories={ available.categories }
-					disabled={ current.disabled }
-					onChange={ ( disabled ) => change( { disabled } ) }
-				/>
-			</Fixed>
+			{ Object.entries( RESTRICTIONS ).map(
+				( [ key, [ label, help ] ] ) => (
+					<Toggle
+						key={ key }
+						label={ label }
+						help={ help }
+						checked={ value[ key ] }
+						onChange={ ( on ) => change( { [ key ]: on } ) }
+					/>
+				)
+			) }
+			<BlockList
+				blocks={ available.blocks }
+				categories={ available.categories }
+				disabled={ value.disabled }
+				onChange={ ( disabled ) => change( { disabled } ) }
+			/>
 		</Card>
 	);
 }
 
-// GET e PUT /barrio/v1/blocks, con il Salva della barra (general/General.js), e nella barra il ruolo della prima card.
+// GET e PUT /barrio/v1/blocks, con il Salva della barra (general/General.js). I ruoli non si mandano: li cambia la
+// scheda Ruoli.
 export const blocksSection = {
 	id: 'blocks',
 	load: () => apiFetch( { path: '/barrio/v1/blocks' } ),
-	value: ( { available, ...settings } ) => settings,
+	value: ( { available, roles, ...settings } ) => settings,
 	save: ( draft ) =>
 		apiFetch( { path: '/barrio/v1/blocks', method: 'PUT', data: draft } ),
-	Tools: ( { data, view, setView } ) => {
-		const { roles } = data.available;
-		const role = roleOf( data.available, view );
-		if ( ! role ) {
-			return null;
-		}
-		return (
-			<Picker
-				icon="groups"
-				label={ __( 'Role', 'barrio-suite' ) }
-				text={ roles[ role ] }
-				active={ ! shared( data.available, role ) }
-				options={ Object.keys( roles ).map( ( name ) => ( {
-					value: name,
-					label: roles[ name ],
-				} ) ) }
-				value={ role }
-				onChange={ ( value ) => setView( { ...view, role: value } ) }
-			/>
-		);
-	},
-	Cards: ( { data, draft, set, view } ) => {
+	Cards: ( { data, draft, set } ) => {
 		const { available } = data;
-		const role = roleOf( available, view );
 		const setEditor = ( type, editor ) =>
 			set( {
 				...draft,
@@ -274,115 +237,85 @@ export const blocksSection = {
 			} );
 		return (
 			<>
-				<Notice
-					notice={
-						! shared( available, role ) && {
-							status: 'info',
-							message: sprintf(
-								/* translators: 1: role being edited, such as Editor; 2: name of the administrator role. */
-								__(
-									'You are editing the %1$s role. The settings in grey are the same for every role: change them with %2$s.',
-									'barrio-suite'
-								),
-								available.roles[ role ],
-								available.roles[ ADMIN ]
-							),
+				<Card
+					className="barrio-wide"
+					icon="edit"
+					title={ __( 'Editor by content type', 'barrio-suite' ) }
+					description={ __(
+						'With No editor the screen keeps the title and the other fields, and the content stays in the REST API and in GraphQL.',
+						'barrio-suite'
+					) }
+				>
+					{ available.types.map( ( type ) => (
+						<Select
+							key={ type.name }
+							label={ type.label }
+							value={ draft.editors[ type.name ] ?? '' }
+							options={ [
+								{
+									value: '',
+									label: __(
+										'WordPress default',
+										'barrio-suite'
+									),
+								},
+								type.blocks && {
+									value: 'blocks',
+									label: __( 'Block editor', 'barrio-suite' ),
+								},
+								{
+									value: 'classic',
+									label: __(
+										'Classic editor',
+										'barrio-suite'
+									),
+								},
+								{
+									value: 'none',
+									label: __( 'No editor', 'barrio-suite' ),
+								},
+							].filter( Boolean ) }
+							onChange={ ( editor ) =>
+								setEditor( type.name, editor )
+							}
+						/>
+					) ) }
+				</Card>
+				<Card
+					className="barrio-wide"
+					icon="cloud"
+					title={ __( 'External content', 'barrio-suite' ) }
+					description={ __(
+						'What the inserter of the editor offers from other services, for everyone who writes.',
+						'barrio-suite'
+					) }
+				>
+					<Toggle
+						label={ __(
+							'Patterns from WordPress.org',
+							'barrio-suite'
+						) }
+						help={ __(
+							'The patterns of the WordPress.org directory, downloaded by the site.',
+							'barrio-suite'
+						) }
+						checked={ draft.remote_patterns }
+						onChange={ ( on ) =>
+							set( { ...draft, remote_patterns: on } )
 						}
-					}
-				/>
-				<RolesCard
-					available={ available }
-					role={ role }
-					draft={ draft }
-					set={ set }
-				/>
-				<Fixed disabled={ ! shared( available, role ) }>
-					<Card
-						className="barrio-wide"
-						icon="edit"
-						title={ __( 'Editor by content type', 'barrio-suite' ) }
-						description={ __(
-							'With No editor the screen keeps the title and the other fields, and the content stays in the REST API and in GraphQL.',
+					/>
+					<Toggle
+						label={ __( 'Openverse images', 'barrio-suite' ) }
+						help={ __(
+							'Free images to search in the Media tab: the browser of whoever writes asks Openverse.',
 							'barrio-suite'
 						) }
-					>
-						{ available.types.map( ( type ) => (
-							<Select
-								key={ type.name }
-								label={ type.label }
-								value={ draft.editors[ type.name ] ?? '' }
-								options={ [
-									{
-										value: '',
-										label: __(
-											'WordPress default',
-											'barrio-suite'
-										),
-									},
-									type.blocks && {
-										value: 'blocks',
-										label: __(
-											'Block editor',
-											'barrio-suite'
-										),
-									},
-									{
-										value: 'classic',
-										label: __(
-											'Classic editor',
-											'barrio-suite'
-										),
-									},
-									{
-										value: 'none',
-										label: __(
-											'No editor',
-											'barrio-suite'
-										),
-									},
-								].filter( Boolean ) }
-								onChange={ ( editor ) =>
-									setEditor( type.name, editor )
-								}
-							/>
-						) ) }
-					</Card>
-					<Card
-						className="barrio-wide"
-						icon="cloud"
-						title={ __( 'External content', 'barrio-suite' ) }
-						description={ __(
-							'What the inserter of the editor offers from other services, for everyone who writes.',
-							'barrio-suite'
-						) }
-					>
-						<Toggle
-							label={ __(
-								'Patterns from WordPress.org',
-								'barrio-suite'
-							) }
-							help={ __(
-								'The patterns of the WordPress.org directory, downloaded by the site.',
-								'barrio-suite'
-							) }
-							checked={ draft.remote_patterns }
-							onChange={ ( on ) =>
-								set( { ...draft, remote_patterns: on } )
-							}
-						/>
-						<Toggle
-							label={ __( 'Openverse images', 'barrio-suite' ) }
-							help={ __(
-								'Free images to search in the Media tab: the browser of whoever writes asks Openverse.',
-								'barrio-suite'
-							) }
-							checked={ draft.openverse }
-							onChange={ ( on ) =>
-								set( { ...draft, openverse: on } )
-							}
-						/>
-					</Card>
-				</Fixed>
+						checked={ draft.openverse }
+						onChange={ ( on ) =>
+							set( { ...draft, openverse: on } )
+						}
+					/>
+				</Card>
 			</>
 		);
 	},

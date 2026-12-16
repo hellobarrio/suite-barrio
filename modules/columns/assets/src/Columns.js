@@ -1,9 +1,8 @@
-// Colonne (modules/columns/src/Module.php): la scheda di Barrio → Funzionalità con le liste e i Permessi, e il suo numero
+// Colonne (modules/columns/src/Module.php): la scheda di Barrio → Funzionalità con le liste, e il suo numero
 // nella card Funzionalità della Bacheca. Le colonne si scelgono nella lista (list.js).
-import apiFetch from '@wordpress/api-fetch';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
-import { Card, Icon, Permissions } from '../../../../assets/src/admin/ui.js';
+import { Card, Icon } from '../../../../assets/src/admin/ui.js';
 
 // Anche nella card Moduli di Barrio → Impostazioni.
 export const COLUMNS = {
@@ -25,9 +24,6 @@ const lists = () =>
 		href: 'post' === name ? 'edit.php' : `edit.php?post_type=${ name }`,
 	} ) );
 
-// La capability del modulo, nei Permessi (Module::CAP).
-const CAPS = { barrio_manage_columns: __( 'Columns', 'barrio-suite' ) };
-
 // Per la card Funzionalità della Bacheca, dalle liste salvate.
 export const columnsStats = () => [
 	[
@@ -36,18 +32,10 @@ export const columnsStats = () => [
 	],
 ];
 
-// GET e PUT /barrio/v1/columns/settings, con il Salva della barra: solo i Permessi.
+// Niente da salvare: le colonne si scelgono in ogni lista.
 export const columnsSection = {
 	id: 'columns',
-	load: () => apiFetch( { path: '/barrio/v1/columns/settings' } ),
-	value: ( { role_names: names, ...settings } ) => settings,
-	save: ( draft ) =>
-		apiFetch( {
-			path: '/barrio/v1/columns/settings',
-			method: 'PUT',
-			data: draft,
-		} ),
-	Cards: ( { data, draft, set } ) => (
+	Cards: () => (
 		<>
 			<Card
 				className="barrio-wide"
@@ -101,16 +89,6 @@ export const columnsSection = {
 					);
 				} ) }
 			</Card>
-			<Permissions
-				description={ __(
-					'Who can change the columns of the lists, for everyone. They also need to be able to open the list: to edit the contents of the type. Administrators can always do everything; only administrators change these settings.',
-					'barrio-suite'
-				) }
-				caps={ CAPS }
-				names={ data.role_names }
-				roles={ draft.roles }
-				onChange={ ( roles ) => set( { ...draft, roles } ) }
-			/>
 		</>
 	),
 };

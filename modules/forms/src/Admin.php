@@ -8,8 +8,8 @@ namespace BarrioSuite\Forms;
  */
 final class Admin {
 
-	// Si apre con una delle due capability, che i ruoli hanno anche separate (Form → Impostazioni →
-	// Permessi): ognuno ci trova solo ciò che può fare (assets/src/forms/Forms.js).
+	// Si apre con una delle due capability, che i ruoli hanno anche separate (Impostazioni → Ruoli): ognuno ci
+	// trova solo ciò che può fare (assets/src/forms/Forms.js).
 	public static function menu(): void {
 		$hook = \BarrioSuite\Admin::add_page( 'barrio-forms', __( 'Forms', 'barrio-suite' ), current_user_can( 'barrio_manage_entries' ) ? 'barrio_manage_entries' : 'barrio_manage_forms' );
 		if ( $hook ) {

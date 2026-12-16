@@ -19,7 +19,7 @@ use WP_REST_Response;
  */
 final class Module {
 
-	// Chi gestisce i banner (Permessi). Dalla migrazione 0002.
+	// Chi gestisce i banner (Impostazioni → Ruoli). Dalla migrazione 0002.
 	public const CAP = 'barrio_manage_banners';
 
 	/** @var Banner|null Quello della pagina, scelto su wp_enqueue_scripts. */
@@ -204,23 +204,6 @@ final class Module {
 				],
 			]
 		);
-		register_rest_route(
-			'barrio/v1',
-			'/banners/settings',
-			[
-				[
-					'methods'             => 'GET',
-					'callback'            => [ self::class, 'settings' ],
-					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
-				],
-				[
-					'methods'             => 'PUT',
-					'callback'            => [ self::class, 'save_settings' ],
-					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
-					'args'                => [ 'roles' => Roles::schema( [ self::CAP ] ) + [ 'required' => true ] ],
-				],
-			]
-		);
 	}
 
 	public static function index(): WP_REST_Response {
@@ -253,15 +236,6 @@ final class Module {
 	public static function bulk( WP_REST_Request $request ): WP_REST_Response {
 		$ids = array_map( 'intval', (array) $request['ids'] );
 		return new WP_REST_Response( [ 'count' => 'delete' === $request['action'] ? BannerRepository::delete( ...$ids ) : BannerRepository::set_enabled( 'enable' === $request['action'], ...$ids ) ] );
-	}
-
-	public static function settings(): WP_REST_Response {
-		return new WP_REST_Response( Roles::get( [ self::CAP ] ) );
-	}
-
-	public static function save_settings( WP_REST_Request $request ): WP_REST_Response {
-		Roles::save( [ self::CAP ], (array) $request['roles'] );
-		return self::settings();
 	}
 
 	private static function response( int $id, int $status = 200 ): WP_REST_Response|WP_Error {

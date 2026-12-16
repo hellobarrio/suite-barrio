@@ -260,14 +260,12 @@ final class AltTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'alt', Module::admin_data( [] ) );
 	}
 
-	public function test_only_the_roles_chosen_in_the_permissions_generate(): void {
-		$settings = $this->request( 'GET', '/barrio/v1/alt/settings' )->get_data();
-		$this->assertSame( [ 'barrio_generate_alt' ], $settings['roles']['author'] );
-		$this->assertSame( [], $settings['roles']['contributor'] );
-		$this->assertArrayNotHasKey( 'administrator', $settings['roles'] );
-		$this->assertSame( 400, $this->request( 'PUT', '/barrio/v1/alt/settings', [ 'roles' => [ 'author' => [ 'upload_files' ] ] ] )->get_status() );
+	public function test_only_the_roles_with_the_capability_generate(): void {
+		$this->assertTrue( get_role( 'author' )->has_cap( 'barrio_generate_alt' ), 'From migration 0001.' );
+		$this->assertFalse( get_role( 'contributor' )->has_cap( 'barrio_generate_alt' ) );
+		$this->assertArrayNotHasKey( 'roles', $this->request( 'GET', '/barrio/v1/alt/settings' )->get_data(), 'In Settings → Roles.' );
 
-		$this->request( 'PUT', '/barrio/v1/alt/settings', [ 'roles' => [ 'author' => [] ] ] );
+		get_role( 'author' )->remove_cap( 'barrio_generate_alt' );
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'author' ] ) );
 		$own = $this->image( 'canola.jpg' );
 

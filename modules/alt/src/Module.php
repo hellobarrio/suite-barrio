@@ -23,7 +23,7 @@ use WP_REST_Response;
  */
 final class Module {
 
-	// Chi genera (Permessi), oltre a upload_files e a edit_post sull'immagine. Dalla migrazione 0001.
+	// Chi genera (Impostazioni → Ruoli), oltre a upload_files e a edit_post sull'immagine. Dalla migrazione 0001.
 	public const CAP = 'barrio_generate_alt';
 
 	// Non in autoload: si legge nell'admin e dopo un caricamento.
@@ -156,7 +156,6 @@ final class Module {
 					'args'                => [
 						'on_upload' => [ 'type' => 'boolean' ],
 						'title'     => [ 'type' => 'boolean' ],
-						'roles'     => Roles::schema( [ self::CAP ] ),
 					],
 				],
 			]
@@ -170,19 +169,16 @@ final class Module {
 	}
 
 	public static function get(): WP_REST_Response {
-		return new WP_REST_Response( self::settings() + Roles::get( [ self::CAP ] ) );
+		return new WP_REST_Response( self::settings() );
 	}
 
 	// Un valore assente resta com'è.
 	public static function put( WP_REST_Request $request ): WP_REST_Response {
 		update_option( self::OPTION, array_intersect_key( $request->get_params(), self::DEFAULTS ) + self::settings(), false );
-		if ( is_array( $request['roles'] ) ) {
-			Roles::save( [ self::CAP ], $request['roles'] );
-		}
 		return self::get();
 	}
 
-	// La pagina, la sua REST e i pulsanti: chi carica i media, tra i ruoli scelti nei Permessi.
+	// La pagina, la sua REST e i pulsanti: chi carica i media, tra i ruoli con barrio_generate_alt.
 	public static function can(): bool {
 		return current_user_can( 'upload_files' ) && current_user_can( self::CAP );
 	}
