@@ -492,8 +492,10 @@ final class WpGraphqlTest extends WP_UnitTestCase {
 
 	public function test_a_version_that_is_no_longer_accepted_is_an_error_of_the_form(): void {
 		$a = (int) $this->form->current->id;
-		// A→B→C: A non ha registrazioni e non c'è più.
+		// A→B→C, a più di una settimana l'una dall'altra: A non ha registrazioni e non c'è più.
+		global $wpdb;
 		foreach ( [ 1, 2 ] as $base ) {
+			$wpdb->update( Db::table( 'form_versions' ), [ 'created_at' => gmdate( 'Y-m-d H:i:s', time() - WEEK_IN_SECONDS - 60 ) ], [ 'form_id' => $this->form->id ] );
 			FormRepository::save( $this->form->id, $base, 'Contact', $this->form->i18n, [], new FormVersion( $this->form->current->fields ) );
 		}
 		$this->assertNull( FormRepository::version( $a ) );

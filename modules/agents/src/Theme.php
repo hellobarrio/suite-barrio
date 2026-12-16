@@ -160,7 +160,6 @@ final class Theme {
 	}
 
 	public static function register(): void {
-		$css = static fn(): bool => current_user_can( 'edit_css' );
 		register_rest_route(
 			'barrio/v1',
 			'/theme/css',
@@ -168,12 +167,12 @@ final class Theme {
 				[
 					'methods'             => 'GET',
 					'callback'            => static fn(): array => [ 'css' => wp_get_custom_css() ],
-					'permission_callback' => $css,
+					'permission_callback' => static fn(): bool => current_user_can( 'edit_css' ),
 				],
 				[
 					'methods'             => 'PUT',
 					'callback'            => [ self::class, 'save_css' ],
-					'permission_callback' => $css,
+					'permission_callback' => static fn(): bool => current_user_can( 'edit_css' ),
 					'args'                => [
 						'css' => [
 							'type'        => 'string',

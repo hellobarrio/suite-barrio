@@ -94,17 +94,17 @@ quando la si riattiva.
    di versione è il blocco ottimistico, quindi ogni salvataggio crea una versione, anche se cambiano solo testi o notifiche.
 3. Sostituisce testi del form, notifiche e integrazioni (le loro traduzioni seguono in CASCADE).
 4. Inserisce la versione `corrente + 1` con campi e testi.
-5. `DELETE IGNORE` delle versioni precedenti, tranne quella appena sostituita: quelle usate da registrazioni
-   restano, perché il RESTRICT di `entries` fa fallire la loro cancellazione e `IGNORE` passa alla riga successiva.
-   Così è il database a decidere quali versioni sono in uso, anche con un invio in corso nello stesso momento.
+5. `DELETE IGNORE` delle versioni sostituite da più di una settimana: quelle usate da registrazioni restano, perché
+   il RESTRICT di `entries` fa fallire la loro cancellazione e `IGNORE` passa alla riga successiva. Così è il database
+   a decidere quali versioni sono in uso, anche con un invio in corso nello stesso momento.
 
-La versione appena sostituita resta fino al salvataggio successivo anche senza registrazioni: una pagina in cache la
-mostra ancora, e l'invio la usa se l'ultimo salvataggio del form ha meno di una settimana (`_barrio_version`,
-`Submission::version()`), così chi
-compilava non deve ricaricare la pagina, che dalla cache tornerebbe uguale. Finché non ha registrazioni non dà
-colonne a Registrazioni (`FormRepository::versions()`). Un invio con una versione già eliminata, sostituita da più
-di una settimana o più vecchia della precedente, si rifiuta (409, `barrio_form_outdated`) e non salva niente: la registrazione proverebbe testi che il
-visitatore non ha letto, come quello di un consenso.
+Una versione sostituita resta per una settimana anche senza registrazioni, contata da quando è nata la successiva: una
+pagina in cache la mostra ancora, e l'invio la usa (`_barrio_version`, `Submission::version()`), così chi compilava
+non deve ricaricare la pagina, che dalla cache tornerebbe uguale, anche dopo più salvataggi di fila. Finché non ha
+registrazioni non dà colonne a Registrazioni (`FormRepository::versions()`). Un invio con una versione sostituita da
+più di una settimana, o già eliminata, si rifiuta (409, `barrio_form_outdated`) e non salva niente: la registrazione
+proverebbe testi che il visitatore non ha letto, come quello di un consenso. Le versioni scadute si eliminano al
+salvataggio successivo del form.
 
 `field_key` identifica lo stesso campo tra le versioni (HTML, GraphQL, merge tag, export); l'`id` cambia a ogni versione.
 
@@ -156,7 +156,7 @@ generate da `npm run seed -- --entries=100000`. `EXPLAIN` su MariaDB 12.3:
 | Lingue dei form nell'elenco (`FormRepository::all()`) | `UNION` dei testi del form, delle notifiche e dei campi della versione corrente (`MAX(version)` per form) | scansione di `form_i18n` e delle notifiche (poche righe), `form_version` e `version_position` (coprenti), poi `PRIMARY` |
 
 Spazio occupato con quei dati: `entries` 9,5 MB + 16 MB di indici, `entry_values` 52 MB + 43 MB di indici. Le
-definizioni sono trascurabili: una versione con 10 campi in 2 lingue sono 31 righe, e restano solo le versioni usate e quella appena sostituita.
+definizioni sono trascurabili: una versione con 10 campi in 2 lingue sono 31 righe, e restano solo le versioni usate e quelle sostituite da meno di una settimana.
 
 ### Perché non uno snapshot JSON per registrazione
 

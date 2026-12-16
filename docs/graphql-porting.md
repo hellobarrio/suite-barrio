@@ -130,8 +130,8 @@ con la select multipla univa i valori con `|`: ora con `,`), date come `dd/MM/yy
 JSON `{"content": "<base64>", "filename": "cv.pdf"}`, il consenso come la checkbox con una scelta. I valori per le
 estensioni stanno tra i campi (`{ name: "_barrio_recaptcha", value: token }`); un frontend che passava a HubSpot il
 cookie `hubspotutk` come `hutk` ora lo manda come campo `_barrio_hutk`, per `barrio-suite-hubspot`. L'invio con
-l'application password del frontend non ha il limite per IP solo se il suo utente può scrivere contenuti (da Autore
-in su).
+l'application password del frontend non ha il limite per IP solo se il suo utente scrive almeno un tipo di contenuto
+(da Collaboratore in su).
 
 ### 3.3 Elenco dei form
 
@@ -148,7 +148,7 @@ query getForms {
 }
 ```
 
-Prima era pubblico, con `id` e `submissions`. Ora serve un utente che può modificare gli articoli o gestire le
+Prima era pubblico, con `id` e `submissions`. Ora serve un utente che scrive almeno un tipo di contenuto o può gestire le
 registrazioni (l'application password); senza è un errore GraphQL. `entryCount` è `null` per chi non gestisce form o
 registrazioni.
 

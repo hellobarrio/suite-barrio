@@ -404,7 +404,7 @@ const PopupEditor = ( { id } ) => (
 	/>
 );
 
-// La scheda Popup: l'elenco o l'editor, secondo ?popup=.
+// La pagina Popup: l'elenco o l'editor, secondo ?popup=.
 export function PopupsTab() {
 	const param = new URLSearchParams( window.location.search ).get( 'popup' );
 	if ( 'new' === param ) {

@@ -90,10 +90,12 @@ final class FormRepository {
 				}
 				self::insert_settings( $id, $i18n, $notifications, $integrations );
 				self::insert_version( $id, $current + 1, $version, $now );
-				// Elimina le versioni precedenti che nessuna registrazione usa, tranne quella appena sostituita: una
-				// pagina in cache la mostra ancora e Submission::process() la accetta. Per quelle usate il RESTRICT
+				// Elimina le versioni che nessuna registrazione usa, sostituite da più di una settimana: prima una
+				// pagina in cache le mostra ancora e Submission::version() le accetta. Per quelle usate il RESTRICT
 				// di entries fa fallire la cancellazione e IGNORE passa alla riga successiva.
-				Db::query( $wpdb->prepare( 'DELETE IGNORE FROM %i WHERE form_id = %d AND version < %d', Db::table( 'form_versions' ), $id, $current ) );
+				$table = Db::table( 'form_versions' );
+				$old   = (int) Db::var( $wpdb->prepare( 'SELECT MAX(version) FROM %i WHERE form_id = %d AND created_at <= %s', $table, $id, gmdate( 'Y-m-d H:i:s', time() - WEEK_IN_SECONDS ) ) );
+				Db::query( $wpdb->prepare( 'DELETE IGNORE FROM %i WHERE form_id = %d AND version < %d', $table, $id, $old ) );
 				return null;
 			}
 		);
@@ -278,17 +280,31 @@ final class FormRepository {
 		return $form;
 	}
 
-	// Con $form_id, null anche se la versione è di un altro form.
-	public static function version( int $id, ?int $form_id = null ): ?FormVersion {
+	public static function version( int $id ): ?FormVersion {
 		global $wpdb;
-		$where = null === $form_id ? $wpdb->prepare( 'id = %d', $id ) : $wpdb->prepare( 'id = %d AND form_id = %d', $id, $form_id );
-		return self::load_versions( $where )[0] ?? null;
+		return self::load_versions( $wpdb->prepare( 'id = %d', $id ) )[0] ?? null;
+	}
+
+	// Una versione del form sostituita da meno di una settimana, cioè con la successiva nata da meno: una pagina in
+	// cache la mostra ancora. null anche se è di un altro form.
+	public static function replaced( int $id, int $form_id ): ?FormVersion {
+		global $wpdb;
+		return self::load_versions(
+			$wpdb->prepare(
+				'id = %d AND form_id = %d AND version + 1 IN (SELECT version FROM %i WHERE form_id = %d AND created_at > %s)',
+				$id,
+				$form_id,
+				Db::table( 'form_versions' ),
+				$form_id,
+				gmdate( 'Y-m-d H:i:s', time() - WEEK_IN_SECONDS )
+			)
+		)[0] ?? null;
 	}
 
 	/** @return list<FormVersion> Dalla più recente: la corrente e quelle che le registrazioni usano ancora. */
 	public static function versions( int $form_id ): array {
 		global $wpdb;
-		// Senza quella appena sostituita, se non ha registrazioni: darebbe colonne vuote in Registrazioni.
+		// Senza quelle sostituite da poco, se non hanno registrazioni: darebbero colonne vuote in Registrazioni.
 		return self::load_versions(
 			$wpdb->prepare(
 				'form_id = %d AND (version = (SELECT MAX(version) FROM %i WHERE form_id = %d) OR id IN (SELECT version_id FROM %i WHERE form_id = %d))',

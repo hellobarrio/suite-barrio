@@ -36,59 +36,57 @@ export const columnsStats = () => [
 export const columnsSection = {
 	id: 'columns',
 	Cards: () => (
-		<>
-			<Card
-				className="barrio-wide"
-				icon="columns"
-				title={ __( 'Lists', 'barrio-suite' ) }
-				description={ __(
-					'The columns are chosen in each list, with the Columns button next to Add, and they are the same for everyone who opens it. A list never saved has the columns of WordPress.',
-					'barrio-suite'
-				) }
-			>
-				{ lists().map( ( { key, label, href } ) => {
-					const count = columnsData.counts[ key ];
-					return (
-						<div key={ key } className="barrio-toggle">
-							<div>
-								<span
-									id={ `barrio-list-${ key }` }
-									className="barrio-columns-list__name"
-								>
-									{ label }
-								</span>
-								<p className="barrio-field__help">
-									{ count
-										? sprintf(
-												/* translators: %d: number of columns. */
-												_n(
-													'%d column',
-													'%d columns',
-													count,
-													'barrio-suite'
-												),
-												count
-											)
-										: __(
-												'WordPress columns',
-												'barrio-suite'
-											) }
-								</p>
-							</div>
-							<a
-								className="barrio-button"
-								href={ href }
-								aria-describedby={ `barrio-list-${ key }` }
+		<Card
+			className="barrio-wide"
+			icon="columns"
+			title={ __( 'Lists', 'barrio-suite' ) }
+			description={ __(
+				'The columns are chosen in each list, with the Columns button next to Add, and they are the same for everyone who opens it. A list never saved has the columns of WordPress.',
+				'barrio-suite'
+			) }
+		>
+			{ lists().map( ( { key, label, href } ) => {
+				const count = columnsData.counts[ key ];
+				return (
+					<div key={ key } className="barrio-toggle">
+						<div>
+							<span
+								id={ `barrio-list-${ key }` }
+								className="barrio-columns-list__name"
 							>
-								<Icon name="list-view" />
-								<span className="barrio-button__text">
-									{ __( 'Open list', 'barrio-suite' ) }
-								</span>
-							</a>
+								{ label }
+							</span>
+							<p className="barrio-field__help">
+								{ count
+									? sprintf(
+											/* translators: %d: number of columns. */
+											_n(
+												'%d column',
+												'%d columns',
+												count,
+												'barrio-suite'
+											),
+											count
+										)
+									: __(
+											'WordPress columns',
+											'barrio-suite'
+										) }
+							</p>
 						</div>
-					);
-				} ) }
-			</Card>
-		</>
+						<a
+							className="barrio-button"
+							href={ href }
+							aria-describedby={ `barrio-list-${ key }` }
+						>
+							<Icon name="list-view" />
+							<span className="barrio-button__text">
+								{ __( 'Open list', 'barrio-suite' ) }
+							</span>
+						</a>
+					</div>
+				);
+			} ) }
+		</Card>
 	),
 };

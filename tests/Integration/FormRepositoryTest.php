@@ -156,7 +156,7 @@ final class FormRepositoryTest extends WP_UnitTestCase {
 		);
 	}
 
-	public function test_every_save_is_a_new_version_and_unused_ones_are_dropped_one_save_later(): void {
+	public function test_every_save_is_a_new_version_and_unused_ones_are_dropped_a_week_after_they_were_replaced(): void {
 		$v1 = FormRepository::create( 'A', [], [], self::fields( 'name' ) );
 
 		$v2 = FormRepository::save( $v1->id, 1, 'B', [], [], self::fields( 'name', 'email' ) );
@@ -164,15 +164,21 @@ final class FormRepositoryTest extends WP_UnitTestCase {
 		$this->assertInstanceOf( Form::class, $v2 );
 		$this->assertSame( [ 'B', 2, [ 'name', 'email' ] ], [ $v2->title, $v2->current->version, array_column( $v2->current->fields, 'key' ) ] );
 		$this->assertNotSame( $v1->current->fields[0]->id, $v2->current->fields[0]->id );
-		// Quella appena sostituita resta per le pagine in cache, ma non dà colonne alle registrazioni.
+		// Quella sostituita resta per le pagine in cache, ma non dà colonne alle registrazioni.
 		$this->assertNotNull( FormRepository::version( (int) $v1->current->id ) );
 		$this->assertSame( [ $v2->current->id ], array_column( FormRepository::versions( $v1->id ), 'id' ) );
 
 		$v3 = FormRepository::save( $v1->id, 2, 'C', [], [], self::fields( 'name' ) );
 
 		$this->assertInstanceOf( Form::class, $v3 );
+		$this->assertNotNull( FormRepository::version( (int) $v1->current->id ), 'Replaced less than a week ago: a cached page still shows it.' );
+
+		global $wpdb;
+		$wpdb->update( Db::table( 'form_versions' ), [ 'created_at' => gmdate( 'Y-m-d H:i:s', time() - WEEK_IN_SECONDS - 60 ) ], [ 'id' => $v2->current->id ] );
+		$this->assertInstanceOf( Form::class, FormRepository::save( $v1->id, 3, 'D', [], [], self::fields( 'name' ) ) );
 		$this->assertNull( FormRepository::version( (int) $v1->current->id ), 'Version 1 had no entries and should be gone.' );
 		$this->assertNotNull( FormRepository::version( (int) $v2->current->id ) );
+		$this->assertNotNull( FormRepository::version( (int) $v3->current->id ) );
 	}
 
 	public function test_versions_with_entries_are_kept(): void {

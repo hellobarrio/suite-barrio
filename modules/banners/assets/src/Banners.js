@@ -207,7 +207,7 @@ const BannerEditor = ( { id } ) => (
 	/>
 );
 
-// La scheda Banner: l'elenco o l'editor, secondo ?banner=.
+// La pagina Banner: l'elenco o l'editor, secondo ?banner=.
 export function BannersTab() {
 	const param = new URLSearchParams( window.location.search ).get( 'banner' );
 	if ( 'new' === param ) {

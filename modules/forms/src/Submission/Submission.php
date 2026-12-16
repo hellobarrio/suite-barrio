@@ -140,8 +140,8 @@ final class Submission {
 
 	/**
 	 * La versione che il visitatore ha letto: è quella che la registrazione deve provare, consenso compreso.
-	 * La versione appena sostituita vale solo per la settimana di una cache di pagina, così una regola nuova non
-	 * si aggira; eliminata o più vecchia, l'invio si rifiuta invece di finire su un testo che nessuno ha letto.
+	 * Una versione sostituita vale solo per la settimana di una cache di pagina, così una regola nuova non si
+	 * aggira; dopo, o eliminata, l'invio si rifiuta invece di finire su un testo che nessuno ha letto.
 	 *
 	 * @param int $shown L'id della versione mostrata; 0 se il client non lo manda: la corrente.
 	 */
@@ -149,8 +149,7 @@ final class Submission {
 		if ( 0 === $shown || $shown === $form->current->id ) {
 			return $form->current;
 		}
-		$version = strtotime( $form->current->created_at . ' UTC' ) > time() - WEEK_IN_SECONDS ? FormRepository::version( $shown, $form->id ) : null;
-		return $version?->version === $form->current->version - 1 ? $version : new WP_Error( 'barrio_form_outdated', __( 'This form has changed. Please reload the page and try again.', 'barrio-suite' ), [ 'status' => 409 ] );
+		return FormRepository::replaced( $shown, $form->id ) ?? new WP_Error( 'barrio_form_outdated', __( 'This form has changed. Please reload the page and try again.', 'barrio-suite' ), [ 'status' => 409 ] );
 	}
 
 	/** @param array<string, mixed> $input */

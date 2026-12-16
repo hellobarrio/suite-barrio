@@ -224,7 +224,7 @@ export function LangNotice( { lang } ) {
 }
 
 // Impostazioni uguali in tutte le lingue: nelle altre lingue il fieldset le disattiva tutte. Con disabled invece
-// della lingua, quelle uguali per tutti i ruoli di Blocchi.
+// della lingua, un gruppo di campi da spegnere insieme (il periodo senza programmazione).
 export const Fixed = ( {
 	lang,
 	disabled = lang !== window.barrioAdmin.languages[ 0 ],
@@ -458,6 +458,14 @@ export function Switches( { columns, rows } ) {
 export const Empty = ( { children } ) => (
 	<p className="barrio-empty">{ children }</p>
 );
+
+// La ricerca dentro una card non ha trovato niente: lo si annuncia quando compare.
+export function NoResults() {
+	useEffect( () => {
+		speak( __( 'No results.', 'barrio-suite' ) );
+	}, [] );
+	return <Empty>{ __( 'No results.', 'barrio-suite' ) }</Empty>;
+}
 
 /**
  * Una card con intestazione (icona, titolo, azioni) e corpo. collapsible: il titolo apre e chiude il
@@ -759,9 +767,7 @@ function TypeCard( { group, card, checked, onChange } ) {
 					onChange={ ( on ) => onChange( group, [ type.name ], on ) }
 				/>
 			) ) }
-			{ ! found.length && (
-				<Empty>{ __( 'No results.', 'barrio-suite' ) }</Empty>
-			) }
+			{ ! found.length && <NoResults /> }
 		</Card>
 	);
 }
@@ -800,9 +806,10 @@ export const Dialog = ( {
 );
 
 // Una sezione di una card chiusa all'inizio, per ciò che serve di rado (le impostazioni avanzate). actions (la ricerca,
-// Tutti e Nessuno) a destra in cima, quando è aperta: nel titolo un campo lo aprirebbe e chiuderebbe.
-export const Details = ( { title, actions, children } ) => (
-	<details className="barrio-details">
+// Tutti e Nessuno) a destra in cima, quando è aperta: nel titolo un campo lo aprirebbe e chiuderebbe. open: nasce
+// aperta, quando dentro c'è un avviso da non perdere.
+export const Details = ( { title, actions, open, children } ) => (
+	<details className="barrio-details" open={ open }>
 		<summary>
 			<h3>{ title }</h3>
 			<Icon name="arrow-down-alt2" />
@@ -817,6 +824,13 @@ export const Details = ( { title, actions, children } ) => (
 		</div>
 	</details>
 );
+
+// L'avviso dopo la copia di uno shortcode.
+export const copied = ( onNotice ) => () =>
+	onNotice( {
+		status: 'success',
+		message: __( 'Shortcode copied.', 'barrio-suite' ),
+	} );
 
 // Uno shortcode da copiare con un clic dove il browser lo permette (HTTPS o localhost); altrimenti si seleziona.
 export function Shortcode( { code, onCopy } ) {
@@ -1295,7 +1309,7 @@ export function Bar( { title, children } ) {
 }
 
 /**
- * La ricerca nella barra, dentro .barrio-bar__tools, o in un SectionHead. Quando la barra è stretta
+ * La ricerca nella barra, dentro .barrio-bar__tools, o tra le azioni di una card o di un Details. Quando la barra è stretta
  * diventa un bottone che la apre in un menu: vedi fit().
  *
  * @param {Object}                  props
@@ -1352,7 +1366,7 @@ export function Search( { label, value, onChange } ) {
  * @param {Object}                  props
  * @param {string}                  props.label     Il nome dell'elenco.
  * @param {string}                  props.text      Sul pulsante (di default label): l'opzione scelta.
- * @param {string}                  props.icon      Prima del testo: nella barra stretta resta solo lei (il ruolo di Blocchi).
+ * @param {string}                  props.icon      Prima del testo: nella barra stretta resta solo lei (il periodo di Statistiche).
  * @param {string}                  props.image     Prima del testo: la bandiera della lingua scelta.
  * @param {boolean}                 props.active    Diverso dal default.
  * @param {string}                  props.className Del pulsante, oltre a barrio-button.

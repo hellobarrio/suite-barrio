@@ -49,15 +49,14 @@ export const AGENTS = {
 // Module::admin_data(), a chi gestisce gli agenti o usa la chat, con il modulo acceso. mcp lo aggiunge
 // barrio-suite-mcp: senza, l'estensione non c'è; senza adapter, il server non c'è.
 export const agentsData = window.barrioAdmin.agents;
-const { canManageOptions, mcp } = window.barrioAdmin;
+const { mcp } = window.barrioAdmin;
 
-// I gruppi di Module::GROUPS e WEB: quelli delle estensioni hanno il nome da GET /agents (labels).
+// I gruppi di Module::GROUPS e WEB: quelli delle estensioni e Codice del tema hanno il nome da GET /agents (labels, code).
 const GROUPS = {
 	content: __( 'Contents', 'barrio-suite' ),
 	media: __( 'Media', 'barrio-suite' ),
 	menus: __( 'Menus', 'barrio-suite' ),
 	appearance: __( 'Appearance', 'barrio-suite' ),
-	code: __( 'Theme code', 'barrio-suite' ),
 	seo: __( 'SEO', 'barrio-suite' ),
 	forms: __( 'Forms', 'barrio-suite' ),
 	popups: __( 'Popups', 'barrio-suite' ),
@@ -119,16 +118,6 @@ const HELP = {
 		),
 		write: __(
 			'Changes them as the Site Editor does: online at once, saved in the database, without touching the files of the theme.',
-			'barrio-suite'
-		),
-	},
-	code: {
-		read: __(
-			'Reads and searches the files of the theme on the server, PHP included: for developers who may edit the theme files.',
-			'barrio-suite'
-		),
-		write: __(
-			'Creates, changes and deletes theme files. A PHP file that stops the site goes back; an update of the theme deletes the changes.',
 			'barrio-suite'
 		),
 	},
@@ -522,7 +511,7 @@ function ConnectionCard( { passwords, onNotice } ) {
  * @param {Object}                     props.tools    Per gruppo dei moduli accesi, i nomi degli strumenti di ogni interruttore.
  * @param {Object}                     props.labels   Il nome dei gruppi delle estensioni.
  * @param {Object}                     props.help     Cosa permette ogni interruttore dei gruppi delle estensioni.
- * @param {boolean}                    props.files    Se i file del tema si possono modificare: false, Codice del tema non c'è.
+ * @param {?Object}                    props.code     Codice del tema, dove c'è: label, help e off, perché il sito non lo permette.
  * @param {Object}                     props.settings Per canale, per gruppo, gli interruttori.
  * @param {(settings: Object) => void} props.onChange
  */
@@ -530,7 +519,7 @@ function ToolsCard( {
 	tools,
 	labels,
 	help: extensions,
-	files,
+	code,
 	settings,
 	onChange,
 } ) {
@@ -549,7 +538,7 @@ function ToolsCard( {
 	};
 	const help = ( group, name ) =>
 		HELP[ group ]?.[ name ] ??
-		extensions[ group ]?.[ name ] ??
+		( 'code' === group ? code?.help : extensions[ group ] )?.[ name ] ??
 		( tools[ group ][ name ] ?? [] ).join( ', ' );
 	return (
 		<Card
@@ -572,7 +561,9 @@ function ToolsCard( {
 			{ Object.keys( tools ).map( ( group ) => (
 				<Fragment key={ group }>
 					<SectionHead
-						title={ GROUPS[ group ] ?? labels[ group ] }
+						title={
+							GROUPS[ group ] ?? labels[ group ] ?? code?.label
+						}
 						level={ 3 }
 					/>
 					<Switches
@@ -616,16 +607,8 @@ function ToolsCard( {
 					/>
 				</Fragment>
 			) ) }
-			{ false === files && (
-				<Notice
-					notice={ {
-						status: 'info',
-						message: __(
-							'Theme code is not here: editing the theme files is turned off on this site (DISALLOW_FILE_EDIT or DISALLOW_FILE_MODS in wp-config.php, or a restriction of the site, often set by a security plugin or the hosting).',
-							'barrio-suite'
-						),
-					} }
-				/>
+			{ code?.off && (
+				<Notice notice={ { status: 'info', message: code.off } } />
 			) }
 		</Card>
 	);
@@ -648,7 +631,7 @@ export const agentsSection = {
 				tools={ data.tools }
 				labels={ data.labels }
 				help={ data.help }
-				files={ data.files }
+				code={ data.code }
 				settings={ draft.settings }
 				onChange={ ( settings ) => set( { ...draft, settings } ) }
 			/>
@@ -1903,14 +1886,7 @@ export function AgentsCard() {
 					agentsData.last || '—',
 				],
 			] }
-			actions={ [
-				[ AGENTS.title, '?page=barrio-agents', AGENTS.icon ],
-				canManageOptions && [
-					__( 'Settings', 'barrio-suite' ),
-					'?page=barrio-agents&tab=settings',
-					'admin-generic',
-				],
-			].filter( Boolean ) }
+			actions={ [ [ AGENTS.title, '?page=barrio-agents', AGENTS.icon ] ] }
 		/>
 	);
 }

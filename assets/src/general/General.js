@@ -269,28 +269,30 @@ export function General( {
 
 	return (
 		<div className="barrio-stack">
-			<Bar title={ title }>
-				{ sections.map(
-					( { id, Tools } ) =>
-						Tools &&
-						data[ id ] && (
-							<Tools
-								key={ id }
-								data={ data[ id ] }
-								view={ view }
-								setView={ setView }
-								onNotice={ setNotice }
-							/>
-						)
-				) }
-				{ sections.some( ( { save: saves } ) => saves ) && (
-					<SaveButton
-						busy={ busy }
-						disabled={ ! changed.length }
-						onClick={ save }
-					/>
-				) }
-			</Bar>
+			{ sections.some( ( { save: saves, Tools } ) => saves || Tools ) && (
+				<Bar title={ title }>
+					{ sections.map(
+						( { id, Tools } ) =>
+							Tools &&
+							data[ id ] && (
+								<Tools
+									key={ id }
+									data={ data[ id ] }
+									view={ view }
+									setView={ setView }
+									onNotice={ setNotice }
+								/>
+							)
+					) }
+					{ sections.some( ( { save: saves } ) => saves ) && (
+						<SaveButton
+							busy={ busy }
+							disabled={ ! changed.length }
+							onClick={ save }
+						/>
+					) }
+				</Bar>
+			) }
 			<Notice notice={ notice } onClose={ () => setNotice( null ) } />
 			{ sections.map(
 				( { id, Cards } ) =>

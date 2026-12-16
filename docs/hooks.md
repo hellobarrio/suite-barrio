@@ -151,7 +151,7 @@ test copy of the site.".
 | `barrio_forms_loaded` | azione | — | Su `init`: il momento per registrarsi |
 | `barrio_forms_render` | azione | `Form` | Un form sta per comparire nella pagina (blocco o shortcode): per gli script di un captcha |
 | `barrio_forms_spam_check` | filtro | `?WP_Error`, `array $input`, `Form` | Dopo honeypot e limite per IP. Restituire un `WP_Error` (con `status`) rifiuta l'invio; se arriva già un errore, va restituito così com'è |
-| `barrio_forms_rate_limit` | filtro | `int $limit`, `?string $ip` | Invii per IP ogni 10 minuti (10), compresi quelli respinti dall'antispam; 0 toglie il limite, per esempio dietro un proxy che non ripristina l'IP del visitatore. Chi può scrivere contenuti (`edit_posts`), come l'utente di un frontend headless, non ha limite e `$ip` è `null` |
+| `barrio_forms_rate_limit` | filtro | `int $limit`, `?string $ip` | Invii per IP ogni 10 minuti (10), compresi quelli respinti dall'antispam; 0 toglie il limite, per esempio dietro un proxy che non ripristina l'IP del visitatore. Chi può scrivere almeno un tipo di contenuto (`Roles::writes()`), come l'utente di un frontend headless, non ha limite e `$ip` è `null` |
 | `barrio_forms_entry_data` | filtro | `Entry`, `Form` | La registrazione prima del salvataggio (senza `id`) |
 | `barrio_forms_after_submission` | azione | `Entry`, `Form`, `array $input` | Dopo il salvataggio: notifiche (10) e integrazioni (20). Un'eccezione finisce nelle note |
 | `barrio_outbound` | filtro | `bool $allowed` | Se il sito può scrivere fuori: le email (`pre_wp_mail`, comprese quelle di WordPress), le integrazioni dei form e le richieste all'instradatore WhatsApp, che firmerebbero come la produzione e ne scollegherebbero i numeri. Falso su una copia di prova, cioè con `WP_ENVIRONMENT_TYPE` uguale a `staging` o `development` in `wp-config.php` (`local` no: lo usano wp-env e i test). Le registrazioni si salvano lo stesso, con una nota per ogni notifica e integrazione non inviata, e la revalidation del frontend headless parte comunque |
@@ -291,11 +291,11 @@ query si provano in `WpGraphqlTest`.
   form (non trovato, chiuso, limite per IP); `message` è il primo errore con la sua etichetta. Un'eccezione la
   gestisce WPGraphQL, con il messaggio solo nel suo debug.
 - **Antispam**: un client GraphQL non ha il segno del JavaScript, quindi restano il limite per IP e i
-  captcha. Il limite non vale per le richieste di un utente con `edit_posts`: un frontend con l'application
-  password invia dal suo server, con lo stesso IP per tutti i visitatori, e il suo utente deve avere quella
-  capability (da Autore in su; un Sottoscrittore resta limitato come un anonimo). La registrazione non salva
-  l'utente della richiesta (è quello del frontend, non chi compila).
-- **`hbForms`**: come `GET /barrio/v1/forms`, solo per chi può modificare gli articoli o gestire le
+  captcha. Il limite non vale per le richieste di un utente che scrive almeno un tipo di contenuto
+  (`Roles::writes()`): un frontend con l'application password invia dal suo server, con lo stesso IP per tutti i
+  visitatori, e il suo utente deve poterlo fare (da Collaboratore in su; un Sottoscrittore resta limitato come un
+  anonimo). La registrazione non salva l'utente della richiesta (è quello del frontend, non chi compila).
+- **`hbForms`**: come `GET /barrio/v1/forms`, solo per chi scrive almeno un tipo di contenuto o può gestire le
   registrazioni (nel prototipo era pubblico); senza permesso è un errore GraphQL. `entryCount` solo per chi gestisce
   form o registrazioni.
 

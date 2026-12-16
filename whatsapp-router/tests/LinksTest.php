@@ -140,6 +140,11 @@ final class LinksTest extends WP_UnitTestCase {
 		$limited = function ( WP_REST_Response $response ): void {
 			$this->assertSame( [ 429, 'hb_whatsapp_limit' ], [ $response->get_status(), $response->as_error()->get_error_code() ] );
 		};
+
+		$this->meta = [ 400, [ 'error' => [ 'message' => 'Template name does not exist in the translation' ] ] ];
+		$this->assertSame( 502, $this->ask( 7 )->get_status(), 'A template that Meta refuses does not count.' );
+		$this->meta = [ 200, [] ];
+		$this->sent = [];
 		for ( $i = 0; $i < 3; $i++ ) {
 			$this->assertSame( 201, $this->ask( 7 )->get_status(), 'Send again.' );
 		}

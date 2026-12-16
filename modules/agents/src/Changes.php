@@ -487,6 +487,8 @@ final class Changes {
 			'description'             => __( 'Description', 'barrio-suite' ),
 			'post'                    => __( 'Attached to', 'barrio-suite' ),
 			'settings'                => __( 'Settings', 'barrio-suite' ),
+			'styles'                  => __( 'Styles', 'barrio-suite' ),
+			'css'                     => __( 'Additional CSS', 'barrio-suite' ),
 			'days'                    => __( 'Back after (days)', 'barrio-suite' ),
 			'parent'                  => __( 'Parent', 'barrio-suite' ),
 			'menus'                   => __( 'Menu', 'barrio-suite' ),

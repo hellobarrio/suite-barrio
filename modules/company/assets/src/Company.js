@@ -15,6 +15,7 @@ import {
 	Shortcode,
 	Text,
 	TextList,
+	copied,
 } from '../../../../assets/src/admin/ui.js';
 import { OFFICE, body, officeTitle, problem } from './model.js';
 
@@ -28,8 +29,6 @@ export const COMPANY = {
 	),
 	color: 'linear-gradient(135deg, #1e293b, #475569)',
 };
-
-const { canManageOptions } = window.barrioAdmin;
 
 // Module::admin_data(), a chi modifica i dati aziendali. Con il modulo spento manca.
 const companyData = window.barrioAdmin.company;
@@ -218,12 +217,6 @@ const CODES = [
 		'[barrio_company labels="false"]',
 	],
 ];
-
-const copied = ( onNotice ) => () =>
-	onNotice( {
-		status: 'success',
-		message: __( 'Shortcode copied.', 'barrio-suite' ),
-	} );
 
 function CompanyCards( { draft, set, onNotice } ) {
 	const field = ( name ) => ( value ) => set( { ...draft, [ name ]: value } );
@@ -529,17 +522,6 @@ export function CompanyCard() {
 							{ __( 'Edit', 'barrio-suite' ) }
 						</span>
 					</a>
-					{ canManageOptions && (
-						<a
-							className="barrio-button"
-							href="?page=barrio-company&tab=settings"
-						>
-							<Icon name="admin-generic" />
-							<span className="barrio-button__text">
-								{ __( 'Settings', 'barrio-suite' ) }
-							</span>
-						</a>
-					) }
 				</div>
 			</div>
 		</section>

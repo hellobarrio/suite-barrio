@@ -9,7 +9,7 @@ import {
 	AllNone,
 	Card,
 	Details,
-	Empty,
+	NoResults,
 	Search,
 	SectionHead,
 	Select,
@@ -153,9 +153,7 @@ function BlockList( { blocks, categories, disabled, onChange } ) {
 					</div>
 				</Fragment>
 			) ) }
-			{ ! groups.length && (
-				<Empty>{ __( 'No results.', 'barrio-suite' ) }</Empty>
-			) }
+			{ ! groups.length && <NoResults /> }
 		</Details>
 	);
 }

@@ -315,8 +315,8 @@ final class RestRedirects {
 	}
 
 	/**
-	 * Le righe di un CSV, numerate come nel foglio di calcolo, senza la prima (i nomi delle colonne) e senza
-	 * quelle vuote. Il separatore è quello che la prima riga usa di più: Excel in italiano scrive il punto e virgola.
+	 * Le righe di un CSV, numerate come nel foglio di calcolo, senza la prima se ha i nomi delle colonne (non è
+	 * già un redirect: una sorgente inizia con / o con http) e senza quelle vuote. Il separatore è quello che la prima riga usa di più: Excel in italiano scrive il punto e virgola.
 	 *
 	 * @return array<int, array<int, string>>
 	 */
@@ -333,7 +333,7 @@ final class RestRedirects {
 		foreach ( $file as $cells ) {
 			// L'apice che export() mette davanti a una formula.
 			$cells = array_map( static fn( mixed $cell ): string => (string) preg_replace( '/^\'(?=[=+\-@\t\r])/', '', trim( (string) $cell ) ), (array) $cells );
-			if ( ++$row > 1 && '' !== implode( '', $cells ) ) {
+			if ( ( ++$row > 1 || preg_match( '#^(/|https?://)#i', $cells[0] ) ) && '' !== implode( '', $cells ) ) {
 				$rows[ $row ] = $cells;
 			}
 		}
