@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite
  * Description:       Forms and site tools by Hellobarrio.
- * Version:           0.1.5
+ * Version:           0.1.6
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'BARRIO_SUITE_VERSION', '0.1.5' );
+define( 'BARRIO_SUITE_VERSION', '0.1.6' );
 
 load_plugin_textdomain( 'barrio-suite', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 

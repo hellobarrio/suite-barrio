@@ -4,7 +4,7 @@ Tags: seo, contact form, form builder, schema, multilingual
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.5
+Stable tag: 0.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -108,6 +108,21 @@ The Analytics module (analyticsdata.googleapis.com, analyticsadmin.googleapis.co
 This plugin installs and updates itself and its extensions from GitHub. When WordPress checks for plugin updates, when an administrator opens Barrio → Extensions or Barrio → Settings, and at night if automatic updates are on, the site downloads `catalog.json` from the latest release of https://github.com/hellobarrio/suite-barrio (at most once an hour); installing or updating downloads the zip files of that release. No data about the site or its users is sent, apart from what any HTTP request carries (the site's IP address and the WordPress user agent). GitHub terms: https://docs.github.com/site-policy/github-terms/github-terms-of-service — privacy: https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
 
 == Changelog ==
+
+= 0.1.6 =
+* Roles: a new tab in Barrio → Settings adds, renames and deletes the roles of the site and chooses what each one does: a level for each content type, a few WordPress permissions and those of every module. A content type that shares the permissions of Posts can get its own, so a role can write it and not the posts.
+* Roles: the permissions of the modules and the blocks of each role are chosen in that tab, so the modules no longer have a Permissions card; Popups, Banners and Company details no longer have a Settings tab.
+* AI agents: two new groups of tools, off until you turn them on. Appearance reads and changes the templates, template parts, styles and navigations of a block theme, or the additional CSS of a classic one; Theme code reads and changes the files of the theme, PHP included, and puts a file back if the site stops. The Tools card says what each switch allows.
+* SEO: the redirects are exported and imported as CSV, with a preview of what the file adds and replaces.
+* SEO: the address in the JSON-LD comes from Company details, llms.txt leaves out the menu items that are private, password-protected or not indexed, and the archives of the post formats are not indexed.
+* Forms: an entry records the version of the form the visitor read, also from a cached page; a version replaced more than a week before asks to reload the page instead of saving. Forms with more than one step say "Step 2 of 3".
+* Test copies: with WP_ENVIRONMENT_TYPE set to staging or development the site sends no email and the forms call no integration; each entry is saved with a note for what was not sent.
+* Launch guide: it says which steps were skipped, with a link to each.
+* Analytics: in the trend the views have an area below and the users a dashed line, so the two differ without the color.
+* Admin: breadcrumbs down to the item that is open, also in the title of the browser tab; in the tables the most frequent action of a row sits before the "⋯" menu; Move up and Move down buttons next to every drag handle; Features lists only the content types of the admin menu.
+* Privacy: suggested texts for the privacy policy of the site, for Forms and AI agents, and the conversations of the chat in Export and Erase personal data.
+* Banners: the text keeps its color under the mouse.
+* Fixes: a database error in redirects, popups or banners no longer stops the pages; a popup that expired no longer opens from a link.
 
 = 0.1.5 =
 * Database: a module that is turned off still updates its tables, so they no longer stop a move of the site from MySQL to MariaDB.

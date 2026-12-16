@@ -4,7 +4,7 @@ Tags: acf, custom fields, columns, filters, ai
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.5
+Stable tag: 0.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,9 @@ It works with Advanced Custom Fields, ACF PRO and Secure Custom Fields (repeater
 It needs Barrio Suite.
 
 == Changelog ==
+
+= 0.1.6 =
+* AI agents: the Tools card says what the switches of ACF allow, and the tools offer only the content types the user can edit.
 
 = 0.1.5 =
 * No changes: released with Barrio Suite 0.1.5.
