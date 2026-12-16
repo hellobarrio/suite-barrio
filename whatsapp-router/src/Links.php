@@ -74,7 +74,7 @@ final class Links {
 		if ( $error ) {
 			return new WP_Error( $error[0], $error[1], [ 'status' => $error[2] ] );
 		}
-		// Il numero è di tutti i clienti: pochi modelli al giorno per sito e per numero, contati prima di mandarli.
+		// Il numero è di tutti i clienti: pochi modelli al giorno per sito e per numero, contati solo se Meta li accetta.
 		// ponytail: con richieste insieme il conteggio è approssimato, basta come freno.
 		$now    = time();
 		$counts = [];
@@ -89,13 +89,13 @@ final class Links {
 			}
 			$counts[ $key ] = [ $count + 1, $until ];
 		}
-		foreach ( $counts as $key => $count ) {
-			set_transient( $key, $count, max( 1, (int) $count[1] - $now ) );
-		}
 		$token    = bin2hex( random_bytes( 16 ) );
 		$template = Meta::template( $phone, [ $name, (string) ( Sites::find( $site )['name'] ?? '' ) ], [ "link:{$user}:{$token}", "deny:{$user}:{$token}" ] );
 		if ( is_wp_error( $template ) ) {
 			return $template;
+		}
+		foreach ( $counts as $key => $count ) {
+			set_transient( $key, $count, max( 1, (int) $count[1] - $now ) );
 		}
 		$expires = time() + DAY_IN_SECONDS;
 		$fields  = [

@@ -159,6 +159,19 @@ final class Module {
 		return self::get();
 	}
 
+	// Le restrizioni seguono il ruolo: un duplicato riceve quelle dell'originale ($from), un ruolo eliminato le perde.
+	public static function role( string $role, ?string $from = null ): void {
+		$settings = self::settings();
+		$roles    = $settings['roles'];
+		unset( $roles[ $role ] );
+		if ( isset( $settings['roles'][ (string) $from ] ) ) {
+			$roles[ $role ] = $settings['roles'][ (string) $from ];
+		}
+		if ( $roles !== $settings['roles'] ) {
+			update_option( self::OPTION, [ 'roles' => $roles ] + $settings, false );
+		}
+	}
+
 	/**
 	 * Tutti i blocchi registrati tranne quelli spenti. I blocchi registrati solo nel JavaScript non sono nell'elenco,
 	 * quindi con un blocco spento spariscono anche loro.

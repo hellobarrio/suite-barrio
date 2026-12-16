@@ -48,7 +48,6 @@ export const editable = ( data ) => ( {
 	},
 	auto_redirects: data.auto_redirects,
 	texts: { ...data.texts, [ main ]: { ...TEXTS, ...data.texts[ main ] } },
-	roles: data.roles,
 } );
 
 // Le righe ancora vuote non si salvano: il server le rifiuterebbe.

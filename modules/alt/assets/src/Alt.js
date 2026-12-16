@@ -1,6 +1,6 @@
 // La pagina Barrio → Testi alternativi (modules/alt/src/Module.php). Immagini: la libreria dei media, con ricerca,
-// filtro e pagine sul server (GET /alt/images), all'inizio quelle senza testo alternativo. Genera e Modifica nel menu ⋯
-// di ogni riga aprono la modale, che salva con la REST del core. La massa e "Genera tutti" lavorano nel browser,
+// filtro e pagine sul server (GET /alt/images), all'inizio quelle senza testo alternativo. Genera, accanto a ogni riga, e
+// Modifica, nel menu ⋯, aprono la modale, che salva con la REST del core. La massa e "Genera tutti" lavorano nel browser,
 // un'immagine alla volta: il server scrive solo dove manca, quindi si riprende da dove si era. Impostazioni, agli
 // amministratori: la generazione. E la card della Bacheca.
 import apiFetch from '@wordpress/api-fetch';
@@ -73,8 +73,8 @@ const generate = ( id, save = false ) =>
 		data: { save },
 	} );
 
-// Modifica di alt e titolo, con "Genera con AI" che riempie i campi da vedere prima di salvare. Da Genera nel menu
-// ⋯ si apre generando.
+// Modifica di alt e titolo, con "Genera con AI" che riempie i campi da vedere prima di salvare. Da Genera si apre
+// generando.
 function AltModal( { row, start, onSaved, onClose } ) {
 	const [ alt, setAlt ] = useState( row.alt );
 	const [ title, setTitle ] = useState( row.title );

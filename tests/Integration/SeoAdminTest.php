@@ -283,6 +283,9 @@ final class SeoAdminTest extends WP_UnitTestCase {
 		$this->assertSame( [ 0, 4, [] ], [ $again['created'], $again['updated'], $again['errors'] ] );
 		$this->assertSame( [ '/giro-b', 301, "riga 1\r\nriga 2" ], $saved( '/giro-a' ) );
 		$this->assertSame( [ null, 410, '=1+1' ], $saved( '/chiuso' ) );
+		// Senza i nomi delle colonne la prima riga è già un redirect.
+		$bare = $this->rest( 'POST', '/barrio/v1/seo/redirects/import', [ 'csv' => "/senza-testata,/arrivo\nhttps://example.org/altro,/arrivo" ] )->get_data();
+		$this->assertSame( [ 2, [] ], [ $bare['created'], $bare['errors'] ] );
 
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
 		$this->assertSame( 403, $this->rest( 'GET', '/barrio/v1/seo/redirects/export' )->get_status() );

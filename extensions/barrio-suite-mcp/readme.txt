@@ -12,7 +12,7 @@ The MCP server of the Barrio Suite AI agents: Claude and other AI clients read a
 
 == Description ==
 
-Adds a server at `/wp-json/barrio/mcp` to the MCP Adapter plugin. Its tools are the abilities of the Barrio Suite AI agents: contents, media, menus, the theme and its files, SEO, forms, popups, banners, opening hours, company details, analytics and the site.
+Adds a server at `/wp-json/barrio/mcp` to the MCP Adapter plugin. Its tools are the abilities of the Barrio Suite AI agents: contents, media, menus, the theme, SEO, forms, popups, banners, opening hours, company details, analytics and the site.
 
 * The server shows no tools until a group is turned on for MCP in the AI agents settings of Barrio Suite, which has other switches for the chat. Writing has its own switch in each group, and contents have one more for publishing.
 * Every user connects with an application password, better a user only for the AI. The AI acts with the permissions of that user: an editor who cannot manage the SEO does not get its tools, nor changes it through the AI.

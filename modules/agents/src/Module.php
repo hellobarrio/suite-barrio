@@ -271,8 +271,8 @@ final class Module {
 
 	/**
 	 * Gli interruttori, gli strumenti di ogni gruppo dei moduli accesi, il nome dei gruppi delle estensioni e cosa
-	 * permettono i loro interruttori (quelli del modulo li ha il JavaScript), se i file del tema si possono modificare
-	 * (senza, il gruppo Codice non c'è) e, per il collegamento, se WordPress ha le application password.
+	 * permettono i loro interruttori (quelli del modulo li ha il JavaScript), i testi di Codice del tema e, per il
+	 * collegamento, se WordPress ha le application password.
 	 */
 	public static function get(): WP_REST_Response {
 		$data = [
@@ -281,7 +281,7 @@ final class Module {
 			'tools'     => Abilities::tools() + [ 'web' => [ 'search' => [] ] ],
 			'labels'    => array_map( static fn( array $group ): string => $group['label'], self::extension_groups() ),
 			'help'      => array_map( static fn( array $group ): array => $group['help'] ?? [], self::extension_groups() ),
-			'files'     => ThemeFiles::editable(),
+			'code'      => ThemeFiles::texts(),
 			'passwords' => wp_is_application_passwords_available(),
 		];
 		return new WP_REST_Response( $data );

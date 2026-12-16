@@ -1,5 +1,5 @@
-// SEO → Impostazioni (manage_options): titoli e meta, indicizzazione con la sitemap, llms.txt, redirect e
-// permessi, con un solo Salva (SettingsPage.js). L'organizzazione ha una scheda sua (Organization.js).
+// SEO → Impostazioni (manage_options): titoli e meta, indicizzazione con la sitemap, llms.txt e redirect, con un
+// solo Salva (SettingsPage.js). L'organizzazione ha una scheda sua (Organization.js).
 import apiFetch from '@wordpress/api-fetch';
 import { Fragment, useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -368,7 +368,10 @@ function SettingsCards( {
 						] }
 					/>
 				</Fixed>
-				<Details title={ __( 'Sitemap', 'barrio-suite' ) }>
+				<Details
+					title={ __( 'Sitemap', 'barrio-suite' ) }
+					open={ ! sitemap.enabled || !! counts?.error }
+				>
 					<Group
 						label={ __( 'Files', 'barrio-suite' ) }
 						help={ [
@@ -473,7 +476,7 @@ function SettingsCards( {
 						/>
 					}
 				/>
-				<Details title="LLMs">
+				<Details title="LLMs" open={ ! llms.length }>
 					<Group
 						label={ __( 'Files', 'barrio-suite' ) }
 						help={
@@ -520,8 +523,6 @@ function SettingsCards( {
 					/>
 				</Fixed>
 			</Card>
-
-			<Fixed lang={ lang }></Fixed>
 		</>
 	);
 }

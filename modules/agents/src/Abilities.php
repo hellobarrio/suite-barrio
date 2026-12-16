@@ -20,7 +20,7 @@ use WP_REST_Request;
  * Le scritture: un contenuto nasce bozza, e pubblicarlo o modificarlo quando non è più una
  * bozza chiede l'interruttore publish (published); ogni modifica lascia una revisione (revision); si cestina, mai
  * force, tranne i media, che si eliminano dopo una copia (Library); ogni scrittura riuscita lascia nel registro come
- * annullarla (undo, Undo.php); i permessi dei ruoli (roles) restano all'admin. Nella chat aspettano la Conferma le
+ * annullarla (undo, Undo.php). Nella chat aspettano la Conferma le
  * destructive e ciò che va online subito (live: sempre, o solo con l'argomento che lo accende).
  *
  * @phpstan-type Args array<string, array<string, mixed>>
@@ -787,8 +787,8 @@ final class Abilities {
 	}
 
 	/**
-	 * Gli args della rotta (quelli in args, o tutti, passati da schema) meno quelli fissi in query e roles, più i
-	 * parametri del percorso, il tipo di contenuto e, con più lingue, la lingua.
+	 * Gli args della rotta (quelli in args, o tutti, passati da schema) meno quelli fissi in query, più i parametri del
+	 * percorso, il tipo di contenuto e, con più lingue, la lingua.
 	 *
 	 * @param Row $row
 	 * @return array<string, mixed>
@@ -798,7 +798,7 @@ final class Abilities {
 		$keywords   = array_flip( [ ...rest_get_allowed_schema_keywords(), 'required' ] );
 		$properties = [];
 		foreach ( isset( $row['schema'] ) ? ( $row['schema'] )( $args ) : $args as $name => $arg ) {
-			if ( 'roles' === $name || isset( $row['query'][ $name ] ) ) {
+			if ( isset( $row['query'][ $name ] ) ) {
 				continue;
 			}
 			$property = array_intersect_key( $arg, $keywords );

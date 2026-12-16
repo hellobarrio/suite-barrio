@@ -100,6 +100,23 @@ final class ThemeFiles {
 		return ! ( defined( 'DISALLOW_FILE_EDIT' ) && DISALLOW_FILE_EDIT ) && wp_is_file_mod_allowed( 'capability_edit_themes' );
 	}
 
+	/**
+	 * Per la card Strumenti: il nome del gruppo, cosa permettono i suoi interruttori e, se il sito non lascia
+	 * modificare i file, perché il gruppo non c'è. Da qui e non dal JavaScript, che è lo stesso dove questo file manca.
+	 *
+	 * @return array{label: string, help: array{read: string, write: string}, off: string|null}
+	 */
+	public static function texts(): array {
+		return [
+			'label' => __( 'Theme code', 'barrio-suite' ),
+			'help'  => [
+				'read'  => __( 'Reads and searches the files of the theme on the server, PHP included: for developers who may edit the theme files.', 'barrio-suite' ),
+				'write' => __( 'Creates, changes and deletes theme files. A PHP file that stops the site goes back; an update of the theme deletes the changes.', 'barrio-suite' ),
+			],
+			'off'   => self::editable() ? null : __( 'Theme code is not here: editing the theme files is turned off on this site (DISALLOW_FILE_EDIT or DISALLOW_FILE_MODS in wp-config.php, or a restriction of the site, often set by a security plugin or the hosting).', 'barrio-suite' ),
+		];
+	}
+
 	public static function register(): void {
 		$files   = static fn(): bool => current_user_can( 'edit_themes' );
 		$content = static fn( bool $required ): array => [
@@ -202,6 +219,9 @@ final class ThemeFiles {
 		$items = [];
 		$total = 0;
 		foreach ( self::all() as $file => $path ) {
+			if ( filesize( $path ) > self::MAX_BYTES ) {
+				continue;
+			}
 			foreach ( explode( "\n", self::get( $path ) ) as $index => $line ) {
 				if ( false !== mb_stripos( $line, $text ) && ++$total <= self::MATCHES ) {
 					$items[] = [
@@ -392,15 +412,19 @@ final class ThemeFiles {
 		return ! $theme->parent() && array_values( $indexes ) === [ $path ];
 	}
 
-	/** @return array<string, string> Per percorso dalla cartella dei temi, i file che l'editor dei temi modifica, del tema attivo e del genitore. */
+	/**
+	 * @return array<string, string> Per percorso dalla cartella dei temi, i file che l'editor dei temi modifica, del tema
+	 *                               attivo e del genitore. Senza quelli a cui porta un link fuori dal tema, come in path().
+	 */
 	private static function all(): array {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		$theme      = wp_get_theme();
 		$extensions = wp_get_theme_file_editable_extensions( $theme );
 		$files      = [];
 		foreach ( array_filter( [ $theme, $theme->parent() ] ) as $item ) {
+			$root = (string) realpath( $item->get_stylesheet_directory() );
 			foreach ( (array) $item->get_files( null, -1 ) as $relative => $path ) {
-				if ( in_array( strtolower( pathinfo( (string) $relative, PATHINFO_EXTENSION ) ), $extensions, true ) ) {
+				if ( in_array( strtolower( pathinfo( (string) $relative, PATHINFO_EXTENSION ) ), $extensions, true ) && str_starts_with( (string) realpath( (string) $path ), "{$root}/" ) ) {
 					$files[ $item->get_stylesheet() . "/{$relative}" ] = (string) $path;
 				}
 			}
@@ -413,7 +437,7 @@ final class ThemeFiles {
 		return in_array( strtolower( pathinfo( $file, PATHINFO_EXTENSION ) ), self::PHP, true );
 	}
 
-	// Un file non trova errori di sintassi.
+	// null se il file non ha errori di sintassi: il PHP e il JSON; gli altri tipi non si controllano.
 	private static function check( string $file, string $text ): ?WP_Error {
 		$line    = 0;
 		$message = '';

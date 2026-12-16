@@ -10,8 +10,6 @@ import {
 	Toggle,
 } from '../../../../assets/src/admin/ui.js';
 
-const { canManageOptions } = window.barrioAdmin;
-
 // Anche nella card Moduli di Barrio → Impostazioni, dove il modulo può essere spento.
 export const PERFORMANCE = {
 	icon: 'performance',
@@ -190,12 +188,7 @@ export function PerformanceCard() {
 					'?page=barrio-performance',
 					'performance',
 				],
-				canManageOptions && [
-					__( 'Settings', 'barrio-suite' ),
-					'?page=barrio-performance&tab=settings',
-					'admin-generic',
-				],
-			].filter( Boolean ) }
+			] }
 		/>
 	);
 }

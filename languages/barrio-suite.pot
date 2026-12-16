@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-16T14:15:16+00:00\n"
+"POT-Creation-Date: 2026-12-16T15:20:22+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite\n"
@@ -738,7 +738,7 @@ msgid "End"
 msgstr ""
 
 #: modules/agents/src/Changes.php:483
-#: modules/agents/src/Changes.php:589
+#: modules/agents/src/Changes.php:591
 #: modules/columns/src/Format.php:31
 #: build/barrio-admin.js:80
 #: build/barrio-admin.js:92
@@ -776,10 +776,8 @@ msgstr ""
 
 #: modules/agents/src/Changes.php:489
 #: src/Admin.php:54
-#: build/barrio-admin.js:22
 #: build/barrio-admin.js:23
 #: build/barrio-admin.js:26
-#: build/barrio-admin.js:36
 #: build/barrio-admin.js:61
 #: build/barrio-admin.js:73
 #: build/barrio-admin.js:74
@@ -792,20 +790,28 @@ msgid "Settings"
 msgstr ""
 
 #: modules/agents/src/Changes.php:490
+msgid "Styles"
+msgstr ""
+
+#: modules/agents/src/Changes.php:491
+msgid "Additional CSS"
+msgstr ""
+
+#: modules/agents/src/Changes.php:492
 #: build/barrio-admin.js:81
 msgid "Back after (days)"
 msgstr ""
 
-#: modules/agents/src/Changes.php:491
+#: modules/agents/src/Changes.php:493
 #: modules/columns/src/Sources.php:104
 msgid "Parent"
 msgstr ""
 
-#: modules/agents/src/Changes.php:492
+#: modules/agents/src/Changes.php:494
 msgid "Menu"
 msgstr ""
 
-#: modules/agents/src/Changes.php:493
+#: modules/agents/src/Changes.php:495
 #: modules/agents/src/ObjectType.php:16
 #: modules/columns/src/Sources.php:131
 #: build/barrio-admin.js:28
@@ -817,13 +823,13 @@ msgstr ""
 msgid "Content"
 msgstr ""
 
-#: modules/agents/src/Changes.php:494
+#: modules/agents/src/Changes.php:496
 #: modules/columns/src/Sources.php:125
 msgid "Order"
 msgstr ""
 
-#: modules/agents/src/Changes.php:495
-#: modules/agents/src/Changes.php:500
+#: modules/agents/src/Changes.php:497
+#: modules/agents/src/Changes.php:502
 #: modules/seo/src/Api/RestRedirects.php:55
 #: build/barrio-admin.js:7
 #: build/barrio-admin.js:26
@@ -834,8 +840,8 @@ msgstr ""
 msgid "From"
 msgstr ""
 
-#: modules/agents/src/Changes.php:496
-#: modules/agents/src/Changes.php:501
+#: modules/agents/src/Changes.php:498
+#: modules/agents/src/Changes.php:503
 #: modules/seo/src/Api/RestRedirects.php:56
 #: build/barrio-admin.js:7
 #: build/barrio-admin.js:26
@@ -847,8 +853,8 @@ msgstr ""
 msgid "To"
 msgstr ""
 
-#: modules/agents/src/Changes.php:497
-#: modules/agents/src/Changes.php:533
+#: modules/agents/src/Changes.php:499
+#: modules/agents/src/Changes.php:535
 #: modules/seo/src/Api/RestRedirects.php:57
 #: build/barrio-admin.js:92
 #: build/barrio-admin.js:103
@@ -856,17 +862,17 @@ msgstr ""
 msgid "Type"
 msgstr ""
 
-#: modules/agents/src/Changes.php:498
+#: modules/agents/src/Changes.php:500
 #: build/barrio-admin.js:73
 msgid "Week"
 msgstr ""
 
-#: modules/agents/src/Changes.php:499
+#: modules/agents/src/Changes.php:501
 #: build/barrio-admin.js:73
 msgid "Special day"
 msgstr ""
 
-#: modules/agents/src/Changes.php:502
+#: modules/agents/src/Changes.php:504
 #: modules/hours/src/Module.php:111
 #: build/barrio-admin.js:17
 #: build/barrio-admin.js:73
@@ -876,7 +882,7 @@ msgstr ""
 msgid "Opening hours"
 msgstr ""
 
-#: modules/agents/src/Changes.php:503
+#: modules/agents/src/Changes.php:505
 #: modules/seo/src/Api/RestRedirects.php:58
 #: build/barrio-admin.js:58
 #: build/barrio-admin.js:73
@@ -885,7 +891,7 @@ msgstr ""
 msgid "Note"
 msgstr ""
 
-#: modules/agents/src/Changes.php:504
+#: modules/agents/src/Changes.php:506
 #: build/barrio-admin.js:91
 #: build/barrio-admin.js:98
 #: build/seo-form.js:11
@@ -893,39 +899,39 @@ msgstr ""
 msgid "SEO title"
 msgstr ""
 
-#: modules/agents/src/Changes.php:505
+#: modules/agents/src/Changes.php:507
 #: build/barrio-admin.js:91
 #: build/seo-form.js:11
 #: build/seo-sidebar.js:10
 msgid "Meta description"
 msgstr ""
 
-#: modules/agents/src/Changes.php:506
+#: modules/agents/src/Changes.php:508
 #: build/barrio-admin.js:91
 #: build/seo-form.js:11
 #: build/seo-sidebar.js:10
 msgid "Focus keywords"
 msgstr ""
 
-#: modules/agents/src/Changes.php:507
+#: modules/agents/src/Changes.php:509
 msgid "Social image"
 msgstr ""
 
-#: modules/agents/src/Changes.php:508
+#: modules/agents/src/Changes.php:510
 #: build/barrio-admin.js:91
 #: build/seo-form.js:11
 #: build/seo-sidebar.js:10
 msgid "Show in search results"
 msgstr ""
 
-#: modules/agents/src/Changes.php:509
+#: modules/agents/src/Changes.php:511
 #: build/barrio-admin.js:91
 #: build/seo-form.js:11
 #: build/seo-sidebar.js:10
 msgid "Follow the links"
 msgstr ""
 
-#: modules/agents/src/Changes.php:510
+#: modules/agents/src/Changes.php:512
 #: modules/company/src/Module.php:332
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:36
@@ -933,7 +939,7 @@ msgstr ""
 msgid "VAT number"
 msgstr ""
 
-#: modules/agents/src/Changes.php:511
+#: modules/agents/src/Changes.php:513
 #: modules/company/src/Module.php:333
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:36
@@ -941,7 +947,7 @@ msgstr ""
 msgid "Tax code"
 msgstr ""
 
-#: modules/agents/src/Changes.php:512
+#: modules/agents/src/Changes.php:514
 #: modules/company/src/Module.php:334
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:36
@@ -949,7 +955,7 @@ msgstr ""
 msgid "REA number"
 msgstr ""
 
-#: modules/agents/src/Changes.php:513
+#: modules/agents/src/Changes.php:515
 #: modules/company/src/Module.php:335
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:36
@@ -957,7 +963,7 @@ msgstr ""
 msgid "Share capital"
 msgstr ""
 
-#: modules/agents/src/Changes.php:514
+#: modules/agents/src/Changes.php:516
 #: modules/company/src/Module.php:337
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:36
@@ -965,7 +971,7 @@ msgstr ""
 msgid "SDI code"
 msgstr ""
 
-#: modules/agents/src/Changes.php:515
+#: modules/agents/src/Changes.php:517
 #: modules/company/src/Module.php:338
 #: modules/forms/src/FieldTypes.php:41
 #: build/barrio-admin.js:33
@@ -974,7 +980,7 @@ msgstr ""
 msgid "Phone"
 msgstr ""
 
-#: modules/agents/src/Changes.php:516
+#: modules/agents/src/Changes.php:518
 #: modules/company/src/Module.php:339
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:36
@@ -982,7 +988,7 @@ msgstr ""
 msgid "Mobile"
 msgstr ""
 
-#: modules/agents/src/Changes.php:517
+#: modules/agents/src/Changes.php:519
 #: modules/company/src/Module.php:340
 #: modules/forms/src/FieldTypes.php:40
 #: build/barrio-admin.js:33
@@ -991,7 +997,7 @@ msgstr ""
 msgid "Email"
 msgstr ""
 
-#: modules/agents/src/Changes.php:518
+#: modules/agents/src/Changes.php:520
 #: modules/company/src/Module.php:336
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:36
@@ -999,7 +1005,7 @@ msgstr ""
 msgid "Certified email"
 msgstr ""
 
-#: modules/agents/src/Changes.php:519
+#: modules/agents/src/Changes.php:521
 #: modules/company/src/Module.php:341
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:36
@@ -1007,7 +1013,7 @@ msgstr ""
 msgid "Privacy email"
 msgstr ""
 
-#: modules/agents/src/Changes.php:520
+#: modules/agents/src/Changes.php:522
 #: modules/company/src/Module.php:342
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:36
@@ -1015,92 +1021,92 @@ msgstr ""
 msgid "Registered office"
 msgstr ""
 
-#: modules/agents/src/Changes.php:521
+#: modules/agents/src/Changes.php:523
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:36
 #: modules/company/assets/block/index.js:22
 msgid "Operating offices"
 msgstr ""
 
-#: modules/agents/src/Changes.php:522
+#: modules/agents/src/Changes.php:524
 #: build/barrio-admin.js:33
 msgid "Street and number"
 msgstr ""
 
-#: modules/agents/src/Changes.php:523
+#: modules/agents/src/Changes.php:525
 #: modules/forms/src/FieldTypes.php:100
 #: build/barrio-admin.js:33
 msgid "Postal code"
 msgstr ""
 
-#: modules/agents/src/Changes.php:524
+#: modules/agents/src/Changes.php:526
 #: modules/forms/src/FieldTypes.php:101
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:92
 msgid "City"
 msgstr ""
 
-#: modules/agents/src/Changes.php:525
+#: modules/agents/src/Changes.php:527
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:92
 msgid "Province or region"
 msgstr ""
 
-#: modules/agents/src/Changes.php:526
+#: modules/agents/src/Changes.php:528
 #: modules/forms/src/FieldTypes.php:103
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:92
 msgid "Country"
 msgstr ""
 
-#: modules/agents/src/Changes.php:527
+#: modules/agents/src/Changes.php:529
 #: build/barrio-admin.js:33
 msgid "Map"
 msgstr ""
 
-#: modules/agents/src/Changes.php:528
+#: modules/agents/src/Changes.php:530
 #: build/barrio-admin.js:33
 msgid "Phones"
 msgstr ""
 
-#: modules/agents/src/Changes.php:529
+#: modules/agents/src/Changes.php:531
 #: build/barrio-admin.js:33
 msgid "Emails"
 msgstr ""
 
-#: modules/agents/src/Changes.php:530
+#: modules/agents/src/Changes.php:532
 #: build/barrio-admin.js:36
 msgid "Profiles"
 msgstr ""
 
-#: modules/agents/src/Changes.php:531
+#: modules/agents/src/Changes.php:533
 #: build/barrio-admin.js:54
 msgid "Fields"
 msgstr ""
 
-#: modules/agents/src/Changes.php:532
+#: modules/agents/src/Changes.php:534
 #: build/barrio-admin.js:33
 #: build/barrio-admin.js:50
 #: build/barrio-admin.js:51
 msgid "Label"
 msgstr ""
 
-#: modules/agents/src/Changes.php:534
+#: modules/agents/src/Changes.php:536
 msgid "Required"
 msgstr ""
 
-#: modules/agents/src/Changes.php:535
+#: modules/agents/src/Changes.php:537
 msgid "Subfields"
 msgstr ""
 
-#: modules/agents/src/Changes.php:536
+#: modules/agents/src/Changes.php:538
 #: modules/forms/src/FieldTypes.php:159
 #: build/barrio-admin.js:37
 #: build/barrio-admin.js:52
 msgid "Value"
 msgstr ""
 
-#: modules/agents/src/Changes.php:537
+#: modules/agents/src/Changes.php:539
 #: modules/forms/src/Api/RestEntries.php:350
 #: build/barrio-admin.js:1
 #: build/barrio-admin.js:29
@@ -1113,50 +1119,50 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
-#: modules/agents/src/Changes.php:544
+#: modules/agents/src/Changes.php:546
 #: build/barrio-admin.js:92
 msgid "301 Moved permanently"
 msgstr ""
 
-#: modules/agents/src/Changes.php:545
+#: modules/agents/src/Changes.php:547
 #: build/barrio-admin.js:92
 msgid "302 Found"
 msgstr ""
 
-#: modules/agents/src/Changes.php:546
+#: modules/agents/src/Changes.php:548
 #: build/barrio-admin.js:92
 msgid "307 Temporary redirect"
 msgstr ""
 
-#: modules/agents/src/Changes.php:547
+#: modules/agents/src/Changes.php:549
 #: build/barrio-admin.js:92
 msgid "308 Permanent redirect"
 msgstr ""
 
-#: modules/agents/src/Changes.php:548
+#: modules/agents/src/Changes.php:550
 #: build/barrio-admin.js:92
 msgid "410 Content deleted"
 msgstr ""
 
 #. translators: a date with its weekday, in the format of https://www.php.net/manual/datetime.format.php
-#: modules/agents/src/Changes.php:581
+#: modules/agents/src/Changes.php:583
 msgid "l, F j, Y"
 msgstr ""
 
 #. translators: 1: the beginning of a long text, 2: how many characters the whole text has
-#: modules/agents/src/Changes.php:597
+#: modules/agents/src/Changes.php:599
 #, php-format
 msgid "%1$s… (%2$s characters)"
 msgstr ""
 
 #. translators: %s: a piece of text that is removed
-#: modules/agents/src/Changes.php:607
+#: modules/agents/src/Changes.php:609
 #, php-format
 msgid "\"%s\" is removed"
 msgstr ""
 
 #. translators: 1: a piece of text as it is now, 2: the text that takes its place
-#: modules/agents/src/Changes.php:609
+#: modules/agents/src/Changes.php:611
 #, php-format
 msgid "\"%1$s\" → \"%2$s\""
 msgstr ""
@@ -1460,11 +1466,11 @@ msgstr ""
 msgid "Writes the additional CSS of the theme, whole: start from the one there is. The site shows it at once."
 msgstr ""
 
-#: modules/agents/src/Theme.php:181
+#: modules/agents/src/Theme.php:180
 msgid "The whole additional CSS."
 msgstr ""
 
-#: modules/agents/src/Theme.php:215
+#: modules/agents/src/Theme.php:214
 msgid "The CSS cannot contain HTML tags."
 msgstr ""
 
@@ -1516,104 +1522,120 @@ msgstr ""
 msgid "Deletes one file of the active theme. After a PHP file the site is tried: if it stops, because something needed the file, the file comes back and the answer says the error."
 msgstr ""
 
-#: modules/agents/src/ThemeFiles.php:109
+#: modules/agents/src/ThemeFiles.php:111
+msgid "Theme code"
+msgstr ""
+
+#: modules/agents/src/ThemeFiles.php:113
+msgid "Reads and searches the files of the theme on the server, PHP included: for developers who may edit the theme files."
+msgstr ""
+
+#: modules/agents/src/ThemeFiles.php:114
+msgid "Creates, changes and deletes theme files. A PHP file that stops the site goes back; an update of the theme deletes the changes."
+msgstr ""
+
+#: modules/agents/src/ThemeFiles.php:116
+msgid "Theme code is not here: editing the theme files is turned off on this site (DISALLOW_FILE_EDIT or DISALLOW_FILE_MODS in wp-config.php, or a restriction of the site, often set by a security plugin or the hosting)."
+msgstr ""
+
+#: modules/agents/src/ThemeFiles.php:126
 msgid "The whole text of the file."
 msgstr ""
 
-#: modules/agents/src/ThemeFiles.php:133
+#: modules/agents/src/ThemeFiles.php:150
 msgid "The text to look for."
 msgstr ""
 
-#: modules/agents/src/ThemeFiles.php:145
+#: modules/agents/src/ThemeFiles.php:162
 msgid "The path of the file from the folder of the themes, as List the theme files gives it, like mytheme/functions.php."
 msgstr ""
 
-#: modules/agents/src/ThemeFiles.php:157
+#: modules/agents/src/ThemeFiles.php:174
 msgid "The line to start from."
 msgstr ""
 
 #. translators: 1: a line number, 2: a file path, 3: how many lines the file has.
-#: modules/agents/src/ThemeFiles.php:242
+#: modules/agents/src/ThemeFiles.php:262
 #, php-format
 msgid "Line %1$d is past the end of %2$s, which has %3$d lines."
 msgstr ""
 
 #. translators: 1: a line number, 2: a file path.
-#: modules/agents/src/ThemeFiles.php:255
+#: modules/agents/src/ThemeFiles.php:275
 #, php-format
 msgid "Line %1$d of %2$s is too long to be read here, as in a minified file."
 msgstr ""
 
 #. translators: %s: a file path.
-#: modules/agents/src/ThemeFiles.php:282
+#: modules/agents/src/ThemeFiles.php:302
 #, php-format
 msgid "%s already exists."
 msgstr ""
 
-#: modules/agents/src/ThemeFiles.php:286
+#: modules/agents/src/ThemeFiles.php:306
 msgid "The text of the file (content) is missing."
 msgstr ""
 
 #. translators: %s: a file path.
-#: modules/agents/src/ThemeFiles.php:315
+#: modules/agents/src/ThemeFiles.php:335
 #, php-format
 msgid "%s cannot be deleted: without it WordPress would switch the site to another theme."
 msgstr ""
 
 #. translators: %s: a file path.
-#: modules/agents/src/ThemeFiles.php:354
+#: modules/agents/src/ThemeFiles.php:374
 #, php-format
 msgid "%s is not a type of file that the theme file editor of WordPress changes."
 msgstr ""
 
-#: modules/agents/src/ThemeFiles.php:370
+#: modules/agents/src/ThemeFiles.php:390
 msgid "The parent theme is only read: an update of it would delete the change. Change the file in the active theme, which can override it."
 msgstr ""
 
 #. translators: 1: a file path, 2: the folder of the active theme.
-#: modules/agents/src/ThemeFiles.php:375
+#: modules/agents/src/ThemeFiles.php:395
 #, php-format
 msgid "%1$s is not a file of the active theme: give its path from the folder of the themes, like %2$s/functions.php, as List the theme files does."
 msgstr ""
 
 #. translators: 1: a line number, 2: a file path, 3: the error.
-#: modules/agents/src/ThemeFiles.php:435
+#: modules/agents/src/ThemeFiles.php:459
 #, php-format
 msgid "Syntax error on line %1$d of %2$s: %3$s. Nothing was written."
 msgstr ""
 
 #. translators: 1: a file path, 2: the error.
-#: modules/agents/src/ThemeFiles.php:437
+#: modules/agents/src/ThemeFiles.php:461
 #, php-format
 msgid "Syntax error in %1$s: %2$s. Nothing was written."
 msgstr ""
 
 #. translators: %s: a file path.
-#: modules/agents/src/ThemeFiles.php:471
+#: modules/agents/src/ThemeFiles.php:495
 #, php-format
 msgid "The site could not call itself to try %s, so nothing stays changed. Tools → Site Health says why: until then PHP files cannot be changed here."
 msgstr ""
 
 #. translators: 1: a file path, 2: the error, 3: the file of the error, 4: its line.
-#: modules/agents/src/ThemeFiles.php:473
+#: modules/agents/src/ThemeFiles.php:497
 #, php-format
 msgid "After the change to %1$s the site stopped with this error: %2$s, in %3$s on line %4$d. Nothing stays changed."
 msgstr ""
 
 #. translators: %s: a file path.
-#: modules/agents/src/ThemeFiles.php:536
+#: modules/agents/src/ThemeFiles.php:560
 #, php-format
 msgid "%s does not exist."
 msgstr ""
 
 #. translators: %s: a file path.
-#: modules/agents/src/ThemeFiles.php:541
+#: modules/agents/src/ThemeFiles.php:565
 #, php-format
 msgid "%s is larger than 1 MB: it cannot be changed here, because Undo keeps it whole."
 msgstr ""
 
 #. translators: %s: a file path.
-#: modules/agents/src/ThemeFiles.php:546
+#: modules/agents/src/ThemeFiles.php:570
 #, php-format
 msgid "%s could not be written: WordPress cannot write in the folder of the theme."
 msgstr ""
@@ -2116,7 +2138,7 @@ msgstr ""
 
 #: modules/forms/src/Api/RestEntries.php:468
 #: modules/forms/src/Api/RestForms.php:428
-#: modules/forms/src/Api/RestPublic.php:140
+#: modules/forms/src/Api/RestPublic.php:141
 #: modules/forms/src/Repository/FormRepository.php:71
 msgid "Form not found."
 msgstr ""
@@ -2127,7 +2149,7 @@ msgstr ""
 
 #. translators: 1: field key, 2: what is wrong with the field.
 #: modules/forms/src/Api/RestForms.php:170
-#: modules/forms/src/Repository/FormRepository.php:471
+#: modules/forms/src/Repository/FormRepository.php:487
 #, php-format
 msgid "Field '%1$s': %2$s"
 msgstr ""
@@ -2136,19 +2158,19 @@ msgstr ""
 msgid "Notification not found."
 msgstr ""
 
-#: modules/forms/src/Api/RestPublic.php:74
+#: modules/forms/src/Api/RestPublic.php:75
 #: modules/forms/src/Frontend/Render.php:82
 #: build/barrio-admin.js:53
 msgid "Submit"
 msgstr ""
 
 #. translators: %s: maximum size, for example "8 MB".
-#: modules/forms/src/Api/RestPublic.php:92
+#: modules/forms/src/Api/RestPublic.php:93
 #, php-format
 msgid "The files are too large. Maximum total size: %s."
 msgstr ""
 
-#: modules/forms/src/Api/RestPublic.php:108
+#: modules/forms/src/Api/RestPublic.php:109
 msgid "Thank you, your submission has been received."
 msgstr ""
 
@@ -2461,12 +2483,12 @@ msgstr ""
 msgid "Someone else saved this form in the meantime. Reload it to see their changes."
 msgstr ""
 
-#: modules/forms/src/Repository/FormRepository.php:170
+#: modules/forms/src/Repository/FormRepository.php:172
 msgid "Delete the entries of this form first."
 msgstr ""
 
 #. translators: %s: field key.
-#: modules/forms/src/Repository/FormRepository.php:464
+#: modules/forms/src/Repository/FormRepository.php:480
 #, php-format
 msgid "Field key '%s' is used twice."
 msgstr ""
@@ -2495,15 +2517,15 @@ msgstr ""
 msgid "Please correct the highlighted fields."
 msgstr ""
 
-#: modules/forms/src/Submission/Submission.php:153
+#: modules/forms/src/Submission/Submission.php:152
 msgid "This form has changed. Please reload the page and try again."
 msgstr ""
 
-#: modules/forms/src/Submission/Submission.php:159
+#: modules/forms/src/Submission/Submission.php:158
 msgid "Your submission could not be accepted."
 msgstr ""
 
-#: modules/forms/src/Submission/Submission.php:163
+#: modules/forms/src/Submission/Submission.php:162
 msgid "Too many submissions. Please try again in a few minutes."
 msgstr ""
 
@@ -2873,53 +2895,53 @@ msgstr ""
 msgid "Barrio Suite requires the InnoDB storage engine, which is not available on this database server."
 msgstr ""
 
-#: src/Roles.php:337
-#: src/Roles.php:362
+#: src/Roles.php:366
+#: src/Roles.php:394
 msgid "Write a name with at least one letter or digit."
 msgstr ""
 
 #. translators: %s: identifier of a role, such as shop_editor.
-#: src/Roles.php:341
+#: src/Roles.php:370
 #, php-format
 msgid "A role with the same identifier (%s) already exists: choose another name."
 msgstr ""
 
-#: src/Roles.php:354
+#: src/Roles.php:386
 #: build/barrio-admin.js:127
 msgid "This role no longer exists."
 msgstr ""
 
-#: src/Roles.php:357
+#: src/Roles.php:389
 #: build/barrio-admin.js:127
 msgid "Administrators can always do everything: their role does not change."
 msgstr ""
 
 #. translators: %s: name of a role.
-#: src/Roles.php:394
+#: src/Roles.php:426
 #, php-format
 msgid "%s can always do everything and cannot be deleted."
 msgstr ""
 
 #. translators: %s: name of a role.
-#: src/Roles.php:396
+#: src/Roles.php:428
 #, php-format
 msgid "%s is the role of new users: choose another one in Settings → General first."
 msgstr ""
 
 #. translators: 1: name of a role; 2: number of users.
-#: src/Roles.php:398
+#: src/Roles.php:430
 #, php-format
 msgid "%1$s still has %2$s user: give them another role first."
 msgid_plural "%1$s still has %2$s users: give them another role first."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Roles.php:421
+#: src/Roles.php:454
 msgid "Only a content type that uses the permissions of Posts can have its own."
 msgstr ""
 
 #. translators: 1: name of a content type; 2: a capability, such as edit_books.
-#: src/Roles.php:430
+#: src/Roles.php:463
 #, php-format
 msgid "%1$s already uses the permission %2$s: this content type cannot have its own."
 msgstr ""
@@ -2948,6 +2970,13 @@ msgstr ""
 #: build/barrio-admin.js:3
 #, js-format
 msgid "You are editing the %1$s texts: an empty text shows the %2$s one. The settings in grey are the same in every language: change them in %2$s."
+msgstr ""
+
+#: build/barrio-admin.js:3
+#: build/barrio-admin.js:6
+#: build/barrio-admin.js:7
+#: build/barrio-columns.js:1
+msgid "No results."
 msgstr ""
 
 #: build/barrio-admin.js:3
@@ -3005,12 +3034,9 @@ msgid "Used by %s"
 msgstr ""
 
 #: build/barrio-admin.js:5
-#: build/barrio-admin.js:6
-#: build/barrio-admin.js:7
-#: build/barrio-admin.js:105
-#: build/barrio-admin.js:127
-#: build/barrio-columns.js:1
-msgid "No results."
+#: build/barrio-admin.js:54
+#: build/barrio-admin.js:63
+msgid "Shortcode copied."
 msgstr ""
 
 #. translators: %s: a shortcode, like [barrio_hours].
@@ -3262,10 +3288,6 @@ msgid "Appearance"
 msgstr ""
 
 #: build/barrio-admin.js:17
-msgid "Theme code"
-msgstr ""
-
-#: build/barrio-admin.js:17
 msgid "Site"
 msgstr ""
 
@@ -3327,14 +3349,6 @@ msgstr ""
 
 #: build/barrio-admin.js:17
 msgid "Changes them as the Site Editor does: online at once, saved in the database, without touching the files of the theme."
-msgstr ""
-
-#: build/barrio-admin.js:17
-msgid "Reads and searches the files of the theme on the server, PHP included: for developers who may edit the theme files."
-msgstr ""
-
-#: build/barrio-admin.js:17
-msgid "Creates, changes and deletes theme files. A PHP file that stops the site goes back; an update of the theme deletes the changes."
 msgstr ""
 
 #: build/barrio-admin.js:17
@@ -3496,10 +3510,6 @@ msgstr ""
 
 #: build/barrio-admin.js:17
 msgid "MCP and the chat give the AI no tools until you turn some on. New contents are drafts, trashed contents can be restored, every change leaves a revision and is undone with a click, from the log or the chat."
-msgstr ""
-
-#: build/barrio-admin.js:17
-msgid "Theme code is not here: editing the theme files is turned off on this site (DISALLOW_FILE_EDIT or DISALLOW_FILE_MODS in wp-config.php, or a restriction of the site, often set by a security plugin or the hosting)."
 msgstr ""
 
 #: build/barrio-admin.js:17
@@ -4450,13 +4460,6 @@ msgstr ""
 
 #: build/barrio-admin.js:33
 msgid "The legal details, without labels"
-msgstr ""
-
-#: build/barrio-admin.js:33
-#: build/barrio-admin.js:54
-#: build/barrio-admin.js:63
-#: build/barrio-admin.js:73
-msgid "Shortcode copied."
 msgstr ""
 
 #. translators: %d: position of an operating office, like 2.

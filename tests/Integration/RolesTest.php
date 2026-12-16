@@ -3,6 +3,7 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Agents\Abilities;
+use BarrioSuite\Blocks\Module as Blocks;
 use BarrioSuite\Columns\Module as Columns;
 use BarrioSuite\Duplicate\Module as Duplicate;
 use BarrioSuite\Roles;
@@ -10,6 +11,7 @@ use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_UnitTestCase;
+use WP_User;
 
 // Barrio → Impostazioni → Ruoli (src/Roles.php): i permessi propri di un tipo che usa quelli degli articoli, i livelli,
 // l'elenco chiuso delle capability, i ruoli nuovi, rinominati ed eliminati, e un ruolo che scrive solo il suo tipo.
@@ -100,15 +102,25 @@ final class RolesTest extends WP_UnitTestCase {
 			]
 		);
 
-		foreach ( [ 'page', 'evento', 'annata', 'nessuno' ] as $type ) {
+		// Come gli articoli, ma i suoi permessi propri sarebbero edit_plugins e delete_plugins.
+		register_post_type(
+			'plugin',
+			[
+				'public' => true,
+				'label'  => 'Plugin',
+			]
+		);
+
+		foreach ( [ 'page', 'evento', 'annata', 'nessuno', 'plugin' ] as $type ) {
 			$this->assertSame( 400, $this->own( $type, true )->get_status(), $type );
 		}
+		$this->assertFalse( get_role( 'contributor' )->has_cap( 'edit_plugins' ) );
 		$this->assertSame( 409, $this->own( 'vino', true )->get_status(), 'Its capabilities are those of another type.' );
 		$this->assertSame( [], get_option( Roles::OPTION ) );
 		$this->assertSame( 'edit_eventos', $this->types()['evento']['caps']['edit_posts'] );
 		$this->assertArrayNotHasKey( 'scaffale', $this->types(), 'Its levels would change Posts too.' );
-		$this->assertSame( [ 'vino' ], array_values( array_intersect( [ 'vino', 'evento', 'annata', 'page' ], array_column( $this->data()['switchable'], 'name' ) ) ) );
-		array_map( 'unregister_post_type', [ 'evento', 'annata', 'scaffale', 'degustazione' ] );
+		$this->assertSame( [ 'vino' ], array_values( array_intersect( [ 'vino', 'evento', 'annata', 'page', 'plugin' ], array_column( $this->data()['switchable'], 'name' ) ) ) );
+		array_map( 'unregister_post_type', [ 'evento', 'annata', 'scaffale', 'degustazione', 'plugin' ] );
 	}
 
 	public function test_the_levels_are_those_of_contributors_authors_and_editors_with_the_caps_of_the_type(): void {
@@ -185,6 +197,11 @@ final class RolesTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_new_role_copies_another_or_only_reads(): void {
+		$blocks = [
+			'disabled' => [ 'core/html' ],
+			'code'     => true,
+		];
+		update_option( 'barrio_blocks', [ 'roles' => [ 'editor' => $blocks ] ] );
 		$created = $this->request(
 			'POST',
 			'/barrio/v1/roles',
@@ -196,9 +213,11 @@ final class RolesTest extends WP_UnitTestCase {
 		$this->assertSame( [ 201, [ 'id' => 'redattore_libri' ] ], [ $created->get_status(), $created->get_data() ] );
 		$this->assertSame( get_role( 'editor' )->capabilities, get_role( 'redattore_libri' )->capabilities );
 		$this->assertSame( 'Redattore libri', wp_roles()->roles['redattore_libri']['name'] );
+		$this->assertSame( $blocks, Blocks::settings()['roles']['redattore_libri'], 'With the restrictions of the blocks.' );
 
 		$this->assertSame( 201, $this->request( 'POST', '/barrio/v1/roles', [ 'name' => 'Ospite' ] )->get_status() );
 		$this->assertSame( [ 'read' => true ], get_role( 'ospite' )->capabilities );
+		$this->assertArrayNotHasKey( 'ospite', Blocks::settings()['roles'] );
 
 		$this->assertSame( 409, $this->request( 'POST', '/barrio/v1/roles', [ 'name' => 'Redattore-libri!' ] )->get_status() );
 		$this->assertSame( 400, $this->request( 'POST', '/barrio/v1/roles', [ 'name' => '!?' ] )->get_status() );
@@ -226,6 +245,7 @@ final class RolesTest extends WP_UnitTestCase {
 	public function test_a_role_with_users_or_for_new_users_stays(): void {
 		add_role( 'vuoto', 'Vuoto', [ 'read' => true ] );
 		add_role( 'pieno', 'Pieno', [ 'read' => true ] );
+		update_option( 'barrio_blocks', [ 'roles' => array_fill_keys( [ 'vuoto', 'pieno' ], [ 'code' => true ] ) ] );
 		self::factory()->user->create( [ 'role' => 'pieno' ] );
 
 		$response = $this->request( 'DELETE', '/barrio/v1/roles', [ 'roles' => [ 'vuoto', 'pieno', 'subscriber', 'administrator' ] ] );
@@ -236,10 +256,12 @@ final class RolesTest extends WP_UnitTestCase {
 			$this->assertStringContainsString( $reason, $message );
 		}
 		$this->assertNotNull( get_role( 'vuoto' ), 'All or nothing.' );
+		$this->assertArrayHasKey( 'vuoto', Blocks::settings()['roles'] );
 
 		$this->assertSame( 200, $this->request( 'DELETE', '/barrio/v1/roles', [ 'roles' => [ 'vuoto' ] ] )->get_status() );
 		$this->assertNull( get_role( 'vuoto' ) );
 		$this->assertNotContains( 'vuoto', array_column( $this->data()['roles'], 'id' ) );
+		$this->assertSame( [ 'pieno' ], array_keys( Blocks::settings()['roles'] ), 'Its block restrictions go with it.' );
 	}
 
 	// Un ruolo che vede solo i Vini: niente articoli, i vini al suo livello, ovunque.
@@ -252,6 +274,7 @@ final class RolesTest extends WP_UnitTestCase {
 		$term   = self::factory()->term->create( [ 'taxonomy' => 'cantina' ] );
 		$others = self::factory()->post->create( [ 'post_type' => 'vino' ] );
 		$post   = self::factory()->post->create();
+		$media  = self::factory()->attachment->create( [ 'post_author' => get_current_user_id() ] );
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'sommelier' ] ) );
 
 		$this->assertFalse( current_user_can( 'edit_posts' ) );
@@ -271,6 +294,10 @@ final class RolesTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'publish', [ $term ] ], [ get_post_status( $id ), wp_get_post_terms( $id, 'cantina', [ 'fields' => 'ids' ] ) ] );
 		$this->assertSame( 403, $this->request( 'POST', "/wp/v2/vino/{$others}", [ 'title' => 'Mio' ] )->get_status(), 'Not those of others.' );
 
+		$mine = self::factory()->attachment->create( [ 'post_author' => get_current_user_id() ] );
+		$this->assertSame( [ true, true ], [ current_user_can( 'edit_post', $mine ), current_user_can( 'delete_post', $mine ) ], 'The media it uploads, without the permissions of Posts.' );
+		$this->assertSame( [ false, false ], [ current_user_can( 'edit_post', $media ), current_user_can( 'delete_post', $media ) ], 'Not the media of others.' );
+
 		$this->assertTrue( Roles::writes() );
 		$this->assertSame( 200, $this->request( 'GET', '/barrio/v1/forms' )->get_status(), 'The forms of the block, in the editor of the wines.' );
 		$this->assertSame( [ 'vino' ], Abilities::types( true ), 'The AI agents offer only the wines.' );
@@ -283,9 +310,12 @@ final class RolesTest extends WP_UnitTestCase {
 			$this->assertNotEmpty( graphql( [ 'query' => 'mutation { createPost( input: { title: "No" } ) { post { databaseId } } }' ] )['errors'] ?? [] );
 		}
 
-		wp_set_current_user( self::factory()->user->create( [ 'role' => 'subscriber' ] ) );
+		$subscriber = self::factory()->user->create( [ 'role' => 'subscriber' ] );
+		( new WP_User( $subscriber ) )->add_cap( 'upload_files' );
+		wp_set_current_user( $subscriber );
 		$this->assertFalse( Roles::writes() );
 		$this->assertSame( 403, $this->request( 'GET', '/barrio/v1/forms' )->get_status() );
+		$this->assertFalse( current_user_can( 'edit_post', self::factory()->attachment->create( [ 'post_author' => $subscriber ] ) ), 'Uploading is not enough without a type to write.' );
 	}
 
 	// L'editor elenca come autori gli utenti con user_level (who=authors, deprecato ma ancora suo).
@@ -359,7 +389,14 @@ final class RolesTest extends WP_UnitTestCase {
 
 		Roles::uninstall();
 
-		$this->assertSame( [ 'read' => true ], get_role( 'sommelier' )->capabilities, 'Without a type to write, level_1 goes too.' );
+		$this->assertSame(
+			[
+				'read'                 => true,
+				'barrio_manage_popups' => true,
+			],
+			get_role( 'sommelier' )->capabilities,
+			'Without a type to write, level_1 goes too. Each module removes its own.'
+		);
 		$this->assertSame( '0', get_user_meta( $user, $GLOBALS['wpdb']->get_blog_prefix() . 'user_level', true ) );
 		$this->assertTrue( get_role( 'copista' )->has_cap( 'level_1' ), 'It still writes posts.' );
 		$this->assertFalse( get_role( 'scrivano' )->has_cap( 'level_1' ), 'Uninstalling gives level_1 to no one.' );

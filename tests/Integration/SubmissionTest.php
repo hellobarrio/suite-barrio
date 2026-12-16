@@ -364,15 +364,17 @@ final class SubmissionTest extends WP_UnitTestCase {
 			$this->assertSame( (string) $c, $this->last_entry()['version_id'] );
 		}
 
-		// A resta per la sua registrazione, ma è più vecchia della precedente.
-		$this->assertSame( 409, $this->post( [ '_barrio_version' => $a ] + self::VALID )->get_status() );
+		// Due salvataggi di fila: la pagina in cache da prima mostra ancora A, sostituita da meno di una settimana.
+		$this->assertSame( 201, $this->post( [ '_barrio_version' => $a ] + self::VALID )->get_status() );
+		$this->assertSame( (string) $a, $this->last_entry()['version_id'] );
 	}
 
 	public function test_a_version_that_is_no_longer_accepted_saves_nothing(): void {
 		global $wpdb;
 		$a = (int) $this->form->current->id;
-		// A→B→C: A non ha registrazioni e non c'è più.
-		$this->save( self::fields() );
+		// A→B→C, con B di più di una settimana fa: A non ha registrazioni e non c'è più.
+		$b = (int) $this->save( self::fields() )->current->id;
+		$wpdb->update( Db::table( 'form_versions' ), [ 'created_at' => gmdate( 'Y-m-d H:i:s', time() - WEEK_IN_SECONDS - 60 ) ], [ 'id' => $b ] );
 		$this->save( self::fields() );
 		$this->assertNull( FormRepository::version( $a ) );
 		$other = FormRepository::create( 'Other', [], [], new FormVersion( self::fields() ) );
@@ -393,7 +395,7 @@ final class SubmissionTest extends WP_UnitTestCase {
 		$this->assertSame( 403, $this->post( [ '_barrio_version' => $a ] + self::VALID )->get_status() );
 	}
 
-	public function test_a_replaced_version_is_accepted_for_a_week_after_the_last_save(): void {
+	public function test_a_replaced_version_is_accepted_for_a_week_after_it_was_replaced(): void {
 		$a = (int) $this->form->current->id;
 		// B: un campo obbligatorio nuovo, che la pagina in cache con A non ha.
 		$b = (int) $this->save( [ ...self::fields(), new Field( 'phone', 'tel', [ 'en' => [ 'label' => 'Phone' ] ], true ) ] )->current->id;
@@ -402,10 +404,9 @@ final class SubmissionTest extends WP_UnitTestCase {
 		$this->assertSame( (string) $a, $this->last_entry()['version_id'] );
 		$this->assertSame( [ 'phone' => 'This field is required.' ], $this->errors( $this->post( [ '_barrio_version' => $b ] + self::VALID ) ) );
 
-		// Una settimana dopo l'ultimo salvataggio nessuna cache di pagina mostra più A, che resta per la sua registrazione.
+		// Una settimana dopo B nessuna cache di pagina mostra più A, che resta per la sua registrazione.
 		global $wpdb;
 		$wpdb->update( Db::table( 'form_versions' ), [ 'created_at' => gmdate( 'Y-m-d H:i:s', time() - WEEK_IN_SECONDS - 60 ) ], [ 'id' => $b ] );
-		wp_cache_delete( $this->form->id, FormRepository::CACHE_GROUP );
 		$this->assertSame( 409, $this->post( [ '_barrio_version' => $a ] + self::VALID )->get_status() );
 	}
 

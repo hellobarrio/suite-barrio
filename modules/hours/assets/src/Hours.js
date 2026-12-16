@@ -28,6 +28,7 @@ import {
 	Shortcode,
 	Text,
 	Toggle,
+	copied,
 	discard,
 	errorMessage,
 } from '../../../../assets/src/admin/ui.js';
@@ -562,12 +563,6 @@ const CODES = [
 		'[barrio_hours show="status"]',
 	],
 ];
-
-const copied = ( onNotice ) => () =>
-	onNotice( {
-		status: 'success',
-		message: __( 'Shortcode copied.', 'barrio-suite' ),
-	} );
 
 // Come appare nel sito la settimana, anche non salvata: la scrive il server, come il blocco. Sotto, gli altri
 // shortcode da copiare.

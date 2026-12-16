@@ -102,7 +102,7 @@ The queue is worked by `POST {router}barrio-whatsapp/v1/queue` with `phone`, whi
 * `{prefix}hb_whatsapp_sites`: name, address and secret of each site, encrypted like the token: if the salts change, add the site again and paste its new key in the site.
 * `{prefix}hb_whatsapp_links`: the number, the site and the user (ID and display name) of each link, one per site, the hash of the token and its expiry while it waits for Link (deleted once expired, every day), when it was linked and used last.
 * `{prefix}hb_whatsapp_messages`: the ID and the number of each message received, its content only while it waits in the queue. Deleted after one day.
-* Transients: the nonces received, the notices of the settings page and the answers of the day to numbers that are not linked or wait for Link, a new key until it is shown.
+* Transients: the nonces received, the notices of the settings page and the answers of the day to numbers that are not linked or wait for Link, the counts of the link messages of the day for each site and for each number (its hash), a new key until it is shown.
 
 All prefixed `hb_whatsapp`, so the router can sit on a site with Barrio Suite. Deleting the plugin from Plugins removes the tables, the options, the transients and the cron events, on every site of a network.
 

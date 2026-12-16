@@ -19,10 +19,10 @@ import {
 	Card,
 	Details,
 	Dialog,
-	Empty,
 	Icon,
 	Loading,
 	Menu,
+	NoResults,
 	Notice,
 	SaveButton,
 	Search,
@@ -657,9 +657,7 @@ function SinglePermissions( { types, caps, onChange } ) {
 					</div>
 				</Fragment>
 			) ) }
-			{ ! groups.length && (
-				<Empty>{ __( 'No results.', 'barrio-suite' ) }</Empty>
-			) }
+			{ ! groups.length && <NoResults /> }
 		</Details>
 	);
 }

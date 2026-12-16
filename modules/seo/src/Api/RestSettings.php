@@ -3,7 +3,6 @@
 namespace BarrioSuite\Seo\Api;
 
 use BarrioSuite\Seo\Meta;
-use BarrioSuite\Seo\Module;
 use BarrioSuite\Seo\Schema;
 use BarrioSuite\Seo\Settings;
 use BarrioSuite\Seo\Sitemaps;

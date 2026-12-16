@@ -13,8 +13,8 @@ use WP_REST_Response;
  * chiude fuori.
  *
  * La scheda Ruoli cambia solo un elenco chiuso di capability (editable()): quelle dei tipi di contenuto, poche di
- * WordPress, quelle dei moduli accesi e delle estensioni; mai una di FORBIDDEN. Un tipo che usa i permessi degli articoli
- * può avere i suoi (OPTION): da lì register_post_type_args gli dà un capability_type col suo nome.
+ * WordPress, quelle dei moduli accesi; mai una di FORBIDDEN. Un tipo che usa i permessi degli articoli può avere i suoi
+ * (OPTION): da lì register_post_type_args gli dà un capability_type col suo nome.
  */
 final class Roles {
 
@@ -24,7 +24,7 @@ final class Roles {
 	// Le capability di WordPress della scheda, oltre a quelle dei tipi.
 	private const WP = [ 'upload_files', 'moderate_comments', 'manage_categories', 'edit_theme_options', 'list_users' ];
 
-	// Mai dalla scheda, anche se un tipo o un'estensione le usa: danno il sito intero, gli utenti o il codice.
+	// Mai dalla scheda, anche se un tipo le usa: danno il sito intero, gli utenti o il codice.
 	private const FORBIDDEN = [ 'read', 'exist', 'do_not_allow', 'manage_options', 'unfiltered_html', 'unfiltered_upload', 'edit_users', 'create_users', 'delete_users', 'promote_users', 'remove_users', 'add_users', 'install_plugins', 'activate_plugins', 'update_plugins', 'edit_plugins', 'delete_plugins', 'resume_plugins', 'install_themes', 'switch_themes', 'update_themes', 'edit_themes', 'delete_themes', 'resume_themes', 'edit_files', 'update_core', 'install_languages', 'update_languages', 'import', 'export', 'edit_dashboard', 'customize', 'edit_css', 'view_site_health_checks', 'manage_network', 'manage_sites', 'manage_network_users', 'manage_network_plugins', 'manage_network_themes', 'manage_network_options', 'upgrade_network', 'setup_network', 'create_sites', 'delete_sites', 'delete_site' ];
 
 	// Le capability di un tipo per livello, ognuno con quelle di prima: scrive (un collaboratore), pubblica i suoi (un
@@ -45,6 +45,7 @@ final class Roles {
 		}
 		add_filter( 'register_post_type_args', [ self::class, 'post_type_args' ], 10, 2 );
 		add_filter( 'register_taxonomy_args', [ self::class, 'taxonomy_args' ], 10, 3 );
+		add_filter( 'map_meta_cap', [ self::class, 'media_caps' ], 10, 4 );
 		add_action( 'rest_api_init', [ self::class, 'register' ] );
 	}
 
@@ -86,6 +87,30 @@ final class Roles {
 		return $args;
 	}
 
+	/**
+	 * Un allegato proprio chiede le capability degli articoli: a chi scrive solo un tipo con i permessi propri basta
+	 * upload_files, o caricherebbe un'immagine senza poterne scrivere il testo alternativo né eliminarla.
+	 *
+	 * @param array<int, string> $caps
+	 * @param array<int, mixed>  $args
+	 * @return array<int, string>
+	 */
+	public static function media_caps( array $caps, string $cap, int $user_id, array $args ): array {
+		if ( ! in_array( $cap, [ 'edit_post', 'delete_post' ], true ) || ! in_array( $caps, [ [ 'edit_posts' ], [ 'delete_posts' ] ], true ) || ! self::own() ) {
+			return $caps;
+		}
+		$post = get_post( (int) ( $args[0] ?? 0 ) );
+		if ( ! $post || 'attachment' !== $post->post_type || (int) $post->post_author !== $user_id || user_can( $user_id, $caps[0] ) ) {
+			return $caps;
+		}
+		foreach ( self::own() as $type ) {
+			if ( user_can( $user_id, self::created( $type )['edit_posts'] ) ) {
+				return [ 'upload_files' ];
+			}
+		}
+		return $caps;
+	}
+
 	/** @return list<string> I tipi con i permessi propri. */
 	public static function own(): array {
 		return array_values( array_filter( (array) get_option( self::OPTION, [] ), 'is_string' ) );
@@ -103,6 +128,11 @@ final class Roles {
 		return array_map( 'strval', (array) $caps );
 	}
 
+	// Un tipo che si chiama plugin avrebbe edit_plugins: i suoi permessi propri sarebbero capability di WordPress.
+	private static function reserved( string $type ): bool {
+		return (bool) array_intersect( self::levels( self::created( $type ) )['all'], [ ...self::FORBIDDEN, ...self::WP ] );
+	}
+
 	/** @return array<string, string> Quelle che il tipo ha ora, anche se i permessi propri sono cambiati in questa richiesta. */
 	private static function caps_of( string $type ): array {
 		if ( isset( self::$shared[ $type ] ) && in_array( $type, self::own(), true ) ) {
@@ -114,8 +144,7 @@ final class Roles {
 
 	/**
 	 * I tipi di contenuto della scheda, uno per insieme di capability: quelli che le condividono (un tipo con i permessi
-	 * degli articoli, i pattern sincronizzati) seguono il primo. Un tipo che chiede una capability di FORBIDDEN qui non
-	 * si cambia e non c'è.
+	 * degli articoli) seguono il primo. Un tipo che chiede una capability di FORBIDDEN qui non si cambia e non c'è.
 	 *
 	 * @return array<string, array{label: string, caps: array<string, string>, levels: array<string, list<string>>}>
 	 */
@@ -132,7 +161,7 @@ final class Roles {
 					$caps[ $key ] = $all[ $key ];
 				}
 			}
-			// Un tipo con una capability sola, come i menu di navigazione (edit_theme_options), non ha livelli.
+			// Un tipo con una capability sola per tutto non ha livelli.
 			if ( ! isset( $caps['edit_posts'] ) || count( array_unique( $caps ) ) < 2 || array_intersect( $caps, self::FORBIDDEN ) ) {
 				continue;
 			}
@@ -309,7 +338,7 @@ final class Roles {
 		}
 		$switchable = [];
 		foreach ( Admin::content_types()['post_types'] as $type ) {
-			if ( isset( self::$shared[ $type['name'] ] ) ) {
+			if ( isset( self::$shared[ $type['name'] ] ) && ! self::reserved( $type['name'] ) ) {
 				$switchable[] = [
 					'name'  => $type['name'],
 					'label' => $type['label'],
@@ -342,6 +371,9 @@ final class Roles {
 		}
 		$copy = is_string( $request['copy'] ) ? get_role( $request['copy'] ) : null;
 		add_role( $slug, $name, $copy ? $copy->capabilities : [ 'read' => true ] );
+		if ( $copy ) {
+			Blocks\Module::role( $slug, $copy->name );
+		}
 		self::author( $slug );
 		return new WP_REST_Response( [ 'id' => $slug ], 201 );
 	}
@@ -406,6 +438,7 @@ final class Roles {
 			return new WP_Error( 'barrio_roles_in_use', implode( ' ', $errors ), [ 'status' => 409 ] );
 		}
 		array_map( 'remove_role', $slugs );
+		array_map( [ Blocks\Module::class, 'role' ], $slugs );
 		return self::list();
 	}
 
@@ -417,7 +450,7 @@ final class Roles {
 		$type = (string) $request['type'];
 		$own  = self::own();
 		$on   = (bool) $request['own'];
-		if ( $on && ( ! isset( self::$shared[ $type ] ) || ! in_array( $type, array_column( Admin::content_types()['post_types'], 'name' ), true ) ) ) {
+		if ( $on && ( ! isset( self::$shared[ $type ] ) || self::reserved( $type ) || ! in_array( $type, array_column( Admin::content_types()['post_types'], 'name' ), true ) ) ) {
 			return new WP_Error( 'barrio_roles_type', __( 'Only a content type that uses the permissions of Posts can have its own.', 'barrio-suite' ), [ 'status' => 400 ] );
 		}
 		if ( in_array( $type, $own, true ) === $on ) {
@@ -467,9 +500,9 @@ final class Roles {
 		}
 	}
 
-	// Disinstallando con i dati: le capability dei tipi con i permessi propri e quelle barrio_* rimaste, come quelle
-	// delle estensioni, e level_1 a chi così non scrive più nessun tipo (author(), che qui non lo dà a nessuno). I ruoli
-	// creati qui restano, come i contenuti.
+	// Disinstallando con i dati: le capability dei tipi con i permessi propri (quelle dei moduli le toglie ogni modulo)
+	// e level_1 a chi così non scrive più nessun tipo (author(), che qui non lo dà a nessuno). I ruoli creati qui
+	// restano, come i contenuti.
 	public static function uninstall(): void {
 		$caps = [];
 		foreach ( self::own() as $type ) {
@@ -477,7 +510,7 @@ final class Roles {
 		}
 		foreach ( wp_roles()->role_objects as $slug => $role ) {
 			foreach ( array_keys( $role->capabilities ) as $cap ) {
-				if ( in_array( $cap, $caps, true ) || str_starts_with( (string) $cap, 'barrio_' ) ) {
+				if ( in_array( $cap, $caps, true ) ) {
 					$role->remove_cap( (string) $cap );
 				}
 			}

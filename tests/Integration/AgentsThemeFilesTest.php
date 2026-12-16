@@ -87,7 +87,7 @@ final class AgentsThemeFilesTest extends WP_UnitTestCase {
 		add_filter( 'file_mod_allowed', '__return_false' );
 		$this->assertSame( [ 'appearance-get-css', 'appearance-update-css' ], $names(), 'Without file editing, as with DISALLOW_FILE_EDIT.' );
 		$this->admin();
-		$this->assertFalse( $this->rest( 'GET', '/barrio/v1/agents' )->get_data()['files'], 'The Tools card says why.' );
+		$this->assertStringContainsString( 'DISALLOW_FILE_EDIT', $this->rest( 'GET', '/barrio/v1/agents' )->get_data()['code']['off'], 'The Tools card says why.' );
 	}
 
 	public function test_who_cannot_edit_the_theme_files_neither_sees_nor_uses_them(): void {
@@ -300,6 +300,9 @@ final class AgentsThemeFilesTest extends WP_UnitTestCase {
 		wp_mkdir_p( "{$this->root}/outside" );
 		symlink( "{$this->root}/outside", "{$this->root}/barrio-child/out" );
 		$this->assertSame( 'barrio_theme_path', $create( 'barrio-child/out/x.txt' ), 'Not through a link out of the theme.' );
+		file_put_contents( "{$this->root}/outside/secret.txt", 'BARRIO_OUTSIDE' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->assertSame( 0, $this->run_ability( 'code-search', [ 'text' => 'BARRIO_OUTSIDE' ] )['total'], 'Nor searched through it.' );
+		$this->assertNotContains( 'barrio-child/out/secret.txt', $this->run_ability( 'code-list-files' )['files'] );
 		symlink( "{$this->root}/missing.php", "{$this->root}/barrio-child/broken.php" );
 		symlink( "{$this->root}/missing", "{$this->root}/barrio-child/gone" );
 		$this->assertSame( 'barrio_theme_path', $create( 'barrio-child/broken.php' ), 'Not through a broken link.' );
