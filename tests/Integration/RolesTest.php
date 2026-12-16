@@ -160,6 +160,7 @@ final class RolesTest extends WP_UnitTestCase {
 		$this->assertFalse( get_role( 'redattore' )->has_cap( 'manage_options' ) );
 		$caps = $this->role( 'redattore' )['caps'];
 		$this->assertEqualsCanonicalizing( [ 'edit_posts', 'edit_others_posts' ], $caps, 'Custom: no level has these two.' );
+		$this->assertSame( [ 'unfiltered_html', 'manage_shop' ], $this->role( 'redattore' )['other'], 'Shown, never changed: without read.' );
 
 		$this->request( 'PUT', '/barrio/v1/roles/redattore', [ 'caps' => [ ...$caps, 'upload_files', 'barrio_manage_hours' ] ] );
 		$role = get_role( 'redattore' );

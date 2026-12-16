@@ -329,11 +329,14 @@ final class Roles {
 		$editable = self::editable();
 		$roles    = [];
 		foreach ( wp_roles()->roles as $slug => $role ) {
+			$active  = array_map( 'strval', array_keys( array_filter( $role['capabilities'] ) ) );
 			$roles[] = [
 				'id'    => (string) $slug,
 				'name'  => translate_user_role( $role['name'] ),
 				'users' => (int) ( $users[ $slug ] ?? 0 ),
-				'caps'  => array_values( array_intersect( $editable, array_keys( array_filter( $role['capabilities'] ) ) ) ),
+				'caps'  => array_values( array_intersect( $editable, $active ) ),
+				// Quelle che la scheda non cambia, di WordPress o di altri plugin: si vedono e basta.
+				'other' => array_values( array_filter( array_diff( $active, $editable, [ 'read' ] ), static fn( string $cap ): bool => ! str_starts_with( $cap, 'level_' ) ) ),
 			];
 		}
 		$switchable = [];
