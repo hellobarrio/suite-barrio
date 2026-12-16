@@ -863,6 +863,21 @@ function RoleEditor( { id } ) {
 						onChange={ ( on ) => toggle( cap, on ) }
 					/>
 				) ) }
+				{ role.other.length > 0 && (
+					<Details
+						title={ __( 'Other permissions', 'barrio-suite' ) }
+					>
+						<p className="barrio-field__help">
+							{ __(
+								'The role also has these, from WordPress or from other plugins. They are not changed here, and a duplicate of the role gets them too.',
+								'barrio-suite'
+							) }
+						</p>
+						<p className="barrio-empty">
+							{ role.other.join( ', ' ) }
+						</p>
+					</Details>
+				) }
 			</Card>
 			{ modules.length > 0 && (
 				<Card

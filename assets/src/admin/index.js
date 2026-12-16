@@ -1,7 +1,7 @@
 // Le pagine Barrio (src/Admin.php): l'intestazione e la pagina scelta da ?page=. Bacheca, Estensioni e
 // Impostazioni sono della suite; ogni modulo acceso ha la sua pagina, con le sue schede. Ogni vista è
 // un URL: link normali, niente router.
-import { createRoot, useState } from '@wordpress/element';
+import { createRoot, useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import {
@@ -268,11 +268,17 @@ PAGES[ 'barrio-overview' ] = {
 };
 const slug = params.get( 'page' );
 const { title, description, page } = PAGES[ slug ];
+// Il titolo che WordPress dà alla pagina: quello della scheda del browser lo completa.
+const base = document.title;
 
 // Le briciole seguono chi entra in una scheda o in un elemento (useTrail in ui.js). Una sola h1: il posto in cui si
-// è, o Barrio Suite nella Bacheca, con la versione.
+// è, o Barrio Suite nella Bacheca, con la versione. Anche la scheda del browser dice la scheda o l'elemento aperto.
 function Admin() {
 	const [ trail, setTrail ] = useState( {} );
+	const last = ( trail.item ?? trail.tab )?.label;
+	useEffect( () => {
+		document.title = last ? `${ last } ‹ ${ base }` : base;
+	}, [ last ] );
 	return (
 		<div className="barrio-admin">
 			<header className="barrio-header">

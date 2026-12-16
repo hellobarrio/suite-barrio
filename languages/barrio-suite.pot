@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-16T15:20:22+00:00\n"
+"POT-Creation-Date: 2026-12-16T15:21:22+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite\n"
@@ -2895,53 +2895,53 @@ msgstr ""
 msgid "Barrio Suite requires the InnoDB storage engine, which is not available on this database server."
 msgstr ""
 
-#: src/Roles.php:366
-#: src/Roles.php:394
+#: src/Roles.php:369
+#: src/Roles.php:397
 msgid "Write a name with at least one letter or digit."
 msgstr ""
 
 #. translators: %s: identifier of a role, such as shop_editor.
-#: src/Roles.php:370
+#: src/Roles.php:373
 #, php-format
 msgid "A role with the same identifier (%s) already exists: choose another name."
 msgstr ""
 
-#: src/Roles.php:386
+#: src/Roles.php:389
 #: build/barrio-admin.js:127
 msgid "This role no longer exists."
 msgstr ""
 
-#: src/Roles.php:389
+#: src/Roles.php:392
 #: build/barrio-admin.js:127
 msgid "Administrators can always do everything: their role does not change."
 msgstr ""
 
 #. translators: %s: name of a role.
-#: src/Roles.php:426
+#: src/Roles.php:429
 #, php-format
 msgid "%s can always do everything and cannot be deleted."
 msgstr ""
 
 #. translators: %s: name of a role.
-#: src/Roles.php:428
+#: src/Roles.php:431
 #, php-format
 msgid "%s is the role of new users: choose another one in Settings → General first."
 msgstr ""
 
 #. translators: 1: name of a role; 2: number of users.
-#: src/Roles.php:430
+#: src/Roles.php:433
 #, php-format
 msgid "%1$s still has %2$s user: give them another role first."
 msgid_plural "%1$s still has %2$s users: give them another role first."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Roles.php:454
+#: src/Roles.php:457
 msgid "Only a content type that uses the permissions of Posts can have its own."
 msgstr ""
 
 #. translators: 1: name of a content type; 2: a capability, such as edit_books.
-#: src/Roles.php:463
+#: src/Roles.php:466
 #, php-format
 msgid "%1$s already uses the permission %2$s: this content type cannot have its own."
 msgstr ""
@@ -7763,6 +7763,14 @@ msgstr ""
 
 #: build/barrio-admin.js:127
 msgid "Those that give the whole site, the users or the code, such as installing plugins, stay with administrators."
+msgstr ""
+
+#: build/barrio-admin.js:127
+msgid "Other permissions"
+msgstr ""
+
+#: build/barrio-admin.js:127
+msgid "The role also has these, from WordPress or from other plugins. They are not changed here, and a duplicate of the role gets them too."
 msgstr ""
 
 #: build/barrio-admin.js:127
