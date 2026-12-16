@@ -174,6 +174,7 @@ function Preview( { banner, lang } ) {
 const BannerEditor = ( { id } ) => (
 	<PeriodEditor
 		name="banners"
+		label={ textOf }
 		id={ id }
 		blank={ blank }
 		check={ ( { i18n } ) =>

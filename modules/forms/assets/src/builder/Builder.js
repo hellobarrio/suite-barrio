@@ -28,6 +28,7 @@ import {
 	Toggle,
 	errorMessage,
 	useScrollIntoView,
+	useTrail,
 	useUnsavedWarning,
 } from '../../../../../assets/src/admin/ui.js';
 import { pageUrl, shortcode } from '../ui.js';
@@ -72,6 +73,15 @@ export function Builder( { id } ) {
 	const [ lang, setLang ] = useState( main );
 	// Il campo scelto nella scheda Campi: all'inizio il primo.
 	const [ selected, setSelected ] = useState( 0 );
+	// Il nome che si sta scrivendo; senza, come nell'elenco.
+	useTrail(
+		'item',
+		form &&
+			( form.title ||
+				( form.id
+					? `#${ form.id }`
+					: __( 'New form', 'barrio-suite' ) ) )
+	);
 
 	// Ciò che si è scritto durante il salvataggio (sent) resta, da salvare.
 	const load = ( data, sent ) => {

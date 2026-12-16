@@ -316,6 +316,7 @@ const check = ( { i18n } ) => {
 const PopupEditor = ( { id } ) => (
 	<PeriodEditor
 		name="popups"
+		label={ titleOf }
 		id={ id }
 		blank={ blank }
 		check={ check }

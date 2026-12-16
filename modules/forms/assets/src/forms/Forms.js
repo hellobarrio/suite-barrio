@@ -18,6 +18,7 @@ import {
 	Table,
 	errorMessage,
 	langOption,
+	useTrail,
 } from '../../../../../assets/src/admin/ui.js';
 import { Builder } from '../builder/Builder.js';
 import { Entries } from '../entries/Entries.js';
@@ -578,6 +579,14 @@ function FormsPage() {
 		canManageEntries &&
 		! settings &&
 		( 'entries' === tab || ! canManageForms );
+	// La scheda nelle briciole, se non è la prima; senza schede (chi ha solo le registrazioni), nessuna.
+	useTrail(
+		'tab',
+		canManageForms &&
+			( ( entries && __( 'Entries', 'barrio-suite' ) ) ||
+				( settings && __( 'Settings', 'barrio-suite' ) ) ),
+		entries ? entriesUrl() : pageUrl( { tab: 'settings' } )
+	);
 
 	let content = <FormList />;
 	if ( entries ) {

@@ -11,6 +11,8 @@ import {
 import {
 	Fragment,
 	cloneElement,
+	createContext,
+	useContext,
 	useEffect,
 	useId,
 	useLayoutEffect,
@@ -799,6 +801,29 @@ export function SectionHead( { title, level = 2, children } ) {
 	);
 }
 
+// Chi aggiorna le briciole dell'intestazione (index.js); fuori dalla pagina, nessuno.
+const Trail = createContext( () => {} );
+export const TrailProvider = Trail.Provider;
+
+/**
+ * Un livello delle briciole dell'intestazione: tab, una scheda che non è la prima; item, l'elemento aperto (un form,
+ * un popup, un ruolo…) con il nome che mostra la pagina. Senza label il livello non c'è.
+ *
+ * @param {string}       level  tab o item.
+ * @param {string|false} label
+ * @param {string}       [href]
+ */
+export function useTrail( level, label, href ) {
+	const set = useContext( Trail );
+	useEffect( () => {
+		set( ( now ) => ( {
+			...now,
+			[ level ]: label ? { label, href } : undefined,
+		} ) );
+		return () => set( ( now ) => ( { ...now, [ level ]: undefined } ) );
+	}, [ set, level, label, href ] );
+}
+
 /**
  * Le schede di una pagina e il contenuto di quella aperta. Ogni scheda è un URL (&tab=): link normali, niente
  * router. Senza tab, o con una che chi guarda non ha, si apre la prima.
@@ -809,8 +834,11 @@ export function SectionHead( { title, level = 2, children } ) {
  */
 export function Tabs( { page, tabs } ) {
 	const tab = new URLSearchParams( window.location.search ).get( 'tab' );
-	const [ current, , Content ] =
+	const [ current, name, Content ] =
 		tabs.find( ( [ value ] ) => value === tab ) ?? tabs[ 0 ];
+	const url = ( value ) =>
+		'?' + new URLSearchParams( value ? { page, tab: value } : { page } );
+	useTrail( 'tab', current !== tabs[ 0 ][ 0 ] && name, url( current ) );
 	return (
 		<>
 			<nav
@@ -820,12 +848,7 @@ export function Tabs( { page, tabs } ) {
 				{ tabs.map( ( [ value, label ] ) => (
 					<a
 						key={ value }
-						href={
-							'?' +
-							new URLSearchParams(
-								value ? { page, tab: value } : { page }
-							)
-						}
+						href={ url( value ) }
 						aria-current={ value === current ? 'page' : undefined }
 						// Sugli schermi stretti le schede scorrono: quella aperta resta in vista.
 						ref={

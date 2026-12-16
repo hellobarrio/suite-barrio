@@ -31,6 +31,7 @@ import {
 	Text,
 	Toggle,
 	errorMessage,
+	useTrail,
 	useUnsavedWarning,
 } from '../admin/ui.js';
 import { levelOf, withLevel } from './levels.js';
@@ -671,6 +672,7 @@ function RoleEditor( { id } ) {
 	const [ busy, setBusy ] = useState( false );
 	const role = data?.roles.find( ( item ) => item.id === id );
 	const path = `${ PATH }/${ encodeURIComponent( id ) }`;
+	useTrail( 'item', role?.name );
 
 	const load = ( next ) => {
 		setData( next );
