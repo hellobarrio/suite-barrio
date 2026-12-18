@@ -235,6 +235,7 @@ final class PrivacyTest extends WP_UnitTestCase {
 		$texts = array_column( $content->getValue(), 'policy_text', 'plugin_name' );
 		$this->assertStringContainsString( 'When someone sends a form of this site', $texts['Barrio Suite'] );
 		$this->assertStringContainsString( 'write to its AI agents', $texts['Barrio Suite'] );
+		$this->assertStringContainsString( 'write to the chatbot of this site send their questions', $texts['Barrio Suite'] );
 		$this->assertStringContainsString( 'https://www.intuit.com/privacy/statement/', $texts['Barrio Suite Mailchimp'] );
 		$this->assertArrayHasKey( 'Barrio Suite HubSpot', $texts );
 		$this->assertArrayHasKey( 'Barrio Suite reCAPTCHA', $texts );
@@ -242,8 +243,10 @@ final class PrivacyTest extends WP_UnitTestCase {
 
 		$content->setValue( null, [] );
 		Modules::set( 'agents', false );
+		Modules::set( 'chatbot', false );
 		Admin::privacy();
 		$this->assertStringNotContainsString( 'AI agents', $content->getValue()[0]['policy_text'], 'Only the modules turned on.' );
+		$this->assertStringNotContainsString( 'chatbot', $content->getValue()[0]['policy_text'] );
 		$content->setValue( null, [] );
 	}
 

@@ -22,7 +22,7 @@ final class Ai {
 	private const SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 	private const API   = 'https://aiplatform.googleapis.com/';
 	// Il nome di un modello di Google come lo dà la lista: publishers/google/models/gemini-…
-	private const MODEL = '^publishers/google/models/[A-Za-z0-9._-]+$';
+	public const MODEL = '^publishers/google/models/[A-Za-z0-9._-]+$';
 	// L'ID di una regione (europe-west8): finisce nel nome dell'host.
 	private const LOCATION = '^[a-z]+(-[a-z0-9]+)+$';
 	private const ABOUT    = "About the site, from its owner:\n";
@@ -272,6 +272,49 @@ final class Ai {
 	}
 
 	/**
+	 * Una richiesta di generateContent così com'è, senza la descrizione del sito, al modello $model (vuoto: quello
+	 * scelto), che aspetta al più $timeout secondi: il testo della risposta e i token che Google fa pagare. I pensieri
+	 * dei modelli che ragionano si pagano come la risposta.
+	 *
+	 * @param array<string, mixed> $body
+	 * @return array{text: string, input: int, output: int}|WP_Error
+	 */
+	public static function ask( array $body, string $model = '', ?int $timeout = null ): array|WP_Error {
+		$response = self::content( $body, $model, $timeout );
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		$text = self::text( $response );
+		if ( is_wp_error( $text ) ) {
+			return $text;
+		}
+		$usage = (array) ( $response['usageMetadata'] ?? [] );
+		return [
+			'text'   => $text,
+			'input'  => (int) ( $usage['promptTokenCount'] ?? 0 ),
+			'output' => (int) ( $usage['candidatesTokenCount'] ?? 0 ) + (int) ( $usage['thoughtsTokenCount'] ?? 0 ),
+		];
+	}
+
+	/**
+	 * Il ragionamento più basso che il modello $model (vuoto: quello scelto) accetta, da mettere in generationConfig, per
+	 * un compito che non ne chiede molto: senza, i pensieri sono la parte più cara e più lenta di una risposta. Gemini 2.5
+	 * vuole un budget (512 va bene per Pro, Flash e Flash-Lite), i successivi un livello (LOW c'è in tutti, MINIMAL non
+	 * nei Pro).
+	 * ponytail: si riconosce dal nome; un modello nuovo che rifiuta LOW risponde 400, e va aggiunto qui.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function thinking( string $model = '' ): array {
+		$name = basename( $model ?: self::settings()['model'] );
+		return match ( true ) {
+			str_starts_with( $name, 'gemini-2.5' ) => [ 'thinkingConfig' => [ 'thinkingBudget' => 512 ] ],
+			(bool) preg_match( '/^gemini-([3-9]|[1-9]\d)/', $name ) => [ 'thinkingConfig' => [ 'thinkingLevel' => 'LOW' ] ],
+			default => [],
+		};
+	}
+
+	/**
 	 * Un turno di una conversazione: $body è la richiesta di generateContent (contents, tools, systemInstruction…),
 	 * con la descrizione del sito in fondo alle istruzioni. Le parti del modello vanno rimandate come sono arrivate:
 	 * i modelli che ragionano vogliono indietro le firme dei loro pensieri.
@@ -303,14 +346,14 @@ final class Ai {
 	}
 
 	/**
-	 * L'embedding di un testo, dal modello scelto: $query per ciò che si cerca, altrimenti un testo in cui cercare. I
-	 * modelli di EMBEDDINGS non hanno i task type: il compito va nel testo, nei formati di Google. Non ci sono nelle
-	 * regioni, solo in global e nelle multi-regioni: con una regione europea o americana va alla sua multi-regione, che
-	 * tiene lì i dati come la regione scelta.
+	 * L'embedding di un testo, dal modello scelto: $query per ciò che si cerca, altrimenti un testo in cui cercare, con il
+	 * titolo del suo documento se ce l'ha. I modelli di EMBEDDINGS non hanno i task type: il compito va nel testo, nei
+	 * formati di Google. Non ci sono nelle regioni, solo in global e nelle multi-regioni: con una regione europea o
+	 * americana va alla sua multi-regione, che tiene lì i dati come la regione scelta.
 	 *
 	 * @return list<float>|WP_Error
 	 */
-	public static function embed( string $text, bool $query = false ): array|WP_Error {
+	public static function embed( string $text, bool $query = false, string $title = '' ): array|WP_Error {
 		$account = Google::account();
 		if ( null === $account ) {
 			return new WP_Error( 'barrio_ai_setup', __( 'Set up Google AI in Barrio → Settings: the service account and the model.', 'barrio-suite' ), [ 'status' => 400 ] );
@@ -325,7 +368,7 @@ final class Ai {
 		$response = self::request(
 			"{$host}v1/projects/{$account['project_id']}/locations/{$location}/" . self::settings()['embedding'] . ':embedContent',
 			[
-				'content'            => [ 'parts' => [ [ 'text' => ( $query ? 'task: search result | query: ' : 'title: none | text: ' ) . $text ] ] ],
+				'content'            => [ 'parts' => [ [ 'text' => ( $query ? 'task: search result | query: ' : 'title: ' . ( '' === $title ? 'none' : $title ) . ' | text: ' ) . $text ] ] ],
 				'embedContentConfig' => [ 'outputDimensionality' => self::DIMENSIONS ],
 			],
 			15
@@ -402,21 +445,22 @@ final class Ai {
 	}
 
 	/**
-	 * generateContent del modello scelto.
+	 * generateContent del modello $model, o di quello scelto.
 	 *
 	 * @param array<string, mixed> $body
 	 * @return array<string, mixed>|WP_Error
 	 */
-	private static function content( array $body ): array|WP_Error {
+	private static function content( array $body, string $model = '', ?int $timeout = null ): array|WP_Error {
 		$settings = self::settings();
 		$account  = Google::account();
-		if ( null === $account || '' === $settings['model'] ) {
+		$model    = $model ?: $settings['model'];
+		if ( null === $account || '' === $model ) {
 			return new WP_Error( 'barrio_ai_setup', __( 'Set up Google AI in Barrio → Settings: the service account and the model.', 'barrio-suite' ), [ 'status' => 400 ] );
 		}
 		// Senza una regione, l'endpoint globale: Google sceglie quella con capacità libera.
 		$location = $settings['location'] ?: 'global';
 		$host     = '' === $settings['location'] ? self::API : "https://{$location}-aiplatform.googleapis.com/";
-		return self::request( "{$host}v1/projects/{$account['project_id']}/locations/{$location}/{$settings['model']}:generateContent", $body );
+		return self::request( "{$host}v1/projects/{$account['project_id']}/locations/{$location}/{$model}:generateContent", $body, $timeout );
 	}
 
 	/**

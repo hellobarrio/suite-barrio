@@ -46,20 +46,21 @@ Safari e gli screen reader veri.
   token sbagliato la card deve mostrare l'errore 401 finché una chiamata non riesce.
 - **WPML vero**: Ordinamento (la modale elenca le voci di tutte le lingue; decidere se copiare l'ordine alle
   traduzioni); l'alt per lingua con la traduzione dei media; `seo` e `hbSeoSchema` usano i testi predefiniti nella
-  lingua della richiesta, non del contenuto. Per gli ultimi due serve un filtro della lingua di un contenuto
-  nell'estensione WPML. Duplica: una copia in una lingua diversa da quella dell'admin, anche di un duplicato
-  sincronizzato e di una traduzione indipendente, deve avere la lingua dell'originale e un gruppo di traduzione suo
-  (`wpml_set_element_language_details`), senza il meta `_icl_lang_duplicate_of` e senza toccare lingua, meta o legami
-  dell'originale; solo se non è così, un aggancio nell'estensione WPML.
+  lingua della richiesta, non del contenuto. Per gli ultimi due il filtro della lingua di un contenuto c'è
+  (`barrio_post_language`, `I18n::post()`): resta da usarlo. Duplica: una copia in una lingua diversa da quella
+  dell'admin, anche di un duplicato sincronizzato e di una traduzione indipendente, deve avere la lingua
+  dell'originale e un gruppo di traduzione suo (`wpml_set_element_language_details`), senza il meta
+  `_icl_lang_duplicate_of` e senza toccare lingua, meta o legami dell'originale; solo se non è così, un aggancio
+  nell'estensione WPML.
 - **Hosting dei clienti**: versione di MySQL o MariaDB e InnoDB all'attivazione; dietro un proxy che non riscrive
   `REMOTE_ADDR` (Cloudflare senza `mod_remoteip`) il limite di invii per IP vale per tutto il sito (filtro
-  `barrio_forms_rate_limit`); su Nginx la cartella protetta dei file senza `.htaccess`; `llms-full.txt` deve stare in
-  `max_allowed_packet`, altrimenti si rigenera a ogni richiesta. Lo staging di SiteGround: se imposta
-  `WP_ENVIRONMENT_TYPE` (altrimenti va scritto in `wp-config.php` della copia) e se il push verso la produzione porta
-  con sé `wp-config.php`: in quel caso la produzione smetterebbe di mandare email, con l'avviso "test copy" in Barrio.
-  Per Codice del tema degli agenti AI: il sito deve poter chiamare se stesso (Salute del sito), altrimenti i file PHP
-  non si scrivono; "Disabilita l'editor di temi e plugin" di SiteGround Security accende `DISALLOW_FILE_EDIT` e il
-  gruppo sparisce, con l'avviso nella card Strumenti.
+  `barrio_forms_rate_limit`), e così quello dei messaggi del chatbot (`visitor_messages`); su Nginx la cartella
+  protetta dei file senza `.htaccess`; `llms-full.txt` deve stare in `max_allowed_packet`, altrimenti si rigenera a
+  ogni richiesta. Lo staging di SiteGround: se imposta `WP_ENVIRONMENT_TYPE` (altrimenti va scritto in `wp-config.php`
+  della copia) e se il push verso la produzione porta con sé `wp-config.php`: in quel caso la produzione smetterebbe
+  di mandare email, con l'avviso "test copy" in Barrio. Per Codice del tema degli agenti AI: il sito deve poter
+  chiamare se stesso (Salute del sito), altrimenti i file PHP non si scrivono; "Disabilita l'editor di temi e plugin"
+  di SiteGround Security accende `DISALLOW_FILE_EDIT` e il gruppo sparisce, con l'avviso nella card Strumenti.
 - **Temi dei clienti**: un tema senza `title-tag` stampa il suo `<title>`; nei temi classici senza `wp_body_open` il
   banner arriva da `wp_footer` e non deve coprire l'header; con la cache di pagina un popup o un banner nuovo si vede
   quando la cache scade.

@@ -3,6 +3,7 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Agents\Library;
+use BarrioSuite\Chatbot\Documents;
 use BarrioSuite\Forms\Submission\FileStore;
 use BarrioSuite\Plugin;
 use WP_REST_Request;
@@ -33,6 +34,8 @@ final class UninstallTest extends WP_UnitTestCase {
 		file_put_contents( FileStore::dir() . '/2026/11/abc', 'data' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		wp_mkdir_p( Library::dir() . '/abc' );
 		file_put_contents( Library::dir() . '/abc/data.json', '{}' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		wp_mkdir_p( Documents::dir() );
+		file_put_contents( Documents::dir() . '/abc.pdf', '%PDF' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		update_option( 'barrio_smtp', [ 'host' => 'smtp.example.com' ] );
 	}
 
@@ -92,6 +95,7 @@ final class UninstallTest extends WP_UnitTestCase {
 		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_manage_performance' ) );
 		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_manage_agents' ) );
 		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_use_chat' ) );
+		$this->assertFalse( get_role( 'administrator' )->has_cap( 'barrio_manage_chatbot' ) );
 		$this->assertFalse( get_role( 'editor' )->has_cap( 'barrio_manage_banners' ) );
 		$this->assertContains( $wpdb->prefix . 'barrio_banners_i18n', $this->dropped );
 		$this->assertFalse( get_transient( 'barrio_banners_live' ) );
@@ -103,7 +107,7 @@ final class UninstallTest extends WP_UnitTestCase {
 		$this->assertFalse( metadata_exists( 'term', $term, '_barrio_seo_index' ) );
 		$this->assertFalse( metadata_exists( 'user', $user, $wpdb->get_blog_prefix() . 'barrio_whatsapp_phone' ) );
 		$this->assertSame( '+393330000000', get_user_meta( $user, 'barrio_whatsapp_phone', true ), 'Not a meta of the site.' );
-		$this->assertDirectoryDoesNotExist( dirname( FileStore::dir() ), 'Also the copies of the AI agents.' );
+		$this->assertDirectoryDoesNotExist( dirname( FileStore::dir() ), 'Also the copies of the AI agents and the documents of the chatbot.' );
 		$this->assertSame( '1', $wpdb->get_var( 'SELECT @@FOREIGN_KEY_CHECKS' ) );
 	}
 

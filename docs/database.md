@@ -54,7 +54,7 @@ erDiagram
 - **Foreign key sempre**: `CASCADE` verso i figli puri, `RESTRICT` dove c'è un file su disco o un dato storico.
   Nessuna FK verso le tabelle di WordPress, che sui siti vecchi possono essere MyISAM e non conoscono i nostri
   vincoli: `entry_notes.user_id` si azzera sull'hook `deleted_user`.
-- **Insiemi chiusi due volte**: CHECK nel database ed `enum` PHP (`FormStatus`, `NoteLevel`, `RedirectCode`, `Format`, `DateStorage`, `LogStatus`, `Channel`, `ObjectType`); un test verifica che coincidano.
+- **Insiemi chiusi due volte**: CHECK nel database ed `enum` PHP (`FormStatus`, `NoteLevel`, `RedirectCode`, `Format`, `DateStorage`, `LogStatus`, `Channel`, `ObjectType`, `SourceType`); un test verifica che coincidano.
 - **Nei CHECK niente `REGEXP`**: si scrive `REGEXP_INSTR(colonna, '…') > 0` (`= 0` per `NOT REGEXP`). MySQL salva
   `REGEXP` come `regexp_like()`, che MariaDB non ha: il dump di un sito su MySQL (un backup, Duplicator) non si
   importava su MariaDB, e le tabelle con quei vincoli mancavano. `REGEXP_INSTR` c'è in tutti e due, come le altre
@@ -181,18 +181,18 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
 
 - **Backup e ripristino**: `mysqldump` (e `wp db export`) salva FK e CHECK; nel ripristino i controlli FK sono
   disattivati, quindi l'ordine delle tabelle non conta. Provato su MySQL 8.0 e MariaDB 10.5 ripristinando il dump di
-  tutte le 22 tabelle, con i dati, con il prefisso cambiato (`wp_` → `nx_`) nello stesso database: 17 FK e 72 CHECK per
-  prefisso (form 14 e 24, popup 1 e 8, banner 1 e 6, redirect 5 CHECK, colonne 9 CHECK, agenti AI 1 e 20), senza
-  conflitti di nomi e funzionanti, con le FK ripristinate che puntano alle tabelle ripristinate. I vettori di
-  `agents_embeddings`, binari, tornano uguali byte per byte. MariaDB conta 11 CHECK
+  tutte le 26 tabelle, con i dati, con il prefisso cambiato (`wp_` → `nx_`) nello stesso database: 18 FK e 98 CHECK per
+  prefisso (form 14 e 24, popup 1 e 8, banner 1 e 6, redirect 5 CHECK, colonne 9 CHECK, agenti AI 1 e 20, chatbot 1 e
+  26), senza conflitti di nomi e funzionanti, con le FK ripristinate che puntano alle tabelle ripristinate. I vettori di
+  `agents_embeddings` e `chatbot_chunks`, binari, tornano uguali byte per byte. MariaDB conta 12 CHECK
   in più per prefisso: i `JSON_VALID` che aggiunge da sola alle colonne JSON, con il nome della colonna, che lì è unico
   per tabella.
 - **Cambio di prefisso con `RENAME TABLE`** (lo fanno alcuni plugin): InnoDB aggiorna da solo i riferimenti delle FK,
   ma i nomi dei vincoli restano con il prefisso vecchio. Funziona; crea problemi solo se nello stesso database si
   installa un altro WordPress con il prefisso vecchio, perché i nomi dei vincoli andrebbero in conflitto.
-- **Da MySQL a MariaDB e ritorno**: il dump delle 22 tabelle con i dati fatto su MySQL 8.0 si importa su MariaDB 10.5
-  senza errori, e quello di MariaDB 10.5 su MySQL 8.0: 17 FK e 72 CHECK da tutte e due le parti (su MySQL, dal dump di
-  MariaDB, anche i suoi 11 `JSON_VALID`), stesse righe, vincoli funzionanti. Così passano anche i plugin di migrazione
+- **Da MySQL a MariaDB e ritorno**: il dump delle 26 tabelle con i dati fatto su MySQL 8.0 si importa su MariaDB 10.5
+  senza errori, e quello di MariaDB 10.5 su MySQL 8.0: 18 FK e 98 CHECK da tutte e due le parti (su MySQL, dal dump di
+  MariaDB, anche i suoi 12 `JSON_VALID`), stesse righe, vincoli funzionanti. Così passano anche i plugin di migrazione
   (Duplicator, WP Migrate), che copiano lo schema com'è. Anche un modulo spento migra il suo database
   (`Plugin::boot()`): le sue tabelle restano nel dump, e con i CHECK `REGEXP` di prima il dump non si importava. Il
   sito di origine va quindi aggiornato prima di fare il dump: uno fatto prima, o da una versione con quei CHECK, su
@@ -615,6 +615,90 @@ per canale, `mcp` e `chat` (WhatsApp ha quelli della chat): per gruppo di strume
 più `publish` per `content`; `analytics` e `site` hanno solo `read`. Sono tutti spenti finché non si accendono, tranne
 `web` con `search`, solo della chat: Cerca sul web e Cerca foto libere, funzioni della chat, acceso anche nei siti che
 hanno salvato gli interruttori prima che ci fosse. Lo schema è quello di `Agents\Module::schema()`.
+
+## Modulo Chatbot
+
+Quattro tabelle ([`modules/chatbot/migrations/0001_tables.php`](../modules/chatbot/migrations/0001_tables.php); la
+`0002` assegna `barrio_manage_chatbot` ai soli amministratori, la `0003` crea l'opzione vuota), con le regole sopra. I
+vincoli sono in `SchemaTest`. Un NULL non fa fallire un CHECK: ciò che un tipo di fonte deve avere è scritto
+`IS NOT NULL`.
+
+```mermaid
+erDiagram
+  CHATBOT_SOURCES ||--o{ CHATBOT_CHUNKS : "pezzi"
+```
+
+`chatbot_sources` ha una riga per fonte della conoscenza: un contenuto del sito, un documento caricato o un testo
+scritto a mano.
+
+- **`type`**: uno dei valori dell'enum `SourceType`, `post`, `file` o `text` (`bcs_type_chk`).
+- **`post_id`**: il contenuto, solo e sempre per `post` (`bcs_post_chk`, `bcs_post_id_chk`), una volta sola (`post`,
+  UNIQUE, che lascia passare i NULL di documenti e testi). Senza FK verso `wp_posts`: `deleted_post` elimina la riga.
+  Di un contenuto titolo, testo e data dell'ultima modifica sono quelli di WordPress: la riga ha solo la lingua
+  (`bcs_post_data_chk`). Un contenuto che non è più pubblicato, ha una password o è di un tipo spento perde i pezzi,
+  ma la riga resta, con la scelta di Accesa o Spenta, finché il contenuto non si elimina.
+- **`lang`**: la lingua della fonte (`bcs_lang_chk`); NULL vale tutte le lingue, solo per documenti e testi.
+- **`title`**: di documenti e testi, sempre e mai vuoto (`bcs_titled_chk`, `bcs_title_chk`); NULL per i contenuti.
+- **`content`**: il testo di un documento, NULL finché non è estratto o se non si è potuto estrarre, e quello di un
+  testo, che c'è sempre (`bcs_text_chk`); mai vuoto (`bcs_content_chk`). Un `MEDIUMTEXT`: un PDF lungo supera i 64 KB
+  di un `TEXT`. Il plugin lo tiene entro un milione di caratteri.
+- **`context`**: il Contesto, al più 500 caratteri, mai vuoto (`bcs_context_chk`): di un documento lo scrive Gemini
+  una volta sola, quando ne estrae il testo, e poi si può correggere; di un testo lo scrive chi lo aggiunge, se serve.
+- **`is_enabled`** (`bcs_enabled_chk`): spenta, la fonte resta com'è e la ricerca non la legge.
+- **`hash`**: l'MD5 del titolo e del testo indicizzati, in esadecimale minuscolo (`bcs_hash_chk`); NULL vuol dire da
+  indicizzare. Un salvataggio che non cambia titolo o testo non ricalcola niente.
+- **`file` e `page`**: il documento in attesa di estrazione in `uploads/barrio-suite/chatbot`, protetta come la
+  cartella dei file dei form (`Folder::protect()`), con un nome di 32 caratteri esadecimali casuali e la sua
+  estensione, senza percorsi (`bcs_file_chk`), e la prossima pagina da estrarre; tutti e due o nessuno
+  (`bcs_page_chk`), solo per un documento (`bcs_file_type_chk`). NULL a estrazione finita o quando il documento non si
+  legge: allora il file si elimina. Un passo dell'estrazione scrive solo se la riga è ancora alla sua pagina, così due
+  giri di WP-Cron insieme non aggiungono due volte lo stesso testo.
+- **`error`**: perché l'estrazione o l'indicizzazione non è riuscita, mai vuoto (`bcs_error_chk`).
+- **`created_at` e `updated_at`**: l'aggiunta e l'ultima modifica, mai prima (`bcs_updated_chk`). L'ultima modifica è
+  la data che il modello legge con i pezzi, tranne per un contenuto, che ha quella di WordPress: lì `updated_at` è
+  l'ultimo confronto con WordPress, e un contenuto modificato dopo, o nello stesso secondo, si confronta di nuovo.
+
+`chatbot_chunks` ha i pezzi di una fonte, in `CASCADE` (`bcc_source_fk`): reindicizzare una fonte sostituisce i suoi
+pezzi, eliminarla li elimina. Il testo si copia: quello di un contenuto esce da `the_content`, e rifarlo a ogni domanda
+costerebbe troppo.
+
+- **`position`**: l'ordine nella fonte, una volta sola (`chunk`, UNIQUE con `source_id`).
+- **`text`**: il pezzo, mai vuoto (`bcc_text_chk`).
+- **`model` ed `embedding`**: come in `agents_embeddings` (`bcc_model_chk`, `bcc_bytes_chk`, `bcc_embedded_chk`): il
+  modello che ha calcolato il vettore e il vettore in int8, tutti e due o nessuno; un vettore di un altro modello si
+  ricalcola. L'indice `model` serve a trovare i pezzi da calcolare.
+
+`chatbot_usage` ha una riga per giorno nel fuso del sito (`day`, la chiave), con i messaggi, quelli senza risposta, mai
+più dei messaggi (`bcu_unanswered_chk`), e i token di ingresso e di uscita. Si scrive con
+`INSERT … ON DUPLICATE KEY UPDATE`, atomico: due risposte insieme non perdono un messaggio. Conta ogni domanda arrivata
+a Google, anche quando Google risponde con un errore (senza risposta e senza token); quelle fermate da un controllo non
+contano. I token di uscita comprendono i pensieri dei modelli che ragionano, che si pagano come la risposta. I tetti
+del mese sono la somma dei suoi giorni; le righe oltre 13 mesi le toglie la pulizia giornaliera
+(`barrio_chatbot_purge`).
+
+`chatbot_conversations` ha le conversazioni dei visitatori, solo con Salva le conversazioni acceso. Nessuna colonna dice
+chi ha scritto: niente IP, user agent o pagina.
+
+- **`token`**: 32 caratteri esadecimali casuali, una volta sola (`bcv_token_chk`, `token` UNIQUE): lo dà il server alla
+  prima domanda e il browser lo rimanda. Un token che il server non ha dato, o di una conversazione già tolta, ne apre
+  una nuova con un token nuovo.
+- **`lang`**: la lingua della pagina (`bcv_lang_chk`).
+- **`messages`**: una lista JSON non vuota di messaggi (`bcv_messages_chk`): la domanda `{role: "user", text}` e la
+  risposta `{role: "model", text, type, sources}`, con il testo che ha letto il visitatore, `type` `answer`, `chat` o
+  `unknown` e le fonti citate `{id, title}` (`id` null per Orari e Dati aziendali). Ogni domanda aggiunge le sue due
+  con `JSON_MERGE_PRESERVE`, in una scrittura.
+- **`unanswered`**: quante domande non hanno avuto risposta, per il filtro della scheda Conversazioni.
+- **`created_at` e `updated_at`**: la prima domanda e l'ultima (`bcv_updated_chk`). L'indice `updated` serve
+  all'elenco e alla pulizia giornaliera, che toglie una conversazione dopo i giorni scelti dall'ultimo messaggio.
+
+L'opzione `barrio_chatbot` (in autoload: la legge ogni pagina per il pulsante) ha `enabled` (spento), `floating`,
+`model` (vuoto: quello di Barrio → Impostazioni), `post_types` (`{tipo: acceso}`; senza scelta accesi pagine e
+articoli, e un tipo assente è spento, perché può essere riservato), `hours` e `company`, `rules`, `new_tab`, i limiti
+`visitor_messages` (al giorno per visitatore, 20; 0 nessuno) e `monthly_messages` (1.000, almeno 1: un tetto c'è
+sempre), il budget del mese in euro `budget` con i prezzi per milione di token `price_input` e `price_output` (0:
+nessun budget), `save_conversations` (spento), `retention_days` (90; 0 finché non si eliminano) e `texts`, i testi per
+lingua (`{lingua: {name, welcome, unknown, notice, link_label, link_url}}`, `link_url` anche `mailto:` e `tel:`). Lo
+schema è quello di `Chatbot\Module::schema()`.
 
 ## Core ed estensioni
 

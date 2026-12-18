@@ -2349,6 +2349,14 @@ button.barrio-table__title {
 	text-overflow: ellipsis;
 }
 
+/* Il titolo che apre una modale è un bottone: i puntini li mette lui. */
+.barrio-table td.is-truncate > button {
+	overflow: hidden;
+	max-width: 100%;
+	text-overflow: ellipsis;
+	vertical-align: bottom;
+}
+
 a.barrio-badge {
 	text-decoration: none;
 }

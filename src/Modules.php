@@ -30,6 +30,7 @@ final class Modules {
 		'columns'     => Columns\Module::class,
 		'performance' => Performance\Module::class,
 		'agents'      => Agents\Module::class,
+		'chatbot'     => Chatbot\Module::class,
 	];
 
 	public const OPTION = 'barrio_disabled_modules';

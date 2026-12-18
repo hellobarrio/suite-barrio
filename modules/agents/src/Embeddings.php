@@ -4,6 +4,7 @@ namespace BarrioSuite\Agents;
 
 use BarrioSuite\Ai;
 use BarrioSuite\Database\Db;
+use BarrioSuite\Vectors;
 use WP_Error;
 
 /**
@@ -15,9 +16,6 @@ use WP_Error;
 final class Embeddings {
 
 	public const CRON = 'barrio_agents_embed';
-
-	// I caratteri di un pezzo: corto, dice una cosa sola, e dieci risultati restano pochi per il modello.
-	private const CHUNK = 1000;
 
 	// I vettori che si calcolano al più in una volta, da WP-Cron o prima di una ricerca: una richiesta ciascuno.
 	private const BATCH = 20;
@@ -39,9 +37,6 @@ final class Embeddings {
 	// sotto 0,72), i ricordi veri partivano da 0,77.
 	private const RECALL = 0.75;
 
-	// I vettori normalizzati si salvano in int8, ogni numero per SCALE: il coseno è il prodotto scalare diviso SCALE².
-	private const SCALE = 127;
-
 	/**
 	 * I pezzi dei messaggi di testo dell'utente e del modello da $first in poi, tranne i troppo corti, scritti in $date,
 	 * come righe senza vettore: lo calcola WP-Cron subito dopo, per non rallentare la chat, o la ricerca, se manca ancora.
@@ -55,7 +50,7 @@ final class Embeddings {
 			if ( ! in_array( $message['role'] ?? null, [ 'user', 'model' ], true ) || self::short( $text ) ) {
 				continue;
 			}
-			foreach ( self::chunks( $text ) as [ $start, $length ] ) {
+			foreach ( Vectors::chunks( $text ) as [ $start, $length ] ) {
 				Db::insert(
 					Db::table( 'agents_embeddings' ),
 					[
@@ -76,28 +71,6 @@ final class Embeddings {
 
 	public static function short( string $text ): bool {
 		return preg_match_all( '/[\p{L}\p{N}]+/u', $text ) < self::WORDS;
-	}
-
-	/**
-	 * Inizio e lunghezza, in caratteri, dei pezzi di un testo: al più CHUNK, tagliati a un a capo o a uno spazio nella
-	 * loro seconda metà.
-	 *
-	 * @return list<array{int, int}>
-	 */
-	public static function chunks( string $text ): array {
-		$chunks = [];
-		$total  = mb_strlen( $text );
-		for ( $start = 0; $start < $total; $start += $length ) {
-			$length = min( self::CHUNK, $total - $start );
-			if ( $start + $length < $total ) {
-				$piece  = mb_substr( $text, $start, $length );
-				$cut    = mb_strrpos( $piece, "\n", intdiv( self::CHUNK, 2 ) );
-				$cut    = false === $cut ? mb_strrpos( $piece, ' ', intdiv( self::CHUNK, 2 ) ) : $cut;
-				$length = false === $cut ? $length : $cut + 1;
-			}
-			$chunks[] = [ $start, $length ];
-		}
-		return $chunks;
 	}
 
 	// Un altro modello in Barrio → Impostazioni: i vettori dell'altro si ricalcolano in background.
@@ -142,7 +115,7 @@ final class Embeddings {
 		foreach ( $rows as $row ) {
 			$messages[ $row['chat_id'] ] ??= (array) json_decode( (string) Db::var( $wpdb->prepare( 'SELECT messages FROM %i WHERE id = %d', $chats, $row['chat_id'] ) ), true );
 			$text                          = mb_substr( (string) ( $messages[ $row['chat_id'] ][ (int) $row['message'] ]['text'] ?? '' ), (int) $row['start'], (int) $row['length'] );
-			$vector                        = '' === trim( $text ) ? null : self::vector( $text );
+			$vector                        = '' === trim( $text ) ? null : Vectors::of( $text );
 			if ( is_wp_error( $vector ) ) {
 				return false;
 			}
@@ -172,7 +145,7 @@ final class Embeddings {
 	 */
 	public static function search( string $query, string $from, string $to, int $current, bool $memory = false ): array|WP_Error {
 		global $wpdb;
-		$vector = self::vector( $query, true );
+		$vector = Vectors::of( $query, true );
 		if ( is_wp_error( $vector ) ) {
 			return $vector;
 		}
@@ -180,7 +153,7 @@ final class Embeddings {
 			self::embed( get_current_user_id(), $current );
 		}
 		$wanted = (array) unpack( 'c*', $vector );
-		$min    = ( $memory ? self::RECALL : self::THRESHOLD ) * self::SCALE ** 2;
+		$min    = $memory ? self::RECALL : self::THRESHOLD;
 		$hits   = [];
 		$last   = 0;
 		// ponytail: il coseno con ogni vettore dell'utente in PHP, a blocchi di 1000 righe: regge le decine di migliaia
@@ -201,10 +174,7 @@ final class Embeddings {
 			);
 			$read = count( $rows );
 			foreach ( $rows as $row ) {
-				$score = 0;
-				foreach ( (array) unpack( 'c*', (string) $row['embedding'] ) as $i => $value ) {
-					$score += $wanted[ $i ] * $value;
-				}
+				$score = Vectors::cosine( $wanted, (string) $row['embedding'] );
 				if ( $score >= $min ) {
 					$hits[] = [ 'score' => $score ] + array_diff_key( $row, [ 'embedding' => true ] );
 				}
@@ -228,20 +198,5 @@ final class Embeddings {
 			];
 		}
 		return $results;
-	}
-
-	private static function vector( string $text, bool $query = false ): string|WP_Error {
-		$values = Ai::embed( $text, $query );
-		return is_wp_error( $values ) ? $values : self::int8( $values );
-	}
-
-	/**
-	 * Un vettore normalizzato e in int8: ogni numero è tra -1 e 1, quindi tra -127 e 127 per SCALE.
-	 *
-	 * @param array<float> $values
-	 */
-	public static function int8( array $values ): string {
-		$norm = sqrt( array_sum( array_map( static fn( float $value ): float => $value * $value, $values ) ) ) ?: 1.0;
-		return pack( 'c*', ...array_map( static fn( float $value ): int => (int) round( $value / $norm * self::SCALE ), $values ) );
 	}
 }

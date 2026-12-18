@@ -1,7 +1,26 @@
 RootQuery.hbBanner(language: String): HbBanner
+RootQuery.hbChatbot(language: String): HbChatbot
 RootQuery.hbCompanyInfo: HbCompanyInfo
 RootQuery.hbOpeningHours(language: String): HbOpeningHours
 RootQuery.hbPopup(language: String): HbPopup
+RootMutation.hbAskChatbot(input: HbAskChatbotInput!): HbAskChatbotPayload
+
+input HbAskChatbotInput {
+  clientMutationId: String
+  history: [HbChatbotMessageInput!]
+  language: String
+  question: String!
+  token: String
+}
+
+type HbAskChatbotPayload {
+  clientMutationId: String
+  contact: HbChatbotContact
+  links: [HbChatbotLink!]!
+  text: String!
+  token: String
+  type: HbChatbotAnswerTypeEnum!
+}
 
 type HbBanner {
   databaseId: Int!
@@ -14,6 +33,40 @@ type HbBanner {
 type HbBannerCta {
   target: String!
   url: String!
+}
+
+type HbChatbot {
+  isFloating: Boolean!
+  name: String!
+  notice: String!
+  welcome: String!
+}
+
+enum HbChatbotAnswerTypeEnum {
+  ANSWER
+  CHAT
+  UNKNOWN
+}
+
+type HbChatbotContact {
+  label: String!
+  target: String!
+  url: String!
+}
+
+type HbChatbotLink {
+  title: String!
+  url: String!
+}
+
+input HbChatbotMessageInput {
+  role: HbChatbotRoleEnum!
+  text: String!
+}
+
+enum HbChatbotRoleEnum {
+  MODEL
+  USER
 }
 
 type HbCompanyAddress {

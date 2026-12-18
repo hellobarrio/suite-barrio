@@ -8,6 +8,7 @@ import { AgentsCard } from '../../../modules/agents/assets/src/Agents.js';
 import { AltCard } from '../../../modules/alt/assets/src/Alt.js';
 import { AnalyticsCard } from '../../../modules/analytics/assets/src/Analytics.js';
 import { BannersCard } from '../../../modules/banners/assets/src/Banners.js';
+import { ChatbotCard } from '../../../modules/chatbot/assets/src/Chatbot.js';
 import { CompanyCard } from '../../../modules/company/assets/src/Company.js';
 import { FormsCard } from '../../../modules/forms/assets/src/forms/FormsCard.js';
 import { HoursCard } from '../../../modules/hours/assets/src/Hours.js';
@@ -49,6 +50,7 @@ export function Dashboard() {
 				<ContentsCard />
 				<PerformanceCard />
 				<AgentsCard />
+				<ChatbotCard />
 			</div>
 		</div>
 	);

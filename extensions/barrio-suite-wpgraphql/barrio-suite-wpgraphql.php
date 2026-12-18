@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:       Barrio Suite WPGraphQL
- * Description:       The Barrio Suite forms, SEO, popups, banners, opening hours and company details in WPGraphQL, for headless frontends.
+ * Description:       The Barrio Suite forms, SEO, popups, banners, opening hours, company details and chatbot in WPGraphQL, for headless frontends.
  * Version:           0.1.6
  * Requires at least: 6.9
  * Requires PHP:      8.2
@@ -45,7 +45,7 @@ function barrio_wpgraphql_list( string $type, string $description = '' ): array 
 require __DIR__ . '/frontend.php';
 barrio_wpgraphql_frontend_boot();
 
-foreach ( [ 'forms', 'seo', 'popups', 'banners', 'hours', 'company' ] as $barrio_module ) {
+foreach ( [ 'forms', 'seo', 'popups', 'banners', 'hours', 'company', 'chatbot' ] as $barrio_module ) {
 	require __DIR__ . "/{$barrio_module}.php";
 	add_action(
 		"barrio_{$barrio_module}_loaded",

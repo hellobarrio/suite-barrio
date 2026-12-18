@@ -32,6 +32,7 @@ spl_autoload_register(
 			'BarrioSuite\\Popups\\'      => '/modules/popups/src/',
 			'BarrioSuite\\Analytics\\'   => '/modules/analytics/src/',
 			'BarrioSuite\\Agents\\'      => '/modules/agents/src/',
+			'BarrioSuite\\Chatbot\\'     => '/modules/chatbot/src/',
 			'BarrioSuite\\'              => '/src/',
 		];
 		foreach ( $roots as $prefix => $dir ) {

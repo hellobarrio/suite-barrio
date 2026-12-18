@@ -235,8 +235,8 @@ function barrio_wpgraphql_seo_post( Post $node ): ?WP_Post {
 }
 
 /**
- * ponytail: i testi predefiniti sono nella lingua della richiesta, non in quella del contenuto, perché il core
- * non sa la lingua di un contenuto; servirà un filtro del plugin multilingua se un sito tradotto ne ha bisogno.
+ * ponytail: i testi predefiniti sono nella lingua della richiesta, non in quella del contenuto; se un sito tradotto
+ * ne ha bisogno, I18n::in( I18n::post( $post ), … ).
  *
  * @return array<string, mixed>|null
  */

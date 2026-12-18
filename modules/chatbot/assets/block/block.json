@@ -1,0 +1,17 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "barrio/chatbot",
+	"title": "Chatbot",
+	"category": "widgets",
+	"icon": "admin-comments",
+	"description": "Shows the chatbot of Barrio Suite in the page, in place of its floating button.",
+	"keywords": [ "chat", "assistant", "AI", "barrio" ],
+	"textdomain": "barrio-suite",
+	"supports": {
+		"html": false,
+		"customClassName": false,
+		"multiple": false
+	},
+	"editorScript": "file:./index.js"
+}

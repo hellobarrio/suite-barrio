@@ -3,7 +3,7 @@
 namespace BarrioSuite;
 
 // Le cartelle del plugin in uploads con file che non si leggono dal web: i file dei form, le copie dei media degli
-// Agenti AI.
+// Agenti AI, i documenti del Chatbot ancora da estrarre.
 final class Folder {
 
 	// Al primo file. .htaccess e web.config bloccano l'accesso diretto su Apache e IIS; su Nginx non contano, e protegge

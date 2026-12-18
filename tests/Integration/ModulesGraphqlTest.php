@@ -3,11 +3,13 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Banners\BannerRepository;
+use BarrioSuite\Chatbot\Knowledge;
+use BarrioSuite\Crypto;
 use BarrioSuite\Popups\PopupRepository;
 use WP_Locale_Switcher;
 use WP_UnitTestCase;
 
-// Popup, banner, orari e dati aziendali in barrio-suite-wpgraphql. Gira solo con WPGraphQL, come WpGraphqlTest.
+// Popup, banner, orari, dati aziendali e chatbot in barrio-suite-wpgraphql. Gira solo con WPGraphQL, come WpGraphqlTest.
 final class ModulesGraphqlTest extends WP_UnitTestCase {
 
 	// Le query di hello_standard (lib/data/queries, lib/fragments.ts), con i nomi del foglio di porting.
@@ -37,6 +39,24 @@ final class ModulesGraphqlTest extends WP_UnitTestCase {
 			shareCapital mobile taxCode invoiceCode email privacyEmail vatId certifiedEmail legalName registrationNumber phone
 		}
 	}';
+
+	// Il chatbot di hello_standard (Chatbot nel foglio di porting).
+	private const GET_CHATBOT = 'query hbChatbot($language: String = "it") {
+		hbChatbot(language: $language) { name welcome notice isFloating }
+	}';
+
+	private const ASK_CHATBOT = 'mutation askChatbot($input: HbAskChatbotInput!) {
+		hbAskChatbot(input: $input) { type text links { title url } contact { label url target } token }
+	}';
+
+	private const TEXTS = [
+		'name'       => 'Assistente',
+		'welcome'    => 'Ciao!',
+		'unknown'    => 'Non ho questa informazione.',
+		'notice'     => 'Non scrivere dati personali.',
+		'link_label' => 'Scrivici',
+		'link_url'   => 'http://example.org/contatti/',
+	];
 
 	// I campi che il prototipo non aveva.
 	private const NEW_POPUP = '{ hbPopup { content days startsAt endsAt } }';
@@ -73,7 +93,12 @@ final class ModulesGraphqlTest extends WP_UnitTestCase {
 	public function test_the_schema_matches_the_snapshot(): void {
 		$this->assertStringEqualsFile(
 			dirname( __DIR__ ) . '/fixtures/wpgraphql-modules-schema.txt',
-			WpGraphqlTest::sdl( [ 'RootQuery' => [ 'hbBanner', 'hbCompanyInfo', 'hbOpeningHours', 'hbPopup' ] ] )
+			WpGraphqlTest::sdl(
+				[
+					'RootQuery'    => [ 'hbBanner', 'hbChatbot', 'hbCompanyInfo', 'hbOpeningHours', 'hbPopup' ],
+					'RootMutation' => [ 'hbAskChatbot' ],
+				]
+			)
 		);
 	}
 
@@ -85,6 +110,7 @@ final class ModulesGraphqlTest extends WP_UnitTestCase {
 			'banners' => 'hbBanner',
 			'hours'   => 'hbOpeningHours',
 			'company' => 'hbCompanyInfo',
+			'chatbot' => 'hbChatbot',
 		];
 		foreach ( array_keys( $fields ) as $module ) {
 			remove_action( 'graphql_register_types', "barrio_wpgraphql_register_{$module}", 9 );
@@ -529,6 +555,192 @@ final class ModulesGraphqlTest extends WP_UnitTestCase {
 			],
 			$this->query( $contacts )['hbCompanyInfo']['address']
 		);
+	}
+
+	public function test_the_chatbot_is_the_one_of_the_site_in_the_requested_language(): void {
+		$this->assertNull( $this->query( self::GET_CHATBOT )['hbChatbot'], 'Off.' );
+		update_option(
+			'barrio_chatbot',
+			[
+				'enabled'  => true,
+				'floating' => false,
+				'texts'    => [
+					'it' => self::TEXTS,
+					'en' => [ 'name' => 'Assistant' ] + array_fill_keys( array_keys( self::TEXTS ), '' ),
+				],
+			]
+		);
+		$this->assertNull( $this->query( self::GET_CHATBOT )['hbChatbot'], 'Without the AI of Google.' );
+
+		$this->ready();
+		$this->assertSame(
+			[
+				'name'       => 'Assistente',
+				'welcome'    => 'Ciao!',
+				'notice'     => 'An AI answers. Non scrivere dati personali.',
+				'isFloating' => false,
+			],
+			$this->query( self::GET_CHATBOT )['hbChatbot']
+		);
+		$english = $this->query( self::GET_CHATBOT, [ 'language' => 'en' ] )['hbChatbot'];
+		$this->assertSame( [ 'Assistant', 'Ciao!' ], [ $english['name'], $english['welcome'] ], 'An empty text is the one of the main language.' );
+		$this->assertSame( 'Assistente', $this->query( self::GET_CHATBOT, [ 'language' => 'de' ] )['hbChatbot']['name'] );
+	}
+
+	public function test_a_question_gets_the_answer_of_the_site_with_its_links_on_the_frontend(): void {
+		openssl_pkey_export( openssl_pkey_new( [ 'private_key_bits' => 2048 ] ), $key );
+		$this->ready( (string) $key );
+		$answers = [
+			[
+				'type'    => 'answer',
+				'text'    => 'Dal martedì alla domenica.',
+				'sources' => [ 1 ],
+			],
+			...array_fill(
+				0,
+				3,
+				[
+					'type'    => 'chat',
+					'text'    => 'Ciao!',
+					'sources' => [],
+				]
+			),
+		];
+		$read    = [];
+		add_filter(
+			'pre_http_request',
+			static function ( mixed $pre, array $args, string $url ) use ( &$answers, &$read ): array {
+				$body = [ 'access_token' => 'ya29.test' ];
+				if ( str_ends_with( $url, ':embedContent' ) ) {
+					// Tutti i testi uguali: la ricerca trova sempre la pagina.
+					$body = [ 'embedding' => [ 'values' => array_fill( 0, 768, 1 ) ] ];
+				} elseif ( str_ends_with( $url, ':generateContent' ) ) {
+					$read[] = json_decode( $args['body'], true )['contents'][0]['parts'][0]['text'];
+					$body   = [ 'candidates' => [ [ 'content' => [ 'parts' => [ [ 'text' => wp_json_encode( array_shift( $answers ) ) ] ] ] ] ] ];
+				}
+				return [
+					'headers'  => [],
+					'body'     => (string) wp_json_encode( $body ),
+					'response' => [ 'code' => 200 ],
+					'cookies'  => [],
+				];
+			},
+			10,
+			3
+		);
+		$this->set_permalink_structure( '/%postname%/' );
+		update_option(
+			'barrio_chatbot',
+			[
+				'enabled' => true,
+				'new_tab' => true,
+				'texts'   => [ 'it' => self::TEXTS ],
+			]
+		);
+		update_option( 'barrio_frontend', [ 'url' => 'https://www.libreria.it' ] );
+		self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_title'   => 'Orari',
+				'post_name'    => 'orari',
+				'post_content' => '<p>La libreria è aperta dal martedì alla domenica.</p>',
+			]
+		);
+		// WP-Cron, un giro dopo l'altro: la pagina diventa una fonte con i suoi vettori.
+		$rounds = 0;
+		do {
+			wp_clear_scheduled_hook( Knowledge::CRON );
+			do_action( 'barrio_chatbot_index' );
+		} while ( ++$rounds < 5 && wp_next_scheduled( Knowledge::CRON ) );
+
+		$history = [
+			[
+				'role' => 'USER',
+				'text' => 'Ciao',
+			],
+			[
+				'role' => 'MODEL',
+				'text' => 'Ciao! Come posso aiutarti?',
+			],
+		];
+		$this->assertSame(
+			[
+				'type'    => 'ANSWER',
+				'text'    => 'Dal martedì alla domenica.',
+				'links'   => [
+					[
+						'title' => 'Orari',
+						'url'   => 'https://www.libreria.it/orari/',
+					],
+				],
+				'contact' => null,
+				'token'   => null,
+			],
+			$this->ask( 'Quando siete aperti?', [ 'history' => $history ] )
+		);
+		$this->assertStringContainsString( "Visitor: Ciao\nAssistant: Ciao! Come posso aiutarti?", $read[0] );
+
+		update_option( 'barrio_chatbot', [ 'save_conversations' => true ] + get_option( 'barrio_chatbot' ) );
+		$token = $this->ask( 'Ciao' )['token'];
+		$this->assertMatchesRegularExpression( '/^[0-9a-f]{32}$/', (string) $token );
+		$this->assertSame( $token, $this->ask( 'Grazie', [ 'token' => $token ] )['token'], 'The same conversation.' );
+
+		$server = $_SERVER;
+		try {
+			$_SERVER['REMOTE_ADDR'] = '203.0.113.30';
+			update_option( 'barrio_chatbot', [ 'visitor_messages' => 1 ] + get_option( 'barrio_chatbot' ) );
+			$this->assertSame( 'CHAT', $this->ask( 'Ciao' )['type'] );
+			$this->assertSame( 'UNKNOWN', $this->ask( 'Ciao' )['type'], 'A browser without a user has the limit of its IP.' );
+		} finally {
+			$_SERVER = $server;
+		}
+
+		update_option( 'barrio_chatbot', [ 'enabled' => false ] + get_option( 'barrio_chatbot' ) );
+		$this->assertSame(
+			[
+				'type'    => 'UNKNOWN',
+				'text'    => 'Non ho questa informazione.',
+				'links'   => [],
+				'contact' => [
+					'label'  => 'Scrivici',
+					'url'    => 'https://www.libreria.it/contatti/',
+					'target' => '_blank',
+				],
+				'token'   => null,
+			],
+			$this->ask( 'Quando siete aperti?' ),
+			'Off, the message of the settings without asking Google.'
+		);
+		$this->assertCount( 4, $read );
+
+		$response = graphql(
+			[
+				'query'     => self::ASK_CHATBOT,
+				'variables' => [ 'input' => [ 'question' => str_repeat( 'a', 501 ) ] ],
+			]
+		);
+		$this->assertSame( 'Write a question of up to 500 characters.', $response['errors'][0]['message'] );
+	}
+
+	// L'AI di Google pronta; con la chiave anche per le richieste, che pre_http_request simula.
+	private function ready( string $key = '' ): void {
+		$account = [
+			'project_id'   => 'libreria',
+			'client_email' => 'barrio@libreria.iam.gserviceaccount.com',
+			'private_key'  => $key,
+		];
+		update_option( 'barrio_google', Crypto::encrypt( (string) wp_json_encode( $account ) ), false );
+		update_option( 'barrio_ai', [ 'model' => 'publishers/google/models/gemini-2.5-flash' ], false );
+	}
+
+	/**
+	 * Una domanda, come la manda la rotta di hello_standard.
+	 *
+	 * @param array<string, mixed> $input
+	 * @return array<string, mixed>
+	 */
+	private function ask( string $question, array $input = [] ): array {
+		return $this->query( self::ASK_CHATBOT, [ 'input' => [ 'question' => $question ] + $input + [ 'language' => 'it' ] ] )['hbAskChatbot'];
 	}
 
 	/**

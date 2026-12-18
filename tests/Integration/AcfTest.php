@@ -41,6 +41,8 @@ final class AcfTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'Needs ACF (WP_ACF=advanced-custom-fields/acf.php).' );
 		}
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		// I filtri dei dati dei blocchi: ACF li aggiunge alla prima chiamata, e la fine di quel test li toglie.
+		acf_get_instance( 'ACF_Local_Meta' )->__construct();
 		$this->hooks  = array_map( static fn( WP_Hook $hook ): WP_Hook => clone $hook, $GLOBALS['wp_filter'] );
 		$this->server = $GLOBALS['wp_rest_server'] ?? null;
 		register_post_type(
@@ -142,9 +144,11 @@ final class AcfTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down(): void {
-		if ( function_exists( 'acf_remove_block_type' ) && acf_get_block_type( 'acf/hero' ) ) {
-			acf_remove_block_type( 'acf/hero' );
-			unregister_block_type( 'acf/hero' );
+		foreach ( [ 'acf/hero', 'acf/faq' ] as $block ) {
+			if ( function_exists( 'acf_remove_block_type' ) && acf_get_block_type( $block ) ) {
+				acf_remove_block_type( $block );
+				unregister_block_type( $block );
+			}
 		}
 		if ( function_exists( 'acf_reset_local' ) ) {
 			acf_reset_local();
@@ -592,6 +596,180 @@ final class AcfTest extends WP_UnitTestCase {
 		$this->assertSame( 'Ciao|Uno,Due', trim( do_blocks( '<!-- wp:acf/hero {"name":"acf/hero","data":{"field_hero_claim":"Ciao","field_hero_points":[{"text":"Uno"},{"text":"Due"}]}} /-->' ) ), 'The format the AI is told.' );
 	}
 
+	public function test_the_chatbot_reads_the_fields_of_a_content_but_not_its_passwords(): void {
+		update_option( 'barrio_chatbot', [ 'post_types' => [ 'book' => true ] ] );
+		$book   = self::factory()->post->create(
+			[
+				'post_type'    => 'book',
+				'post_content' => '<p>Un romanzo.</p>',
+			]
+		);
+		$values = [
+			'subtitle'  => 'Una storia <em>vera</em>',
+			'pages'     => 120,
+			'available' => 1,
+			'cover'     => 'paper',
+			'topics'    => [ 'news', 'events' ],
+			'shop'      => [
+				'title'  => 'Compra',
+				'url'    => 'https://example.org/compra',
+				'target' => '',
+			],
+			'place'     => [
+				'address' => 'Piazza Duomo, Alba',
+				'lat'     => 44.7,
+				'lng'     => 8.03,
+			],
+			'related'   => [ self::factory()->post->create( [ 'post_title' => 'Il seguito' ] ) ],
+			'main'      => self::factory()->term->create(
+				[
+					'taxonomy' => 'genre',
+					'name'     => 'Gialli & noir',
+				]
+			),
+			'editor'    => get_current_user_id(),
+			'chapters'  => [
+				[
+					'title'  => 'Primo',
+					'secret' => 'nascosto',
+				],
+			],
+			'code'      => 'segreto',
+			'details'   => [ 'isbn' => '978-88' ],
+		];
+		foreach ( $values as $name => $value ) {
+			update_field( "field_book_{$name}", $value, $book );
+		}
+		// Gruppi che l'editor di ACF non mostra in un libro pubblicato.
+		update_field( 'field_statuses_note', 'Solo nelle bozze', $book );
+		update_field( 'field_off_old', 'Gruppo spento', $book );
+		do_action( 'barrio_chatbot_index' );
+
+		$this->assertSame(
+			"Un romanzo.\nSubtitle: Una storia vera\nPages: 120\nCover: Paper\nTopics: News, Events\nShop: Compra https://example.org/compra\nPlace: Piazza Duomo, Alba\nRelated: Il seguito\nMain: Gialli & noir\n"
+			. ( acf_get_field_type( 'repeater' ) ? "Title: Primo\n" : '' ) . 'ISBN: 978-88',
+			$this->chunks( $book )
+		);
+	}
+
+	public function test_the_chatbot_leaves_the_hours_out_of_a_field_and_reads_a_flexible_content(): void {
+		update_option( 'barrio_chatbot', [ 'post_types' => [ 'page' => true ] ] );
+		update_option(
+			'barrio_hours',
+			[
+				'week' => array_fill(
+					1,
+					7,
+					[
+						[
+							'open'  => '09:00',
+							'close' => '13:00',
+						],
+					]
+				),
+			]
+		);
+		$flexible = (bool) acf_get_field_type( 'flexible_content' );
+		$fields   = [ 'intro' => [ 'type' => 'wysiwyg' ] ];
+		if ( $flexible ) {
+			$fields['sections'] = [
+				'type'    => 'flexible_content',
+				'layouts' => [
+					[
+						'key'        => 'layout_price',
+						'name'       => 'price',
+						'label'      => 'Price',
+						'sub_fields' => [
+							[
+								'key'   => 'field_page_item',
+								'name'  => 'item',
+								'label' => 'Item',
+								'type'  => 'text',
+							],
+						],
+					],
+				],
+			];
+		}
+		$this->group( 'page', [ 'post_type', '==', 'page' ], $fields );
+		$page = self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_content' => '<p>Chi siamo.</p>',
+			]
+		);
+		// Un WYSIWYG di ACF esegue gli shortcode: gli Orari resterebbero com'erano all'indicizzazione.
+		update_field( 'field_page_intro', '<p>Siamo aperti.</p>[barrio_hours]', $page );
+		if ( $flexible ) {
+			update_field(
+				'field_page_sections',
+				[
+					[
+						'acf_fc_layout'   => 'price',
+						'field_page_item' => 'Pizza 8 euro',
+					],
+				],
+				$page
+			);
+		}
+		do_action( 'barrio_chatbot_index' );
+
+		$this->assertSame( "Chi siamo.\nIntro: Siamo aperti." . ( $flexible ? "\nItem: Pizza 8 euro" : '' ), $this->chunks( $page ) );
+		wp_dequeue_script_module( '@barrio/hours' );
+	}
+
+	public function test_a_content_made_only_of_acf_blocks_is_in_the_knowledge_of_the_chatbot(): void {
+		if ( ! function_exists( 'acf_register_block_type' ) ) {
+			$this->markTestSkipped( 'Blocks need ACF PRO.' );
+		}
+		update_option( 'barrio_chatbot', [ 'post_types' => [ 'page' => true ] ] );
+		// Come in un sito headless: senza un modello, il blocco lo mostra il frontend e the_content non dà niente.
+		acf_register_block_type(
+			[
+				'name'  => 'faq',
+				'title' => 'FAQ',
+			]
+		);
+		$this->group(
+			'faq',
+			[ 'block', '==', 'acf/faq' ],
+			[
+				'question' => [ 'type' => 'text' ],
+				'answer'   => [ 'type' => 'wysiwyg' ],
+				'code'     => [ 'type' => 'password' ],
+			]
+		);
+		// Con un modello è già nel testo, come lo vede chi visita il sito.
+		acf_register_block_type(
+			[
+				'name'            => 'hero',
+				'title'           => 'Hero',
+				'render_callback' => static function (): void {
+					echo esc_html( (string) get_field( 'claim' ) );
+				},
+			]
+		);
+		$this->group( 'hero', [ 'block', '==', 'acf/hero' ], [ 'claim' => [ 'type' => 'text' ] ] );
+		$page  = self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_content' => '<!-- wp:acf/hero {"name":"acf/hero","data":{"field_hero_claim":"Benvenuti al lago"}} /-->'
+					. '<!-- wp:acf/faq {"name":"acf/faq","data":{"field_faq_question":"Si può prenotare?","field_faq_answer":"<p>Sì, al telefono.</p>","field_faq_code":"segreto"}} /-->'
+					. '<!-- wp:group --><div class="wp-block-group"><!-- wp:acf/faq {"name":"acf/faq","data":{"question":"C\'è il parcheggio?","_question":"field_faq_question"}} /--></div><!-- /wp:group -->',
+			]
+		);
+		$other = self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_content' => '<!-- wp:acf/faq {"name":"acf/faq","data":{"field_faq_question":"Avete il Wi-Fi?"}} /-->',
+			]
+		);
+		do_action( 'barrio_chatbot_index' );
+
+		$this->assertSame( "Benvenuti al lago\nQuestion: Si può prenotare?\nAnswer: Sì, al telefono.\nQuestion: C'è il parcheggio?", $this->chunks( $page ), 'Inside other blocks too, by key or by name.' );
+		$this->assertSame( 'Question: Avete il Wi-Fi?', $this->chunks( $other ), 'Not the values of the block of another content.' );
+	}
+
 	public function test_the_ai_creates_changes_trashes_and_undoes_the_acf_structure(): void {
 		$this->agents();
 		$keys   = static fn( array $fields ): array => array_column( $fields, 'key', 'name' );
@@ -939,6 +1117,12 @@ final class AcfTest extends WP_UnitTestCase {
 		Seo::register_meta();
 		update_option( 'barrio_agents', array_fill_keys( [ 'mcp', 'chat' ], array_map( static fn( array $switches ): array => array_fill_keys( $switches, true ), Module::groups() ) ) );
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- il server REST di WordPress.
+	}
+
+	// I pezzi di un contenuto nella conoscenza del chatbot, senza i vettori: senza l'AI di Google non si calcolano.
+	private function chunks( int $post ): string {
+		global $wpdb;
+		return implode( "\n", Db::col( $wpdb->prepare( 'SELECT c.text FROM %i c JOIN %i s ON s.id = c.source_id WHERE s.post_id = %d ORDER BY c.position', Db::table( 'chatbot_chunks' ), Db::table( 'chatbot_sources' ), $post ) ) );
 	}
 
 	/** @param array<string, mixed> $input */

@@ -8,7 +8,7 @@ Stable tag: 0.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-The Barrio Suite forms, SEO, popups, banners, opening hours and company details in WPGraphQL, for headless frontends.
+The Barrio Suite forms, SEO, popups, banners, opening hours, company details and chatbot in WPGraphQL, for headless frontends.
 
 == Description ==
 
@@ -17,11 +17,12 @@ Adds the Barrio Suite modules to the WPGraphQL schema, with the conventions of W
 * forms: `hbForm`, `hbForms` and `hbSubmitForm`. Submissions go through the same pipeline as the REST API, spam checks and file checks included, and a rejected one comes back with an error for each field;
 * SEO: `seo` on every public content type and taxonomy, `hbSeoSettings`, `hbSeoSchema`, `hbSitemap`, `hbRedirects`, `hbLlms` and `hbLlmsFull`, with the same data as the head, the sitemap and llms.txt of WordPress;
 * popups, banners and opening hours: `hbPopup`, `hbBanner` and `hbOpeningHours`, the same popup, banner and hours as on WordPress: the days before a popup comes back, the period of popups and banners, the current and the usual week, the special days with their notes and the hours as HH:MM;
-* company details: `hbCompanyInfo`, the name, contacts, legal data, offices and profiles of Barrio → Company details.
+* company details: `hbCompanyInfo`, the name, contacts, legal data, offices and profiles of Barrio → Company details;
+* chatbot: `hbChatbot`, the texts of the chat, and `hbAskChatbot`, the questions of the visitors, with the same answers and limits as the chatbot on WordPress.
 
 Each part only works while its Barrio Suite module is on. Without WPGraphQL there is no schema.
 
-In Barrio → Settings, "Headless frontend" has the address of the headless site, its revalidation token and a button to clear its cache by hand. In GraphQL the links of the SEO data (canonical, JSON-LD, llms.txt) point to that address; images stay on WordPress. When something the site shows changes (a page or a post, the alt text of an image attached to it, a menu, a form, the SEO, a popup or a banner, also when its period starts or ends, the opening hours, the company details, the order of a list), WordPress asks the frontend to clear its cache at `/api/revalidate/`, at the end of the request, with the cache tags of Suite Barrio and the token, which the frontend can check. If the frontend does not answer or refuses the request, the tags it did not get are sent again with the next request, once by themselves five minutes later, or with Retry, and until then the card shows how many there are and the error. The same fields are a step of the launch guide, done when the address is saved and no tag is waiting.
+In Barrio → Settings, "Headless frontend" has the address of the headless site, its revalidation token and a button to clear its cache by hand. In GraphQL the links of the SEO data (canonical, JSON-LD, llms.txt) and of the answers of the chatbot point to that address; images stay on WordPress. When something the site shows changes (a page or a post, the alt text of an image attached to it, a menu, a form, the SEO, a popup or a banner, also when its period starts or ends, the opening hours, the company details, the chatbot, the order of a list), WordPress asks the frontend to clear its cache at `/api/revalidate/`, at the end of the request, with the cache tags of Suite Barrio and the token, which the frontend can check. If the frontend does not answer or refuses the request, the tags it did not get are sent again with the next request, once by themselves five minutes later, or with Retry, and until then the card shows how many there are and the error. The same fields are a step of the launch guide, done when the address is saved and no tag is waiting.
 
 Frontends written for the previous Suite Barrio plugin keep the shape of their queries, with new names and some new values: the porting guide is `docs/graphql-porting.md` in https://github.com/hellobarrio/suite-barrio (branch `stable`).
 

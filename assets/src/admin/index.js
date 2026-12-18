@@ -23,6 +23,13 @@ import {
 	analyticsSection,
 } from '../../../modules/analytics/assets/src/Analytics.js';
 import {
+	CHATBOT,
+	ChatbotConversations,
+	chatbotSection,
+	usageSection,
+} from '../../../modules/chatbot/assets/src/Chatbot.js';
+import { ChatbotKnowledge } from '../../../modules/chatbot/assets/src/Knowledge.js';
+import {
 	BANNERS,
 	BannersTab,
 } from '../../../modules/banners/assets/src/Banners.js';
@@ -62,6 +69,8 @@ const params = new URLSearchParams( window.location.search );
 const HOURS_SECTIONS = [ hoursSection ];
 const COMPANY_SECTIONS = [ companySection ];
 const PERFORMANCE_SECTIONS = [ performanceSection ];
+const CHATBOT_SECTIONS = [ chatbotSection ];
+const USAGE_SECTIONS = [ usageSection ];
 const AGENTS_SECTIONS = [
 	agentsSection,
 	...( window.barrioAdmin.whatsapp ? [ whatsappSection ] : [] ),
@@ -245,6 +254,53 @@ const PAGES = {
 			/>
 		) : (
 			<AgentsChat />
+		),
+	},
+	'barrio-chatbot': {
+		title: CHATBOT.title,
+		description: __(
+			'Answers the visitors of the site only with its contents, the documents and the texts you give it; when it does not know, it says so and gives your contact. The questions of the visitors go to Google AI.',
+			'barrio-suite'
+		),
+		page: (
+			<Tabs
+				page="barrio-chatbot"
+				tabs={ [
+					[
+						'',
+						CHATBOT.title,
+						() => (
+							<General
+								title={ CHATBOT.title }
+								sections={ CHATBOT_SECTIONS }
+							/>
+						),
+					],
+					[
+						'knowledge',
+						__( 'Knowledge', 'barrio-suite' ),
+						ChatbotKnowledge,
+					],
+					[
+						'conversations',
+						__( 'Conversations', 'barrio-suite' ),
+						ChatbotConversations,
+					],
+					[
+						'usage',
+						__( 'Limits and usage', 'barrio-suite' ),
+						() => (
+							<General
+								title={ __(
+									'Limits and usage',
+									'barrio-suite'
+								) }
+								sections={ USAGE_SECTIONS }
+							/>
+						),
+					],
+				] }
+			/>
 		),
 	},
 };

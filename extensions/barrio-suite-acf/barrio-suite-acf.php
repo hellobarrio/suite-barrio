@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:       Barrio Suite ACF
- * Description:       The fields of Advanced Custom Fields in the columns of the admin lists of Barrio Suite, to sort and filter, and in its AI agents, to read and fill in, with the content types, taxonomies and field groups of ACF.
+ * Description:       The fields of Advanced Custom Fields in the columns of the admin lists of Barrio Suite, to sort and filter, in its AI agents, to read and fill in, with the content types, taxonomies and field groups of ACF, and in the knowledge of its chatbot.
  * Version:           0.1.6
  * Requires at least: 6.9
  * Requires PHP:      8.2
@@ -18,6 +18,7 @@ defined( 'ABSPATH' ) || exit;
 
 require __DIR__ . '/columns.php';
 require __DIR__ . '/agents.php';
+require __DIR__ . '/chatbot.php';
 add_action(
 	'barrio_columns_loaded',
 	static function (): void {
@@ -31,6 +32,14 @@ add_action(
 	static function (): void {
 		if ( function_exists( 'acf_get_field_groups' ) ) {
 			barrio_acf_agents_boot();
+		}
+	}
+);
+add_action(
+	'barrio_chatbot_loaded',
+	static function (): void {
+		if ( function_exists( 'acf_get_field_groups' ) ) {
+			barrio_acf_chatbot_boot();
 		}
 	}
 );

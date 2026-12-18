@@ -2,11 +2,13 @@
 
 namespace BarrioSuite;
 
+use WP_Post;
+
 /**
  * Lingue di tutti i moduli. Il core conosce solo la lingua del sito: un plugin multilingua si collega con
  * un'estensione (extensions/barrio-suite-wpml) che usa i filtri barrio_languages,
- * barrio_current_language, barrio_locale, l'azione barrio_switch_language e, per l'admin,
- * barrio_language_flags. Senza estensione le traduzioni salvate restano nel database e tornano attive con
+ * barrio_current_language, barrio_post_language, barrio_locale, l'azione barrio_switch_language e, per
+ * l'admin, barrio_language_flags. Senza estensione le traduzioni salvate restano nel database e tornano attive con
  * l'estensione.
  */
 final class I18n {
@@ -21,6 +23,11 @@ final class I18n {
 	// La lingua della pagina che si sta mostrando.
 	public static function current(): string {
 		return self::resolve( apply_filters( 'barrio_current_language', null ) );
+	}
+
+	// La lingua di un contenuto, se un plugin multilingua la dice, altrimenti la principale.
+	public static function post( WP_Post $post ): string {
+		return self::resolve( apply_filters( 'barrio_post_language', null, $post ) );
 	}
 
 	// La lingua richiesta se è attiva, altrimenti la principale.

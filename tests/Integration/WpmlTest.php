@@ -2,6 +2,9 @@
 
 namespace BarrioSuite\Tests\Integration;
 
+use BarrioSuite\Chatbot\Knowledge;
+use BarrioSuite\Crypto;
+use BarrioSuite\Database\Db;
 use BarrioSuite\I18n;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -91,6 +94,72 @@ final class WpmlTest extends WP_UnitTestCase {
 		$this->assertCount( 3, $listed() );
 
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- il server REST di WordPress.
+	}
+
+	public function test_the_chatbot_finds_a_content_in_its_language_from_wpml_read_in_that_language(): void {
+		add_filter( 'wpml_default_language', static fn(): string => 'it' );
+		add_filter(
+			'wpml_active_languages',
+			static fn(): array => [
+				'it' => [],
+				'en' => [],
+			]
+		);
+		$current = 'it';
+		add_filter(
+			'wpml_current_language',
+			static function () use ( &$current ): string {
+				return $current;
+			}
+		);
+		// Come WPML, con la sua pila: null torna alla lingua di prima.
+		$stack = [];
+		add_action(
+			'wpml_switch_language',
+			static function ( ?string $lang ) use ( &$current, &$stack ): void {
+				if ( null === $lang ) {
+					$current = (string) array_pop( $stack );
+				} else {
+					$stack[] = $current;
+					$current = $lang;
+				}
+			}
+		);
+		add_shortcode( 'lingua', static fn(): string => (string) apply_filters( 'wpml_current_language', null ) );
+		$it = self::factory()->post->create( [ 'post_content' => '<p>Prenotazioni [lingua]</p>' ] );
+		$en = self::factory()->post->create( [ 'post_content' => '<p>Bookings [lingua]</p>' ] );
+		add_filter( 'wpml_element_language_code', static fn( mixed $code, array $args ): ?string => 'post' === $args['element_type'] ? ( $en === $args['element_id'] ? 'en' : 'it' ) : null, 10, 2 );
+		// Vertex AI con lo stesso vettore per ogni testo: ogni pezzo è vicino a ogni domanda, conta solo la lingua.
+		openssl_pkey_export( openssl_pkey_new( [ 'private_key_bits' => 2048 ] ), $key );
+		$account = [
+			'project_id'   => 'hotel-lago',
+			'client_email' => 'barrio@hotel-lago.iam.gserviceaccount.com',
+			'private_key'  => $key,
+		];
+		update_option( 'barrio_google', Crypto::encrypt( (string) wp_json_encode( $account ) ) );
+		add_filter(
+			'pre_http_request',
+			static fn(): array => [
+				'headers'  => [],
+				'body'     => (string) wp_json_encode(
+					[
+						'access_token' => 'ya29.test',
+						'expires_in'   => 3599,
+						'embedding'    => [ 'values' => array_fill( 0, 768, 1 ) ],
+					]
+				),
+				'response' => [ 'code' => 200 ],
+				'cookies'  => [],
+			]
+		);
+		update_option( 'barrio_chatbot', [ 'enabled' => true ] );
+		do_action( 'barrio_chatbot_index' );
+
+		$this->assertSame( [ 'it', 'en' ], array_map( static fn( int $post ): string => (string) Db::var( 'SELECT lang FROM ' . Db::table( 'chatbot_sources' ) . " WHERE post_id = {$post}" ), [ $it, $en ] ) );
+		$this->assertSame( [ 'Bookings en' ], array_column( (array) Knowledge::search( 'booking', 'en' ), 'text' ), 'Read in its language.' );
+		$this->assertSame( [ 'Prenotazioni it' ], array_column( (array) Knowledge::search( 'prenotare', 'it' ), 'text' ) );
+		$this->assertSame( 'it', $current, 'Back to the language of before.' );
+		remove_shortcode( 'lingua' );
 	}
 
 	public function test_the_wpml_language_switcher_is_hidden_only_on_the_barrio_pages(): void {

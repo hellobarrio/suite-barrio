@@ -34,6 +34,11 @@ final class Admin {
 					__( 'Users of this site who write to its AI agents send their messages, and what the tools read on the site, to Google (Vertex AI). Their conversations are kept for 90 days after the last message, and only who wrote them can see them. Privacy policy of Google: %s', 'barrio-suite' ),
 					'https://policies.google.com/privacy'
 				) : '',
+				Modules::is_enabled( 'chatbot' ) ? sprintf(
+					/* translators: %s: address of the privacy policy of Google. */
+					__( 'Visitors who write to the chatbot of this site send their questions, with the last messages of the conversation, to Google (Vertex AI), which answers only from the contents of the site. The conversation stays in their browser until they close the tab; to limit the messages of each visitor, the site keeps a hash of the IP address, not the address, for a day. If the site saves the conversations, it keeps questions and answers, without the IP address or anything else that says who wrote them, for the days chosen in the settings of the chatbot. Privacy policy of Google: %s', 'barrio-suite' ),
+					'https://policies.google.com/privacy'
+				) : '',
 			]
 		);
 		if ( $text ) {

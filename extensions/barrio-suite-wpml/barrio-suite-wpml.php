@@ -37,6 +37,23 @@ add_filter(
 	}
 );
 
+// Null per un tipo che WPML non traduce: vale la lingua principale.
+add_filter(
+	'barrio_post_language',
+	static function ( mixed $lang, WP_Post $post ): mixed {
+		return apply_filters(
+			'wpml_element_language_code', // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- filtro di WPML.
+			null,
+			[
+				'element_id'   => $post->ID,
+				'element_type' => $post->post_type,
+			]
+		) ?? $lang;
+	},
+	10,
+	2
+);
+
 add_filter(
 	'barrio_locale',
 	static fn( string $locale, string $lang ): string => (string) ( barrio_wpml_languages()[ $lang ]['default_locale'] ?? '' ) ?: $locale,

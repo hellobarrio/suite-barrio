@@ -9,6 +9,7 @@ use BarrioSuite\Forms\Submission\Submission;
 use BarrioSuite\I18n;
 use BarrioSuite\Period;
 use BarrioSuite\Roles;
+use BarrioSuite\Visitor;
 use GraphQL\Error\UserError;
 
 defined( 'ABSPATH' ) || exit;
@@ -361,12 +362,9 @@ function barrio_wpgraphql_submit( array $input ): array {
 	$values['_barrio_js'] = '1';
 	$files                = array_filter( $files );
 
-	// Con l'application password di un frontend headless l'IP è quello del suo server, lo stesso per tutti
-	// i visitatori: il limite per IP bloccherebbe l'intero sito. Solo per chi può scrivere almeno un tipo di contenuto,
-	// come l'utente del frontend: un Sottoscrittore resta limitato come un anonimo.
-	$ip = Roles::writes() ? null : sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+	$ip = Visitor::ip();
 	try {
-		$entry = I18n::in( $lang, static fn() => Submission::process( $form, $values, $files, $ip ?: null ) );
+		$entry = I18n::in( $lang, static fn() => Submission::process( $form, $values, $files, $ip ) );
 	} finally {
 		// Quelli accettati sono già stati spostati nella cartella protetta.
 		foreach ( $files as $file ) {
