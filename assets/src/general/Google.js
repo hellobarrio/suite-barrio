@@ -220,13 +220,14 @@ function AiFields( { google, ai, setAi, onNotice } ) {
 					] }
 					onChange={ setAi( 'location' ) }
 				/>
-				{ window.barrioAdmin.agents && (
+				{ ( window.barrioAdmin.agents ||
+					window.barrioAdmin.chatbot ) && (
 					<Select
 						label={ __( 'Embedding model', 'barrio-suite' ) }
 						help={
 							loading ||
 							__(
-								'Used by the chat to search the past conversations. Changing it recomputes the vectors of all the saved conversations in the background, with one billed request to Google for each piece of a message; until then, the search in the past conversations finds less.',
+								'Used to search the past conversations of the AI chat and the knowledge of the chatbot. Changing it recomputes all their vectors in the background, with one billed request to Google for each piece; until then, the search finds less.',
 								'barrio-suite'
 							)
 						}

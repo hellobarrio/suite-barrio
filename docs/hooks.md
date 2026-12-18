@@ -11,7 +11,7 @@ plugin o servizi di terzi. Nove esempi completi, in `extensions/`:
 | [`barrio-suite-wpml`](../extensions/barrio-suite-wpml/barrio-suite-wpml.php) | Le lingue da un plugin multilingua, con i filtri `barrio_languages` e seguenti |
 | [`barrio-suite-wpgraphql`](../extensions/barrio-suite-wpgraphql/barrio-suite-wpgraphql.php) | Un'altra porta per i moduli: lo schema GraphQL `hb*` sopra `FormRepository`, `Submission::process()`, `Seo\Meta` e i dati degli altri moduli, un file per modulo, e la card Frontend headless di Barrio → Impostazioni, con le sue rotte e la revalidation (vedi [GraphQL](#graphql)) |
 | [`barrio-suite-mcp`](../extensions/barrio-suite-mcp/barrio-suite-mcp.php) | Un server di un altro plugin: il server MCP degli Agenti AI su MCP Adapter, a `/wp-json/barrio/mcp`, con gli strumenti di `Agents\Abilities::enabled()` che l'utente può usare (`Abilities::usable()`), a cui si collega ogni utente con i suoi permessi (`Agents\Channel::Mcp->cap()`, `read`); lo schema di input si rilegge a ogni elenco (`mcp_adapter_tools_list`), perché il server nasce prima delle rotte di `wp/v2`. Alla pagina Barrio → Agenti AI dà `mcp` in `barrio_admin_data`: l'indirizzo del server e se c'è l'adapter |
-| [`barrio-suite-acf`](../extensions/barrio-suite-acf/barrio-suite-acf.php) | Le colonne di un altro plugin: i campi di ACF nelle liste del modulo Colonne con `barrio_columns_sources`, un formato per tipo di campo. Negli Agenti AI, con `barrio_agents_rows`: "Leggi i campi di un tipo", il campo REST `barrio_acf` dei contenuti (solo nel contesto `edit` e per chi può modificarli) in Crea e Modifica un contenuto, e il `check` che rifiuta di pubblicare con un obbligatorio vuoto; con `barrio_agents_groups` il gruppo ACF (tipi di contenuto, tassonomie e gruppi di campi salvati nel database, nel formato dell'esportazione di ACF), con le rotte `barrio/v1/acf` per la capability di ACF |
+| [`barrio-suite-acf`](../extensions/barrio-suite-acf/barrio-suite-acf.php) | Le colonne di un altro plugin: i campi di ACF nelle liste del modulo Colonne con `barrio_columns_sources`, un formato per tipo di campo. Negli Agenti AI, con `barrio_agents_rows`: "Leggi i campi di un tipo", il campo REST `barrio_acf` dei contenuti (solo nel contesto `edit` e per chi può modificarli) in Crea e Modifica un contenuto, e il `check` che rifiuta di pubblicare con un obbligatorio vuoto; con `barrio_agents_groups` il gruppo ACF (tipi di contenuto, tassonomie e gruppi di campi salvati nel database, nel formato dell'esportazione di ACF), con le rotte `barrio/v1/acf` per la capability di ACF. Nel chatbot, con `barrio_chatbot_text`, i valori dei campi di un contenuto e dei suoi blocchi ACF senza un modello |
 | [`barrio-suite-migration`](../extensions/barrio-suite-migration/barrio-suite-migration.php) | Un'importazione: legge le tabelle e le opzioni di un altro plugin e scrive con `FormRepository::create()` (con l'ID), `EntryRepository::create()` (con data e stato di lettura), `Seo\Settings::save()`, `RedirectRepository::create()`, `PopupRepository::save()`, `BannerRepository::save()`, `ColumnRepository::save()` e le opzioni dei moduli, da Barrio → Migration (rotte `barrio/v1/migration`); tiene spento un modulo finché i dati non sono migrati (vedi [Migrazione dal prototipo](#migrazione-dal-prototipo)) |
 | [`barrio-suite-whatsapp`](../extensions/barrio-suite-whatsapp/barrio-suite-whatsapp.php) | Un altro client della chat degli Agenti AI: riceve le richieste firmate di un instradatore WhatsApp (`POST barrio/v1/whatsapp`) e chiama con `rest_do_request()` le rotte della chat e di Annulla come l'utente collegato (o `Chat::ask_undo()`, se Annulla perde anche delle modifiche venute dopo), con `barrio_agents_chat_instructions` e `barrio_agents_chat_channel` solo nelle sue richieste. Alla pagina Barrio → Agenti AI dà `whatsapp` in `barrio_admin_data` (vedi [WhatsApp](#whatsapp)) |
 
@@ -159,6 +159,7 @@ test copy of the site.".
 | `barrio_forms_presets` | filtro | `array $presets` | Scelte pronte del builder: `'id' => [ 'label' => …, 'choices' => [ [ 'valore', 'Etichetta' ], … ] ]`; con `'intl' => 'region'` (o `language`, `weekday`, `month`) le etichette vuote le scrive il builder con `Intl`, nella lingua principale del form |
 | `barrio_languages` | filtro | `list<string>` | Codici delle lingue attive, la principale per prima. Valgono per tutti i moduli (`src/I18n.php`) |
 | `barrio_current_language` | filtro | `?string` | La lingua della pagina |
+| `barrio_post_language` | filtro | `?string $lang`, `WP_Post $post` | La lingua di un contenuto (`I18n::post()`); `null`, o una lingua non attiva, vale la principale. Il chatbot la dà alla fonte del contenuto, che si cerca dalle pagine di quella lingua, e ne legge il testo in quella lingua (`I18n::in()`) |
 | `barrio_locale` | filtro | `string $locale`, `string $lang` | Il locale di WordPress di una lingua |
 | `barrio_switch_language` | azione | `?string $lang` | Per il codice che segue, i contenuti della lingua (query, permalink, nome del sito); `null` torna alla lingua di prima. La chiama `I18n::in()`, che cambia anche il locale: llms.txt, la tabella SEO → Contenuti e i conteggi della sitemap la usano una lingua alla volta |
 | `barrio_language_flags` | filtro | `array $flags` | URL della bandiera per codice, per l'admin |
@@ -171,6 +172,8 @@ test copy of the site.".
 | `barrio_agents_rows` | filtro | `array $rows` | Le abilità, per nome senza namespace (`acf-list`: minuscole, cifre e trattini, al più 51 caratteri, perché il nome dello strumento MCP `barrio-suite-…` ne ha 64). Una riga ha `group` (del modulo o di `barrio_agents_groups`: con un altro gruppo si salta), `label` e `description` (ciò che l'AI legge per scegliere), e richiama una rotta REST (`route`, `method`, `args`, `query`…) o una funzione (`execute`); `check` (`callable( array $input ): ?WP_Error`) la ferma prima, con il suo errore nel registro. Le chiavi sono quelle di `Agents\Abilities::rows()`, con i loro commenti. Si aggiunge una riga, o si cambia una del modulo (gli `args` di Crea un contenuto per un campo REST nuovo), dentro `barrio_agents_loaded` |
 | `barrio_agents_chat_instructions` | filtro | `string $text` | Le frasi delle istruzioni della chat su come la pagina mostra le risposte (testo senza Markdown), in inglese come il resto delle istruzioni. Un client della chat che non è la pagina le sostituisce solo nelle sue richieste: `barrio-suite-whatsapp` con la formattazione di WhatsApp e Annulla sotto il messaggio |
 | `barrio_agents_chat_channel` | filtro | `string $channel` | Il canale della chat nel registro e nelle conversazioni: `chat`, o `whatsapp` per `barrio-suite-whatsapp`, che lo dà solo nelle sue richieste. Un altro valore vale `chat`. WhatsApp ha i permessi e gli interruttori della chat; ogni canale elenca, apre e continua solo le sue conversazioni, e la memoria cerca in tutte |
+| `barrio_chatbot_loaded` | azione | — | Su `init` (priorità 5), solo con il modulo Chatbot acceso: il momento per collegarsi al chatbot, come `barrio_forms_loaded`. L'estensione ACF vi aggiunge `barrio_chatbot_text`, l'estensione WPGraphQL vi registra `hbChatbot` e `hbAskChatbot` |
+| `barrio_chatbot_text` | filtro | `string $text`, `WP_Post $post` | Il testo di un contenuto nella conoscenza del chatbot, prima dei pezzi: quello di `the_content`, senza tag e a righe. Un'estensione aggiunge le righe che `the_content` non dà: `barrio-suite-acf` una "Etichetta: valore" per ogni campo del contenuto e dei suoi blocchi ACF senza un modello (quelli con un modello sono già nel testo), tranne le password e ciò che non è testo. Gira in WP-Cron, nella lingua del contenuto, a ogni sua modifica |
 | `barrio_seo_url` | filtro | `string $url` | L'URL di una pagina in ogni punto in cui il modulo SEO lo scrive (`Seo\Meta::url()`: canonical, `og:url`, JSON-LD, llms.txt); le immagini restano su WordPress. Serve a portare gli URL su un frontend headless. La canonical dei singoli nell'head la stampa il core e non passa da qui |
 | `barrio_seo_changed` | azione | `string $what`, `int $id = 0` | Sono cambiati le impostazioni SEO (`'settings'`), i redirect (`'redirects'`, anche quelli automatici) o i meta SEO di un contenuto (`'post'`) o di un termine (`'term'`) con il suo ID, una volta per richiesta: per svuotare la cache di un frontend |
 | `barrio_hours_changed` | azione | — | Sono cambiati gli orari (`barrio_hours`): un salvataggio, o la sincronizzazione con Google, anche quella di ogni notte. Per svuotare la cache di un frontend |
@@ -211,11 +214,16 @@ Il popup della pagina (`@barrio/popups`) si apre anche con un link a `#barrio-po
 all'arrivo. Il tema cambia l'aspetto con le custom property di `.barrio-popup` (`--barrio-popup-background`,
 `--barrio-popup-color`, `--barrio-popup-width`, `--barrio-popup-radius`).
 
+Il chatbot (`@barrio/chatbot`) si apre anche con un link a `#barrio-chatbot`, da un menu o da un'altra pagina: il
+pulsante flottante apre il suo pannello, il chatbot nella pagina riceve il fuoco. Cambia aspetto con le custom property
+di `.barrio-chatbot` (`--barrio-chatbot-background`, `--barrio-chatbot-color`, `--barrio-chatbot-accent`,
+`--barrio-chatbot-accent-color`, `--barrio-chatbot-radius`, `--barrio-chatbot-width`, `--barrio-chatbot-height`).
+
 ## GraphQL
 
-`barrio-suite-wpgraphql` mette in WPGraphQL form, SEO, popup, banner, orari e dati aziendali, un file per modulo,
-ognuno solo con il suo modulo acceso (`barrio_<modulo>_loaded`). Senza WPGraphQL non registra tipi né campi: resta
-il frontend headless (sotto), con le rotte, la card e la revalidation di menu e moduli. Lo schema ha
+`barrio-suite-wpgraphql` mette in WPGraphQL form, SEO, popup, banner, orari, dati aziendali e chatbot, un file per
+modulo, ognuno solo con il suo modulo acceso (`barrio_<modulo>_loaded`). Senza WPGraphQL non registra tipi né campi:
+resta il frontend headless (sotto), con le rotte, la card e la revalidation di menu e moduli. Lo schema ha
 nomi in inglese con il prefisso `hb` (campi della radice `hb*`, tipi `Hb*`, come `gf*` e `GfForm` di Gravity Forms;
 solo il campo `seo` dei contenuti e dei termini non ce l'ha, come in Yoast e Rank Math), `language` per la lingua,
 `databaseId`, booleani con `is`, enum in maiuscolo che finiscono in `Enum` per gli insiemi chiusi, date ISO 8601 in
@@ -266,10 +274,12 @@ query si provano in `WpGraphqlTest`.
   - `barrio_forms_changed` `form_{id}`, `barrio_hours_changed` `wp:orari`, `barrio_company_changed` `wp:option` (che
     nel frontend copre anche lo schema), `barrio_ordering_changed` `wp:type:{tipo}`;
   - `barrio_popups_changed` `wp:popup` e `barrio_banners_changed` `wp:banner`, anche a ogni inizio e fine futuri degli
-    accesi, con un evento di WP-Cron (`barrio_wpgraphql_popups_period`, `barrio_wpgraphql_banners_period`).
+    accesi, con un evento di WP-Cron (`barrio_wpgraphql_popups_period`, `barrio_wpgraphql_banners_period`);
+  - le impostazioni del chatbot (`barrio_chatbot`) e l'AI del sito (`barrio_ai`, `barrio_google`), aggiunte, cambiate o
+    tolte, `wp:chatbot`: senza l'AI pronta `hbChatbot` è `null`.
 
   Il frontend controlla il token quando ha la variabile `REVALIDATE_TOKEN` ([foglio di porting](graphql-porting.md)
-  §9), così si attiva sito per sito.
+  §10), così si attiva sito per sito.
 
 ### Form
 
@@ -332,7 +342,7 @@ query si provano in `WpGraphqlTest`.
   porta su quell'indirizzo gli URL delle pagine (canonical, JSON-LD, llms.txt); le immagini restano su WordPress,
   e l'head e il `llms.txt` di WordPress non cambiano. La cache di llms.txt ha una copia per indirizzo.
 - **Lingue**: i testi predefiniti (la descrizione, quella dell'organizzazione) sono nella lingua della richiesta, non
-  in quella del contenuto, perché il core non sa la lingua di un contenuto.
+  in quella del contenuto (`barrio_post_language`), che il SEO non legge.
 
 ### Popup, banner e orari
 
@@ -374,6 +384,30 @@ del blocco. Sono pubblici, come nel footer e nel JSON-LD.
   (`facebook`, `instagram`, `linkedin`, `x` anche per `twitter.com`, `youtube` anche per `youtu.be`, `telegram` per
   `t.me`, `tiktok`, `whatsapp` per `wa.me`, `pinterest`, `threads`), oppure `null`: il frontend sceglie l'icona senza
   guardare l'URL.
+
+### Chatbot
+
+`hbChatbot(language)` e `hbAskChatbot`, sopra la pipeline della rotta `POST /barrio/v1/chatbot/messages`
+(`Chatbot\Answer::ask()`), con gli stessi controlli, limiti, contatori e conversazioni salvate.
+
+- **`hbChatbot`**: `null` con il chatbot spento o senza l'AI di Google, come il widget (`Chatbot\Widget::on()`).
+  `name` e `welcome` sono i testi delle impostazioni nella lingua chiesta, o in quella principale, poi quelli standard
+  (`Module::texts()`). `notice` comincia sempre con "An AI answers." tradotto (`Widget::notice()`), e il frontend lo
+  mostra sotto il campo: è l'obbligo di trasparenza dell'AI Act. `isFloating` è l'interruttore del pulsante
+  flottante: spento, il frontend mette il chatbot solo dove serve.
+- **`hbAskChatbot`**: `question` (da 1 a 500 caratteri, altrimenti un errore GraphQL), `language` (la lingua della
+  pagina), `history` (`[{role: USER|MODEL, text}]`, di cui il modello legge gli ultimi 6 messaggi) e `token`. Risponde
+  come la REST: `type` (`ANSWER`, `CHAT`, `UNKNOWN`), `text` in testo semplice, `links` (`title`, `url`) dei contenuti
+  citati, `contact` (`label`, `url`, `target`) solo con `UNKNOWN` e un link nelle impostazioni, `token` solo con Salva
+  le conversazioni. Un controllo che ferma (chatbot spento, tetto del mese, limite per visitatore) e un errore di
+  Google rispondono `UNKNOWN` con il contatto, non con un errore GraphQL.
+- **Indirizzi**: `links` e l'`url` del contatto passano da `barrio_wpgraphql_frontend_url()`, come gli URL del SEO:
+  con l'indirizzo del frontend impostato, un permalink di WordPress diventa la pagina del frontend; un indirizzo
+  relativo, `mailto:` e `tel:` restano come sono.
+- **Limite per visitatore**: come per i form, non vale per chi scrive almeno un tipo di contenuto (`Visitor::ip()`).
+  Un frontend che chiama dal suo server con l'application password (da Collaboratore in su: con un Sottoscrittore il
+  limite per IP vale per tutti i visitatori insieme) ha solo i tetti del mese, senza un argomento per riconoscere il
+  visitatore; un client che chiama GraphQL dal browser, senza utente, ha anche il limite per IP.
 
 ## Migrazione dal prototipo
 

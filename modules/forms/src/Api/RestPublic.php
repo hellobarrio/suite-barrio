@@ -9,7 +9,7 @@ use BarrioSuite\Forms\Model\FormStatus;
 use BarrioSuite\Forms\Repository\FormRepository;
 use BarrioSuite\Forms\Submission\Submission;
 use BarrioSuite\I18n;
-use BarrioSuite\Roles;
+use BarrioSuite\Visitor;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -92,8 +92,7 @@ final class RestPublic {
 			/* translators: %s: maximum size, for example "8 MB". */
 			return new WP_Error( 'barrio_too_large', sprintf( __( 'The files are too large. Maximum total size: %s.', 'barrio-suite' ), size_format( $limit ) ), [ 'status' => 413 ] );
 		}
-		// Come in GraphQL: un frontend headless che invia con la sua application password ha lo stesso IP per tutti.
-		$ip = ! Roles::writes() && isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : null;
+		$ip = Visitor::ip();
 		// Errori e messaggio standard nella lingua del visitatore, non in quella della richiesta REST.
 		return I18n::in(
 			I18n::resolve( $input['_barrio_lang'] ?? null ),

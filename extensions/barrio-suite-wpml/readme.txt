@@ -18,6 +18,8 @@ For SEO, the default texts (description, organization description, llms.txt intr
 
 In the lists in manual order, Reorder shows the items of the language chosen in the admin: each language has its own order.
 
+For the chatbot, each content is read in its own language and answers the visitors of the pages of that language.
+
 Without WPML the extension does nothing; translations already saved stay in the database.
 
 It needs Barrio Suite.

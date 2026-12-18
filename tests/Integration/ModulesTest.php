@@ -60,6 +60,7 @@ final class ModulesTest extends WP_UnitTestCase {
 				'columns'     => true,
 				'performance' => true,
 				'agents'      => true,
+				'chatbot'     => true,
 			],
 			rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/modules' ) )->get_data()
 		);
@@ -86,6 +87,7 @@ final class ModulesTest extends WP_UnitTestCase {
 				'columns'     => true,
 				'performance' => true,
 				'agents'      => true,
+				'chatbot'     => true,
 			],
 			$this->put( [ 'forms' => false ] )->get_data()
 		);
@@ -120,10 +122,11 @@ final class ModulesTest extends WP_UnitTestCase {
 	// In una richiesta nuova, dove nessuno ha ancora registrato gli shortcode.
 	public function test_without_its_module_a_shortcode_leaves_no_text(): void {
 		$form  = FormRepository::create( 'Contact', [], [], new FormVersion( [] ) );
-		$text  = 'Before [barrio_form id="' . $form->id . '"] and [barrio_hours] after';
+		$text  = 'Before [barrio_form id="' . $form->id . '"] and [barrio_hours] after[barrio_chatbot]';
 		$fresh = function () use ( $text ): string {
 			remove_shortcode( 'barrio_form' );
 			remove_shortcode( 'barrio_hours' );
+			remove_shortcode( 'barrio_chatbot' );
 			$this->go_to_home();
 			return do_shortcode( $text );
 		};
@@ -131,8 +134,9 @@ final class ModulesTest extends WP_UnitTestCase {
 
 		$this->put(
 			[
-				'forms' => false,
-				'hours' => false,
+				'forms'   => false,
+				'hours'   => false,
+				'chatbot' => false,
 			]
 		);
 		$this->assertSame( 'Before  and  after', $fresh() );

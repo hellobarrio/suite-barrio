@@ -155,6 +155,13 @@ const MODULE_CAPS = {
 			'barrio-suite'
 		),
 	],
+	barrio_manage_chatbot: [
+		__( 'Manage the chatbot', 'barrio-suite' ),
+		__(
+			'In Barrio → Chatbot, its settings and knowledge, and the conversations it saves.',
+			'barrio-suite'
+		),
+	],
 };
 
 const LEVELS = {

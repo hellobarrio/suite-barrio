@@ -1,0 +1,299 @@
+<?php
+
+namespace BarrioSuite\Chatbot;
+
+use BarrioSuite\Ai;
+use BarrioSuite\Folder;
+use WP_Error;
+use WP_REST_Request;
+use ZipArchive;
+
+/**
+ * I documenti della conoscenza: il file aspetta nella cartella protetta finché WP-Cron non ne ha estratto il testo, poi
+ * si elimina. PDF e immagini li trascrive Gemini, che fa anche da OCR; DOCX, TXT e MD si leggono qui. Il Contesto lo
+ * scrive Gemini dal documento intero, una volta sola: poi è di chi lo corregge.
+ *
+ * @phpstan-type Read array{text: string, context: string|null, next: int|null}
+ */
+final class Documents {
+
+	// MD come testo semplice: WordPress non ammette text/markdown.
+	private const TYPES = [
+		'pdf'      => 'application/pdf',
+		'docx'     => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+		'txt'      => 'text/plain',
+		'md'       => 'text/plain',
+		'jpg|jpeg' => 'image/jpeg',
+		'png'      => 'image/png',
+		'webp'     => 'image/webp',
+	];
+
+	// Come gli allegati della chat: Gemini riceve il file intero a ogni richiesta.
+	private const BYTES = 20 * MB_IN_BYTES;
+
+	// ponytail: 5 pagine di un PDF per richiesta, perché la trascrizione stia nei 60 secondi di Ai: 5 pagine fitte di
+	// testo ne chiedono circa 30. Ogni richiesta rimanda il PDF intero: N pagine costano N/5 volte i loro token in
+	// ingresso; per i PDF lunghi, dividerli in PHP.
+	private const PAGES = 5;
+
+	// Il word/document.xml più grande che si legge: uno zip piccolo può gonfiarsi molto.
+	private const XML_BYTES = 50 * MB_IN_BYTES;
+
+	private const CONTEXT = 'at most 400 characters, in the language of the document, that say what the whole document is, when and where it applies and for whom, with the dates, places and people exactly as the document writes them and nothing it does not say.';
+
+	public static function max(): int {
+		return min( self::BYTES, wp_max_upload_size() );
+	}
+
+	public static function dir(): string {
+		return wp_upload_dir( null, false )['basedir'] . '/barrio-suite/chatbot';
+	}
+
+	// Un documento caricato: titolo (di default il nome del file) e lingua come quelli di un testo.
+	public static function upload( WP_REST_Request $request ): int|WP_Error {
+		$file = self::check( $request->get_file_params()['file'] ?? null );
+		if ( is_string( $file ) ) {
+			return new WP_Error( 'barrio_chatbot_file', $file, [ 'status' => 400 ] );
+		}
+		$name  = bin2hex( random_bytes( 16 ) ) . ".{$file['ext']}";
+		$title = $request['title'] ?? '';
+		Folder::protect( self::dir() );
+		// Prima il file e poi la riga: un giro di WP-Cron in corso non deve trovare la riga senza il file.
+		// rename() e non move_uploaded_file(), come i file dei form: accetta anche i file temporanei dei test.
+		if ( ! rename( $file['tmp_name'], self::dir() . "/{$name}" ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+			return new WP_Error( 'barrio_chatbot_file', __( 'The file could not be uploaded. Please try again.', 'barrio-suite' ), [ 'status' => 500 ] );
+		}
+		$id = SourceRepository::save(
+			null,
+			[
+				'title' => '' === $title ? pathinfo( $file['name'], PATHINFO_FILENAME ) : $title,
+				'lang'  => $request['lang'] ?? null,
+			],
+			$name
+		);
+		if ( is_wp_error( $id ) ) {
+			wp_delete_file( self::dir() . "/{$name}" );
+		}
+		return $id;
+	}
+
+	/**
+	 * Un passo dell'estrazione del primo documento che aspetta: un gruppo di pagine di un PDF, un'immagine, o un file da
+	 * leggere qui con il suo Contesto. Ciò che non si legge (il file manca, non ha testo, è troppo lungo) lascia l'errore
+	 * ed elimina il file; dopo un errore di Google il file resta, e si riprova dalla stessa pagina.
+	 *
+	 * @return bool|WP_Error Se ne possono restare altri.
+	 */
+	public static function extract(): bool|WP_Error {
+		$source = SourceRepository::waiting();
+		if ( null === $source ) {
+			return false;
+		}
+		$path = self::dir() . "/{$source['file']}";
+		$ext  = pathinfo( $source['file'], PATHINFO_EXTENSION );
+		$read = match ( true ) {
+			! is_file( $path ) => __( 'The file is missing: upload it again.', 'barrio-suite' ),
+			in_array( $ext, [ 'docx', 'txt', 'md' ], true ) => self::read( $path, $ext ),
+			default => self::transcribe( $path, $ext, $source['page'] ),
+		};
+		if ( is_array( $read ) && $source['length'] + mb_strlen( $read['text'] ) > SourceRepository::LENGTH ) {
+			$read = self::too_long();
+		}
+		if ( is_wp_error( $read ) ) {
+			SourceRepository::fail( $source['id'], $read->get_error_message() );
+			return $read;
+		}
+		if ( is_string( $read ) ) {
+			SourceRepository::unreadable( $source['id'], $read );
+			wp_delete_file( $path );
+		} elseif ( SourceRepository::extracted( $source['id'], $source['page'], $read['text'], $read['context'], $read['next'] ) && null === $read['next'] ) {
+			wp_delete_file( $path );
+		}
+		return true;
+	}
+
+	/**
+	 * Il testo di un DOCX, TXT o MD, e il suo Contesto da Gemini.
+	 *
+	 * @return Read|string|WP_Error
+	 */
+	private static function read( string $path, string $ext ): array|string|WP_Error {
+		$text = 'docx' === $ext ? self::docx( $path ) : (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- un file della cartella protetta.
+		if ( null === $text ) {
+			return __( 'This DOCX file cannot be read.', 'barrio-suite' );
+		}
+		// Un testo salvato da Windows può non essere in UTF-8: "Testo Unicode" di Excel è UTF-16, con il BOM.
+		$text = str_starts_with( $text, "\xFF\xFE" ) || str_starts_with( $text, "\xFE\xFF" ) ? mb_convert_encoding( $text, 'UTF-8', 'UTF-16' ) : $text;
+		$text = mb_check_encoding( $text, 'UTF-8' ) ? $text : mb_convert_encoding( $text, 'UTF-8', 'Windows-1252' );
+		$text = self::clean( str_starts_with( $text, "\u{FEFF}" ) ? substr( $text, 3 ) : $text );
+		if ( '' === $text ) {
+			return __( 'There is no text in this file.', 'barrio-suite' );
+		}
+		if ( mb_strlen( $text ) > SourceRepository::LENGTH ) {
+			return self::too_long();
+		}
+		$context = self::generate( 'Write the context of this document, for a chatbot that answers questions with it: ' . self::CONTEXT . " Plain text, without Markdown.\n\nThe document:\n{$text}", Ai::thinking() );
+		return is_wp_error( $context ) ? $context : [
+			'text'    => $text,
+			'context' => self::context( $context ),
+			'next'    => null,
+		];
+	}
+
+	/**
+	 * Un'immagine, o le pagine di un PDF da $page, trascritte da Gemini; con la prima anche il Contesto, che Gemini scrive
+	 * vedendo il PDF intero. Quante pagine ha il PDF lo dice lui.
+	 *
+	 * @return Read|string|WP_Error
+	 */
+	private static function transcribe( string $path, string $ext, int $page ): array|string|WP_Error {
+		$pdf   = 'pdf' === $ext;
+		$last  = $page + self::PAGES - 1;
+		$first = 1 === $page;
+		// Le righe in una lista: in una stringa sola, Gemini a volte le unisce, e le tabelle perdono le loro.
+		$properties = [
+			'lines' => [
+				'type'  => 'ARRAY',
+				'items' => [ 'type' => 'STRING' ],
+			],
+		] + ( $pdf ? [ 'pages' => [ 'type' => 'INTEGER' ] ] : [] ) + ( $first ? [ 'context' => [ 'type' => 'STRING' ] ] : [] );
+		$json       = self::generate(
+			( $pdf ? "Transcribe pages {$page} to {$last} of this PDF document" : 'Transcribe this image' ) . ", for a chatbot that answers questions with it.\n"
+			. '- lines: all its text as it is written, in its language, from top to bottom, one item for each title, paragraph, list item and table row: every word, number, price and date, handwritten too. In a table row, the cells separated by " | ". Describe in one line, in square brackets, a picture that says something the text does not, such as a map. Plain text, without Markdown or comments.'
+			. ( $pdf ? " Only pages {$page} to {$last}; empty if the document ends before page {$page}.\n- pages: how many pages the whole document has." : '' )
+			. ( $first ? "\n- context: " . self::CONTEXT : '' ),
+			[
+				'responseMimeType' => 'application/json',
+				'responseSchema'   => [
+					'type'       => 'OBJECT',
+					'properties' => $properties,
+					'required'   => array_keys( $properties ),
+				],
+			] + Ai::thinking(),
+			[
+				[
+					'inlineData' => [
+						'mimeType' => self::TYPES[ 'jpg' === $ext ? 'jpg|jpeg' : $ext ],
+						// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- un file della cartella protetta, nel formato di inlineData.
+						'data'     => base64_encode( (string) file_get_contents( $path ) ),
+					],
+				],
+			]
+		);
+		$json       = is_wp_error( $json ) ? $json : json_decode( $json, true );
+		if ( ! is_array( $json ) ) {
+			return $json instanceof WP_Error ? $json : new WP_Error( 'barrio_ai_json', __( 'The answer of Google is not valid. Try again, or choose another model.', 'barrio-suite' ), [ 'status' => 502 ] );
+		}
+		$text = self::clean( implode( "\n", array_filter( (array) ( $json['lines'] ?? [] ), 'is_string' ) ) );
+		if ( $first && '' === $text ) {
+			return __( 'There is no text in this file.', 'barrio-suite' );
+		}
+		return [
+			'text'    => $text,
+			'context' => $first ? self::context( $json['context'] ?? '' ) : null,
+			'next'    => $pdf && '' !== $text && $last < (int) ( $json['pages'] ?? 0 ) ? $last + 1 : null,
+		];
+	}
+
+	/**
+	 * Il testo di word/document.xml, a righe: un paragrafo per riga, le celle di una riga di tabella separate da " | ",
+	 * senza le parti eliminate con le revisioni né i codici dei campi. null se il file non si legge.
+	 */
+	private static function docx( string $path ): ?string {
+		$zip = new ZipArchive();
+		if ( true !== $zip->open( $path, ZipArchive::RDONLY ) ) {
+			return null;
+		}
+		$stat = $zip->statName( 'word/document.xml' );
+		$xml  = is_array( $stat ) && $stat['size'] <= self::XML_BYTES ? $zip->getFromName( 'word/document.xml' ) : false;
+		$zip->close();
+		if ( ! is_string( $xml ) ) {
+			return null;
+		}
+		// Un <w:del/> vuoto segna un a capo cancellato: non apre niente da togliere.
+		$xml = (string) preg_replace( '#<w:(del|moveFrom|instrText)\b[^>]*(?<!/)>.*?</w:\1>#s', '', $xml );
+		$xml = (string) preg_replace_callback( '#<w:tc\b.*?</w:tc>#s', static fn( array $cell ): string => str_replace( '</w:p>', ' ', $cell[0] ) . ' | ', $xml );
+		$xml = (string) preg_replace( [ '#<w:tab\b[^>]*/>#', '#( \| )?</w:tr>|</w:p>|<w:(br|cr)\b[^>]*/>#' ], [ ' ', "\n" ], $xml );
+		// Senza uno spazio al posto dei tag: una parola può essere divisa tra più tag.
+		return html_entity_decode( wp_strip_all_tags( $xml ), ENT_QUOTES | ENT_XML1, 'UTF-8' );
+	}
+
+	/**
+	 * Controlla un file caricato come i file dei form: peso, tipo dal contenuto e dall'estensione. Un DOCX solo se il
+	 * server ha ZipArchive, un PDF solo con l'intestazione dei PDF.
+	 *
+	 * @param mixed $upload Un elemento di $_FILES.
+	 * @return array{tmp_name: string, name: string, ext: string}|string Il file controllato, o il messaggio di errore.
+	 */
+	private static function check( mixed $upload ): array|string {
+		$types = class_exists( ZipArchive::class ) ? self::TYPES : array_diff_key( self::TYPES, [ 'docx' => true ] );
+		$max   = self::max();
+		$error = is_array( $upload ) ? ( $upload['error'] ?? null ) : null;
+		$file  = is_array( $upload ) && is_string( $upload['tmp_name'] ?? null ) && is_file( $upload['tmp_name'] ) ? $upload['tmp_name'] : '';
+		$size  = '' === $file ? 0 : (int) filesize( $file );
+		if ( in_array( $error, [ UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ], true ) || $size > $max ) {
+			/* translators: %s: maximum size, for example "5 MB". */
+			return sprintf( __( 'The file is too large. Maximum size: %s.', 'barrio-suite' ), size_format( $max ) );
+		}
+		if ( UPLOAD_ERR_OK !== $error || '' === $file || ! is_string( $upload['name'] ?? null ) ) {
+			return __( 'The file could not be uploaded. Please try again.', 'barrio-suite' );
+		}
+		if ( 0 === $size ) {
+			return __( 'The file is empty.', 'barrio-suite' );
+		}
+		$name    = wp_basename( $upload['name'] );
+		$checked = wp_check_filetype_and_ext( $file, sanitize_file_name( $name ), $types );
+		$ext     = strtolower( (string) $checked['ext'] );
+		// WordPress accetta come PDF un file che non riconosce: Gemini lo rifiuterebbe a ogni tentativo.
+		$pdf = 'pdf' !== $ext || str_contains( (string) file_get_contents( $file, false, null, 0, 1024 ), '%PDF-' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- il file appena caricato.
+		if ( ! $checked['type'] || '' === $ext || ! $pdf ) {
+			return sprintf(
+				/* translators: %s: allowed file extensions, for example "PDF, DOCX". */
+				__( 'This file type is not allowed. Accepted formats: %s.', 'barrio-suite' ),
+				strtoupper( str_replace( '|', ', ', implode( ', ', array_keys( $types ) ) ) )
+			);
+		}
+		return [
+			'tmp_name' => $file,
+			'name'     => $name,
+			'ext'      => 'jpeg' === $ext ? 'jpg' : $ext,
+		];
+	}
+
+	/**
+	 * Come Ai::generate(), senza la descrizione del sito: è scritta per i testi dell'admin, e un Contesto deve dire solo
+	 * ciò che dice il documento.
+	 *
+	 * @param array<string, mixed>       $config
+	 * @param list<array<string, mixed>> $parts
+	 */
+	private static function generate( string $prompt, array $config, array $parts = [] ): string|WP_Error {
+		$answer = Ai::ask(
+			[
+				'contents'         => [
+					[
+						'role'  => 'user',
+						'parts' => [ ...$parts, [ 'text' => $prompt ] ],
+					],
+				],
+				'generationConfig' => $config,
+			]
+		);
+		return is_wp_error( $answer ) ? $answer : $answer['text'];
+	}
+
+	// Testo semplice a righe, come quello dei contenuti.
+	private static function clean( string $text ): string {
+		return Knowledge::lines( Knowledge::plain( $text ) );
+	}
+
+	private static function context( mixed $context ): ?string {
+		$context = trim( mb_substr( self::clean( is_string( $context ) ? $context : '' ), 0, 500 ) );
+		return '' === $context ? null : $context;
+	}
+
+	private static function too_long(): string {
+		/* translators: %s: a number of characters, for example "1,000,000". */
+		return sprintf( __( 'The text of this file is longer than %s characters.', 'barrio-suite' ), number_format_i18n( SourceRepository::LENGTH ) );
+	}
+}

@@ -49,6 +49,17 @@ function _acf_save_submitted_values( callable $callback ): mixed {}
 /** @return array<string, array<string, mixed>> */
 function acf_get_block_types(): array {}
 
+/** @return array<string, mixed>|false */
+function acf_get_block_type( string $name ): array|false {}
+
+/**
+ * @param array<string, mixed> $meta
+ * @return array<string, mixed>
+ */
+function acf_setup_meta( array $meta = [], int|string $post_id = 0, bool $is_main = false ): array {}
+
+function acf_reset_meta( int|string $post_id = 0 ): void {}
+
 /**
  * @param array<string, mixed> $args
  * @return array<string, acf_field>

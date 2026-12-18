@@ -171,6 +171,18 @@ final class AiTest extends WP_UnitTestCase {
 		$this->assertSame( [ true, true, true ], $ready() );
 	}
 
+	public function test_the_thinking_is_kept_low_as_each_family_of_gemini_accepts_it(): void {
+		$level = [ 'thinkingConfig' => [ 'thinkingLevel' => 'LOW' ] ];
+		$this->assertSame( [ 'thinkingConfig' => [ 'thinkingBudget' => 512 ] ], Ai::thinking( 'publishers/google/models/gemini-2.5-pro' ) );
+		$this->assertSame( $level, Ai::thinking( 'publishers/google/models/gemini-3.1-pro-preview' ) );
+		$this->assertSame( $level, Ai::thinking( 'publishers/google/models/gemini-4-hydrogen' ) );
+		$this->assertSame( $level, Ai::thinking( 'publishers/google/models/gemini-10-flash' ) );
+		$this->assertSame( [], Ai::thinking( 'publishers/google/models/gemini-2.0-flash' ), 'It does not think.' );
+
+		$this->request( 'PUT', '/barrio/v1/ai', [ 'model' => 'publishers/google/models/gemini-2.5-flash' ] );
+		$this->assertSame( 512, Ai::thinking()['thinkingConfig']['thinkingBudget'], 'The model of the site.' );
+	}
+
 	public function test_a_model_or_a_region_that_is_not_a_google_name_is_rejected(): void {
 		$this->assertSame( 400, $this->request( 'PUT', '/barrio/v1/ai', [ 'model' => 'publishers/google/models/../x' ] )->get_status() );
 		$this->assertSame( 400, $this->request( 'PUT', '/barrio/v1/ai', [ 'model' => 'gemini-test' ] )->get_status() );

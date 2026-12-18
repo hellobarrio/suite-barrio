@@ -35,7 +35,7 @@ la risposta non deve avere `errors`.
 | Nomi italiani | Inglesi | Orari, dati aziendali |
 
 Nelle query qui sotto la variabile si chiama come l'argomento (`$language`): nel codice cambia anche la chiave delle
-variabili (`{ language: lang }`). I tag della cache non cambiano (§9).
+variabili (`{ language: lang }`). I tag della cache non cambiano (§10).
 
 ## 3. Form
 
@@ -405,7 +405,48 @@ query getCompanyInfo {
   `pinterest`, `threads`), oppure `null` per un altro sito: `social.facebook` →
   `profiles.find((p) => p.network === "facebook")?.url`, e `social.twitter` → `network === "x"`.
 
-## 8. Tipi TypeScript (`lib/types/general.ts`)
+## 8. Chatbot
+
+Il prototipo non aveva un chatbot: è da aggiungere, non da portare. In `hello_standard` è
+`components/standard/hb-chatbot/`, con la rotta `app/api/chatbot/route.ts` che manda le domande a WordPress.
+
+```graphql
+query hbChatbot($language: String = "it") {
+  hbChatbot(language: $language) {
+    name
+    welcome
+    notice
+    isFloating
+  }
+}
+```
+
+```graphql
+mutation askChatbot($input: HbAskChatbotInput!) {
+  hbAskChatbot(input: $input) {
+    type
+    text
+    links { title url }
+    contact { label url target }
+    token
+  }
+}
+```
+
+- `hbChatbot` è `null` con il chatbot spento o senza l'AI di Google: niente pulsante. Il tag della cache è
+  `wp:chatbot`. `notice` ("Risponde un'AI. Non scrivere dati personali.") sta sempre sotto il campo; `isFloating` dice
+  se il pulsante flottante va in tutte le pagine.
+- La mutation parte dal server del frontend con l'utente dell'application password, come `hbSubmitForm` (da
+  Collaboratore in su: con un Sottoscrittore il limite per IP vale per tutti i visitatori insieme): ogni domanda è una
+  richiesta a Google che si paga, e i tetti del mese di Barrio → Chatbot valgono per tutto il sito. Le variabili
+  sono `{ input: { question, language, history, token } }`: `history` sono gli ultimi 6 messaggi,
+  `[{ role: "USER" | "MODEL", text }]`, e `token` quello della risposta di prima, se c'era.
+- La conversazione resta nel `sessionStorage` del browser, come nel widget di WordPress. `type` è `ANSWER`, `CHAT` (un
+  saluto o un rifiuto breve) o `UNKNOWN`; con `UNKNOWN` il testo è quello delle impostazioni, tradotto per chi scrive
+  in un'altra lingua, e `contact`, se c'è, è il bottone sotto la risposta. `links` sono sull'indirizzo del frontend di
+  Barrio → Impostazioni → Frontend headless.
+
+## 9. Tipi TypeScript (`lib/types/general.ts`)
 
 - `HB_Form_Type`: `id` → `databaseId`; `settings` senza `errorMessage` né `displayPageInfo`, con
   `afterSubmit: "MESSAGE" | "REDIRECT"`.
@@ -414,7 +455,7 @@ query getCompanyInfo {
 - Il risultato dell'invio (`submitForm.ts`): `submissionId` → `entryId`,
   `errors: { name: string | null; message: string }[]`; senza `pageTitle` tra le opzioni.
 
-## 9. Cache
+## 10. Cache
 
 I tag non cambiano: `barrio-suite-wpgraphql` chiama `GET {frontend}/api/revalidate/?tag=a,b` come il prototipo, con
 gli stessi tag (`wp:uri:…`, `wp:type:…`, `page_{id}`, `wp:menu`, `form_{id}`, `wp:popup`, `wp:banner`, `wp:orari`,
@@ -437,7 +478,7 @@ Lo stesso valore va in WordPress e in `REVALIDATE_TOKEN` (`.env.example` senza v
 Vercel). Svuota cache, nella stessa card (Svuota la cache), prova la chiamata: con un token diverso risponde 401.
 Finita la migrazione, il prototipo e `barrio-suite-migration` si eliminano: la revalidation resta.
 
-## 10. Lista di controllo finale
+## 11. Lista di controllo finale
 
 Ogni riga trovata qui, in `app`, `components` e `lib`, è un punto da portare o da ricontrollare:
 
@@ -454,5 +495,5 @@ Poi, a mano:
 - [ ] Le date lette come ISO 8601: `createdAt`, `updatedAt`, `syncedAt`.
 - [ ] Un invio con un campo obbligatorio vuoto mostra l'errore sotto quel campo; uno riuscito fa ciò che dice
       `afterSubmit`.
-- [ ] I tipi TypeScript del §8, e la build del frontend (`npm run build`) senza errori.
-- [ ] I tag della cache e il controllo del token del §9.
+- [ ] I tipi TypeScript del §9, e la build del frontend (`npm run build`) senza errori.
+- [ ] I tag della cache e il controllo del token del §10.

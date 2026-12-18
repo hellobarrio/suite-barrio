@@ -1,0 +1,266 @@
+/*
+ * Il chatbot nel sito: il pulsante flottante con il suo pannello, o il blocco
+ * nella pagina. Il tema può cambiare le custom property di .barrio-chatbot.
+ * Misure in em: alcuni temi (Twenty Twenty) hanno la rem a 10px.
+ */
+
+.barrio-chatbot {
+	--barrio-chatbot-background: #fff;
+	--barrio-chatbot-color: #1e1e1e;
+	--barrio-chatbot-accent: #1e1e1e;
+	--barrio-chatbot-accent-color: #fff;
+	--barrio-chatbot-radius: 12px;
+	--barrio-chatbot-width: 380px;
+	--barrio-chatbot-height: 560px;
+	font-size: max(1rem, 16px);
+}
+
+/* Lo spazio del blocco resta finché lo script non lo mostra. */
+.barrio-chatbot.is-inline[hidden] {
+	display: block;
+	visibility: hidden;
+}
+
+.barrio-chatbot button {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 2.5em;
+	height: 2.5em;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+
+	/* Più forti dei temi che colorano ogni bottone (Twenty Twenty-One). */
+	background: var(--barrio-chatbot-accent) !important;
+	color: var(--barrio-chatbot-accent-color) !important;
+	font: inherit;
+	cursor: pointer;
+}
+
+.barrio-chatbot :focus-visible {
+	outline: 2px solid var(--barrio-chatbot-accent);
+	outline-offset: 2px;
+}
+
+.barrio-chatbot__head :focus-visible {
+	outline-color: currentcolor;
+}
+
+.barrio-chatbot .barrio-chatbot__toggle {
+	position: fixed;
+	z-index: 99999;
+	inset-block-end: 1em;
+	inset-inline-end: 1em;
+	width: 3.5em;
+	height: 3.5em;
+	box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
+}
+
+/* Sopra il pulsante; sui telefoni, anche in orizzontale, tutto lo schermo. */
+.barrio-chatbot__panel {
+	box-sizing: border-box;
+	position: fixed;
+	inset: auto;
+	inset-block-end: 5.5em;
+	inset-inline-end: 1em;
+	width: min(var(--barrio-chatbot-width), 100% - 2em);
+	max-width: none;
+	height: min(var(--barrio-chatbot-height), 100% - 7em);
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	overflow: visible;
+	border: 0;
+	border-radius: var(--barrio-chatbot-radius);
+	background: transparent;
+	box-shadow: 0 20px 50px rgb(0 0 0 / 25%);
+	color: inherit;
+}
+
+@media (max-width: 480px), (max-height: 480px) {
+
+	.barrio-chatbot__panel {
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		border-radius: 0;
+	}
+
+	.barrio-chatbot__panel .barrio-chatbot__chat {
+		border-radius: 0;
+	}
+}
+
+.barrio-chatbot__chat {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+	border-radius: var(--barrio-chatbot-radius);
+	background: var(--barrio-chatbot-background);
+	color: var(--barrio-chatbot-color);
+	line-height: 1.5;
+	text-align: start;
+}
+
+.is-inline .barrio-chatbot__chat {
+	height: min(var(--barrio-chatbot-height), 80vh);
+	border: 1px solid color-mix(in srgb, currentcolor 15%, transparent);
+}
+
+.barrio-chatbot__head {
+	display: flex;
+	gap: 0.5em;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 2.5em;
+	padding-block: 0.75em;
+	padding-inline: 1.25em 0.75em;
+	background: var(--barrio-chatbot-accent);
+	color: var(--barrio-chatbot-accent-color);
+}
+
+.barrio-chatbot__title {
+	margin: 0;
+	font-weight: 600;
+}
+
+.barrio-chatbot__log {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 0.5em;
+	padding: 1em;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.barrio-chatbot__message {
+	max-width: 85%;
+	padding: 0.5em 0.75em;
+	border-radius: var(--barrio-chatbot-radius);
+	overflow-wrap: anywhere;
+}
+
+.barrio-chatbot__message.is-model {
+	align-self: flex-start;
+	background: color-mix(in srgb, currentcolor 8%, transparent);
+}
+
+.barrio-chatbot__message.is-user {
+	align-self: flex-end;
+	background: var(--barrio-chatbot-accent);
+	color: var(--barrio-chatbot-accent-color);
+}
+
+.barrio-chatbot__message p {
+	margin: 0;
+	white-space: pre-line;
+}
+
+.barrio-chatbot__message a {
+	color: inherit;
+}
+
+.barrio-chatbot__links {
+	margin: 0.5em 0 0;
+	padding-inline-start: 1.25em;
+}
+
+.barrio-chatbot__message .barrio-chatbot__contact {
+	display: inline-block;
+	margin-top: 0.5em;
+	padding: 0.5em 1em;
+	border-radius: 8px;
+	background: var(--barrio-chatbot-accent);
+	color: var(--barrio-chatbot-accent-color);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.barrio-chatbot__message.is-wait {
+	display: flex;
+	gap: 0.25em;
+	padding: 0.75em;
+}
+
+.is-wait span {
+	width: 0.5em;
+	height: 0.5em;
+	border-radius: 50%;
+	background: currentcolor;
+	opacity: 0.3;
+	animation: barrio-chatbot-wait 0.6s infinite alternate;
+}
+
+.is-wait span:nth-child(2) {
+	animation-delay: 0.2s;
+}
+
+.is-wait span:nth-child(3) {
+	animation-delay: 0.4s;
+}
+
+@keyframes barrio-chatbot-wait {
+
+	to {
+		opacity: 0.8;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.is-wait span {
+		animation: none;
+	}
+}
+
+.barrio-chatbot__error {
+	margin: 0;
+	padding: 0 1.143em 0.571em;
+	color: #d63638;
+	font-size: 0.875em;
+}
+
+.barrio-chatbot__field {
+	display: flex;
+	gap: 0.5em;
+	align-items: flex-end;
+	padding: 0.75em 1em 0;
+	border-top: 1px solid color-mix(in srgb, currentcolor 15%, transparent);
+}
+
+/* Cresce con il testo dove il browser lo sa fare. */
+.barrio-chatbot__field textarea {
+	box-sizing: border-box;
+	flex: 1;
+	min-width: 0;
+	height: auto;
+	min-height: 2.5em;
+	max-height: 8em;
+	margin: 0;
+	padding: 0.4375em 0.75em;
+	border: 1px solid color-mix(in srgb, currentcolor 30%, transparent);
+	border-radius: 8px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	resize: none;
+	field-sizing: content;
+}
+
+.barrio-chatbot__send[aria-disabled="true"] {
+	opacity: 0.5;
+	cursor: progress;
+}
+
+.barrio-chatbot__note {
+	margin: 0;
+	padding: 0.667em 1.333em 1em;
+	font-size: 0.75em;
+	opacity: 0.75;
+}

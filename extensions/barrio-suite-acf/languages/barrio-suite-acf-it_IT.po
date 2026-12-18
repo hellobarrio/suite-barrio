@@ -84,11 +84,6 @@ msgstr "Non puoi modificare questo contenuto."
 msgid "Fill in the ACF fields first: %s"
 msgstr "Prima compila i campi di ACF: %s"
 
-#. Description of the plugin
-#: barrio-suite-acf.php
-msgid "The fields of Advanced Custom Fields in the columns of the admin lists of Barrio Suite, to sort and filter, and in its AI agents, to read and fill in, with the content types, taxonomies and field groups of ACF."
-msgstr "I campi di Advanced Custom Fields nelle colonne delle liste dell'admin di Barrio Suite, da ordinare e filtrare, e nei suoi agenti AI, da leggere e compilare, con i tipi di contenuto, le tassonomie e i gruppi di campi di ACF."
-
 #: agents.php:416
 msgid "The frontend of this site reads it through WPGraphQL: set show_in_graphql to true with the GraphQL names (graphql_single_name and graphql_plural_name for a content type or a taxonomy, graphql_field_name for a field group, in camelCase), and tell the user that the frontend needs its own code to show what is new."
 msgstr "Il frontend di questo sito lo legge con WPGraphQL: metti show_in_graphql a true con i nomi per GraphQL (graphql_single_name e graphql_plural_name per un tipo di contenuto o una tassonomia, graphql_field_name per un gruppo di campi, in camelCase), e di' all'utente che il frontend ha bisogno di codice suo per mostrare ciò che è nuovo."
@@ -216,3 +211,8 @@ msgstr "Crea e modifica tipi di contenuto, tassonomie e gruppi di campi di ACF, 
 #: agents.php:50
 msgid "Reads the content types, taxonomies and field groups made with ACF, and the types of field it has."
 msgstr "Legge tipi di contenuto, tassonomie e gruppi di campi creati con ACF, e i tipi di campo disponibili."
+
+#. Description of the plugin
+#: barrio-suite-acf.php
+msgid "The fields of Advanced Custom Fields in the columns of the admin lists of Barrio Suite, to sort and filter, in its AI agents, to read and fill in, with the content types, taxonomies and field groups of ACF, and in the knowledge of its chatbot."
+msgstr "I campi di Advanced Custom Fields nelle colonne delle liste dell'admin di Barrio Suite, da ordinare e filtrare, nei suoi agenti AI, da leggere e compilare, con i tipi di contenuto, le tassonomie e i gruppi di campi di ACF, e nella conoscenza del suo chatbot."

@@ -363,6 +363,16 @@ final class RevalidationTest extends WP_UnitTestCase {
 		$this->assertSame( [ "form_{$form->id}" ], $this->sent() );
 	}
 
+	public function test_the_chatbot_sends_wp_chatbot_also_when_the_ai_of_the_site_changes(): void {
+		update_option( 'barrio_chatbot', [ 'enabled' => true ] );
+		$this->assertSame( [ 'wp:chatbot' ], $this->sent() );
+		update_option( 'barrio_google', 'cifrato', false );
+		update_option( 'barrio_ai', [ 'model' => 'publishers/google/models/gemini-2.5-flash' ], false );
+		$this->assertSame( [ 'wp:chatbot' ], $this->sent(), 'hbChatbot is null until the AI is ready.' );
+		delete_option( 'barrio_google' );
+		$this->assertSame( [ 'wp:chatbot' ], $this->sent() );
+	}
+
 	public function test_a_term_sends_its_address_before_and_after_and_its_taxonomy(): void {
 		// Le tassonomie prendono la struttura dei permalink di set_up() solo registrate dopo.
 		create_initial_taxonomies();

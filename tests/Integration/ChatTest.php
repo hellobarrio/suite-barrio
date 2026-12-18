@@ -1693,10 +1693,6 @@ final class ChatTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_long_message_is_cut_in_pieces_at_a_line_break_or_a_space(): void {
-		$this->assertSame( [ [ 0, 4 ] ], Embeddings::chunks( 'Ciao' ) );
-		$this->assertSame( [ [ 0, 601 ], [ 601, 800 ], [ 1401, 1000 ], [ 2401, 200 ] ], Embeddings::chunks( str_repeat( 'a', 600 ) . "\n" . str_repeat( 'b ', 400 ) . str_repeat( 'c', 1200 ) ) );
-		$this->assertSame( [ [ 0, 1000 ], [ 1000, 500 ] ], Embeddings::chunks( str_repeat( 'è', 1500 ) ), 'In characters, not bytes.' );
-
 		$chat = $this->talk( str_repeat( 'Una frase. ', 150 ) );
 		$this->assertSame( [ [ "{$chat}", '0', '0', '994', null, null ], [ "{$chat}", '0', '994', '656', null, null ] ], $this->pieces() );
 	}

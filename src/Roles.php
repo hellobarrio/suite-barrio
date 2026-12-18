@@ -212,6 +212,7 @@ final class Roles {
 			'columns'     => [ Columns\Module::CAP ],
 			'performance' => [ Performance\Module::CAP ],
 			'agents'      => [ Agents\Module::CAP, Agents\Module::CHAT_CAP ],
+			'chatbot'     => [ Chatbot\Module::CAP ],
 		];
 		return array_filter( $caps, [ Modules::class, 'is_enabled' ], ARRAY_FILTER_USE_KEY );
 	}

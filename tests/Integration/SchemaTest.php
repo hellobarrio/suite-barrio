@@ -5,6 +5,7 @@ namespace BarrioSuite\Tests\Integration;
 use BarrioSuite\Agents\Channel;
 use BarrioSuite\Agents\LogStatus;
 use BarrioSuite\Agents\ObjectType;
+use BarrioSuite\Chatbot\SourceType;
 use BarrioSuite\Columns\DateStorage;
 use BarrioSuite\Columns\Format;
 use BarrioSuite\Database\Db;
@@ -18,7 +19,7 @@ use WP_UnitTestCase;
 // Nel SQL {tabella} diventa il nome completo, {nome} l'id creato in set_up, {p} il prefisso.
 final class SchemaTest extends WP_UnitTestCase {
 
-	private const TABLES = [ 'forms', 'form_i18n', 'form_notifications', 'form_notifications_i18n', 'form_integrations', 'form_integrations_i18n', 'form_versions', 'form_fields', 'form_fields_i18n', 'entries', 'entry_values', 'entry_files', 'entry_notes', 'redirects', 'banners', 'banners_i18n', 'popups', 'popups_i18n', 'columns', 'agents_log', 'agents_chats', 'agents_embeddings' ];
+	private const TABLES = [ 'forms', 'form_i18n', 'form_notifications', 'form_notifications_i18n', 'form_integrations', 'form_integrations_i18n', 'form_versions', 'form_fields', 'form_fields_i18n', 'entries', 'entry_values', 'entry_files', 'entry_notes', 'redirects', 'banners', 'banners_i18n', 'popups', 'popups_i18n', 'columns', 'agents_log', 'agents_chats', 'agents_embeddings', 'chatbot_sources', 'chatbot_chunks', 'chatbot_usage', 'chatbot_conversations' ];
 
 	/** @var array<string, int> */
 	private array $id = [];
@@ -154,6 +155,71 @@ final class SchemaTest extends WP_UnitTestCase {
 				'message' => 1,
 				'start'   => 0,
 				'length'  => 2,
+			]
+		);
+
+		$this->id['post_source'] = $this->insert(
+			'chatbot_sources',
+			[
+				'type'    => 'post',
+				'post_id' => 12,
+				'lang'    => 'it',
+				'hash'    => md5( 'Chi siamo' ),
+			]
+		);
+		$this->id['document']    = $this->insert(
+			'chatbot_sources',
+			[
+				'type'  => 'file',
+				'title' => 'Listino 2027',
+				'file'  => md5( 'listino' ) . '.pdf',
+				'page'  => 1,
+			]
+		);
+		$this->id['text_source'] = $this->insert(
+			'chatbot_sources',
+			[
+				'type'    => 'text',
+				'lang'    => 'it',
+				'title'   => 'Spedizioni',
+				'content' => 'Spediamo in tutta Italia in tre giorni.',
+				'context' => 'Vale dal 1° gennaio 2027, solo in Italia.',
+			]
+		);
+		$this->id['chunk']       = $this->insert(
+			'chatbot_chunks',
+			[
+				'source_id' => $this->id['post_source'],
+				'position'  => 0,
+				'text'      => 'Chi siamo',
+				'model'     => 'gemini-embedding-2',
+				'embedding' => 'abcd',
+			]
+		);
+		$this->id['bare_chunk']  = $this->insert(
+			'chatbot_chunks',
+			[
+				'source_id' => $this->id['text_source'],
+				'position'  => 0,
+				'text'      => 'Spediamo in tutta Italia in tre giorni.',
+			]
+		);
+		$this->insert(
+			'chatbot_usage',
+			[
+				'day'           => '2026-01-01',
+				'messages'      => 3,
+				'unanswered'    => 1,
+				'input_tokens'  => 4500,
+				'output_tokens' => 300,
+			]
+		);
+		$this->id['conversation'] = $this->insert(
+			'chatbot_conversations',
+			[
+				'token'    => md5( 'conversation' ),
+				'lang'     => 'it',
+				'messages' => '[{"role": "user", "text": "Ciao"}]',
 			]
 		);
 	}
@@ -298,6 +364,46 @@ final class SchemaTest extends WP_UnitTestCase {
 			'empty embedding'                        => [ "UPDATE {agents_embeddings} SET embedding = '' WHERE id = {piece}", '{p}bae_bytes_chk' ],
 			'embedding model without the embedding'  => [ 'UPDATE {agents_embeddings} SET embedding = NULL WHERE id = {piece}', '{p}bae_embedded_chk' ],
 			'embedding without its model'            => [ "UPDATE {agents_embeddings} SET embedding = 'abcd' WHERE id = {missing}", '{p}bae_embedded_chk' ],
+			'source type outside the enum'           => [ "UPDATE {chatbot_sources} SET type = 'Text' WHERE id = {text_source}", '{p}bcs_type_chk' ],
+			'content without its post'               => [ 'UPDATE {chatbot_sources} SET post_id = NULL WHERE id = {post_source}', '{p}bcs_post_chk' ],
+			'document with a post'                   => [ 'UPDATE {chatbot_sources} SET post_id = 13 WHERE id = {document}', '{p}bcs_post_chk' ],
+			'post 0'                                 => [ 'UPDATE {chatbot_sources} SET post_id = 0 WHERE id = {post_source}', '{p}bcs_post_id_chk' ],
+			'content in every language'              => [ 'UPDATE {chatbot_sources} SET lang = NULL WHERE id = {post_source}', '{p}bcs_post_data_chk' ],
+			'content with a text of its own'         => [ "UPDATE {chatbot_sources} SET content = 'Chi siamo' WHERE id = {post_source}", '{p}bcs_post_data_chk' ],
+			'content with a context'                 => [ "UPDATE {chatbot_sources} SET context = 'Vale nel 2027' WHERE id = {post_source}", '{p}bcs_post_data_chk' ],
+			'source lang uppercase'                  => [ "UPDATE {chatbot_sources} SET lang = 'IT' WHERE id = {text_source}", '{p}bcs_lang_chk' ],
+			'content with a title of its own'        => [ "UPDATE {chatbot_sources} SET title = 'Chi siamo' WHERE id = {post_source}", '{p}bcs_titled_chk' ],
+			'document without a title'               => [ 'UPDATE {chatbot_sources} SET title = NULL WHERE id = {document}', '{p}bcs_titled_chk' ],
+			'empty source title'                     => [ "UPDATE {chatbot_sources} SET title = '' WHERE id = {document}", '{p}bcs_title_chk' ],
+			'source title of spaces'                 => [ "UPDATE {chatbot_sources} SET title = '   ' WHERE id = {text_source}", '{p}bcs_title_chk' ],
+			'text without its text'                  => [ 'UPDATE {chatbot_sources} SET content = NULL WHERE id = {text_source}', '{p}bcs_text_chk' ],
+			'empty source text'                      => [ "UPDATE {chatbot_sources} SET content = '' WHERE id = {text_source}", '{p}bcs_content_chk' ],
+			'empty context'                          => [ "UPDATE {chatbot_sources} SET context = ' ' WHERE id = {text_source}", '{p}bcs_context_chk' ],
+			'source is_enabled not 0 or 1'           => [ 'UPDATE {chatbot_sources} SET is_enabled = 2 WHERE id = {post_source}', '{p}bcs_enabled_chk' ],
+			'hash not an md5'                        => [ "UPDATE {chatbot_sources} SET hash = 'abc' WHERE id = {post_source}", '{p}bcs_hash_chk' ],
+			'hash with uppercase'                    => [ "UPDATE {chatbot_sources} SET hash = UPPER(MD5('x')) WHERE id = {post_source}", '{p}bcs_hash_chk' ],
+			'file name with a path'                  => [ "UPDATE {chatbot_sources} SET file = '../../wp-config.php' WHERE id = {document}", '{p}bcs_file_chk' ],
+			'file name without its extension'        => [ "UPDATE {chatbot_sources} SET file = MD5('x') WHERE id = {document}", '{p}bcs_file_chk' ],
+			'text with a file'                       => [ "UPDATE {chatbot_sources} SET file = CONCAT(MD5('x'), '.pdf'), page = 1 WHERE id = {text_source}", '{p}bcs_file_type_chk' ],
+			'file without its page'                  => [ 'UPDATE {chatbot_sources} SET page = NULL WHERE id = {document}', '{p}bcs_page_chk' ],
+			'page without a file'                    => [ 'UPDATE {chatbot_sources} SET page = 2 WHERE id = {text_source}', '{p}bcs_page_chk' ],
+			'empty source error'                     => [ "UPDATE {chatbot_sources} SET error = '' WHERE id = {document}", '{p}bcs_error_chk' ],
+			'source updated before it was created'   => [ "UPDATE {chatbot_sources} SET updated_at = '2025-12-31' WHERE id = {text_source}", '{p}bcs_updated_chk' ],
+			'empty chunk'                            => [ "UPDATE {chatbot_chunks} SET text = '' WHERE id = {chunk}", '{p}bcc_text_chk' ],
+			'chunk of spaces'                        => [ "UPDATE {chatbot_chunks} SET text = '   ' WHERE id = {chunk}", '{p}bcc_text_chk' ],
+			'chunk model with uppercase'             => [ "UPDATE {chatbot_chunks} SET model = 'Gemini-embedding-2' WHERE id = {chunk}", '{p}bcc_model_chk' ],
+			'empty chunk model'                      => [ "UPDATE {chatbot_chunks} SET model = '' WHERE id = {chunk}", '{p}bcc_model_chk' ],
+			'chunk embedding of 5 bytes'             => [ "UPDATE {chatbot_chunks} SET embedding = 'abcde' WHERE id = {chunk}", '{p}bcc_bytes_chk' ],
+			'empty chunk embedding'                  => [ "UPDATE {chatbot_chunks} SET embedding = '' WHERE id = {chunk}", '{p}bcc_bytes_chk' ],
+			'chunk model without the embedding'      => [ 'UPDATE {chatbot_chunks} SET embedding = NULL WHERE id = {chunk}', '{p}bcc_embedded_chk' ],
+			'chunk embedding without its model'      => [ "UPDATE {chatbot_chunks} SET embedding = 'abcd' WHERE id = {bare_chunk}", '{p}bcc_embedded_chk' ],
+			'more unanswered than messages'          => [ "UPDATE {chatbot_usage} SET unanswered = 4 WHERE day = '2026-01-01'", '{p}bcu_unanswered_chk' ],
+			'conversation token too short'           => [ "UPDATE {chatbot_conversations} SET token = 'abc' WHERE id = {conversation}", '{p}bcv_token_chk' ],
+			'conversation token with uppercase'      => [ 'UPDATE {chatbot_conversations} SET token = UPPER(token) WHERE id = {conversation}', '{p}bcv_token_chk' ],
+			'saved conversation lang uppercase'      => [ "UPDATE {chatbot_conversations} SET lang = 'IT' WHERE id = {conversation}", '{p}bcv_lang_chk' ],
+			'saved conversation an object'           => [ "UPDATE {chatbot_conversations} SET messages = '{}' WHERE id = {conversation}", '{p}bcv_messages_chk' ],
+			'saved conversation without messages'    => [ "UPDATE {chatbot_conversations} SET messages = '[]' WHERE id = {conversation}", '{p}bcv_messages_chk' ],
+			'saved conversation updated before'      => [ "UPDATE {chatbot_conversations} SET updated_at = '2025-12-31' WHERE id = {conversation}", '{p}bcv_updated_chk' ],
 
 			// FOREIGN KEY: righe figlie senza padre.
 			'texts of a missing form'                => [ "INSERT INTO {form_i18n} (form_id, lang, submit_label) VALUES (999999, 'it', 'Invia')", '{p}bfi_form_fk' ],
@@ -317,6 +423,7 @@ final class SchemaTest extends WP_UnitTestCase {
 			'texts of a missing popup'               => [ "INSERT INTO {popups_i18n} (popup_id, lang, title) VALUES (999999, 'it', 'Newsletter')", '{p}bpi_popup_fk' ],
 			'note of a missing entry'                => [ "INSERT INTO {entry_notes} (entry_id, source, level, message, created_at) VALUES (999999, 'admin', 'info', 'x', '2026-01-01')", '{p}ben_entry_fk' ],
 			'piece of a missing conversation'        => [ "INSERT INTO {agents_embeddings} (chat_id, message, start, length, created_at) VALUES (999999, 0, 0, 1, '2026-01-01')", '{p}bae_chat_fk' ],
+			'chunk of a missing source'              => [ "INSERT INTO {chatbot_chunks} (source_id, position, text) VALUES (999999, 0, 'x')", '{p}bcc_source_fk' ],
 
 			// FOREIGN KEY RESTRICT: i padri con dati storici o file non si cancellano.
 			'form with entries'                      => [ 'DELETE FROM {forms} WHERE id = {form}', $fk ],
@@ -344,6 +451,10 @@ final class SchemaTest extends WP_UnitTestCase {
 			'the same custom field twice in a list'  => [ "INSERT INTO {columns} (list_key, column_key, position, meta_key, format) VALUES ('post/post', CONCAT('barrio_meta_', MD5('_price')), 2, '_price', 'text')", 'PRIMARY' ],
 			'two columns in the same position'       => [ "INSERT INTO {columns} (list_key, column_key, position) VALUES ('post/post', 'date', 0)", 'list_position' ],
 			'the same piece of a message twice'      => [ "INSERT INTO {agents_embeddings} (chat_id, message, start, length, created_at) VALUES ({chat}, 0, 0, 9, '2026-01-01')", 'chunk' ],
+			'the same content twice'                 => [ "INSERT INTO {chatbot_sources} (type, post_id, lang, created_at, updated_at) VALUES ('post', 12, 'en', '2026-01-01', '2026-01-01')", "post'" ],
+			'two chunks in the same position'        => [ "INSERT INTO {chatbot_chunks} (source_id, position, text) VALUES ({post_source}, 0, 'x')", "chunk'" ],
+			'two counters for a day'                 => [ "INSERT INTO {chatbot_usage} (day) VALUES ('2026-01-01')", 'PRIMARY' ],
+			'two saved conversations, same token'    => [ "INSERT INTO {chatbot_conversations} (token, lang, messages, created_at, updated_at) VALUES (MD5('conversation'), 'en', '[1]', '2026-01-01', '2026-01-01')", "token'" ],
 		];
 	}
 
@@ -410,6 +521,18 @@ final class SchemaTest extends WP_UnitTestCase {
 			'piece still without vector'  => [ "INSERT INTO {agents_embeddings} (chat_id, message, start, length, created_at) VALUES ({chat}, 0, 4, 9, '2026-01-01')" ],
 			'vector of another model'     => [ "UPDATE {agents_embeddings} SET model = 'text-multilingual-embedding-002' WHERE id = {piece}" ],
 			'vector of any bytes'         => [ "UPDATE {agents_embeddings} SET embedding = UNHEX('0000803F00000000') WHERE id = {piece}" ],
+			'another content'             => [ "INSERT INTO {chatbot_sources} (type, post_id, lang, created_at, updated_at) VALUES ('post', 13, 'en', '2026-01-01', '2026-01-01')" ],
+			'many texts, none a content'  => [ "INSERT INTO {chatbot_sources} (type, title, content, created_at, updated_at) VALUES ('text', 'Resi', 'Entro 30 giorni.', '2026-01-01', '2026-01-01'), ('text', 'Returns', 'Within 30 days.', '2026-01-01', '2026-01-01')" ],
+			'text in every language'      => [ 'UPDATE {chatbot_sources} SET lang = NULL WHERE id = {text_source}' ],
+			'text without a context'      => [ 'UPDATE {chatbot_sources} SET context = NULL WHERE id = {text_source}' ],
+			'source turned off'           => [ 'UPDATE {chatbot_sources} SET is_enabled = 0 WHERE id = {post_source}' ],
+			'document extracted'          => [ "UPDATE {chatbot_sources} SET file = NULL, page = NULL, content = 'Pizza 8 €', context = 'Vale nel 2027, solo a Torino.', hash = MD5('Pizza 8 €') WHERE id = {document}" ],
+			'document half extracted'     => [ "UPDATE {chatbot_sources} SET page = 21, content = 'Pagine 1-20' WHERE id = {document}" ],
+			'document that failed'        => [ "UPDATE {chatbot_sources} SET file = NULL, page = NULL, error = 'Not a PDF.' WHERE id = {document}" ],
+			'image waiting for its text'  => [ "INSERT INTO {chatbot_sources} (type, lang, title, file, page, created_at, updated_at) VALUES ('file', 'it', 'Menu', CONCAT(MD5('menu'), '.webp'), 1, '2026-01-01', '2026-01-01')" ],
+			'chunk in another source'     => [ "INSERT INTO {chatbot_chunks} (source_id, position, text) VALUES ({document}, 0, 'Pizza 8 €')" ],
+			'a message more in the day'   => [ "INSERT INTO {chatbot_usage} (day, messages, unanswered, input_tokens, output_tokens) VALUES ('2026-01-01', 1, 1, 4000, 200) ON DUPLICATE KEY UPDATE messages = messages + 1, unanswered = unanswered + 1, input_tokens = input_tokens + 4000, output_tokens = output_tokens + 200" ],
+			'a day without answers'       => [ "INSERT INTO {chatbot_usage} (day, messages, unanswered) VALUES ('2026-01-02', 2, 2)" ],
 		];
 	}
 
@@ -456,6 +579,12 @@ final class SchemaTest extends WP_UnitTestCase {
 		$this->assertSame( '0', Db::var( $this->sql( "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{agents_chats}' AND INDEX_NAME = 'user_updated'" ) ) );
 	}
 
+	public function test_deleting_a_source_cascades_to_its_chunks(): void {
+		$this->query( 'DELETE FROM {chatbot_sources} WHERE id = {post_source}' );
+
+		$this->assertSame( 0, $this->rows( 'chatbot_chunks', 'source_id', $this->id['post_source'] ) );
+	}
+
 	public function test_deleting_a_popup_cascades_to_its_texts(): void {
 		$this->query( 'DELETE FROM {popups} WHERE id = {popup}' );
 
@@ -480,6 +609,7 @@ final class SchemaTest extends WP_UnitTestCase {
 			'ObjectType'   => [ 'bal_type_chk', array_column( ObjectType::cases(), 'value' ) ],
 			'Channel'      => [ 'bal_channel_chk', array_column( Channel::cases(), 'value' ) ],
 			'Chat channel' => [ 'bac_channel_chk', [ Channel::Chat->value, Channel::Whatsapp->value ] ],
+			'SourceType'   => [ 'bcs_type_chk', array_column( SourceType::cases(), 'value' ) ],
 		];
 	}
 
@@ -528,17 +658,19 @@ final class SchemaTest extends WP_UnitTestCase {
 	/** @param array<string, scalar> $row */
 	private function insert( string $table, array $row ): int {
 		$dates = [
-			'forms'             => [ 'created_at', 'updated_at' ],
-			'form_versions'     => [ 'created_at' ],
-			'entries'           => [ 'created_at' ],
-			'entry_files'       => [ 'created_at' ],
-			'entry_notes'       => [ 'created_at' ],
-			'redirects'         => [ 'created_at', 'updated_at' ],
-			'banners'           => [ 'created_at', 'updated_at' ],
-			'popups'            => [ 'created_at', 'updated_at' ],
-			'agents_log'        => [ 'created_at' ],
-			'agents_chats'      => [ 'created_at', 'updated_at' ],
-			'agents_embeddings' => [ 'created_at' ],
+			'forms'                 => [ 'created_at', 'updated_at' ],
+			'form_versions'         => [ 'created_at' ],
+			'entries'               => [ 'created_at' ],
+			'entry_files'           => [ 'created_at' ],
+			'entry_notes'           => [ 'created_at' ],
+			'redirects'             => [ 'created_at', 'updated_at' ],
+			'banners'               => [ 'created_at', 'updated_at' ],
+			'popups'                => [ 'created_at', 'updated_at' ],
+			'agents_log'            => [ 'created_at' ],
+			'agents_chats'          => [ 'created_at', 'updated_at' ],
+			'agents_embeddings'     => [ 'created_at' ],
+			'chatbot_sources'       => [ 'created_at', 'updated_at' ],
+			'chatbot_conversations' => [ 'created_at', 'updated_at' ],
 		];
 		foreach ( $dates[ $table ] ?? [] as $column ) {
 			$row[ $column ] = '2026-01-01 00:00:00';

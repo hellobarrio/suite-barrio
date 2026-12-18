@@ -177,7 +177,7 @@ final class SubmissionTest extends WP_UnitTestCase {
 		$remote_addr = $_SERVER['REMOTE_ADDR'] ?? null;
 		try {
 			$_SERVER['REMOTE_ADDR'] = '203.0.113.5';
-			$key                    = 'barrio_rate_' . hash_hmac( 'md5', '203.0.113.5', wp_salt() );
+			$key                    = 'barrio_rate_forms_' . hash_hmac( 'md5', '203.0.113.5', wp_salt() );
 			// Nove tentativi, in una finestra che finisce tra 5 secondi.
 			set_transient( $key, [ 9, time() + 5 ], 5 );
 

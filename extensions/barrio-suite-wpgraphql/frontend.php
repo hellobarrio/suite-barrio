@@ -43,6 +43,12 @@ function barrio_wpgraphql_frontend_boot(): void {
 	// wp:option nel frontend copre anche lo schema, che prende da qui nome, contatti e indirizzo.
 	add_action( 'barrio_company_changed', static fn() => barrio_wpgraphql_revalidate( 'wp:option' ) );
 	add_action( 'barrio_ordering_changed', static fn( string $kind, string $name ) => barrio_wpgraphql_revalidate( "wp:type:{$name}" ), 10, 2 );
+	// hbChatbot cambia con le impostazioni del chatbot e con l'AI del sito, senza la quale è null (Chatbot\Widget::on()).
+	foreach ( [ 'barrio_chatbot', 'barrio_ai', 'barrio_google' ] as $option ) {
+		foreach ( [ 'add_option_', 'update_option_', 'delete_option_' ] as $hook ) {
+			add_action( $hook . $option, static fn() => barrio_wpgraphql_revalidate( 'wp:chatbot' ) );
+		}
+	}
 	// Un alt cambiato, a mano o generato, è nelle pagine del contenuto a cui l'immagine è allegata.
 	foreach ( [ 'added_post_meta', 'updated_post_meta' ] as $hook ) {
 		add_action(

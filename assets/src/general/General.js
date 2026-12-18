@@ -10,6 +10,7 @@ import { ALT } from '../../../modules/alt/assets/src/Alt.js';
 import { ANALYTICS } from '../../../modules/analytics/assets/src/Analytics.js';
 import { BANNERS } from '../../../modules/banners/assets/src/Banners.js';
 import { BLOCKS } from '../../../modules/blocks/assets/src/Blocks.js';
+import { CHATBOT } from '../../../modules/chatbot/assets/src/Chatbot.js';
 import { COLUMNS } from '../../../modules/columns/assets/src/Columns.js';
 import { COMPANY } from '../../../modules/company/assets/src/Company.js';
 import { DUPLICATE } from '../../../modules/duplicate/assets/src/Duplicate.js';
@@ -63,6 +64,7 @@ const MODULES = {
 		),
 	},
 	agents: AGENTS,
+	chatbot: CHATBOT,
 };
 
 // GET e PUT /barrio/v1/modules: per modulo, acceso o no. Cambiano il menu: dopo il salvataggio la
