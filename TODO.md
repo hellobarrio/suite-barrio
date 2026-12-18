@@ -30,7 +30,7 @@ Safari e gli screen reader veri.
   (`Queue::kick()`) e WP-Cron sull'hosting dell'instradatore; `is_ssl()` dietro un proxy (`Signature.php`), che
   altrimenti rifiuta le richieste; un passo lungo della chat entro i 120 secondi (`Sites.php`); i messaggi che WhatsApp
   non consegna (stato `failed`) nel log degli errori dell'instradatore; i limiti dei messaggi di collegamento.
-- **Updater da GitHub** (`con-updater`): la prima release vera su un sito di prova, anche il giro notturno.
+- **Updater da GitHub** (`main`): la prima release vera su un sito di prova, anche il giro notturno.
 - **Migrazione su un sito reale**: con WPML le lingue delle registrazioni e le etichette delle checkbox;
   con un frontend headless le chiavi dei campi rinominate (un nome scritto a mano nel codice va aggiornato); gli
   shortcode nei file del tema, che la migrazione non tocca; `<head>` e GraphQL di cinque pagine uguali prima e dopo,

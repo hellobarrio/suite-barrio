@@ -1,20 +1,20 @@
-# Pubblicazione (branch `senza-updater`)
+# Pubblicazione (branch `wordpress`)
 
-Questo branch è la versione di Barrio Suite per WordPress.org. `con-updater` aggiunge l'updater da GitHub,
+Questo branch è la versione di Barrio Suite per WordPress.org. `main` aggiunge l'updater da GitHub,
 per i siti dei clienti finché i plugin non sono nella directory: il codice è lo stesso tranne questi file,
-gli unici diversi tra i due branch (ogni fase si porta da `con-updater` a qui con un cherry-pick, e questi
+gli unici diversi tra i due branch (ogni fase si porta da `main` a qui con un cherry-pick, e questi
 file non si toccano):
 
 - `src/Extensions.php` e `assets/src/extensions/Extensions.js`, la pagina Estensioni: qui dalla directory
-  di WordPress.org, e `launchSteps` e `settingsSections` sono vuoti; in `con-updater` dal catalogo delle
+  di WordPress.org, e `launchSteps` e `settingsSections` sono vuoti; in `main` dal catalogo delle
   release GitHub, con gli aggiornamenti nella messa online e nelle Impostazioni;
-- solo in `con-updater`: `assets/src/extensions/Updates.js`, `dev/release.js` e lo script `release` di
+- solo in `main`: `assets/src/extensions/Updates.js`, `dev/release.js` e lo script `release` di
   `package.json`;
-- l'header `Update URI` di Barrio Suite e delle estensioni (solo in `con-updater`), questo file e nel readme la
+- l'header `Update URI` di Barrio Suite e delle estensioni (solo in `main`), questo file e nel readme la
   sezione "External services" e la Description e il Changelog, che qui sono senza le estensioni che non vanno su
   WordPress.org e senza il Codice del tema, e più corti per il limite di parole della directory;
 - `tests/Integration/ExtensionsTest.php`, che prova la pagina Estensioni di ognuno dei due branch;
-- solo in `con-updater`: Codice del tema degli agenti AI, che la directory non accetta ("AI tools that generate code
+- solo in `main`: Codice del tema degli agenti AI, che la directory non accetta ("AI tools that generate code
   intended to be executed on the site", FAQ di WordPress.org per gli sviluppatori), cioè
   `modules/agents/src/ThemeFiles.php` e `tests/Integration/AgentsThemeFilesTest.php`; qui mancano anche le righe che
   li chiamano (`Abilities.php`, `Module.php`, con il gruppo `code` e la chiave `files`), `code` nei gruppi di
@@ -23,7 +23,7 @@ file non si toccano):
 - le traduzioni: qui solo quelle della migrazione e di `barrio-suite-whatsapp`, che non vanno nella directory, e
   dell'instradatore WhatsApp. Per WordPress.org le traduzioni arrivano da translate.wordpress.org, quindi il core e
   le altre estensioni non hanno `languages/`, `Domain Path` e `load_plugin_textdomain()` (richiesta della
-  revisione). In `con-updater` restano: senza directory WordPress non scarica i language pack. Dopo un cherry-pick
+  revisione). In `main` restano: senza directory WordPress non scarica i language pack. Dopo un cherry-pick
   che tocca `languages/` qui si toglie (`git rm`); la migrazione e WhatsApp si rigenerano in tutti e due i branch.
 
 ## Pubblicazione
