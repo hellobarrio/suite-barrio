@@ -1,7 +1,7 @@
 // Pagina Estensioni (Barrio → Extensions): le estensioni pubblicate nelle release GitHub
 // (src/Extensions.php), ognuna un plugin separato, con installa, attiva, disattiva e aggiorna. Lo zip
 // di un'estensione si può anche caricare da WordPress, e gli aggiornamenti compaiono anche in
-// Bacheca → Aggiornamenti. Questo file dipende dal branch, come src/Extensions.php: in con-updater porta
+// Bacheca → Aggiornamenti. Questo file dipende dal branch, come src/Extensions.php: in main porta
 // anche gli aggiornamenti (Updates.js) nella messa online e nelle Impostazioni.
 import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useState } from '@wordpress/element';

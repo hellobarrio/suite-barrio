@@ -239,12 +239,13 @@ final class AnalyticsTest extends WP_UnitTestCase {
 		$this->assertCount( 12, $this->requests );
 		$this->assertStringContainsString( 'properties/999:', $this->requests[11]['url'] );
 
-		// Il giorno dopo nel fuso del sito, qui spostando il fuso di 26 ore: l'andamento finisce un giorno dopo.
+		// Il giorno dopo nel fuso del sito, qui spostando il fuso di 26 ore: l'andamento finisce un giorno dopo. Con un
+		// periodo non ancora chiesto: per alcune ore il giorno di uno dei due fusi è quello di UTC, già in cache.
 		update_option( 'timezone_string', 'Etc/GMT+12' );
-		$this->page( '28' );
+		$this->page( '90' );
 		$asked = count( $this->requests );
 		update_option( 'timezone_string', 'Pacific/Kiritimati' );
-		$this->page( '28' );
+		$this->page( '90' );
 		$this->assertCount( $asked + 4, $this->requests );
 	}
 

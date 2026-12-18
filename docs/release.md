@@ -1,23 +1,23 @@
-# Pubblicazione e aggiornamenti (branch `con-updater`)
+# Pubblicazione e aggiornamenti (branch `main`)
 
 Questo branch è Barrio Suite con l'updater da GitHub, per i siti dei clienti finché i plugin non sono
-nella directory di WordPress.org. `senza-updater` è la versione per WordPress.org: il codice è lo stesso
+nella directory di WordPress.org. `wordpress` è la versione per WordPress.org: il codice è lo stesso
 tranne questi file, gli unici diversi tra i due branch (ogni fase si porta da qui all'altro con un
 cherry-pick, e questi file non si toccano):
 
 - `src/Extensions.php` e `assets/src/extensions/Extensions.js`, la pagina Estensioni: qui dal catalogo
-  delle release GitHub, con gli aggiornamenti; in `senza-updater` dalla directory di WordPress.org;
+  delle release GitHub, con gli aggiornamenti; in `wordpress` dalla directory di WordPress.org;
 - solo qui: `assets/src/extensions/Updates.js` (la card Aggiornamenti in Barrio → Impostazioni e il
   passaggio della messa online, che `Extensions.js` passa alle due pagine con `settingsSections` e
   `launchSteps`), `assets/icon.svg` (il logo accanto ai nostri plugin in Bacheca → Aggiornamenti), `dev/release.js`
   e lo script `release` di `package.json`, questo file;
 - l'header `Update URI` di Barrio Suite e delle estensioni, e nel readme la sezione "External services" e la
-  Description e il Changelog, che in `senza-updater` sono senza le estensioni che non vanno su WordPress.org e senza il
+  Description e il Changelog, che in `wordpress` sono senza le estensioni che non vanno su WordPress.org e senza il
   Codice del tema, e più corti per il limite di parole della directory;
 - `tests/Integration/ExtensionsTest.php`, che prova la pagina Estensioni di ognuno dei due branch;
 - solo qui: Codice del tema degli agenti AI, che la directory non accetta ("AI tools that generate code intended to be
   executed on the site", FAQ di WordPress.org per gli sviluppatori), cioè `modules/agents/src/ThemeFiles.php` e
-  `tests/Integration/AgentsThemeFilesTest.php`; in `senza-updater` mancano anche le righe che li chiamano
+  `tests/Integration/AgentsThemeFilesTest.php`; in `wordpress` mancano anche le righe che li chiamano
   (`Abilities.php`, `Module.php`, con il gruppo `code` e la chiave `files`), `code` nei gruppi di `docs/database.md` e
   negli elenchi esatti di `AgentsTest`, e i file del tema nella frase degli agenti del readme. Un sito installato da
   WordPress.org che vuole il gruppo carica lo zip di GitHub da Plugin → Aggiungi;
@@ -42,7 +42,7 @@ deve rispondere.
    descrizione, versione e requisiti presi dagli header dei plugin. WordPress propone un aggiornamento
    solo se la versione sale: prima si alza `Version` nei plugin cambiati.
 2. Si caricano come asset di una nuova release del repository GitHub, con il tag (`1.0.0`…, senza `v`) sul
-   branch `stable`. I tag `0.1.0` e `0.1.2` puntano invece a un commit del prototipo su `main`: i loro zip sono del
+   branch `main`. I tag `0.1.0` e `0.1.2` puntano invece a un commit del prototipo (ora su `legacy`): i loro zip sono del
    nuovo plugin, solo il "Source code" di GitHub è del prototipo, e restano dove sono. Ogni sito legge il catalogo dell'ultima release
    (`…/releases/latest/download/catalog.json`, tenuto in cache un'ora; un errore cinque minuti, così le pagine non
    aspettano GitHub a ogni apertura).
@@ -77,5 +77,5 @@ link): è la strada anche sugli hosting dove WordPress non può scrivere i file 
 
 ## Da verificare
 
-- **Repository GitHub**: `hellobarrio/suite-barrio`, pubblico, che è anche quello del prototipo: il nuovo plugin sta nel branch `stable`, con una storia separata da `main` e `dev`. Ogni sito legge la release che GitHub segna come Latest: il prototipo non pubblica release, l'instradatore sì, come prerelease (Pubblicazione, sopra); se un giorno il prototipo ne pubblicasse, servirebbe un repository a parte (`Extensions::REPO` e l'header `Update URI` di ogni plugin).
+- **Repository GitHub**: `hellobarrio/suite-barrio`, pubblico, che è anche quello del prototipo: il nuovo plugin sta in `main` e `wordpress`, il prototipo in `legacy`, con una storia separata. Ogni sito legge la release che GitHub segna come Latest: il prototipo non pubblica release, l'instradatore sì, come prerelease (Pubblicazione, sopra); se un giorno il prototipo ne pubblicasse, servirebbe un repository a parte (`Extensions::REPO` e l'header `Update URI` di ogni plugin).
 - **Repository separato per le estensioni** (da valutare): si può. Il catalogo e gli zip delle estensioni starebbero nelle release di un altro repository, con versioni e release indipendenti da Barrio Suite; `Extensions` accetterebbe gli zip di entrambi e le estensioni avrebbero il nuovo repository nell'header `Update URI`. Quelle già installate lo ricevono con un'ultima release dal repository attuale.

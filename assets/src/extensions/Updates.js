@@ -1,4 +1,4 @@
-// Solo nel branch con-updater: gli aggiornamenti di Barrio Suite e delle estensioni dalle release
+// Solo nel branch main: gli aggiornamenti di Barrio Suite e delle estensioni dalle release
 // GitHub (src/Extensions.php), nella pagina Impostazioni e nella messa online. Barrio Suite si aggiorna
 // come un'estensione, e gli aggiornamenti automatici sono quelli di WordPress (GET e PUT
 // /barrio/v1/extensions). Extensions.js li passa alle due pagine.

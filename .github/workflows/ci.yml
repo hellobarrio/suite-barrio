@@ -8,7 +8,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
@@ -19,10 +19,10 @@ jobs:
   js:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - run: npm ci
       - run: npm run lint:js
@@ -31,15 +31,15 @@ jobs:
       # Le stesse fixture della logica condizionale che PHPUnit usa per Conditions.php.
       - run: npm run test:js
 
-  # Lo zip per WordPress.org, solo sul suo branch: un push su senza-updater o una pull request verso di lui.
+  # Lo zip del branch. Su WordPress.org va solo quello del branch wordpress: altrove lo zip ha l'updater, che
+  # WordPress.org non ammette, e si ignora soltanto il suo errore.
   plugin-check:
-    if: github.ref_name == 'senza-updater' || github.base_ref == 'senza-updater'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - run: npm ci
       - run: npm run zip
@@ -49,6 +49,7 @@ jobs:
         with:
           build-dir: ${{ runner.temp }}/zip/barrio-suite
           slug: barrio-suite
+          ignore-codes: ${{ github.ref_name != 'wordpress' && github.base_ref != 'wordpress' && 'plugin_updater_detected' || '' }}
 
   test:
     name: test (${{ matrix.db }}, PHP ${{ matrix.php }}, ${{ matrix.wp }}${{ matrix.plugins && ', WPGraphQL, MCP Adapter, ACF' || '' }}${{ matrix.multisite && ', multisite' || '' }})
@@ -101,7 +102,7 @@ jobs:
       WP_MULTISITE: ${{ matrix.multisite && '1' || '' }}
       MAILPIT: 127.0.0.1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -109,9 +110,9 @@ jobs:
           coverage: none
       - run: composer install --no-progress
       # build/ non è nel repository, e i test leggono gli script compilati (OrderingTest).
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - run: npm ci
       - run: npm run build

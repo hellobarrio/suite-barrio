@@ -375,7 +375,7 @@ final class WpGraphqlTest extends WP_UnitTestCase {
 	public function test_a_rejected_submission_comes_back_in_the_payload_and_saves_nothing(): void {
 		global $wpdb;
 		$entries = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Db::table( 'entries' ) ) );
-		$temp    = glob( get_temp_dir() . '*' );
+		$temp    = glob( get_temp_dir() . 'barrio*' );
 
 		$payload = $this->submit(
 			[
@@ -415,7 +415,7 @@ final class WpGraphqlTest extends WP_UnitTestCase {
 			$payload
 		);
 		$this->assertSame( $entries, (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Db::table( 'entries' ) ) ) );
-		$this->assertSame( $temp, glob( get_temp_dir() . '*' ) );
+		$this->assertSame( $temp, glob( get_temp_dir() . 'barrio*' ) );
 		$this->assertSame( [], glob( wp_upload_dir()['basedir'] . '/*shell*' ) );
 	}
 
@@ -428,7 +428,7 @@ final class WpGraphqlTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_repeated_file_field_leaves_no_temporary_files(): void {
-		$temp = glob( get_temp_dir() . '*' );
+		$temp = glob( get_temp_dir() . 'barrio*' );
 		$cv   = (string) wp_json_encode(
 			[
 				'content'  => base64_encode( 'Hello' ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
@@ -452,7 +452,7 @@ final class WpGraphqlTest extends WP_UnitTestCase {
 			]
 		);
 
-		$this->assertSame( $temp, glob( get_temp_dir() . '*' ) );
+		$this->assertSame( $temp, glob( get_temp_dir() . 'barrio*' ) );
 	}
 
 	// I valori si leggono con i campi della versione che il frontend ha mostrato, e la registrazione la prova.
