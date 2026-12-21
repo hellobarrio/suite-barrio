@@ -109,6 +109,16 @@ final class AiUsageTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'chatbot', 'alt', 'seo' ], $this->rest( 'GET', '/barrio/v1/ai/limits' )->get_data()['features'], 'The features of the modules on.' );
 	}
 
+	public function test_a_request_is_counted_in_the_day_of_the_site_not_in_the_one_of_utc(): void {
+		// Un fuso in cui adesso è un altro giorno: dodici ore indietro la mattina di UTC, quattordici avanti dopo.
+		update_option( 'timezone_string', (int) gmdate( 'G' ) < 12 ? 'Etc/GMT+12' : 'Etc/GMT-14' );
+		AiUsage::count( 'chat', 1 );
+
+		$this->assertNotSame( gmdate( 'Y-m-d' ), wp_date( 'Y-m-d' ) );
+		$this->assertSame( [ wp_date( 'Y-m-d' ) ], Db::col( 'SELECT day FROM ' . Db::table( 'ai_usage' ) ) );
+		$this->assertSame( 1, AiUsage::month()['chat'] );
+	}
+
 	public function test_the_usage_has_a_point_a_day_up_to_3_months_then_a_month(): void {
 		$days = [
 			[ 'chat', '2026-03-31', 1, 0, 100, 10 ],

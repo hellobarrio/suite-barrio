@@ -73,7 +73,7 @@ final class Embeddings {
 		return preg_match_all( '/[\p{L}\p{N}]+/u', $text ) < self::WORDS;
 	}
 
-	// Un altro modello in Barrio → Impostazioni: i vettori dell'altro si ricalcolano in background.
+	// Un altro modello in Barrio → AI → Impostazioni: i vettori dell'altro si ricalcolano in background.
 	public static function changed(): void {
 		global $wpdb;
 		if ( ! wp_next_scheduled( self::CRON ) && Db::var( $wpdb->prepare( 'SELECT 1 FROM %i WHERE model <> %s LIMIT 1', Db::table( 'agents_embeddings' ), Ai::embedding() ) ) ) {

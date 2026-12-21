@@ -211,7 +211,13 @@ const base = document.title;
 // è, o Barrio Suite nella Bacheca, con la versione. Anche la scheda del browser dice la scheda o l'elemento aperto.
 function Admin() {
 	const [ trail, setTrail ] = useState( {} );
-	const last = ( trail.item ?? trail.view ?? trail.tab )?.label;
+	// Con una sotto-scheda anche la sua scheda: "Impostazioni" da sola è di tre pagine di Barrio → AI.
+	const last =
+		trail.item?.label ??
+		[ trail.view, trail.tab ]
+			.filter( Boolean )
+			.map( ( crumb ) => crumb.label )
+			.join( ' ‹ ' );
 	useEffect( () => {
 		document.title = last ? `${ last } ‹ ${ base }` : base;
 	}, [ last ] );

@@ -214,7 +214,7 @@ function SourceDialog( { source, upload, onSaved, onClose } ) {
 							message: sprintf(
 								/* translators: %d: page of the document. */
 								__(
-									'Google AI is reading the document, from page %d: its text and context show up here when it is done.',
+									'Google AI is reading the document, from page %d: close and open it again when it is done to read its text and context.',
 									'barrio-suite'
 								),
 								source.page
@@ -455,7 +455,7 @@ const INITIAL = {
 	lang: '',
 };
 
-// Aggiungi un testo, dalle Conversazioni: &view=knowledge&text=<la domanda senza risposta>.
+// Aggiungi un testo, dalle Conversazioni e da Prova: &view=knowledge&text=<la domanda senza risposta>.
 const asked = () => {
 	const params = new URLSearchParams( window.location.search );
 	const title = params.get( 'text' );
@@ -493,13 +493,24 @@ export function ChatbotKnowledge() {
 			.catch( fail );
 	}, [] ); // eslint-disable-line react-hooks/exhaustive-deps -- una volta, all'apertura.
 
-	const pending = ( rows ?? [] ).filter(
+	const waiting = ( rows ?? [] ).filter(
 		( row ) => 'pending' === stateOf( row )
-	).length;
-	// Finché ne restano, l'elenco si ricarica: ogni richiesta fa anche ripartire WP-Cron.
+	);
+	const pending = waiting.length;
+	// Finché ne restano, l'elenco si ricarica: ogni richiesta fa anche ripartire WP-Cron. Se niente avanza, come con
+	// Google in errore, sempre più di rado: ogni giro rimanderebbe a Google anche il documento in coda.
+	const poll = useRef( { state: '', delay: 5000 } );
 	useEffect( () => {
 		if ( pending ) {
-			const timer = setTimeout( load, 5000 );
+			const state = waiting
+				.map( ( row ) => `${ row.id }:${ row.page }` )
+				.join();
+			const delay =
+				state === poll.current.state
+					? Math.min( poll.current.delay * 2, 60000 )
+					: 5000;
+			poll.current = { state, delay };
+			const timer = setTimeout( load, delay );
 			return () => clearTimeout( timer );
 		}
 	}, [ rows ] ); // eslint-disable-line react-hooks/exhaustive-deps -- load è la stessa a ogni render.

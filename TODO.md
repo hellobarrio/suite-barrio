@@ -1,6 +1,6 @@
 # Barrio Suite: cosa resta aperto
 
-Aggiornato il 15 dicembre 2026. Tutte le fasi dei piani (Forms, SEO, gli otto moduli, lo schema GraphQL e Dati aziendali,
+Aggiornato il 21 dicembre 2026. Tutte le fasi dei piani (Forms, SEO, gli otto moduli, lo schema GraphQL e Dati aziendali,
 le aggiunte dal primo sito, il modulo Colonne) sono nel codice, e gli audit sono chiusi con le loro scelte. Qui resta
 solo ciò che chiede un sito o un servizio vero, o un lavoro nuovo. Le regole del progetto sono in
 [docs/development.md](docs/development.md).

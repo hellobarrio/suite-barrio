@@ -1330,6 +1330,17 @@ final class AgentsTest extends WP_UnitTestCase {
 			)->get_error_code()
 		);
 		$this->assertSame( 'Pizza 8 euro', $this->run_ability( 'chatbot-get', [ 'id' => $document ] )['content'] );
+		$this->assertSame(
+			'barrio_agents_not_text',
+			$this->run_ability(
+				'chatbot-update',
+				[
+					'id'      => (int) Db::var( "SELECT id FROM {$sources} WHERE post_id = {$page}" ),
+					'content' => 'Pizza 9 euro',
+				]
+			)->get_error_code(),
+			'Nor a content of the site.'
+		);
 
 		$this->undo_last( 'chatbot-create' );
 		$this->assertSame( 404, $this->rest( 'GET', "/barrio/v1/chatbot/sources/{$text['id']}" )->get_status() );

@@ -65,7 +65,9 @@ final class Module {
 	}
 
 	public static function menu(): void {
-		Admin::ai_tab( self::CAP );
+		if ( self::can() ) {
+			Admin::ai_tab( self::CAP );
+		}
 	}
 
 	/**
@@ -177,7 +179,7 @@ final class Module {
 		return self::get();
 	}
 
-	// La pagina, la sua REST e i pulsanti: chi carica i media, tra i ruoli con barrio_generate_alt.
+	// La scheda in Barrio → AI, la sua REST e i pulsanti: chi carica i media, tra i ruoli con barrio_generate_alt.
 	public static function can(): bool {
 		return current_user_can( 'upload_files' ) && current_user_can( self::CAP );
 	}

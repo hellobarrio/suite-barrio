@@ -88,7 +88,7 @@ final class Widget {
 			'<form class="barrio-chatbot__chat"><div class="barrio-chatbot__head"><p id="%1$s-title" class="barrio-chatbot__title">%2$s</p>%3$s</div>'
 			. '<div class="barrio-chatbot__log" role="log" aria-live="polite" tabindex="0"><div class="barrio-chatbot__message is-model"><p>%4$s</p></div></div>'
 			. '<p class="barrio-chatbot__error" role="alert" hidden></p>'
-			. '<div class="barrio-chatbot__field"><textarea name="question" rows="1" maxlength="500" aria-label="%5$s" aria-describedby="%1$s-note" placeholder="%5$s"%6$s></textarea>'
+			. '<div class="barrio-chatbot__field"><textarea name="question" rows="1" maxlength="500" enterkeyhint="send" aria-label="%5$s" aria-describedby="%1$s-note" placeholder="%5$s"%6$s></textarea>'
 			. '<button type="submit" class="barrio-chatbot__send" aria-label="%7$s">%8$s</button></div>'
 			. '<p id="%1$s-note" class="barrio-chatbot__note">%9$s</p></form>',
 			esc_attr( $id ),

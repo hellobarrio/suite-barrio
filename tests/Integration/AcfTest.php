@@ -620,7 +620,22 @@ final class AcfTest extends WP_UnitTestCase {
 				'lat'     => 44.7,
 				'lng'     => 8.03,
 			],
-			'related'   => [ self::factory()->post->create( [ 'post_title' => 'Il seguito' ] ) ],
+			// Solo ciò che il sito pubblica: ACF lascia scegliere anche una bozza.
+			'related'   => [
+				self::factory()->post->create( [ 'post_title' => 'Il seguito' ] ),
+				self::factory()->post->create(
+					[
+						'post_title'  => 'In lavorazione',
+						'post_status' => 'draft',
+					]
+				),
+				self::factory()->post->create(
+					[
+						'post_title'    => 'Per gli iscritti',
+						'post_password' => 'segreta',
+					]
+				),
+			],
 			'main'      => self::factory()->term->create(
 				[
 					'taxonomy' => 'genre',

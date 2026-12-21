@@ -11,6 +11,7 @@ import {
 	agentsSection,
 } from '../../../modules/agents/assets/src/Agents.js';
 import { whatsappSection } from '../../../modules/agents/assets/src/Whatsapp.js';
+import { formatNumber } from '../../../modules/analytics/assets/src/Analytics.js';
 import {
 	ALT,
 	AltText,
@@ -24,7 +25,11 @@ import {
 } from '../../../modules/chatbot/assets/src/Chatbot.js';
 import { ChatbotKnowledge } from '../../../modules/chatbot/assets/src/Knowledge.js';
 import { ModuleCard, Tabs, errorMessage } from '../admin/ui.js';
-import { aiLimitsSection, aiUsageSection } from '../general/AiUsage.js';
+import {
+	aiLimitsSection,
+	aiUsageSection,
+	monthTotal,
+} from '../general/AiUsage.js';
 import { General } from '../general/General.js';
 import { aiSection } from '../general/Google.js';
 
@@ -53,7 +58,14 @@ const level = ( value, label, tabs ) => {
 	return [
 		value,
 		label,
-		() => <Tabs page="barrio-ai" parent={ value } tabs={ shown } />,
+		() => (
+			<Tabs
+				page="barrio-ai"
+				parent={ value }
+				label={ label }
+				tabs={ shown }
+			/>
+		),
 	];
 };
 
@@ -148,16 +160,13 @@ export function AiCard() {
 						__( 'Requests this month', 'barrio-suite' ),
 						sprintf(
 							/* translators: 1: requests to Google AI this month; 2: the general limit of the month. */
-							__( '%1$d of %2$d', 'barrio-suite' ),
-							Object.values( limits.month ).reduce(
-								( total, requests ) => total + requests,
-								0
-							),
-							limits.limits.general
+							__( '%1$s of %2$s', 'barrio-suite' ),
+							formatNumber( monthTotal( limits.month ) ),
+							formatNumber( limits.limits.general )
 						),
 					],
 					chatbot && [
-						__( 'Without an answer', 'barrio-suite' ),
+						__( 'Chatbot without an answer', 'barrio-suite' ),
 						chatbot.unanswered,
 					],
 					images && [

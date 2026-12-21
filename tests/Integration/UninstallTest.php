@@ -118,8 +118,9 @@ final class UninstallTest extends WP_UnitTestCase {
 		$other = self::factory()->blog->create();
 		$crons = static function (): array {
 			wp_schedule_event( time(), 'daily', 'barrio_forms_retention' );
+			wp_schedule_event( time(), 'daily', 'barrio_ai_purge' );
 			wp_schedule_single_event( time(), 'barrio_alt_generate', [ 7 ] );
-			return [ wp_next_scheduled( 'barrio_forms_retention' ), wp_next_scheduled( 'barrio_alt_generate', [ 7 ] ) ];
+			return [ wp_next_scheduled( 'barrio_forms_retention' ), wp_next_scheduled( 'barrio_ai_purge' ), wp_next_scheduled( 'barrio_alt_generate', [ 7 ] ) ];
 		};
 		$this->assertNotContains( false, $crons() );
 		switch_to_blog( $other );
@@ -136,10 +137,10 @@ final class UninstallTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'host' => 'smtp.example.com' ], get_option( 'barrio_smtp' ) );
 		$this->assertTrue( get_role( 'editor' )->has_cap( 'barrio_manage_entries' ) );
 		$this->assertFileExists( FileStore::dir() . '/2026/11/abc' );
-		$gone = static fn(): array => [ wp_next_scheduled( 'barrio_forms_retention' ), wp_next_scheduled( 'barrio_alt_generate', [ 7 ] ) ];
-		$this->assertSame( [ false, false ], $gone(), 'The events of WP-Cron go on every site, data or not.' );
+		$gone = static fn(): array => [ wp_next_scheduled( 'barrio_forms_retention' ), wp_next_scheduled( 'barrio_ai_purge' ), wp_next_scheduled( 'barrio_alt_generate', [ 7 ] ) ];
+		$this->assertSame( [ false, false, false ], $gone(), 'The events of WP-Cron go on every site, data or not.' );
 		switch_to_blog( $other );
-		$this->assertSame( [ false, false ], $gone() );
+		$this->assertSame( [ false, false, false ], $gone() );
 		$this->assertFalse( get_option( 'barrio_smtp' ) );
 		$this->assertFalse( get_option( 'barrio_delete_data' ) );
 		$this->assertFalse( get_role( 'editor' )->has_cap( 'barrio_manage_entries' ) );

@@ -30,7 +30,7 @@ function barrio_wpgraphql_register_chatbot(): void {
 	register_graphql_enum_type(
 		'HbChatbotAnswerTypeEnum',
 		[
-			'description' => 'An answer from the knowledge of the site, a short greeting or refusal, or the message of the settings for when the chatbot does not know, translated for who writes in another language.',
+			'description' => 'An answer from the knowledge of the site, a short greeting or refusal, or the message of the settings for when the chatbot does not know, translated for who writes in another language; UNKNOWN also carries the message for when the service is not available, for a limit or an error of Google.',
 			'values'      => [
 				'ANSWER'  => [ 'value' => 'answer' ],
 				'CHAT'    => [ 'value' => 'chat' ],

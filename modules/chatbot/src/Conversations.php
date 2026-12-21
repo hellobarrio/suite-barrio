@@ -113,14 +113,16 @@ final class Conversations {
 	/**
 	 * Le domande senza risposta di un periodo, le più recenti per prime, ognuna con quella prima, che può spiegarla
 	 * ("e il sabato?"), e i contatori dei giorni del periodo, che ci sono anche senza Salva le conversazioni. Il giorno
-	 * è quello dell'ultimo messaggio della conversazione: i messaggi non hanno una data loro.
+	 * è quello dell'ultimo messaggio della conversazione: i messaggi non hanno una data loro. Ogni conversazione letta
+	 * ha almeno una domanda senza risposta: le prime QUESTIONS bastano per le prime QUESTIONS domande.
 	 */
 	public static function unanswered( WP_REST_Request $request ): WP_REST_Response {
 		global $wpdb;
 		$from      = (string) ( $request['from'] ?? wp_date( 'Y-m-01' ) );
 		$to        = (string) ( $request['to'] ?? wp_date( 'Y-m-d' ) );
 		$counts    = Db::rows( $wpdb->prepare( "SELECT COALESCE(SUM(requests), 0) AS messages, COALESCE(SUM(unanswered), 0) AS unanswered FROM %i WHERE feature = 'chatbot' AND day BETWEEN %s AND %s", Db::table( 'ai_usage' ), $from, $to ) )[0];
-		$rows      = Db::rows( $wpdb->prepare( 'SELECT id, lang, messages, updated_at FROM %i WHERE unanswered > 0 AND updated_at BETWEEN %s AND %s ORDER BY updated_at DESC, id DESC', Db::table( 'chatbot_conversations' ), get_gmt_from_date( "{$from} 00:00:00" ), get_gmt_from_date( "{$to} 23:59:59" ) ) );
+		$where     = $wpdb->prepare( 'FROM %i WHERE unanswered > 0 AND updated_at BETWEEN %s AND %s', Db::table( 'chatbot_conversations' ), get_gmt_from_date( "{$from} 00:00:00" ), get_gmt_from_date( "{$to} 23:59:59" ) );
+		$rows      = Db::rows( "SELECT id, lang, messages, updated_at {$where}" . $wpdb->prepare( ' ORDER BY updated_at DESC, id DESC LIMIT %d', self::QUESTIONS ) );
 		$questions = [];
 		foreach ( $rows as $row ) {
 			$messages = (array) json_decode( (string) $row['messages'], true );
@@ -142,7 +144,7 @@ final class Conversations {
 				'messages'   => (int) $counts['messages'],
 				'unanswered' => (int) $counts['unanswered'],
 				'saving'     => Module::settings()['save_conversations'],
-				'total'      => count( $questions ),
+				'total'      => (int) Db::var( "SELECT COALESCE(SUM(unanswered), 0) {$where}" ),
 				'questions'  => array_slice( $questions, 0, self::QUESTIONS ),
 			]
 		);

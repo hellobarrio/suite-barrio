@@ -443,8 +443,8 @@ mutation askChatbot($input: HbAskChatbotInput!) {
   `[{ role: "USER" | "MODEL", text }]`, e `token` quello della risposta di prima, se c'era.
 - La conversazione resta nel `sessionStorage` del browser, come nel widget di WordPress. `type` è `ANSWER`, `CHAT` (un
   saluto o un rifiuto breve) o `UNKNOWN`; con `UNKNOWN` il testo è quello delle impostazioni, tradotto per chi scrive
-  in un'altra lingua, e `contact`, se c'è, è il bottone sotto la risposta. `links` sono sull'indirizzo del frontend di
-  Barrio → Impostazioni → Frontend headless.
+  in un'altra lingua, o quello di non disponibile, per un limite o un errore di Google, e `contact`, se c'è, è il
+  bottone sotto la risposta. `links` sono sull'indirizzo del frontend di Barrio → Impostazioni → Frontend headless.
 
 ## 9. Tipi TypeScript (`lib/types/general.ts`)
 

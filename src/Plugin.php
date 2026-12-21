@@ -34,7 +34,6 @@ final class Plugin {
 		Outbound::boot();
 		Google::boot();
 		Ai::boot();
-		AiUsage::boot();
 		Admin::boot();
 		Modules::boot();
 		Extensions::boot();
@@ -45,13 +44,19 @@ final class Plugin {
 		// Prima dei moduli, che scrivono nelle sue tabelle: la 0004 del chatbot ci sposta i suoi contatori.
 		$core = new Migrator( 'core', dirname( __DIR__ ) . '/migrations' );
 		self::migrate( $core, $server );
+		// Una volta sola: is_current() rilegge la cartella delle migrazioni. Senza la tabella dei consumi niente rotte
+		// né pulizia giornaliera.
+		$ready = $core->is_current();
+		if ( $ready ) {
+			AiUsage::boot();
+		}
 		foreach ( Modules::ALL as $module => $module_class ) {
 			$migrator = Modules::migrator( $module );
 			// Anche di un modulo spento: le sue tabelle restano nei dump del sito, e con lo schema vecchio un dump può
 			// non importarsi.
 			self::migrate( $migrator, $server );
 			// Finché lo schema, suo e del core, non è aggiornato il modulo resta spento: per esempio non accetta invii.
-			if ( Modules::is_enabled( $module ) && $migrator->is_current() && $core->is_current() ) {
+			if ( Modules::is_enabled( $module ) && $migrator->is_current() && $ready ) {
 				$module_class::boot();
 			}
 		}

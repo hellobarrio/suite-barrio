@@ -10,7 +10,7 @@ final class Vectors {
 	// I vettori normalizzati si salvano in int8, ogni numero per SCALE: il coseno è il prodotto scalare diviso SCALE².
 	private const SCALE = 127;
 
-	// I caratteri di un pezzo: corto, dice una cosa sola, e dieci risultati restano pochi per il modello.
+	// I caratteri di un pezzo: corto, dice una cosa sola, e i risultati restano pochi per il modello.
 	private const CHUNK = 1000;
 
 	/**

@@ -34,7 +34,7 @@ import {
 import { claudeCode, links } from './links.js';
 import { WhatsappChat } from './Whatsapp.js';
 
-// Anche nella card Moduli di Barrio → Impostazioni.
+// Nella card Moduli di Barrio → Impostazioni.
 export const AGENTS = {
 	title: __( 'AI agents', 'barrio-suite' ),
 	description: __(

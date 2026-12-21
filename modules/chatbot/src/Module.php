@@ -34,7 +34,7 @@ final class Module {
 	private const DEFAULTS = [
 		'enabled'            => false,
 		'floating'           => true,
-		// Vuoto: il modello di Barrio → Impostazioni.
+		// Vuoto: il modello di Barrio → AI → Impostazioni.
 		'model'              => '',
 		// Un tipo assente è spento: gli altri possono essere riservati, come in llms.txt.
 		'post_types'         => [
@@ -72,6 +72,8 @@ final class Module {
 		add_filter( 'barrio_admin_data', [ self::class, 'admin_data' ] );
 		add_action( 'init', [ Usage::class, 'schedule' ] );
 		add_action( Usage::CRON, [ Conversations::class, 'purge' ] );
+		// Un giro fermato da un errore di Google riparte da solo, il giorno dopo.
+		add_action( Usage::CRON, [ Knowledge::class, 'schedule' ], 10, 0 );
 		// Le estensioni del modulo (ACF) si collegano qui, come a barrio_company_loaded.
 		add_action( 'init', static fn() => do_action( 'barrio_chatbot_loaded' ), 5 );
 	}

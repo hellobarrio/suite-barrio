@@ -41,7 +41,7 @@ const METRICS = [
 // Come AiUsage::MAX.
 const MAX = 1000000;
 
-const monthTotal = ( month ) =>
+export const monthTotal = ( month ) =>
 	Object.values( month ).reduce( ( total, requests ) => total + requests, 0 );
 
 // La somma di una misura nei punti e nelle funzioni dati.
@@ -62,8 +62,9 @@ const sum = ( points, names, key ) =>
  * @param {Object} props
  * @param {string} props.from
  * @param {string} props.to
+ * @param {number} props.wait I millisecondi prima della richiesta.
  */
-function Usage( { from, to } ) {
+function Usage( { from, to, wait } ) {
 	const [ usage, setUsage ] = useState( null );
 	const [ notice, setNotice ] = useState( null );
 	useEffect( () => {
@@ -91,13 +92,13 @@ function Usage( { from, to } ) {
 								message: errorMessage( error ),
 							} )
 					),
-			400
+			wait
 		);
 		return () => {
 			current = false;
 			clearTimeout( timer );
 		};
-	}, [ from, to ] );
+	}, [ from, to ] ); // eslint-disable-line react-hooks/exhaustive-deps -- wait cambia solo con il periodo, che cambia le date.
 
 	if ( notice ) {
 		return <Notice notice={ notice } />;
@@ -270,7 +271,11 @@ export const aiUsageSection = {
 						/>
 					</div>
 				) }
-				<Usage from={ from } to={ to } />
+				<Usage
+					from={ from }
+					to={ to }
+					wait={ 'custom' === period ? 400 : 0 }
+				/>
 			</>
 		);
 	},

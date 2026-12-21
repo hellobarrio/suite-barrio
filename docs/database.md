@@ -54,7 +54,7 @@ erDiagram
 - **Foreign key sempre**: `CASCADE` verso i figli puri, `RESTRICT` dove c'è un file su disco o un dato storico.
   Nessuna FK verso le tabelle di WordPress, che sui siti vecchi possono essere MyISAM e non conoscono i nostri
   vincoli: `entry_notes.user_id` si azzera sull'hook `deleted_user`.
-- **Insiemi chiusi due volte**: CHECK nel database ed `enum` PHP (`FormStatus`, `NoteLevel`, `RedirectCode`, `Format`, `DateStorage`, `LogStatus`, `Channel`, `ObjectType`, `SourceType`); un test verifica che coincidano.
+- **Insiemi chiusi due volte**: CHECK nel database ed `enum` PHP (`FormStatus`, `NoteLevel`, `RedirectCode`, `Format`, `DateStorage`, `LogStatus`, `Channel`, `ObjectType`, `SourceType`) o lista (`AiUsage::FEATURES`); un test verifica che coincidano.
 - **Nei CHECK niente `REGEXP`**: si scrive `REGEXP_INSTR(colonna, '…') > 0` (`= 0` per `NOT REGEXP`). MySQL salva
   `REGEXP` come `regexp_like()`, che MariaDB non ha: il dump di un sito su MySQL (un backup, Duplicator) non si
   importava su MariaDB, e le tabelle con quei vincoli mancavano. `REGEXP_INSTR` c'è in tutti e due, come le altre
@@ -69,7 +69,8 @@ erDiagram
   (`posts_clauses`, `terms_clauses`) sono SQL: stanno nel suo Repository (`OrderRepository::term_clauses()`,
   `AltRepository::sort()`, `ListRepository` di Colonne). Fuori dai Repository solo il sistema del core, che non tocca i
   dati dei moduli: il lock del `Migrator` (`GET_LOCK`), i controlli di `Requirements` (versione del database, InnoDB) e
-  la disinstallazione (`Uninstall`, l'elenco e il `DROP` delle tabelle `barrio_*`), sempre con `prepare()`.
+  la disinstallazione (`Uninstall`, l'elenco e il `DROP` delle tabelle `barrio_*`), sempre con `prepare()`. `AiUsage` è
+  il Repository di `ai_usage`, la tabella del core; il chatbot ci legge le sue domande senza risposta.
 - **Ogni scrittura su più tabelle è in `Db::transaction()`**. Dentro un'altra transazione, o con autocommit spento
   come nei test di WordPress, usa un savepoint: `START TRANSACTION` confermerebbe la transazione già aperta.
 - **Registrazioni immutabili**: dopo l'invio cambiano solo `is_read` e le note.
@@ -640,7 +641,8 @@ scritto a mano.
   UNIQUE, che lascia passare i NULL di documenti e testi). Senza FK verso `wp_posts`: `deleted_post` elimina la riga.
   Di un contenuto titolo, testo e data dell'ultima modifica sono quelli di WordPress: la riga ha solo la lingua
   (`bcs_post_data_chk`). Un contenuto che non è più pubblicato, ha una password o è di un tipo spento perde i pezzi,
-  ma la riga resta, con la scelta di Accesa o Spenta, finché il contenuto non si elimina.
+  ma la riga resta, con la scelta di Accesa o Spenta, finché il contenuto non si elimina. Il testo si calcola come lo
+  vede un visitatore non collegato, anche quando WP-Cron gira nella richiesta di un utente (`ALTERNATE_WP_CRON`).
 - **`lang`**: la lingua della fonte (`bcs_lang_chk`); NULL vale tutte le lingue, solo per documenti e testi.
 - **`title`**: di documenti e testi, sempre e mai vuoto (`bcs_titled_chk`, `bcs_title_chk`); NULL per i contenuti.
 - **`content`**: il testo di un documento, NULL finché non è estratto o se non si è potuto estrarre, e quello di un
@@ -657,7 +659,10 @@ scritto a mano.
   (`bcs_page_chk`), solo per un documento (`bcs_file_type_chk`). NULL a estrazione finita o quando il documento non si
   legge: allora il file si elimina. Un passo dell'estrazione scrive solo se la riga è ancora alla sua pagina, così due
   giri di WP-Cron insieme non aggiungono due volte lo stesso testo.
-- **`error`**: perché l'estrazione o l'indicizzazione non è riuscita, mai vuoto (`bcs_error_chk`).
+- **`error`**: perché l'estrazione o l'indicizzazione non è riuscita, mai vuoto (`bcs_error_chk`): un errore di
+  Google, o quello di un blocco o di uno shortcode del sito che non si rende fuori dalla sua pagina. Le fonti con un
+  errore si riprovano per ultime, quando si salva un contenuto, si apre l'elenco delle fonti o, ogni giorno, con la
+  pulizia delle conversazioni.
 - **`created_at` e `updated_at`**: l'aggiunta e l'ultima modifica, mai prima (`bcs_updated_chk`). L'ultima modifica è
   la data che il modello legge con i pezzi, tranne per un contenuto, che ha quella di WordPress: lì `updated_at` è
   l'ultimo confronto con WordPress, e un contenuto modificato dopo, o nello stesso secondo, si confronta di nuovo.
@@ -694,7 +699,8 @@ chi ha scritto: niente IP, user agent o pagina.
 
 L'opzione `barrio_chatbot` (in autoload: la legge ogni pagina per il pulsante) ha `enabled` (spento), `floating`,
 `model` (vuoto: quello di Barrio → AI → Impostazioni), `post_types` (`{tipo: acceso}`; senza scelta accesi pagine e
-articoli, e un tipo assente è spento, perché può essere riservato), `hours` e `company`, `rules`, `new_tab`, il limite
+articoli, e un tipo assente è spento, perché può essere riservato; valgono solo i tipi che l'admin offre,
+`Admin::content_types()`), `hours` e `company`, `rules`, `new_tab`, il limite
 `visitor_messages` (al giorno per visitatore, 20; 0 nessuno), `save_conversations` (spento), `retention_days` (90; 0
 finché non si eliminano) e `texts`, i testi per lingua (`{lingua: {name, welcome, unknown, unavailable, notice,
 link_label, link_url}}`, `unavailable` quando lo ferma un limite o un errore di Google, `link_url` anche `mailto:` e

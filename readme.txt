@@ -59,7 +59,7 @@ Integrations with other plugins and services are separate extensions, so the cor
 
 = Source code =
 
-The admin pages are built from the sources in `assets/src` and `modules/*/assets/src` with `@wordpress/scripts` (`npm install && npm run build`). The build also contains @dnd-kit (MIT, https://github.com/clauderic/dnd-kit); icons from Lucide (ISC, https://lucide.dev/license) and Simple Icons (CC0, https://simpleicons.org). The full repository is at https://github.com/hellobarrio/suite-barrio (branch `stable`).
+The admin pages are built from the sources in `assets/src` and `modules/*/assets/src` with `@wordpress/scripts` (`npm install && npm run build`). The build also contains @dnd-kit (MIT, https://github.com/clauderic/dnd-kit); icons from Lucide (ISC, https://lucide.dev/license) and Simple Icons (CC0, https://simpleicons.org). The full repository is at https://github.com/hellobarrio/suite-barrio (branch `main`).
 
 == Installation ==
 

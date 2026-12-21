@@ -177,9 +177,12 @@ final class Answer {
 			'chat' === $said && mb_strlen( $text ) <= self::CHAT => 'chat',
 			default => 'unknown',
 		};
-		// Il messaggio fisso tradotto dal modello, solo per chi scrive in un'altra lingua e lungo quanto una traduzione.
+		// Il messaggio fisso tradotto dal modello, solo per chi scrive in una lingua diversa da quella in cui è scritto (la
+		// principale, se la pagina non ha il suo: Module::texts()) e lungo quanto una traduzione.
 		$language = is_string( $json['language'] ?? null ) ? strtolower( substr( $json['language'], 0, 2 ) ) : '';
-		$foreign  = 'unknown' === $said && '' !== $language && ! str_starts_with( $lang, $language ) && mb_strlen( $text ) <= 2 * mb_strlen( $texts['unknown'] );
+		$main     = I18n::languages()[0];
+		$written  = '' === ( $settings['texts'][ $lang ]['unknown'] ?? '' ) && '' !== ( $settings['texts'][ $main ]['unknown'] ?? '' ) ? $main : $lang;
+		$foreign  = 'unknown' === $said && '' !== $language && ! str_starts_with( $written, $language ) && mb_strlen( $text ) <= 2 * mb_strlen( $texts['unknown'] );
 		$used     = 'answer' === $type ? array_values( $cited ) : [];
 		$reply    = self::reply(
 			$type,
@@ -191,7 +194,10 @@ final class Answer {
 			},
 			$used
 		);
-		AiUsage::count( 'chatbot', 1, is_wp_error( $answer ) ? 0 : $answer['input'], is_wp_error( $answer ) ? 0 : $answer['output'], unanswered: ! $test && 'unknown' === $type );
+		// Senza l'AI pronta, che qui arriva solo da Prova, Google non è stato chiamato.
+		if ( ! is_wp_error( $answer ) || 'barrio_ai_setup' !== $answer->get_error_code() ) {
+			AiUsage::count( 'chatbot', 1, is_wp_error( $answer ) ? 0 : $answer['input'], is_wp_error( $answer ) ? 0 : $answer['output'], unanswered: ! $test && 'unknown' === $type );
+		}
 		if ( $test ) {
 			$found = [];
 			foreach ( $pieces as $i => $piece ) {
