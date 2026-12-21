@@ -320,8 +320,9 @@ final class Module {
 		$blocks = [];
 		foreach ( WP_Block_Type_Registry::get_instance()->get_all_registered() as $block ) {
 			// Quelli che esistono solo dentro un altro (voce di elenco, colonna) seguono il loro blocco; quelli che non
-			// si inseriscono (Non supportato) servono ad aprire i contenuti e restano.
-			if ( ! $block->parent && ! $block->ancestor && false !== ( $block->supports['inserter'] ?? true ) ) {
+			// si inseriscono (Non supportato) servono ad aprire i contenuti e restano. Dentro il contenuto
+			// (Interruzione di pagina) vuol dire nel contenuto stesso.
+			if ( ! array_diff( (array) $block->parent, [ 'core/post-content' ] ) && ! $block->ancestor && false !== ( $block->supports['inserter'] ?? true ) ) {
 				$blocks[] = [
 					'name'     => $block->name,
 					'title'    => $block->title ?: $block->name,

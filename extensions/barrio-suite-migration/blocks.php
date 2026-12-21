@@ -31,7 +31,7 @@ function barrio_migration_blocks_run( bool $dry_run, array &$report ): ?WP_Error
 	// come ogni blocco nuovo restano disponibili, anche se il loro modulo si accende prima di questa migrazione.
 	$blocks = [];
 	foreach ( WP_Block_Type_Registry::get_instance()->get_all_registered() as $block ) {
-		if ( ! $block->parent && ! $block->ancestor && false !== ( $block->supports['inserter'] ?? true ) && ! str_starts_with( $block->name, 'barrio/' ) ) {
+		if ( ! array_diff( (array) $block->parent, [ 'core/post-content' ] ) && ! $block->ancestor && false !== ( $block->supports['inserter'] ?? true ) && ! str_starts_with( $block->name, 'barrio/' ) ) {
 			$blocks[] = $block->name;
 		}
 	}

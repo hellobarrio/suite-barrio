@@ -207,6 +207,7 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 		$this->assertNotContains( 'core/paragraph', $editor['disabled'] );
 		// Un elenco ha di nuovo le sue voci.
 		$this->assertNotContains( 'core/list-item', $editor['disabled'] );
+		$this->assertContains( 'core/nextpage', $editor['disabled'], 'Not among the allowed ones of the prototype.' );
 		$this->assertSame( [ true, true, false, false, true ], [ $editor['h1'], $editor['styles'], $editor['code'], $editor['lock'], $editor['panels'] ] );
 		$this->assertSame( 'none', $blocks['editors']['page'] );
 		$this->assertArrayNotHasKey( 'post', $blocks['editors'] );

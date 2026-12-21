@@ -68,6 +68,7 @@ final class BlocksTest extends WP_UnitTestCase {
 		$names     = array_column( $available['blocks'], 'name' );
 		$this->assertContains( 'core/list', $names );
 		$this->assertNotContains( 'core/list-item', $names, 'A block that exists only inside another follows it.' );
+		$this->assertContains( 'core/nextpage', $names, 'Inside the post content is the post itself.' );
 		$this->assertNotContains( 'core/missing', $names, 'A block that cannot be inserted is there to open the contents.' );
 		$this->assertContains( 'text', array_column( $available['categories'], 'slug' ) );
 		$this->assertArrayNotHasKey( 'roles', $available, 'The roles are in Settings → Roles.' );
