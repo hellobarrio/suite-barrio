@@ -3,6 +3,8 @@
 namespace BarrioSuite\Agents;
 
 use BarrioSuite\Banners\BannerRepository;
+use BarrioSuite\Chatbot\SourceRepository;
+use BarrioSuite\Chatbot\SourceType;
 use BarrioSuite\I18n;
 use BarrioSuite\Modules;
 use BarrioSuite\Period;
@@ -624,6 +626,51 @@ final class Abilities {
 				'method'      => 'PUT',
 				'destructive' => true,
 			],
+			'chatbot-unanswered'   => [
+				'group'       => 'chatbot',
+				'module'      => 'chatbot',
+				'label'       => __( 'List the unanswered questions', 'barrio-suite' ),
+				'description' => __( 'Returns the questions of the visitors that the chatbot could not answer in a period, this month unless from and to say otherwise: up to 100, the newest first, each with the question before it in the same conversation (before), which can explain it. messages and unanswered count all the questions of the period, also when the conversations are not saved (saving false): then there are none to read. To answer them, add a text to the chatbot or change the content of the site that should hold the answer.', 'barrio-suite' ),
+				'route'       => '/barrio/v1/chatbot/unanswered',
+			],
+			'chatbot-list'         => [
+				'group'       => 'chatbot',
+				'module'      => 'chatbot',
+				'label'       => __( 'List the chatbot knowledge', 'barrio-suite' ),
+				'description' => __( 'Lists the documents and the texts the chatbot answers from, with type, title, language (null: all) and whether they are on. The chatbot also answers from the contents of the site of the types chosen in its settings, which change with the tools of the contents.', 'barrio-suite' ),
+				'route'       => '/barrio/v1/chatbot/sources',
+				'then'        => static fn( mixed $rows ): array => array_values( array_filter( (array) $rows, static fn( mixed $row ): bool => SourceType::Post->value !== ( $row['type'] ?? '' ) ) ),
+			],
+			'chatbot-get'          => [
+				'group'       => 'chatbot',
+				'module'      => 'chatbot',
+				'label'       => __( 'Get a chatbot source', 'barrio-suite' ),
+				'description' => __( 'Returns one document or text of the chatbot with its text, context and language.', 'barrio-suite' ),
+				'route'       => '/barrio/v1/chatbot/sources/(?P<id>\d+)',
+			],
+			'chatbot-create'       => [
+				'group'       => 'chatbot',
+				'module'      => 'chatbot',
+				'label'       => __( 'Add a text to the chatbot', 'barrio-suite' ),
+				'description' => __( 'Adds a text to the knowledge of the chatbot, for all the languages of the site: the chatbot answers from it in a few minutes. Write only what the user gives or confirms, as plain sentences that hold without the question, such as a list of questions with their answers. Add to a text on the same subject instead, if there is one.', 'barrio-suite' ),
+				'route'       => '/barrio/v1/chatbot/sources',
+				'method'      => 'POST',
+				'schema'      => static fn(): array => self::text( true ),
+				'undo'        => 'delete',
+				'live'        => true,
+				'idempotent'  => false,
+			],
+			'chatbot-update'       => [
+				'group'       => 'chatbot',
+				'module'      => 'chatbot',
+				'label'       => __( 'Update a chatbot text', 'barrio-suite' ),
+				'description' => __( 'Changes the title, text or context given of one text of the chatbot, the others stay as they are. The text goes whole. Documents change only from Barrio → Chatbot.', 'barrio-suite' ),
+				'route'       => '/barrio/v1/chatbot/sources/(?P<id>\d+)',
+				'method'      => 'PUT',
+				'schema'      => static fn(): array => self::text( false ),
+				'check'       => static fn( array $input ): ?WP_Error => in_array( SourceRepository::get( (int) $input['id'] )['type'] ?? null, [ SourceType::Text->value, null ], true ) ? null : new WP_Error( 'barrio_agents_not_text', __( 'This is not a text: documents change only from Barrio → Chatbot, the contents of the site with the tools of the contents.', 'barrio-suite' ), [ 'status' => 400 ] ),
+				'destructive' => true,
+			],
 			'analytics-get'        => [
 				'group'       => 'analytics',
 				'module'      => 'analytics',
@@ -1163,6 +1210,24 @@ final class Abilities {
 			$args[ $name ]['required'] = true;
 		}
 		return $args;
+	}
+
+	/**
+	 * Gli argomenti di un testo del chatbot, con i limiti della sua rotta. Senza la lingua, che per le abilità è quella
+	 * dei contenuti (request()): un testo nasce per tutte, e l'admin la cambia.
+	 *
+	 * @return Args
+	 */
+	private static function text( bool $create ): array {
+		$properties = SourceRepository::schema()['properties'];
+		return [
+			'title'   => $properties['title'] + [ 'required' => $create ],
+			'content' => $properties['content'] + [
+				'required'    => $create,
+				'description' => __( 'Plain text: the chatbot answers only with what it says.', 'barrio-suite' ),
+			],
+			'context' => $properties['context'] + [ 'description' => __( 'What it is, when and where it applies and for whom, if it matters. It goes with every piece of the text.', 'barrio-suite' ) ],
+		];
 	}
 
 	/**

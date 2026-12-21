@@ -63,6 +63,7 @@ const GROUPS = {
 	banners: __( 'Banners', 'barrio-suite' ),
 	hours: __( 'Opening hours', 'barrio-suite' ),
 	company: __( 'Company details', 'barrio-suite' ),
+	chatbot: __( 'Chatbot', 'barrio-suite' ),
 	analytics: __( 'Analytics', 'barrio-suite' ),
 	site: __( 'Site', 'barrio-suite' ),
 	web: __( 'Web', 'barrio-suite' ),
@@ -178,6 +179,16 @@ const HELP = {
 		),
 		write: __(
 			'Changes the company details, which change at once wherever the site shows them, as in the footer.',
+			'barrio-suite'
+		),
+	},
+	chatbot: {
+		read: __(
+			'Reads the documents and texts of the chatbot and, if the conversations are saved, the questions it could not answer.',
+			'barrio-suite'
+		),
+		write: __(
+			'Adds and changes the texts of the chatbot, which answers from them in a few minutes. Documents stay as they are.',
 			'barrio-suite'
 		),
 	},
@@ -677,6 +688,10 @@ const EXAMPLES = {
 	),
 	forms: __( 'Which forms are open?', 'barrio-suite' ),
 	company: __( 'Which company details does the site show?', 'barrio-suite' ),
+	chatbot: __(
+		'Which questions did the chatbot not answer this month?',
+		'barrio-suite'
+	),
 };
 
 const chatLink = ( id ) => {

@@ -42,6 +42,7 @@ final class Module {
 		'banners'    => [ 'read', 'write' ],
 		'hours'      => [ 'read', 'write' ],
 		'company'    => [ 'read', 'write' ],
+		'chatbot'    => [ 'read', 'write' ],
 		'analytics'  => [ 'read' ],
 		'site'       => [ 'read' ],
 	];

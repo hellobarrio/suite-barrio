@@ -113,6 +113,10 @@ final class AgentsTest extends WP_UnitTestCase {
 				'read'  => false,
 				'write' => false,
 			],
+			'chatbot'    => [
+				'read'  => false,
+				'write' => false,
+			],
 			'analytics'  => [ 'read' => false ],
 			'site'       => [ 'read' => false ],
 		];
@@ -1284,6 +1288,52 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertSame( $was, $week(), 'The source goes back as it was: not a change for administrators.' );
 	}
 
+	public function test_the_texts_of_the_chatbot_are_added_and_changed_with_undo_and_documents_stay_as_they_are(): void {
+		$this->admin();
+		$sources = Db::table( 'chatbot_sources' );
+		$page    = self::factory()->post->create( [ 'post_type' => 'page' ] );
+		Db::query( "INSERT INTO {$sources} (type, post_id, lang, created_at, updated_at) VALUES ('post', {$page}, 'it', NOW(), NOW())" );
+		Db::query( "INSERT INTO {$sources} (type, title, content, file, page, created_at, updated_at) VALUES ('file', 'Listino', 'Pizza 8 euro', '" . md5( 'listino' ) . ".pdf', 1, NOW(), NOW())" );
+		$document = (int) Db::var( "SELECT MAX(id) FROM {$sources}" );
+		$this->assertSame( [ $document ], array_column( $this->run_ability( 'chatbot-list' ), 'id' ), 'The contents of the site have the tools of the contents.' );
+
+		$text = $this->run_ability(
+			'chatbot-create',
+			[
+				'title'   => 'Consegne',
+				'content' => 'Consegniamo a domicilio a Torino dalle 19 alle 22.',
+			]
+		);
+		$this->assertSame( [ 'text', null, true ], [ $text['type'], $text['lang'], $text['is_enabled'] ], 'For all the languages, on at once.' );
+		$this->assertSame( 'ability_invalid_input', $this->run_ability( 'chatbot-create', [ 'title' => 'Vuoto' ] )->get_error_code() );
+
+		$this->run_ability(
+			'chatbot-update',
+			[
+				'id'      => $text['id'],
+				'content' => 'Consegniamo a domicilio a Torino dalle 19 alle 23.',
+			]
+		);
+		$this->assertSame( 'Consegniamo a domicilio a Torino dalle 19 alle 23.', $this->run_ability( 'chatbot-get', [ 'id' => $text['id'] ] )['content'] );
+		$this->undo_last( 'chatbot-update' );
+		$this->assertSame( 'Consegniamo a domicilio a Torino dalle 19 alle 22.', $this->run_ability( 'chatbot-get', [ 'id' => $text['id'] ] )['content'] );
+
+		$this->assertSame(
+			'barrio_agents_not_text',
+			$this->run_ability(
+				'chatbot-update',
+				[
+					'id'      => $document,
+					'content' => 'Pizza 9 euro',
+				]
+			)->get_error_code()
+		);
+		$this->assertSame( 'Pizza 8 euro', $this->run_ability( 'chatbot-get', [ 'id' => $document ] )['content'] );
+
+		$this->undo_last( 'chatbot-create' );
+		$this->assertSame( 404, $this->rest( 'GET', "/barrio/v1/chatbot/sources/{$text['id']}" )->get_status() );
+	}
+
 	public function test_the_seo_of_a_content_takes_only_the_seo_fields(): void {
 		$this->admin();
 		$id   = self::factory()->post->create();
@@ -1615,7 +1665,7 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'roles', $this->rest( 'GET', '/barrio/v1/agents' )->get_data(), 'In Settings → Roles.' );
 
 		update_option( Modules::OPTION, [ 'seo', 'forms' ] );
-		$this->assertSame( [ 'content', 'media', 'menus', 'appearance', 'code', 'popups', 'banners', 'hours', 'company', 'analytics', 'site' ], array_keys( Abilities::tools() ), 'A group of a module turned off is not there.' );
+		$this->assertSame( [ 'content', 'media', 'menus', 'appearance', 'code', 'popups', 'banners', 'hours', 'company', 'chatbot', 'analytics', 'site' ], array_keys( Abilities::tools() ), 'A group of a module turned off is not there.' );
 	}
 
 	public function test_the_log_is_searched_filtered_and_sorted_on_the_server(): void {

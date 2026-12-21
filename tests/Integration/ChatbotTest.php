@@ -271,6 +271,41 @@ final class ChatbotTest extends WP_UnitTestCase {
 		$this->assertSame( 400, $this->rest( 'DELETE', '/barrio/v1/chatbot/conversations', [ 'ids' => [] ] )->get_status() );
 	}
 
+	public function test_the_unanswered_questions_of_a_period_come_with_the_one_before_and_the_counters(): void {
+		$this->assertSame( 401, $this->rest( 'GET', '/barrio/v1/chatbot/unanswered' )->get_status() );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$usage = Db::table( 'chatbot_usage' );
+		Db::query( "INSERT INTO {$usage} (day, messages, unanswered, input_tokens, output_tokens) VALUES ('2026-11-30', 7, 3, 0, 0), ('2026-12-01', 5, 2, 0, 0), ('2026-12-02', 4, 1, 0, 0)" );
+		$open = Conversations::save( '', 'en', self::turn( 'Siete aperti a Natale?', 'Sì.', 'answer' ), false );
+		Conversations::save( $open, 'en', self::turn( 'E a Santo Stefano?', 'Non ho questa informazione.', 'unknown' ), true );
+		$first = Conversations::save( '', 'it', self::turn( 'Fate consegne?', 'Non ho questa informazione.', 'unknown' ), true );
+		$old   = Conversations::save( '', 'it', self::turn( 'Avete il parcheggio?', 'Non ho questa informazione.', 'unknown' ), true );
+		Conversations::save( '', 'it', self::turn( 'Ciao', 'Ciao!', 'chat' ), false );
+		$conversations = Db::table( 'chatbot_conversations' );
+		Db::query( "UPDATE {$conversations} SET created_at = '2026-12-01 10:00:00', updated_at = '2026-12-01 10:00:00' WHERE token = '{$first}'" );
+		Db::query( "UPDATE {$conversations} SET created_at = '2026-12-02 10:00:00', updated_at = '2026-12-02 10:00:00' WHERE token = '{$open}'" );
+		Db::query( "UPDATE {$conversations} SET created_at = '2026-11-30 10:00:00', updated_at = '2026-11-30 10:00:00' WHERE token = '{$old}'" );
+
+		$data = $this->rest(
+			'GET',
+			'/barrio/v1/chatbot/unanswered',
+			[
+				'from' => '2026-12-01',
+				'to'   => '2026-12-02',
+			]
+		)->get_data();
+		$this->assertSame( [ 9, 3, false, 2 ], [ $data['messages'], $data['unanswered'], $data['saving'], $data['total'] ], 'Saved before, they stay until the cleanup.' );
+		$this->assertSame(
+			[
+				[ 'en', 'E a Santo Stefano?', 'Siete aperti a Natale?' ],
+				[ 'it', 'Fate consegne?', '' ],
+			],
+			array_map( static fn( array $question ): array => [ $question['lang'], $question['question'], $question['before'] ], $data['questions'] ),
+			'The newest first, with the question before it.'
+		);
+		$this->assertSame( 400, $this->rest( 'GET', '/barrio/v1/chatbot/unanswered', [ 'from' => '1 dicembre' ] )->get_status() );
+	}
+
 	public function test_turned_off_it_adds_no_query_and_no_file_to_the_site(): void {
 		global $wpdb;
 		$this->ready();
