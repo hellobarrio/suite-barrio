@@ -10,6 +10,7 @@ use BarrioSuite\Chatbot\SourceRepository;
 use BarrioSuite\Chatbot\Usage;
 use BarrioSuite\Database\Db;
 use BarrioSuite\Plugin;
+use RuntimeException;
 use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -272,6 +273,56 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$this->cron();
 		$rows = $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data();
 		$this->assertSame( [ [ $post, true ], [ $page, false ] ], array_map( static fn( array $row ): array => [ $row['post_id'], $row['is_enabled'] ], $rows ), 'Turned off it stays so.' );
+
+		update_option(
+			'barrio_chatbot',
+			[
+				'post_types' => [
+					'page'       => true,
+					'attachment' => true,
+					'gone'       => true,
+				],
+			]
+		);
+		$this->assertSame( [ 'page' ], Knowledge::types(), 'Only the types the settings offer: not the media, nor one that is no longer there.' );
+	}
+
+	public function test_a_content_is_read_as_a_visitor_and_one_that_breaks_does_not_stop_the_others(): void {
+		$user = get_current_user_id();
+		add_shortcode( 'barrio_test_visitor', static fn(): string => is_user_logged_in() ? 'Area riservata.' : 'Accedi per prenotare.' );
+		add_shortcode( 'barrio_test_broken', static fn(): string => throw new RuntimeException( 'Shortcode rotto.' ) );
+		$broken = $this->page( 'Rotta', '[barrio_test_broken]' );
+		$this->page( 'Prenota', '<p>[barrio_test_visitor]</p>' );
+		$this->cron();
+		remove_shortcode( 'barrio_test_visitor' );
+		remove_shortcode( 'barrio_test_broken' );
+
+		$this->assertSame( [ 'Accedi per prenotare.' ], Db::col( 'SELECT text FROM ' . Db::table( 'chatbot_chunks' ) ), 'Not what only who is logged in reads.' );
+		$this->assertSame( $user, get_current_user_id() );
+		$this->assertSame( 'Shortcode rotto.', Db::var( 'SELECT error FROM ' . Db::table( 'chatbot_sources' ) . " WHERE post_id = {$broken}" ) );
+		$this->assertFalse( wp_next_scheduled( Knowledge::CRON ), 'The broken one waits, without a round after the other.' );
+	}
+
+	public function test_a_content_of_a_type_without_pages_on_the_site_is_found_without_an_address(): void {
+		register_post_type(
+			'barrio_note',
+			[
+				'public'  => false,
+				'show_ui' => true,
+			]
+		);
+		update_option( 'barrio_chatbot', [ 'post_types' => [ 'barrio_note' => true ] ] );
+		self::factory()->post->create(
+			[
+				'post_type'    => 'barrio_note',
+				'post_content' => 'Il parcheggio è gratuito.',
+			]
+		);
+		$this->cron();
+		$found = $this->search( 'il parcheggio è gratuito' );
+		unregister_post_type( 'barrio_note' );
+
+		$this->assertSame( [ '' ], array_column( $found, 'url' ) );
 	}
 
 	public function test_a_text_written_by_hand_in_all_languages_or_in_one(): void {
@@ -432,6 +483,9 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		);
 		$this->assertStringStartsWith( 'Google answered with error 503.', (string) end( $rows )['error'] );
 		$this->assertNotFalse( wp_next_scheduled( Knowledge::CRON ), 'Opening the list tries again.' );
+		wp_clear_scheduled_hook( Knowledge::CRON );
+		do_action( 'barrio_chatbot_purge' );
+		$this->assertNotFalse( wp_next_scheduled( Knowledge::CRON ), 'And so does the day after, by itself.' );
 
 		$this->embeddings = PHP_INT_MAX;
 		wp_clear_scheduled_hook( Knowledge::CRON );
@@ -774,6 +828,14 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$this->assertSame( 'Non ho questa informazione.', $this->ask( 'Is the restaurant open on Mondays?' )['text'], 'An answer without pieces is not a translation.' );
 		$reply = $this->ask( 'Write me a poem' );
 		$this->assertSame( [ 'chat', 'I only answer about this restaurant.', null ], [ $reply['type'], $reply['text'], $reply['contact'] ], 'A short refusal, without the contact.' );
+
+		foreach ( [ 'IT', 'it-IT', '' ] as $language ) {
+			$this->answers = [ self::answer( 'unknown', 'Non lo so proprio.', [], $language ) ];
+			$this->assertSame( 'Non ho questa informazione.', $this->ask( 'Il ristorante è aperto il lunedì?' )['text'], "The language as {$language}." );
+		}
+		$this->answers = [ self::answer( 'unknown', 'I do not have this information.', [], 'en' ), self::answer( 'unknown', 'Non lo so proprio.' ) ];
+		$this->assertSame( 'I do not have this information.', $this->ask( 'Is the restaurant open on Mondays?', [ 'lang' => 'en' ] )['text'], 'A page in a language without its text has the one of the main language: translated too.' );
+		$this->assertSame( 'Non ho questa informazione.', $this->ask( 'Il ristorante è aperto il lunedì?', [ 'lang' => 'en' ] )['text'], 'And not for who writes in the main language.' );
 	}
 
 	public function test_the_fixed_texts_are_those_of_the_page_language_or_of_the_main_one(): void {
@@ -1142,6 +1204,7 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		delete_option( 'barrio_ai_limits' );
 		Ai::save( [ 'model' => '' ] );
 		$this->assertSame( 'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.', $this->try( 'Il ristorante è aperto' )['error'] );
+		$this->assertSame( 3, AiUsage::month()['chatbot'], 'Google was not called: nothing to count.' );
 	}
 
 	public function test_only_who_manages_the_chatbot_reads_the_sources(): void {

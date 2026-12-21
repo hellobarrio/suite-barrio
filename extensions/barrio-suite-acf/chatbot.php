@@ -93,6 +93,8 @@ function barrio_acf_chatbot_value( array $field, mixed $value ): string {
 	$items = is_array( $value ) && array_is_list( $value ) ? $value : [ $value ];
 	$texts = [];
 	foreach ( array_filter( $items, static fn( mixed $item ): bool => ! in_array( $item, [ null, '', false, [] ], true ) ) as $item ) {
+		// ACF dà anche bozze, programmati e privati: nella conoscenza solo ciò che il sito pubblica.
+		$linked  = in_array( $field['type'], [ 'post_object', 'relationship' ], true ) && is_numeric( $item ) && $item > 0 ? get_post( (int) $item ) : $item;
 		$term    = 'taxonomy' === $field['type'] ? get_term( $item ) : null;
 		$texts[] = Knowledge::text(
 			(string) match ( $field['type'] ) {
@@ -100,7 +102,7 @@ function barrio_acf_chatbot_value( array $field, mixed $value ): string {
 				'select', 'checkbox', 'radio', 'button_group' => is_array( $item ) ? $item['label'] ?? '' : $field['choices'][ $item ] ?? $item,
 				'link' => is_array( $item ) ? ( $item['title'] ?? '' ) . ' ' . ( $item['url'] ?? '' ) : $item,
 				'google_map' => $item['address'] ?? '',
-				'post_object', 'relationship' => get_the_title( $item ),
+				'post_object', 'relationship' => $linked instanceof WP_Post && 'publish' === $linked->post_status && '' === $linked->post_password ? get_the_title( $linked ) : '',
 				'taxonomy' => $term instanceof WP_Term ? $term->name : '',
 				default => '',
 			}

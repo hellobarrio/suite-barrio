@@ -9,7 +9,7 @@ import {
 	useRef,
 	useState,
 } from '@wordpress/element';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, _n, _x, sprintf } from '@wordpress/i18n';
 
 import { initialQuery } from '../../../../assets/src/admin/query.js';
 import { LinkField } from '../../../../assets/src/admin/period.js';
@@ -431,7 +431,11 @@ export const chatbotSettingsSection = {
 const score = ( value ) =>
 	null === value
 		? __( 'With every question', 'barrio-suite' )
-		: value.toLocaleString( undefined, { maximumFractionDigits: 2 } );
+		: sprintf(
+				/* translators: %s: a number from 0 to 1, like 0.73: how close a piece of the knowledge is to the question. */
+				__( 'Closeness to the question: %s', 'barrio-suite' ),
+				value.toLocaleString( undefined, { maximumFractionDigits: 2 } )
+			);
 
 // Sotto una risposta di Prova: i link, il contatto, l'errore di Google e i pezzi dati al modello.
 function TestDetails( { reply } ) {
@@ -469,51 +473,53 @@ function TestDetails( { reply } ) {
 					reply.error && { status: 'error', message: reply.error }
 				}
 			/>
-			<Details
-				title={ sprintf(
-					/* translators: %d: number of pieces of the knowledge given to the AI. */
-					_n(
-						'%d piece given to the AI',
-						'%d pieces given to the AI',
-						reply.pieces.length,
-						'barrio-suite'
-					),
-					reply.pieces.length
-				) }
-			>
-				{ reply.pieces.length ? (
-					<dl className="barrio-dl">
-						{ reply.pieces.map( ( piece, index ) => (
-							<Fragment key={ index }>
-								<dt>
-									[{ index + 1 }] { piece.title }
-									<br />
-									{ score( piece.score ) }
-									{ piece.cited && (
-										<>
-											{ ' ' }
-											<span className="barrio-badge is-success">
-												{ __(
-													'Cited',
-													'barrio-suite'
-												) }
-											</span>
-										</>
-									) }
-								</dt>
-								<dd>{ piece.text }</dd>
-							</Fragment>
-						) ) }
-					</dl>
-				) : (
-					<Empty>
-						{ __(
-							'Nothing in the knowledge is close enough to the question.',
+			{ ( reply.pieces.length > 0 || ! reply.error ) && (
+				<Details
+					title={ sprintf(
+						/* translators: %d: number of pieces of the knowledge given to the AI. */
+						_n(
+							'%d piece given to the AI',
+							'%d pieces given to the AI',
+							reply.pieces.length,
 							'barrio-suite'
-						) }
-					</Empty>
-				) }
-			</Details>
+						),
+						reply.pieces.length
+					) }
+				>
+					{ reply.pieces.length ? (
+						<dl className="barrio-dl">
+							{ reply.pieces.map( ( piece, index ) => (
+								<Fragment key={ index }>
+									<dt>
+										[{ index + 1 }] { piece.title }
+										<br />
+										{ score( piece.score ) }
+										{ piece.cited && (
+											<>
+												{ ' ' }
+												<span className="barrio-badge is-success">
+													{ __(
+														'Cited',
+														'barrio-suite'
+													) }
+												</span>
+											</>
+										) }
+									</dt>
+									<dd>{ piece.text }</dd>
+								</Fragment>
+							) ) }
+						</dl>
+					) : (
+						<Empty>
+							{ __(
+								'Nothing in the knowledge is close enough to the question.',
+								'barrio-suite'
+							) }
+						</Empty>
+					) }
+				</Details>
+			) }
 		</>
 	);
 }
@@ -530,8 +536,8 @@ const knowledgeUrl = ( question ) =>
 
 /**
  * Prova: il chatbot con le impostazioni salvate, nella lingua scelta nella barra, come lo vedono i visitatori ma anche
- * spento o fermo per un tetto, senza contare i messaggi. Sotto ogni risposta i pezzi dati al modello, con il loro
- * punteggio: servono a capire perché risponde così.
+ * spento. Conta nel limite del mese come le loro domande, e oltre il limite non chiama Google. Sotto ogni risposta i
+ * pezzi dati al modello, con il loro punteggio: servono a capire perché risponde così.
  *
  * @param {Object}     props
  * @param {string}     props.lang
@@ -634,19 +640,36 @@ function TestDialog( { lang, dirty, onClose } ) {
 							<p
 								className={ `barrio-chat__message is-${ message.role }` }
 							>
+								<span className="screen-reader-text">
+									{ 'user' === message.role
+										? _x(
+												'You:',
+												'before a message of the chat',
+												'barrio-suite'
+											)
+										: _x(
+												'AI:',
+												'before a message of the chat',
+												'barrio-suite'
+											) }{ ' ' }
+								</span>
 								{ message.text }
 							</p>
-							{ 'unknown' === message.reply?.type && (
-								<p className="barrio-chat__sources">
-									<a
-										href={ knowledgeUrl(
-											messages[ index - 1 ].text
-										) }
-									>
-										{ __( 'Add a text', 'barrio-suite' ) }
-									</a>
-								</p>
-							) }
+							{ 'unknown' === message.reply?.type &&
+								! message.reply.error && (
+									<p className="barrio-chat__sources">
+										<a
+											href={ knowledgeUrl(
+												messages[ index - 1 ].text
+											) }
+										>
+											{ __(
+												'Add a text',
+												'barrio-suite'
+											) }
+										</a>
+									</p>
+								) }
 							{ message.reply && (
 								<TestDetails reply={ message.reply } />
 							) }
@@ -655,6 +678,9 @@ function TestDialog( { lang, dirty, onClose } ) {
 					{ busy && (
 						<div className="barrio-chat__wait">
 							<Loading />
+							<span className="screen-reader-text">
+								{ __( 'The AI is answering…', 'barrio-suite' ) }
+							</span>
 						</div>
 					) }
 				</div>
@@ -684,7 +710,7 @@ function TestDialog( { lang, dirty, onClose } ) {
 				<div className="barrio-chat__send">
 					<p className="barrio-field__help" id={ `${ id }-help` }>
 						{ __(
-							'Enter sends, Shift+Enter goes to a new line.',
+							'Enter sends, Shift+Enter goes to a new line. Every question counts in the requests of the month.',
 							'barrio-suite'
 						) }
 					</p>
@@ -738,12 +764,30 @@ function ConversationDialog( { id, onClose } ) {
 			<Notice notice={ notice } />
 			{ ! conversation && ! notice && <Loading /> }
 			{ conversation && (
-				<div className="barrio-chat">
+				<div
+					className="barrio-chat"
+					role="group"
+					aria-label={ __( 'Conversation', 'barrio-suite' ) }
+					tabIndex="0"
+				>
 					{ conversation.messages.map( ( message, index ) => (
 						<Fragment key={ index }>
 							<p
 								className={ `barrio-chat__message is-${ message.role }` }
 							>
+								<span className="screen-reader-text">
+									{ 'user' === message.role
+										? _x(
+												'Visitor:',
+												'before a message of the chat',
+												'barrio-suite'
+											)
+										: _x(
+												'AI:',
+												'before a message of the chat',
+												'barrio-suite'
+											) }{ ' ' }
+								</span>
 								{ message.text }
 							</p>
 							{ message.sources?.length > 0 && (
@@ -757,7 +801,10 @@ function ConversationDialog( { id, onClose } ) {
 							{ 'unknown' === message.type && (
 								<p className="barrio-chat__sources">
 									<span className="barrio-badge">
-										{ __( 'No answer', 'barrio-suite' ) }
+										{ __(
+											'Without an answer',
+											'barrio-suite'
+										) }
 									</span>
 									<a
 										href={ knowledgeUrl(
@@ -818,14 +865,35 @@ export function ChatbotConversations() {
 		return notice ? <Notice notice={ notice } /> : <Loading />;
 	}
 
-	const off = __(
-		'The conversations are not saved: turn on Save the conversations in Settings.',
-		'barrio-suite'
-	);
+	// Salva le conversazioni è degli amministratori (Module::ADMIN): agli altri chi può accenderlo.
+	const off = canManageOptions
+		? {
+				message: __(
+					'The conversations are not saved: turn on Save the conversations in Settings.',
+					'barrio-suite'
+				),
+				action: (
+					<a
+						className="barrio-button"
+						href="?page=barrio-ai&tab=chatbot&view=settings"
+					>
+						<Icon name="admin-generic" />
+						<span className="barrio-button__text">
+							{ __( 'Settings', 'barrio-suite' ) }
+						</span>
+					</a>
+				),
+			}
+		: {
+				message: __(
+					'The conversations are not saved: an administrator can turn on Save the conversations.',
+					'barrio-suite'
+				),
+			};
 	if ( ! data.saving && ! data.counts.all && query === INITIAL ) {
 		return (
 			<Card>
-				<Empty>{ off }</Empty>
+				<Empty>{ off.message }</Empty>
 			</Card>
 		);
 	}
@@ -952,7 +1020,7 @@ export function ChatbotConversations() {
 	return (
 		<div className="barrio-stack">
 			{ ! data.saving && (
-				<Notice notice={ { status: 'info', message: off } } />
+				<Notice notice={ { status: 'info', ...off } } />
 			) }
 			<Notice notice={ notice } onClose={ () => setNotice( null ) } />
 			<Table

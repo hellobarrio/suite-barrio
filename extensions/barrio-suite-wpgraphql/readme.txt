@@ -24,7 +24,7 @@ Each part only works while its Barrio Suite module is on. Without WPGraphQL ther
 
 In Barrio → Settings, "Headless frontend" has the address of the headless site, its revalidation token and a button to clear its cache by hand. In GraphQL the links of the SEO data (canonical, JSON-LD, llms.txt) and of the answers of the chatbot point to that address; images stay on WordPress. When something the site shows changes (a page or a post, the alt text of an image attached to it, a menu, a form, the SEO, a popup or a banner, also when its period starts or ends, the opening hours, the company details, the chatbot, the order of a list), WordPress asks the frontend to clear its cache at `/api/revalidate/`, at the end of the request, with the cache tags of Suite Barrio and the token, which the frontend can check. If the frontend does not answer or refuses the request, the tags it did not get are sent again with the next request, once by themselves five minutes later, or with Retry, and until then the card shows how many there are and the error. The same fields are a step of the launch guide, done when the address is saved and no tag is waiting.
 
-Frontends written for the previous Suite Barrio plugin keep the shape of their queries, with new names and some new values: the porting guide is `docs/graphql-porting.md` in https://github.com/hellobarrio/suite-barrio (branch `stable`).
+Frontends written for the previous Suite Barrio plugin keep the shape of their queries, with new names and some new values: the porting guide is `docs/graphql-porting.md` in https://github.com/hellobarrio/suite-barrio (branch `main`).
 
 It needs Barrio Suite.
 

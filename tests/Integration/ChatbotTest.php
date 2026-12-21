@@ -363,6 +363,19 @@ final class ChatbotTest extends WP_UnitTestCase {
 			'The newest first, with the question before it.'
 		);
 		$this->assertSame( 400, $this->rest( 'GET', '/barrio/v1/chatbot/unanswered', [ 'from' => '1 dicembre' ] )->get_status() );
+
+		foreach ( range( 1, 101 ) as $i ) {
+			Conversations::save( '', 'it', self::turn( "Domanda {$i}", 'Non ho questa informazione.', 'unknown' ), true );
+		}
+		$data = $this->rest(
+			'GET',
+			'/barrio/v1/chatbot/unanswered',
+			[
+				'from' => wp_date( 'Y-m-d' ),
+				'to'   => wp_date( 'Y-m-d' ),
+			]
+		)->get_data();
+		$this->assertSame( [ 101, 100 ], [ $data['total'], count( $data['questions'] ) ], 'Up to 100 questions, and how many there are.' );
 	}
 
 	public function test_turned_off_it_adds_no_query_and_no_file_to_the_site(): void {

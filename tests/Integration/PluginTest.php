@@ -3,6 +3,7 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Admin;
+use BarrioSuite\AiUsage;
 use BarrioSuite\Alt\Module as Alt;
 use BarrioSuite\Forms\Module;
 use BarrioSuite\Plugin;
@@ -81,6 +82,10 @@ final class PluginTest extends WP_UnitTestCase {
 		};
 
 		$this->assertSame( [ false, true, false, true ], [ $shown( 'contributor', true ), $shown( 'author', true ), $shown( 'author', false ), $shown( 'administrator', false ) ], 'Alt text off, the authors do not see it.' );
+		get_role( 'contributor' )->add_cap( 'barrio_generate_alt' );
+		$alone = $shown( 'contributor', true );
+		get_role( 'contributor' )->remove_cap( 'barrio_generate_alt' );
+		$this->assertFalse( $alone, 'The permission without the media opens nothing: no empty page.' );
 
 		foreach ( $names as $index => $name ) {
 			$GLOBALS[ $name ] = $saved[ $index ]; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- i menu di WordPress.
@@ -120,6 +125,13 @@ final class PluginTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'This site uses 5.7.44.', get_echo( 'do_action', [ 'admin_notices' ] ) );
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
 		$this->assertStringNotContainsString( 'Barrio Suite', get_echo( 'do_action', [ 'admin_notices' ] ) );
+
+		update_option( 'barrio_core_db_version', (int) get_option( 'barrio_core_db_version' ) - 1 );
+		remove_action( 'wp_enqueue_scripts', [ Popups::class, 'enqueue' ] );
+		remove_action( 'rest_api_init', [ AiUsage::class, 'register' ] );
+		Plugin::boot();
+		$this->assertFalse( has_action( 'wp_enqueue_scripts', [ Popups::class, 'enqueue' ] ), 'With the core behind every module stays off.' );
+		$this->assertFalse( has_action( 'rest_api_init', [ AiUsage::class, 'register' ] ), 'And the AI usage has no routes without its table.' );
 	}
 
 	// Garantisce che il ramo "con WPGraphQL" della CI lo carichi davvero.

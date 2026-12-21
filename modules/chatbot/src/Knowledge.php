@@ -2,10 +2,12 @@
 
 namespace BarrioSuite\Chatbot;
 
+use BarrioSuite\Admin;
 use BarrioSuite\Ai;
 use BarrioSuite\I18n;
 use BarrioSuite\Period;
 use BarrioSuite\Vectors;
+use Throwable;
 use WP_Error;
 use WP_Post;
 use WP_REST_Request;
@@ -97,9 +99,9 @@ final class Knowledge {
 		);
 	}
 
-	/** @return list<string> I tipi di contenuto accesi. */
+	/** @return list<string> I tipi di contenuto accesi, tra quelli che l'admin offre: non uno interno, né uno che non c'è più. */
 	public static function types(): array {
-		return array_keys( array_filter( Module::settings()['post_types'] ) );
+		return array_values( array_intersect( array_keys( array_filter( Module::settings()['post_types'] ) ), array_column( Admin::content_types()['post_types'], 'name' ) ) );
 	}
 
 	// save_post, anche nel cestino e fuori: WP-Cron controlla il contenuto, che può non essere più una fonte.
@@ -191,7 +193,8 @@ final class Knowledge {
 			$results[] = [
 				'source'  => $chunk['source_id'],
 				'title'   => $post ? self::text( get_the_title( $post ) ) : $chunk['title'],
-				'url'     => $post ? (string) get_permalink( $post ) : '',
+				// Un tipo senza pagine nel sito non ha un indirizzo da citare.
+				'url'     => $post && is_post_type_viewable( $post->post_type ) ? (string) get_permalink( $post ) : '',
 				'date'    => $post ? (string) get_post_modified_time( 'Y-m-d', false, $post ) : get_date_from_gmt( $chunk['updated_at'], 'Y-m-d' ),
 				'context' => $chunk['context'],
 				'text'    => $chunk['text'],
@@ -227,28 +230,38 @@ final class Knowledge {
 	 */
 	private static function index(): bool {
 		$sources = SourceRepository::pending( self::types(), self::BATCH );
+		$failed  = 0;
 		foreach ( $sources as $source ) {
 			$post = null === $source['post_id'] ? null : get_post( $source['post_id'] );
-			if ( null === $source['post_id'] ) {
-				SourceRepository::write( $source['id'] );
-			} elseif ( null !== $post ) {
-				$lang = I18n::post( $post );
-				SourceRepository::write(
-					$source['id'],
-					[
-						'title' => self::text( get_the_title( $post ) ),
-						'text'  => I18n::in( $lang, static fn(): string => self::content( $post ) ),
-						'lang'  => $lang,
-					]
-				);
+			try {
+				if ( null === $source['post_id'] ) {
+					SourceRepository::write( $source['id'] );
+				} elseif ( null !== $post ) {
+					$lang = I18n::post( $post );
+					SourceRepository::write(
+						$source['id'],
+						[
+							'title' => self::text( get_the_title( $post ) ),
+							'text'  => I18n::in( $lang, static fn(): string => self::content( $post ) ),
+							'lang'  => $lang,
+						]
+					);
+				}
+			} catch ( Throwable $error ) {
+				// Un blocco o uno shortcode del sito che lancia un errore fuori dalla sua pagina: resta sulla fonte, e
+				// le altre si indicizzano.
+				SourceRepository::fail( $source['id'], $error->getMessage() );
+				++$failed;
 			}
 		}
-		return self::BATCH === count( $sources );
+		// Le fonti con un errore tornano per ultime: un giro fatto solo di loro non ne chiede un altro.
+		return self::BATCH === count( $sources ) && $failed < self::BATCH;
 	}
 
 	/**
 	 * Calcola fino a BATCH vettori che mancano, o di un altro modello, con il titolo della fonte. Al primo errore lo
-	 * scrive sulla fonte e si ferma: gli altri restano per quando qualcuno salva un contenuto o apre l'elenco delle fonti.
+	 * scrive sulla fonte e si ferma: gli altri restano per quando qualcuno salva un contenuto o apre l'elenco delle fonti,
+	 * o per il giorno dopo (Usage::CRON).
 	 *
 	 * @return bool|WP_Error Se ne possono restare altri.
 	 */
@@ -276,19 +289,26 @@ final class Knowledge {
 		add_filter( 'pre_render_block', $block, 10, 2 );
 		add_filter( 'pre_do_shortcode_tag', $shortcode, 10, 2 );
 		$previous = $GLOBALS['post'] ?? null;
+		// Come un visitatore: con ALTERNATE_WP_CRON il giro parte nella richiesta di chi naviga, anche collegato.
+		$user = get_current_user_id();
+		wp_set_current_user( 0 );
 		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- il contenuto corrente, ripristinato subito dopo.
 		$GLOBALS['post'] = $post;
 		setup_postdata( $post );
-		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- il filtro di WordPress.
-		$html = (string) apply_filters( 'the_content', $post->post_content );
-		// Anche le estensioni con gli shortcode spenti: un campo WYSIWYG di ACF li esegue.
-		$text = (string) apply_filters( 'barrio_chatbot_text', self::text( $html ), $post );
-		remove_filter( 'pre_render_block', $block );
-		remove_filter( 'pre_do_shortcode_tag', $shortcode );
-		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- come prima.
-		$GLOBALS['post'] = $previous;
-		if ( $previous instanceof WP_Post ) {
-			setup_postdata( $previous );
+		try {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- il filtro di WordPress.
+			$html = (string) apply_filters( 'the_content', $post->post_content );
+			// Anche le estensioni con gli shortcode spenti: un campo WYSIWYG di ACF li esegue.
+			$text = (string) apply_filters( 'barrio_chatbot_text', self::text( $html ), $post );
+		} finally {
+			remove_filter( 'pre_render_block', $block );
+			remove_filter( 'pre_do_shortcode_tag', $shortcode );
+			wp_set_current_user( $user );
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- come prima.
+			$GLOBALS['post'] = $previous;
+			if ( $previous instanceof WP_Post ) {
+				setup_postdata( $previous );
+			}
 		}
 		return self::lines( $text );
 	}

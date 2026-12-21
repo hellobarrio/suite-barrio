@@ -629,7 +629,7 @@ final class Abilities {
 				'group'       => 'chatbot',
 				'module'      => 'chatbot',
 				'label'       => __( 'List the unanswered questions', 'barrio-suite' ),
-				'description' => __( 'Returns the questions of the visitors that the chatbot could not answer in a period, this month unless from and to say otherwise: up to 100, the newest first, each with the question before it in the same conversation (before), which can explain it. messages and unanswered count all the questions of the period, also when the conversations are not saved (saving false): then there are none to read. To answer them, add a text to the chatbot or change the content of the site that should hold the answer.', 'barrio-suite' ),
+				'description' => __( 'Returns the questions of the visitors that the chatbot could not answer in a period, this month unless from and to say otherwise: up to 100, the newest first, each with the question before it in the same conversation (before), which can explain it. messages and unanswered count all the questions of the period, also when the conversations are not saved (saving false): then only the questions saved before are listed. To answer them, add a text to the chatbot or change the content of the site that should hold the answer.', 'barrio-suite' ),
 				'route'       => '/barrio/v1/chatbot/unanswered',
 			],
 			'chatbot-list'         => [

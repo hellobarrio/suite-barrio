@@ -964,8 +964,9 @@ export function useTrail( level, label, href ) {
  * @param {string} props.page     Il ?page= della pagina.
  * @param {Array}  props.tabs     [ tab, nome, componente ]; '' per un URL senza tab.
  * @param {string} [props.parent] Il tab della scheda che contiene queste.
+ * @param {string} [props.label]  Il nome della barra, per il secondo livello: due barre non si chiamano uguale.
  */
-export function Tabs( { page, tabs, parent } ) {
+export function Tabs( { page, tabs, parent, label } ) {
 	const level = undefined === parent ? 'tab' : 'view';
 	const tab = new URLSearchParams( window.location.search ).get( level );
 	const [ current, name, Content ] =
@@ -986,9 +987,9 @@ export function Tabs( { page, tabs, parent } ) {
 			{ tabs.length > 1 && (
 				<nav
 					className="barrio-nav"
-					aria-label={ __( 'Sections', 'barrio-suite' ) }
+					aria-label={ label ?? __( 'Sections', 'barrio-suite' ) }
 				>
-					{ tabs.map( ( [ value, label ] ) => (
+					{ tabs.map( ( [ value, text ] ) => (
 						<a
 							key={ value }
 							href={ url( value ) }
@@ -1006,7 +1007,7 @@ export function Tabs( { page, tabs, parent } ) {
 									: undefined
 							}
 						>
-							{ label }
+							{ text }
 						</a>
 					) ) }
 				</nav>

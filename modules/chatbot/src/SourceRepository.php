@@ -83,7 +83,7 @@ final class SourceRepository {
 			$wpdb->prepare( 'SELECT s.id, s.post_id FROM %i s LEFT JOIN %i p ON p.ID = s.post_id', Db::table( 'chatbot_sources' ), $wpdb->posts )
 			. " WHERE s.is_enabled = 1 AND ((s.type = 'post' AND {$eligible} AND (s.hash IS NULL OR s.updated_at <= p.post_modified_gmt))"
 			. " OR (s.type <> 'post' AND s.hash IS NULL AND s.content IS NOT NULL AND s.file IS NULL))"
-			. $wpdb->prepare( ' ORDER BY s.id LIMIT %d', $limit )
+			. $wpdb->prepare( ' ORDER BY s.error IS NOT NULL, s.id LIMIT %d', $limit )
 		);
 		return array_map(
 			static fn( array $row ): array => [

@@ -2234,6 +2234,7 @@ button.barrio-table__title {
 .barrio-dl dt {
 	color: var(--barrio-muted);
 	font-weight: 600;
+	overflow-wrap: anywhere;
 }
 
 .barrio-dl dd {
@@ -3063,9 +3064,9 @@ a.barrio-badge {
 }
 
 /*
- * Statistiche (modules/analytics): i 5 numeri, l'andamento e gli elenchi con le
- * barre. La prima curva in blu e la seconda in arancio, distinguibili anche da
- * chi non vede il rosso e il verde.
+ * Statistiche (modules/analytics) e la Panoramica di Barrio → AI: i numeri,
+ * l'andamento e gli elenchi con le barre. La prima curva in blu e la seconda
+ * in arancio, distinguibili anche da chi non vede il rosso e il verde.
  */
 .barrio-numbers {
 	display: grid;
@@ -3141,7 +3142,8 @@ a.barrio-badge {
 
 .barrio-chart__legend {
 	display: flex;
-	gap: 16px;
+	flex-wrap: wrap;
+	gap: 4px 16px;
 	margin: 0 0 8px;
 	padding: 0;
 	list-style: none;
