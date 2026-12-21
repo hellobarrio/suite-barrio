@@ -1369,6 +1369,73 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertSame( 404, $this->rest( 'GET', "/barrio/v1/chatbot/sources/{$text['id']}" )->get_status() );
 	}
 
+	public function test_of_a_linked_document_the_agents_change_only_the_context_and_turn_it_on_and_off(): void {
+		$this->admin();
+		$sources = Db::table( 'chatbot_sources' );
+		$page    = self::factory()->post->create(
+			[
+				'post_type'  => 'page',
+				'post_title' => 'Ristorante',
+			]
+		);
+		$menu    = self::factory()->attachment->create_object(
+			[
+				'file'           => 'menu.pdf',
+				'post_mime_type' => 'application/pdf',
+				'post_title'     => 'Menu',
+			]
+		);
+		Db::query( "INSERT INTO {$sources} (type, post_id, lang, created_at, updated_at) VALUES ('post', {$page}, 'it', NOW(), NOW())" );
+		$source = (int) Db::var( "SELECT MAX(id) FROM {$sources}" );
+		Db::query( "INSERT INTO {$sources} (type, post_id, lang, content, context, created_at, updated_at) VALUES ('link', {$menu}, 'it', 'Pizza 8 euro', 'Il menu.', NOW(), NOW())" );
+		$link = (int) Db::var( "SELECT MAX(id) FROM {$sources}" );
+		Db::query( 'INSERT INTO ' . Db::table( 'chatbot_links' ) . " (source_id, link_id) VALUES ({$source}, {$link})" );
+
+		$this->assertSame( [ [ $link, 'link', 'Menu' ] ], array_map( static fn( array $row ): array => [ $row['id'], $row['type'], $row['title'] ], $this->run_ability( 'chatbot-list' ) ) );
+		$got = $this->run_ability( 'chatbot-get', [ 'id' => $link ] );
+		$this->assertSame(
+			[
+				wp_get_attachment_url( $menu ),
+				[
+					[
+						'id'    => $page,
+						'title' => 'Ristorante',
+					],
+				],
+			],
+			[ $got['url'], $got['linked_from'] ]
+		);
+
+		$this->run_ability(
+			'chatbot-update',
+			[
+				'id'         => $link,
+				'context'    => 'Il menu della sera.',
+				'is_enabled' => false,
+			]
+		);
+		$this->assertSame( [ 'Il menu della sera.', '0' ], array_values( Db::rows( "SELECT context, is_enabled FROM {$sources} WHERE id = {$link}" )[0] ) );
+		$this->undo_last( 'chatbot-update' );
+		$this->assertSame( [ 'Il menu.', '1', 'Pizza 8 euro', null ], array_values( Db::rows( "SELECT context, is_enabled, content, title FROM {$sources} WHERE id = {$link}" )[0] ), 'Undo sends the whole record: title and text stay those of the file.' );
+
+		foreach ( [ [ 'content' => 'Pizza 9 euro' ], [ 'title' => 'Listino' ] ] as $change ) {
+			$this->assertSame( 'barrio_agents_link', $this->run_ability( 'chatbot-update', [ 'id' => $link ] + $change )->get_error_code() );
+		}
+		Db::query( "UPDATE {$sources} SET page = 2 WHERE id = {$link}" );
+		$this->assertSame(
+			'barrio_agents_link',
+			$this->run_ability(
+				'chatbot-update',
+				[
+					'id'      => $link,
+					'context' => 'Il menu della sera.',
+				]
+			)->get_error_code(),
+			'Not while Google reads it.'
+		);
+		$this->assertSame( 'Il menu.', Db::var( "SELECT context FROM {$sources} WHERE id = {$link}" ) );
+	}
+
 	public function test_the_seo_of_a_content_takes_only_the_seo_fields(): void {
 		$this->admin();
 		$id   = self::factory()->post->create();

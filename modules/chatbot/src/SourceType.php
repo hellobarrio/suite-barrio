@@ -7,4 +7,5 @@ enum SourceType: string {
 	case Post = 'post';
 	case File = 'file';
 	case Text = 'text';
+	case Link = 'link';
 }

@@ -530,9 +530,12 @@ html:has(.barrio-bar) {
 	box-shadow: 0 0 0 1px var(--barrio-ink);
 }
 
-.barrio-admin .barrio-input:disabled {
+.barrio-admin .barrio-input:is(:disabled, [readonly]) {
 	border-color: var(--barrio-line);
 	background-color: var(--barrio-soft);
+}
+
+.barrio-admin .barrio-input:disabled {
 	color: var(--barrio-muted);
 }
 

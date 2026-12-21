@@ -9,6 +9,8 @@ use BarrioSuite\Period;
 use BarrioSuite\Vectors;
 use Throwable;
 use WP_Error;
+use WP_HTML_Tag_Processor;
+use WP_Http;
 use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -86,7 +88,7 @@ final class Knowledge {
 				'args'                => [
 					'action' => [
 						'type'     => 'string',
-						'enum'     => [ 'enable', 'disable', 'delete' ],
+						'enum'     => [ 'enable', 'disable', 'delete', 'read' ],
 						'required' => true,
 					],
 					'ids'    => [
@@ -117,14 +119,16 @@ final class Knowledge {
 		}
 	}
 
-	// WP-Cron: allinea le fonti dei contenuti, estrae un passo di un documento, indicizza, calcola i vettori; se ne
-	// restano, un altro giro, ma non dopo un errore di Google nei vettori: uno su un documento può essere solo suo.
+	// WP-Cron: allinea le fonti dei contenuti, indicizza, allinea i documenti collegati ai link trovati, estrae un passo
+	// di un documento (anche di uno appena linkato), calcola i vettori; se ne restano, un altro giro, ma non dopo un
+	// errore di Google nei vettori: uno su un documento può essere solo suo.
 	public static function cron(): void {
 		if ( Module::configured() ) {
 			SourceRepository::sync_posts( self::types(), I18n::languages()[0] );
 		}
+		$more = self::index();
+		SourceRepository::sync_links( Module::settings()['linked'] );
 		$read  = Documents::extract();
-		$more  = self::index();
 		$embed = self::embed();
 		if ( ! is_wp_error( $embed ) && ( true === $read || $embed || $more ) ) {
 			self::schedule();
@@ -136,7 +140,7 @@ final class Knowledge {
 	 * WP-Cron, che si ferma al primo errore di Google.
 	 */
 	public static function rows(): WP_REST_Response {
-		$rows = array_map( [ self::class, 'row' ], SourceRepository::all( self::types(), Ai::embedding() ) );
+		$rows = array_map( [ self::class, 'row' ], SourceRepository::all( self::types(), Module::settings()['linked'], Ai::embedding() ) );
 		if ( array_filter( $rows, static fn( array $row ): bool => $row['is_enabled'] && 'ready' !== $row['status'] ) ) {
 			self::schedule();
 		}
@@ -151,15 +155,23 @@ final class Knowledge {
 		if ( SourceType::Post->value === $source['type'] ) {
 			return new WP_Error( 'barrio_chatbot_post', __( 'A content of the site leaves the knowledge when you turn it off.', 'barrio-suite' ), [ 'status' => 400 ] );
 		}
+		if ( SourceType::Link->value === $source['type'] ) {
+			return new WP_Error( 'barrio_chatbot_link', __( 'A linked document leaves the knowledge when no content links it.', 'barrio-suite' ), [ 'status' => 400 ] );
+		}
 		SourceRepository::delete( $source['id'] );
 		return new WP_REST_Response( [ 'deleted' => true ] );
 	}
 
 	public static function bulk( WP_REST_Request $request ): WP_REST_Response {
-		$ids = array_map( 'intval', (array) $request['ids'] );
-		// Eliminati documenti e testi, i contenuti del sito restano: si spengono.
-		$count = 'delete' === $request['action'] ? SourceRepository::delete( ...$ids ) + SourceRepository::set_enabled( false, ...$ids ) : SourceRepository::set_enabled( 'enable' === $request['action'], ...$ids );
-		if ( 'enable' === $request['action'] ) {
+		$ids   = array_map( 'intval', (array) $request['ids'] );
+		$count = match ( $request['action'] ) {
+			// Eliminati documenti e testi, i contenuti del sito e i documenti collegati restano: si spengono.
+			'delete' => SourceRepository::delete( ...$ids ) + SourceRepository::set_enabled( false, ...$ids ),
+			// Leggi di nuovo, solo dei documenti collegati: il file di uno caricato non c'è più.
+			'read' => count( array_filter( $ids, [ SourceRepository::class, 'reset' ] ) ),
+			default => SourceRepository::set_enabled( 'enable' === $request['action'], ...$ids ),
+		};
+		if ( in_array( $request['action'], [ 'enable', 'read' ], true ) ) {
 			self::schedule();
 		}
 		return new WP_REST_Response( [ 'count' => $count ] );
@@ -168,7 +180,7 @@ final class Knowledge {
 	/**
 	 * Fino a RESULTS pezzi delle fonti accese più vicini per significato a $question, sopra THRESHOLD: della lingua $lang
 	 * e di tutte le lingue o, se non ce ne sono, della lingua principale. Ogni pezzo con la sua fonte: titolo, indirizzo
-	 * (solo dei contenuti), data dell'ultima modifica nel fuso del sito e Contesto.
+	 * (dei contenuti e dei file dei documenti collegati), data dell'ultima modifica nel fuso del sito e Contesto.
 	 *
 	 * @return list<array{source: int, title: string, url: string, date: string, context: string|null, text: string, score: float}>|WP_Error
 	 */
@@ -178,7 +190,7 @@ final class Knowledge {
 			return $vector;
 		}
 		$main = I18n::languages()[0];
-		$hits = SourceRepository::closest( $vector, Ai::embedding(), array_values( array_unique( [ $lang, $main ] ) ), self::types(), self::THRESHOLD );
+		$hits = SourceRepository::closest( $vector, Ai::embedding(), array_values( array_unique( [ $lang, $main ] ) ), self::types(), Module::settings()['linked'], self::THRESHOLD );
 		$own  = array_filter( $hits, static fn( array $hit ): bool => in_array( $hit['lang'], [ $lang, null ], true ) );
 		$hits = array_slice( $own ?: $hits, 0, self::RESULTS );
 
@@ -190,12 +202,19 @@ final class Knowledge {
 				continue;
 			}
 			$post      = null === $chunk['post_id'] ? null : get_post( $chunk['post_id'] );
+			$link      = SourceType::Link->value === $chunk['type'];
 			$results[] = [
 				'source'  => $chunk['source_id'],
 				'title'   => $post ? self::text( get_the_title( $post ) ) : $chunk['title'],
-				// Un tipo senza pagine nel sito non ha un indirizzo da citare.
-				'url'     => $post && is_post_type_viewable( $post->post_type ) ? (string) get_permalink( $post ) : '',
-				'date'    => $post ? (string) get_post_modified_time( 'Y-m-d', false, $post ) : get_date_from_gmt( $chunk['updated_at'], 'Y-m-d' ),
+				'url'     => match ( true ) {
+					null === $post => '',
+					$link => (string) wp_get_attachment_url( $post->ID ),
+					// Un tipo senza pagine nel sito non ha un indirizzo da citare.
+					is_post_type_viewable( $post->post_type ) => (string) get_permalink( $post ),
+					default => '',
+				},
+				// Di un documento collegato la fine dell'estrazione.
+				'date'    => $post && ! $link ? (string) get_post_modified_time( 'Y-m-d', false, $post ) : get_date_from_gmt( $chunk['updated_at'], 'Y-m-d' ),
 				'context' => $chunk['context'],
 				'text'    => $chunk['text'],
 				'score'   => $hit['score'],
@@ -232,18 +251,21 @@ final class Knowledge {
 		$sources = SourceRepository::pending( self::types(), self::BATCH );
 		$failed  = 0;
 		foreach ( $sources as $source ) {
-			$post = null === $source['post_id'] ? null : get_post( $source['post_id'] );
+			// Di un documento collegato post_id è l'allegato: il suo testo è quello estratto, come di un documento.
+			$post = SourceType::Post->value === $source['type'] ? get_post( (int) $source['post_id'] ) : null;
 			try {
-				if ( null === $source['post_id'] ) {
+				if ( SourceType::Post->value !== $source['type'] ) {
 					SourceRepository::write( $source['id'] );
 				} elseif ( null !== $post ) {
-					$lang = I18n::post( $post );
+					$lang    = I18n::post( $post );
+					$content = I18n::in( $lang, static fn(): array => self::content( $post ) );
 					SourceRepository::write(
 						$source['id'],
 						[
 							'title' => self::text( get_the_title( $post ) ),
-							'text'  => I18n::in( $lang, static fn(): string => self::content( $post ) ),
+							'text'  => $content['text'],
 							'lang'  => $lang,
+							'files' => $content['files'],
 						]
 					);
 				}
@@ -280,10 +302,15 @@ final class Knowledge {
 		return self::BATCH === count( $chunks );
 	}
 
-	// the_content fuori dal loop: i blocchi che leggono il contenuto corrente lo trovano. Senza i blocchi e gli shortcode di
-	// Orari e Dati aziendali: qui resterebbero come all'indicizzazione ("chiuso, apre alle 20"), e il modello li legge già
-	// al momento, se sono accesi. Poi le righe che the_content non dà, dalle estensioni (i campi di ACF).
-	private static function content( WP_Post $post ): string {
+	/**
+	 * the_content fuori dal loop: i blocchi che leggono il contenuto corrente lo trovano. Senza i blocchi e gli shortcode
+	 * di Orari e Dati aziendali: qui resterebbero come all'indicizzazione ("chiuso, apre alle 20"), e il modello li legge
+	 * già al momento, se sono accesi. Poi le righe che the_content non dà, dalle estensioni (i campi di ACF), e i
+	 * documenti collegati.
+	 *
+	 * @return array{text: string, files: list<int>}
+	 */
+	private static function content( WP_Post $post ): array {
 		$block     = static fn( ?string $pre, array $block ): ?string => in_array( $block['blockName'], [ 'barrio/hours', 'barrio/company' ], true ) ? '' : $pre;
 		$shortcode = static fn( false|string $pre, string $tag ): false|string => in_array( $tag, [ 'barrio_hours', 'barrio_company' ], true ) ? '' : $pre;
 		add_filter( 'pre_render_block', $block, 10, 2 );
@@ -299,7 +326,8 @@ final class Knowledge {
 			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- il filtro di WordPress.
 			$html = (string) apply_filters( 'the_content', $post->post_content );
 			// Anche le estensioni con gli shortcode spenti: un campo WYSIWYG di ACF li esegue.
-			$text = (string) apply_filters( 'barrio_chatbot_text', self::text( $html ), $post );
+			$text  = (string) apply_filters( 'barrio_chatbot_text', self::text( $html ), $post );
+			$files = Module::settings()['linked'] ? self::files( $html, $post ) : [];
 		} finally {
 			remove_filter( 'pre_render_block', $block );
 			remove_filter( 'pre_do_shortcode_tag', $shortcode );
@@ -310,7 +338,60 @@ final class Knowledge {
 				setup_postdata( $previous );
 			}
 		}
-		return self::lines( $text );
+		return [
+			'text'  => self::lines( $text ),
+			'files' => $files,
+		];
+	}
+
+	/**
+	 * Gli allegati PDF, DOCX, TXT e MD linkati in $html (l'indirizzo del file, la pagina dell'allegato o ?attachment_id=):
+	 * quelli di the_content, o quelli che un'estensione trova altrove (i campi di ACF). Costa una query solo un indirizzo
+	 * del sito e, in uploads, solo con l'estensione di un documento: non le foto di una galleria.
+	 *
+	 * @return list<int>
+	 */
+	public static function linked( string $html ): array {
+		$bare    = static fn( string $url ): string => (string) preg_replace( '#^https?:#i', '', $url );
+		$uploads = $bare( wp_get_upload_dir()['baseurl'] ) . '/';
+		$host    = wp_parse_url( home_url(), PHP_URL_HOST );
+		$urls    = [];
+		$tags    = new WP_HTML_Tag_Processor( $html );
+		while ( $tags->next_tag() ) {
+			$href = $tags->get_attribute( 'href' );
+			$href = is_string( $href ) ? explode( '#', $href, 2 )[0] : '';
+			if ( '' !== $href ) {
+				$urls[ WP_Http::make_absolute_url( $href, home_url( '/' ) ) ] = true;
+			}
+		}
+		$ids = [];
+		foreach ( array_keys( $urls ) as $url ) {
+			$file  = explode( '?', $url, 2 )[0];
+			$ids[] = match ( true ) {
+				str_starts_with( $bare( $url ), $uploads ) => wp_check_filetype( $file, Documents::linkable() )['type'] ? attachment_url_to_postid( $file ) : 0,
+				wp_parse_url( $url, PHP_URL_HOST ) === $host => url_to_postid( $url ),
+				default => 0,
+			};
+		}
+		return self::documents( $ids );
+	}
+
+	/**
+	 * I documenti collegati di un contenuto: quelli di the_content e quelli che danno le estensioni.
+	 *
+	 * @return list<int>
+	 */
+	private static function files( string $html, WP_Post $post ): array {
+		return self::documents( (array) apply_filters( 'barrio_chatbot_files', self::linked( $html ), $post ) );
+	}
+
+	/**
+	 * @param array<mixed> $ids
+	 * @return list<int>
+	 */
+	private static function documents( array $ids ): array {
+		$document = static fn( int $id ): bool => 'attachment' === get_post_type( $id ) && in_array( get_post_mime_type( $id ), Documents::linkable(), true );
+		return array_values( array_unique( array_filter( array_map( 'intval', $ids ), $document ) ) );
 	}
 
 	// Un file caricato è un documento, altrimenti un testo.
@@ -329,7 +410,20 @@ final class Knowledge {
 			return SourceRepository::not_found();
 		}
 		$post = null === $source['post_id'] ? null : get_post( $source['post_id'] );
-		return new WP_REST_Response( [ 'title' => $post ? self::text( get_the_title( $post ) ) : $source['title'] ] + $source, $status );
+		$data = [ 'title' => $post ? self::text( get_the_title( $post ) ) : $source['title'] ] + $source;
+		if ( $post && SourceType::Link->value === $source['type'] ) {
+			$data += [
+				'url'         => (string) wp_get_attachment_url( $post->ID ),
+				'linked_from' => array_map(
+					static fn( int $content ): array => [
+						'id'    => $content,
+						'title' => self::text( get_the_title( $content ) ),
+					],
+					SourceRepository::linking( $id, self::types() )
+				),
+			];
+		}
+		return new WP_REST_Response( $data, $status );
 	}
 
 	/**

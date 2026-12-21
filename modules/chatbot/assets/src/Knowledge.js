@@ -1,6 +1,6 @@
-// La scheda Conoscenza di Barrio → AI → Chatbot: le fonti (contenuti del sito, documenti, testi) con GET
-// /chatbot/sources, i documenti e i testi in una modale, e sotto i tipi di contenuto, Orari e Dati aziendali, che si
-// salvano subito come Accendi e Spegni delle fonti.
+// La scheda Conoscenza di Barrio → AI → Chatbot: le fonti (contenuti del sito, documenti, documenti collegati, testi)
+// con GET /chatbot/sources, documenti e testi in una modale, e sotto i tipi di contenuto, Orari, Dati aziendali e
+// documenti collegati, che si salvano subito come Accendi e Spegni delle fonti.
 import apiFetch from '@wordpress/api-fetch';
 import { getSettings, gmdateI18n } from '@wordpress/date';
 import { useEffect, useId, useRef, useState } from '@wordpress/element';
@@ -18,6 +18,7 @@ import {
 	Details,
 	Dialog,
 	Fixed,
+	Group,
 	Icon,
 	Lang,
 	Loading,
@@ -42,6 +43,7 @@ const others = languages.slice( 1 );
 const TYPES = {
 	post: __( 'Contents of the site', 'barrio-suite' ),
 	file: __( 'Documents', 'barrio-suite' ),
+	link: __( 'Linked documents', 'barrio-suite' ),
 	text: __( 'Texts', 'barrio-suite' ),
 };
 
@@ -81,7 +83,8 @@ const ACCEPT = '.pdf,.docx,.txt,.md,.jpg,.jpeg,.png,.webp';
 
 /**
  * Un testo nuovo o da modificare, un documento da caricare (type file senza id) o da modificare: il suo testo estratto
- * e il suo Contesto. Si salva dalla modale.
+ * e il suo Contesto. Di un documento collegato solo il Contesto, con il file e i contenuti che lo linkano. Si salva
+ * dalla modale.
  *
  * @param {Object}     props
  * @param {Object}     props.source  { type, title? } di uno nuovo, o la riga della tabella.
@@ -98,12 +101,14 @@ function SourceDialog( { source, upload, onSaved, onClose } ) {
 	);
 	const [ draft, setDraft ] = useState( initial );
 	const [ file, setFile ] = useState( null );
+	const [ linked, setLinked ] = useState( null );
 	const [ busy, setBusy ] = useState( false );
 	const [ notice, setNotice ] = useState( null );
 	const input = useRef();
 	// Il Salva sta nel piede della modale, fuori dal form: lo invia con l'attributo form.
 	const form = useId();
-	const isFile = 'file' === source.type;
+	const isLink = 'link' === source.type;
+	const isFile = 'file' === source.type || isLink;
 	const uploading = isFile && isNew;
 	const size = `${ Math.floor( upload / 1048576 ) } MB`;
 
@@ -119,6 +124,7 @@ function SourceDialog( { source, upload, onSaved, onClose } ) {
 					};
 					setInitial( next );
 					setDraft( next );
+					setLinked( loaded );
 				} )
 				.catch( ( error ) =>
 					setNotice( {
@@ -157,6 +163,12 @@ function SourceDialog( { source, upload, onSaved, onClose } ) {
 				body.append( 'lang', draft.lang );
 			}
 			request = { path: PATH, method: 'POST', body };
+		} else if ( isLink ) {
+			request = {
+				path: `${ PATH }/${ source.id }`,
+				method: 'PUT',
+				data: extracting ? {} : { context: draft.context },
+			};
 		} else {
 			const { content, context, ...data } = draft;
 			request = {
@@ -305,24 +317,71 @@ function SourceDialog( { source, upload, onSaved, onClose } ) {
 								)
 							}
 							required={ ! uploading }
+							readOnly={ isLink }
 							maxLength={ 255 }
 							value={ draft.title }
 							onChange={ set( 'title' ) }
 						/>
+						{ linked?.url && (
+							<Group label={ __( 'File', 'barrio-suite' ) }>
+								<Buttons>
+									<a
+										className="barrio-button"
+										href={ linked.url }
+										target="_blank"
+										rel="noreferrer"
+									>
+										<Icon name="external" />
+										<span className="barrio-button__text">
+											{ __(
+												'Open the file',
+												'barrio-suite'
+											) }
+										</span>
+									</a>
+								</Buttons>
+							</Group>
+						) }
+						{ linked?.linked_from?.length > 0 && (
+							<Group
+								label={ __( 'Linked from', 'barrio-suite' ) }
+							>
+								<div className="barrio-files">
+									{ linked.linked_from.map( ( post ) => (
+										<a
+											key={ post.id }
+											className="barrio-file"
+											href={ `post.php?post=${ post.id }&action=edit` }
+										>
+											<Icon name="edit" />
+											<span className="barrio-file__name">
+												{ post.title }
+											</span>
+										</a>
+									) ) }
+								</div>
+							</Group>
+						) }
 						{ ! uploading && (
 							<Text
 								multiline
 								rows={ 12 }
 								label={ __( 'Text', 'barrio-suite' ) }
 								help={
-									isFile &&
-									__(
-										'As Google AI read it: correct what it got wrong.',
-										'barrio-suite'
-									)
+									isLink
+										? __(
+												'As Google AI read it from the file. When the file changes in the Media Library, Google AI reads it again and writes its context again.',
+												'barrio-suite'
+											)
+										: isFile &&
+											__(
+												'As Google AI read it: correct what it got wrong.',
+												'barrio-suite'
+											)
 								}
-								required={ ! extracting }
+								required={ ! extracting && ! isLink }
 								disabled={ extracting }
+								readOnly={ isLink }
 								value={ draft.content ?? '' }
 								onChange={ set( 'content' ) }
 							/>
@@ -349,7 +408,7 @@ function SourceDialog( { source, upload, onSaved, onClose } ) {
 								onChange={ set( 'context' ) }
 							/>
 						) }
-						{ others.length > 0 && (
+						{ others.length > 0 && ! isLink && (
 							<Select
 								label={ __( 'Language', 'barrio-suite' ) }
 								help={ __(
@@ -410,6 +469,15 @@ function SiteCard( { data, saving, onChange } ) {
 						onChange={ ( company ) => onChange( { company } ) }
 					/>
 				) }
+				<Toggle
+					label={ __( 'Linked documents', 'barrio-suite' ) }
+					help={ __(
+						'The PDF, DOCX, TXT and MD files of the Media Library linked in these contents. Google AI reads them, at the cost of an uploaded document. Turned off they leave the knowledge, and turned on again Google AI reads them all again.',
+						'barrio-suite'
+					) }
+					checked={ settings.linked }
+					onChange={ ( linked ) => onChange( { linked } ) }
+				/>
 				<Details
 					title={ __( 'Content types', 'barrio-suite' ) }
 					actions={
@@ -570,8 +638,8 @@ export function ChatbotKnowledge() {
 				sprintf(
 					/* translators: %d: number of sources of the chatbot. */
 					_n(
-						'Delete %d source? Contents of the site are only turned off from here. It cannot be undone.',
-						'Delete %d sources? Contents of the site are only turned off from here. It cannot be undone.',
+						'Delete %d source? Contents of the site and linked documents are only turned off from here. It cannot be undone.',
+						'Delete %d sources? Contents of the site and linked documents are only turned off from here. It cannot be undone.',
 						ids.length,
 						'barrio-suite'
 					),
@@ -590,6 +658,25 @@ export function ChatbotKnowledge() {
 					),
 					count
 				)
+			);
+		}
+	};
+	const read = ( row ) => {
+		if (
+			// eslint-disable-next-line no-alert -- conferma prima di una lettura che si paga.
+			window.confirm(
+				sprintf(
+					/* translators: %s: title of a document. */
+					__(
+						'Read "%s" again? Google AI reads the file from the first page and writes its context again, at the cost of a new reading.',
+						'barrio-suite'
+					),
+					row.title
+				)
+			)
+		) {
+			bulk( 'read', [ row.id ], () =>
+				__( 'Google AI reads the document again.', 'barrio-suite' )
 			);
 		}
 	};
@@ -748,7 +835,12 @@ export function ChatbotKnowledge() {
 							icon: 'edit',
 							...edit( row ),
 						},
-						'post' !== row.type && {
+						'link' === row.type && {
+							label: __( 'Read again', 'barrio-suite' ),
+							icon: 'update',
+							onClick: () => read( row ),
+						},
+						[ 'file', 'text' ].includes( row.type ) && {
 							label: __( 'Delete', 'barrio-suite' ),
 							icon: 'trash',
 							danger: true,

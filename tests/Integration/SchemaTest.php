@@ -20,7 +20,7 @@ use WP_UnitTestCase;
 // Nel SQL {tabella} diventa il nome completo, {nome} l'id creato in set_up, {p} il prefisso.
 final class SchemaTest extends WP_UnitTestCase {
 
-	private const TABLES = [ 'forms', 'form_i18n', 'form_notifications', 'form_notifications_i18n', 'form_integrations', 'form_integrations_i18n', 'form_versions', 'form_fields', 'form_fields_i18n', 'entries', 'entry_values', 'entry_files', 'entry_notes', 'redirects', 'banners', 'banners_i18n', 'popups', 'popups_i18n', 'columns', 'agents_log', 'agents_chats', 'agents_embeddings', 'chatbot_sources', 'chatbot_chunks', 'chatbot_conversations', 'ai_usage' ];
+	private const TABLES = [ 'forms', 'form_i18n', 'form_notifications', 'form_notifications_i18n', 'form_integrations', 'form_integrations_i18n', 'form_versions', 'form_fields', 'form_fields_i18n', 'entries', 'entry_values', 'entry_files', 'entry_notes', 'redirects', 'banners', 'banners_i18n', 'popups', 'popups_i18n', 'columns', 'agents_log', 'agents_chats', 'agents_embeddings', 'chatbot_sources', 'chatbot_chunks', 'chatbot_links', 'chatbot_conversations', 'ai_usage' ];
 
 	/** @var array<string, int> */
 	private array $id = [];
@@ -187,6 +187,22 @@ final class SchemaTest extends WP_UnitTestCase {
 				'context' => 'Vale dal 1° gennaio 2027, solo in Italia.',
 			]
 		);
+		$this->id['link_source'] = $this->insert(
+			'chatbot_sources',
+			[
+				'type'    => 'link',
+				'post_id' => 14,
+				'page'    => 1,
+			]
+		);
+		$this->id['other_post']  = $this->insert(
+			'chatbot_sources',
+			[
+				'type'    => 'post',
+				'post_id' => 16,
+				'lang'    => 'en',
+			]
+		);
 		$this->id['chunk']       = $this->insert(
 			'chatbot_chunks',
 			[
@@ -205,6 +221,15 @@ final class SchemaTest extends WP_UnitTestCase {
 				'text'      => 'Spediamo in tutta Italia in tre giorni.',
 			]
 		);
+		foreach ( [ 'post_source', 'other_post' ] as $content ) {
+			$this->insert(
+				'chatbot_links',
+				[
+					'source_id' => $this->id[ $content ],
+					'link_id'   => $this->id['link_source'],
+				]
+			);
+		}
 		$this->insert(
 			'ai_usage',
 			[
@@ -369,6 +394,7 @@ final class SchemaTest extends WP_UnitTestCase {
 			'source type outside the enum'           => [ "UPDATE {chatbot_sources} SET type = 'Text' WHERE id = {text_source}", '{p}bcs_type_chk' ],
 			'content without its post'               => [ 'UPDATE {chatbot_sources} SET post_id = NULL WHERE id = {post_source}', '{p}bcs_post_chk' ],
 			'document with a post'                   => [ 'UPDATE {chatbot_sources} SET post_id = 13 WHERE id = {document}', '{p}bcs_post_chk' ],
+			'link without its attachment'            => [ 'UPDATE {chatbot_sources} SET post_id = NULL WHERE id = {link_source}', '{p}bcs_post_chk' ],
 			'post 0'                                 => [ 'UPDATE {chatbot_sources} SET post_id = 0 WHERE id = {post_source}', '{p}bcs_post_id_chk' ],
 			'content in every language'              => [ 'UPDATE {chatbot_sources} SET lang = NULL WHERE id = {post_source}', '{p}bcs_post_data_chk' ],
 			'content with a text of its own'         => [ "UPDATE {chatbot_sources} SET content = 'Chi siamo' WHERE id = {post_source}", '{p}bcs_post_data_chk' ],
@@ -376,6 +402,7 @@ final class SchemaTest extends WP_UnitTestCase {
 			'source lang uppercase'                  => [ "UPDATE {chatbot_sources} SET lang = 'IT' WHERE id = {text_source}", '{p}bcs_lang_chk' ],
 			'content with a title of its own'        => [ "UPDATE {chatbot_sources} SET title = 'Chi siamo' WHERE id = {post_source}", '{p}bcs_titled_chk' ],
 			'document without a title'               => [ 'UPDATE {chatbot_sources} SET title = NULL WHERE id = {document}', '{p}bcs_titled_chk' ],
+			'link with a title of its own'           => [ "UPDATE {chatbot_sources} SET title = 'Listino' WHERE id = {link_source}", '{p}bcs_titled_chk' ],
 			'empty source title'                     => [ "UPDATE {chatbot_sources} SET title = '' WHERE id = {document}", '{p}bcs_title_chk' ],
 			'source title of spaces'                 => [ "UPDATE {chatbot_sources} SET title = '   ' WHERE id = {text_source}", '{p}bcs_title_chk' ],
 			'text without its text'                  => [ 'UPDATE {chatbot_sources} SET content = NULL WHERE id = {text_source}', '{p}bcs_text_chk' ],
@@ -386,9 +413,15 @@ final class SchemaTest extends WP_UnitTestCase {
 			'hash with uppercase'                    => [ "UPDATE {chatbot_sources} SET hash = UPPER(MD5('x')) WHERE id = {post_source}", '{p}bcs_hash_chk' ],
 			'file name with a path'                  => [ "UPDATE {chatbot_sources} SET file = '../../wp-config.php' WHERE id = {document}", '{p}bcs_file_chk' ],
 			'file name without its extension'        => [ "UPDATE {chatbot_sources} SET file = MD5('x') WHERE id = {document}", '{p}bcs_file_chk' ],
-			'text with a file'                       => [ "UPDATE {chatbot_sources} SET file = CONCAT(MD5('x'), '.pdf'), page = 1 WHERE id = {text_source}", '{p}bcs_file_type_chk' ],
+			'text with a file'                       => [ "UPDATE {chatbot_sources} SET file = CONCAT(MD5('x'), '.pdf') WHERE id = {text_source}", '{p}bcs_file_type_chk' ],
+			'link with a file'                       => [ "UPDATE {chatbot_sources} SET file = CONCAT(MD5('x'), '.pdf') WHERE id = {link_source}", '{p}bcs_file_type_chk' ],
 			'file without its page'                  => [ 'UPDATE {chatbot_sources} SET page = NULL WHERE id = {document}', '{p}bcs_page_chk' ],
-			'page without a file'                    => [ 'UPDATE {chatbot_sources} SET page = 2 WHERE id = {text_source}', '{p}bcs_page_chk' ],
+			'page of a document without its file'    => [ 'UPDATE {chatbot_sources} SET file = NULL WHERE id = {document}', '{p}bcs_page_chk' ],
+			'text with a page'                       => [ 'UPDATE {chatbot_sources} SET page = 2 WHERE id = {text_source}', '{p}bcs_page_type_chk' ],
+			'content with a page'                    => [ 'UPDATE {chatbot_sources} SET page = 1 WHERE id = {post_source}', '{p}bcs_page_type_chk' ],
+			'checksum not an md5'                    => [ "UPDATE {chatbot_sources} SET checksum = 'abc' WHERE id = {link_source}", '{p}bcs_checksum_chk' ],
+			'checksum with uppercase'                => [ "UPDATE {chatbot_sources} SET checksum = UPPER(MD5('x')) WHERE id = {link_source}", '{p}bcs_checksum_chk' ],
+			'document with a checksum'               => [ "UPDATE {chatbot_sources} SET checksum = MD5('x') WHERE id = {document}", '{p}bcs_checksum_type_chk' ],
 			'empty source error'                     => [ "UPDATE {chatbot_sources} SET error = '' WHERE id = {document}", '{p}bcs_error_chk' ],
 			'source updated before it was created'   => [ "UPDATE {chatbot_sources} SET updated_at = '2025-12-31' WHERE id = {text_source}", '{p}bcs_updated_chk' ],
 			'empty chunk'                            => [ "UPDATE {chatbot_chunks} SET text = '' WHERE id = {chunk}", '{p}bcc_text_chk' ],
@@ -428,6 +461,8 @@ final class SchemaTest extends WP_UnitTestCase {
 			'note of a missing entry'                => [ "INSERT INTO {entry_notes} (entry_id, source, level, message, created_at) VALUES (999999, 'admin', 'info', 'x', '2026-01-01')", '{p}ben_entry_fk' ],
 			'piece of a missing conversation'        => [ "INSERT INTO {agents_embeddings} (chat_id, message, start, length, created_at) VALUES (999999, 0, 0, 1, '2026-01-01')", '{p}bae_chat_fk' ],
 			'chunk of a missing source'              => [ "INSERT INTO {chatbot_chunks} (source_id, position, text) VALUES (999999, 0, 'x')", '{p}bcc_source_fk' ],
+			'link of a missing content'              => [ 'INSERT INTO {chatbot_links} (source_id, link_id) VALUES (999999, {link_source})', '{p}bcl_source_fk' ],
+			'link to a missing file'                 => [ 'INSERT INTO {chatbot_links} (source_id, link_id) VALUES ({post_source}, 999999)', '{p}bcl_link_fk' ],
 
 			// FOREIGN KEY RESTRICT: i padri con dati storici o file non si cancellano.
 			'form with entries'                      => [ 'DELETE FROM {forms} WHERE id = {form}', $fk ],
@@ -456,7 +491,9 @@ final class SchemaTest extends WP_UnitTestCase {
 			'two columns in the same position'       => [ "INSERT INTO {columns} (list_key, column_key, position) VALUES ('post/post', 'date', 0)", 'list_position' ],
 			'the same piece of a message twice'      => [ "INSERT INTO {agents_embeddings} (chat_id, message, start, length, created_at) VALUES ({chat}, 0, 0, 9, '2026-01-01')", 'chunk' ],
 			'the same content twice'                 => [ "INSERT INTO {chatbot_sources} (type, post_id, lang, created_at, updated_at) VALUES ('post', 12, 'en', '2026-01-01', '2026-01-01')", "post'" ],
+			'the same file twice'                    => [ "INSERT INTO {chatbot_sources} (type, post_id, page, created_at, updated_at) VALUES ('link', 14, 1, '2026-01-01', '2026-01-01')", "post'" ],
 			'two chunks in the same position'        => [ "INSERT INTO {chatbot_chunks} (source_id, position, text) VALUES ({post_source}, 0, 'x')", "chunk'" ],
+			'the same link twice'                    => [ 'INSERT INTO {chatbot_links} (source_id, link_id) VALUES ({post_source}, {link_source})', 'PRIMARY' ],
 			'two counters for a day'                 => [ "INSERT INTO {ai_usage} (day, feature) VALUES ('2026-01-01', 'chatbot')", 'PRIMARY' ],
 			'two saved conversations, same token'    => [ "INSERT INTO {chatbot_conversations} (token, lang, messages, created_at, updated_at) VALUES (MD5('conversation'), 'en', '[1]', '2026-01-01', '2026-01-01')", "token'" ],
 		];
@@ -533,6 +570,10 @@ final class SchemaTest extends WP_UnitTestCase {
 			'document extracted'          => [ "UPDATE {chatbot_sources} SET file = NULL, page = NULL, content = 'Pizza 8 €', context = 'Vale nel 2027, solo a Torino.', hash = MD5('Pizza 8 €') WHERE id = {document}" ],
 			'document half extracted'     => [ "UPDATE {chatbot_sources} SET page = 21, content = 'Pagine 1-20' WHERE id = {document}" ],
 			'document that failed'        => [ "UPDATE {chatbot_sources} SET file = NULL, page = NULL, error = 'Not a PDF.' WHERE id = {document}" ],
+			'link extracted'              => [ "UPDATE {chatbot_sources} SET page = NULL, content = 'Listino 2027', context = 'Vale nel 2027.', checksum = MD5('listino'), hash = MD5('Listino 2027') WHERE id = {link_source}" ],
+			'link half extracted'         => [ "UPDATE {chatbot_sources} SET page = 6, content = 'Pagine 1-5', checksum = MD5('listino') WHERE id = {link_source}" ],
+			'link that failed'            => [ "UPDATE {chatbot_sources} SET page = NULL, error = 'Too large.' WHERE id = {link_source}" ],
+			'link in one language'        => [ "UPDATE {chatbot_sources} SET lang = 'it' WHERE id = {link_source}" ],
 			'image waiting for its text'  => [ "INSERT INTO {chatbot_sources} (type, lang, title, file, page, created_at, updated_at) VALUES ('file', 'it', 'Menu', CONCAT(MD5('menu'), '.webp'), 1, '2026-01-01', '2026-01-01')" ],
 			'chunk in another source'     => [ "INSERT INTO {chatbot_chunks} (source_id, position, text) VALUES ({document}, 0, 'Pizza 8 €')" ],
 			'a message more in the day'   => [ "INSERT INTO {ai_usage} (day, feature, requests, unanswered, input_tokens, output_tokens) VALUES ('2026-01-01', 'chatbot', 1, 1, 4000, 200) ON DUPLICATE KEY UPDATE requests = requests + 1, unanswered = unanswered + 1, input_tokens = input_tokens + 4000, output_tokens = output_tokens + 200" ],
@@ -589,6 +630,14 @@ final class SchemaTest extends WP_UnitTestCase {
 		$this->query( 'DELETE FROM {chatbot_sources} WHERE id = {post_source}' );
 
 		$this->assertSame( 0, $this->rows( 'chatbot_chunks', 'source_id', $this->id['post_source'] ) );
+	}
+
+	public function test_deleting_a_content_or_a_file_cascades_to_its_links(): void {
+		$this->query( 'DELETE FROM {chatbot_sources} WHERE id = {post_source}' );
+		$this->assertSame( 1, $this->rows( 'chatbot_links', 'link_id', $this->id['link_source'] ), 'The other content still links it.' );
+
+		$this->query( 'DELETE FROM {chatbot_sources} WHERE id = {link_source}' );
+		$this->assertSame( 0, $this->rows( 'chatbot_links', 'source_id', $this->id['other_post'] ) );
 	}
 
 	public function test_deleting_a_popup_cascades_to_its_texts(): void {

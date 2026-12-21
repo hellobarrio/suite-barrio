@@ -2,6 +2,7 @@
 
 namespace BarrioSuite\Tests\Integration;
 
+use BarrioSuite\Agents\Library;
 use BarrioSuite\Ai;
 use BarrioSuite\AiUsage;
 use BarrioSuite\Chatbot\Documents;
@@ -9,6 +10,7 @@ use BarrioSuite\Chatbot\Knowledge;
 use BarrioSuite\Chatbot\SourceRepository;
 use BarrioSuite\Chatbot\Usage;
 use BarrioSuite\Database\Db;
+use BarrioSuite\Period;
 use BarrioSuite\Plugin;
 use RuntimeException;
 use WP_Post;
@@ -772,6 +774,420 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$this->assertSame( [], $this->files() );
 	}
 
+	public function test_the_documents_linked_in_a_content_enter_by_themselves_but_not_other_sites_and_images(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		$news    = self::factory()->post->create( [ 'post_name' => 'novita' ] );
+		$menu    = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$list    = $this->attachment( 'listino.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'Listino' );
+		$hours   = $this->attachment( 'orari.txt', 'text/plain', 'Orari', $news );
+		$notes   = $this->attachment( 'note.md', 'text/plain', 'Note' );
+		$photo   = $this->attachment( 'sala.jpg', 'image/jpeg', 'Sala' );
+		$file    = wp_get_attachment_url( $list );
+		$content = implode(
+			"\n",
+			[
+				'<p>Il <a href="' . str_replace( 'http:', 'https:', (string) wp_get_attachment_url( $menu ) ) . '?v=2#pagina-2">menu</a>, <a href="https://altro.example/wp-content/uploads/menu.pdf">un altro</a> e <a href="' . wp_get_attachment_url( $photo ) . '">la sala</a>.</p>',
+				"<!-- wp:file {\"id\":{$list},\"href\":\"{$file}\"} -->\n<div class=\"wp-block-file\"><a id=\"wp-block-file--media-1\" href=\"{$file}\">Listino</a><a href=\"{$file}\" class=\"wp-block-file__button wp-element-button\" download aria-describedby=\"wp-block-file--media-1\">Scarica</a></div>\n<!-- /wp:file -->",
+				'<p><a href="' . get_attachment_link( $hours ) . '">Orari</a> e <a href="/?attachment_id=' . $notes . '">note</a>, <a href="' . get_permalink( $news ) . '">novità</a>.</p>',
+			]
+		);
+		$page    = $this->page( 'Documenti', $content );
+		$this->cron();
+
+		$this->assertSame( [ $menu, $list, $hours, $notes ], $this->linked(), 'A link in the text, the File block, the attachment page; not another site, an image or a content.' );
+		$rows = Db::rows( 'SELECT type, title, lang, page, content, error FROM ' . Db::table( 'chatbot_sources' ) . " WHERE post_id = {$menu}" );
+		$this->assertSame( [ 'link', null, 'it', null, null, 'The file is missing.' ], array_values( $rows[0] ), 'Read at once where it is, in uploads: here there is no file.' );
+		$this->assertSame( [ "{$this->source( $page )}" ], Db::col( 'SELECT DISTINCT source_id FROM ' . Db::table( 'chatbot_links' ) ) );
+		$queries = $GLOBALS['wpdb']->num_queries;
+		$this->assertSame( [], Knowledge::linked( '<a href="' . wp_get_attachment_url( $photo ) . '">La sala</a>' ) );
+		$this->assertSame( $queries, $GLOBALS['wpdb']->num_queries, 'The photos of a gallery cost no query.' );
+
+		$link = $this->source( $menu );
+		$this->assertSame( 400, $this->rest( "/barrio/v1/chatbot/sources/{$link}", [], 'DELETE' )->get_status(), 'It leaves when no content links it.' );
+		$this->rest(
+			'/barrio/v1/chatbot/sources/bulk',
+			[
+				'action' => 'delete',
+				'ids'    => [ $link ],
+			]
+		);
+		$this->assertSame( '0', Db::var( 'SELECT is_enabled FROM ' . Db::table( 'chatbot_sources' ) . " WHERE id = {$link}" ), 'Deleted in bulk, it is turned off.' );
+	}
+
+	public function test_a_link_removed_takes_its_document_out_when_no_other_content_links_it(): void {
+		$menu   = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$link   = '<p>Il <a href="' . wp_get_attachment_url( $menu ) . '">menu</a>.</p>';
+		$lunch  = $this->page( 'Pranzo', $link );
+		$dinner = $this->page( 'Cena', $link );
+		$this->cron();
+		$this->assertSame( [ $menu ], $this->linked(), 'One source for the file.' );
+		$this->assertSame( '2', Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'chatbot_links' ) ) );
+
+		wp_update_post(
+			[
+				'ID'           => $lunch,
+				'post_content' => '<p>Il menu.</p>',
+			]
+		);
+		$this->cron();
+		$this->assertSame( [ $menu ], $this->linked(), 'The other content still links it.' );
+
+		wp_update_post(
+			[
+				'ID'           => $dinner,
+				'post_content' => '<p>Il menu.</p>',
+			]
+		);
+		$this->cron();
+		$this->assertSame( [], $this->linked() );
+		$this->assertSame( '0', Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'chatbot_links' ) ) );
+	}
+
+	public function test_a_content_trashed_takes_its_documents_out_of_the_search_at_once_and_then_out_of_the_knowledge(): void {
+		$menu = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$page = $this->page( 'Ristorante', '<p>Il <a href="' . wp_get_attachment_url( $menu ) . '">menu</a>.</p>' );
+		$this->cron();
+		$this->extracted( $menu, 'Pizza margherita 8 euro.' );
+
+		$this->assertContains( 'title: Menu | text: Pizza margherita 8 euro.', $this->embedded, 'With the title of the attachment.' );
+		$found = $this->search( 'pizza margherita euro' );
+		$this->assertSame( [ 'Pizza margherita 8 euro.', 'Menu', $this->source( $menu ) ], [ $found[0]['text'], $found[0]['title'], $found[0]['source'] ] );
+
+		wp_trash_post( $page );
+		$this->assertSame( [], $this->search( 'pizza margherita euro' ), 'Not even before WP-Cron.' );
+		$this->assertNotContains( $menu, array_column( $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data(), 'post_id' ), 'Nor in the list.' );
+		$this->cron();
+		$this->assertSame( [], $this->linked() );
+		$this->assertSame( 0, (int) Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'chatbot_chunks' ) ) );
+	}
+
+	public function test_a_content_turned_off_keeps_its_documents_which_are_found_only_through_a_content_turned_on(): void {
+		$menu = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$link = '<p>Il <a href="' . wp_get_attachment_url( $menu ) . '">menu</a>.</p>';
+		$page = $this->page( 'Pranzo', $link );
+		$this->cron();
+		$this->extracted( $menu, 'Pizza margherita 8 euro.' );
+		$this->rest(
+			'/barrio/v1/chatbot/sources/bulk',
+			[
+				'action' => 'disable',
+				'ids'    => [ $this->source( $page ) ],
+			]
+		);
+		wp_update_post(
+			[
+				'ID'           => $page,
+				'post_content' => '<p>Il menu.</p>',
+			]
+		);
+		$this->cron();
+
+		$this->assertSame( [ $menu ], $this->linked(), 'Turned off, it is not read again and keeps its links.' );
+		$this->assertSame( [], $this->search( 'pizza margherita euro' ) );
+		$this->assertContains( $menu, array_column( $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data(), 'post_id' ), 'It stays in the list.' );
+
+		$this->page( 'Cena', $link );
+		$this->cron();
+		$this->assertSame( [ 'Pizza margherita 8 euro.' ], array_column( $this->search( 'pizza margherita euro' ), 'text' ) );
+	}
+
+	public function test_an_attachment_deleted_leaves_the_knowledge_also_when_the_module_was_off(): void {
+		$menu = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$list = $this->attachment( 'listino.pdf', 'application/pdf', 'Listino' );
+		$page = $this->page( 'Ristorante', '<p>Il <a href="' . wp_get_attachment_url( $menu ) . '">menu</a> e il <a href="' . wp_get_attachment_url( $list ) . '">listino</a>.</p>' );
+		$this->cron();
+		$this->extracted( $menu, 'Pizza margherita 8 euro.' );
+
+		wp_delete_attachment( $menu, true );
+		$this->assertSame( [ $list ], $this->linked() );
+		$this->assertNotContains( 'Pizza margherita 8 euro.', Db::col( 'SELECT text FROM ' . Db::table( 'chatbot_chunks' ) ), 'With its pieces.' );
+
+		// Il contenuto non si confronta di nuovo: la fonte del file la toglie sync_posts().
+		Db::query( 'UPDATE ' . $GLOBALS['wpdb']->posts . " SET post_modified_gmt = '2020-01-01 00:00:00' WHERE ID = {$page}" );
+		delete_option( SourceRepository::RELINK );
+		remove_action( 'deleted_post', [ SourceRepository::class, 'delete_post' ] );
+		wp_delete_attachment( $list, true );
+		add_action( 'deleted_post', [ SourceRepository::class, 'delete_post' ] );
+		$this->cron();
+		$this->assertSame( [], $this->linked() );
+	}
+
+	public function test_a_linked_document_has_the_language_of_the_contents_that_link_it_if_it_is_only_one(): void {
+		$menu     = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$list     = $this->attachment( 'listino.pdf', 'application/pdf', 'Price list' );
+		$italian  = $this->page( 'Menu', '<p>Il <a href="' . wp_get_attachment_url( $menu ) . '">menu</a>.</p>' );
+		$english  = $this->page( 'Menu', '<p>The <a href="' . wp_get_attachment_url( $menu ) . '">menu</a> and the <a href="' . wp_get_attachment_url( $list ) . '">prices</a>.</p>' );
+		$language = [ $english => 'en' ];
+		add_filter( 'barrio_post_language', static fn( ?string $lang, WP_Post $post ): ?string => $language[ $post->ID ] ?? $lang, 10, 2 );
+		$this->cron();
+		$this->assertSame( [ null, 'en' ], $this->languages( [ $menu, $list ] ), 'All languages when they are more.' );
+
+		wp_trash_post( $english );
+		$this->cron();
+		$this->assertSame( [ 'it' ], $this->languages( [ $menu ] ) );
+		$this->assertSame( [ $menu ], $this->linked() );
+		$this->assertSame( "{$this->source( $italian )}", Db::var( 'SELECT source_id FROM ' . Db::table( 'chatbot_links' ) ) );
+	}
+
+	public function test_turned_off_the_linked_documents_leave_and_turned_on_again_they_come_back_without_new_pieces(): void {
+		$menu = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$page = $this->page( 'Ristorante', '<p>Il <a href="' . wp_get_attachment_url( $menu ) . '">menu</a>.</p>' );
+		$this->cron();
+		$this->extracted( $menu, 'Pizza margherita 8 euro.' );
+		$this->assertCount( 1, $this->search( 'pizza margherita euro' ) );
+
+		update_option(
+			'barrio_chatbot',
+			[
+				'enabled' => false,
+				'linked'  => false,
+			]
+		);
+		$this->assertSame( [], $this->search( 'pizza margherita euro' ), 'Not even before WP-Cron.' );
+		$this->assertSame( [ $page ], array_column( $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data(), 'post_id' ) );
+		$this->cron();
+		$this->assertSame( [], $this->linked() );
+		wp_update_post( [ 'ID' => $page ] );
+		$this->cron();
+		$this->assertSame( [], $this->linked(), 'Nor do they enter.' );
+
+		// Il contenuto non cambia più: solo il nuovo confronto dopo la riaccensione ritrova il link.
+		Db::query( 'UPDATE ' . $GLOBALS['wpdb']->posts . " SET post_modified_gmt = '2020-01-01 00:00:00' WHERE ID = {$page}" );
+		$chunks = Db::col( 'SELECT id FROM ' . Db::table( 'chatbot_chunks' ) );
+		update_option(
+			'barrio_chatbot',
+			[
+				'enabled' => false,
+				'linked'  => true,
+			]
+		);
+		wp_clear_scheduled_hook( Knowledge::CRON );
+		$this->assertSame( [ 'pending' ], array_column( $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data(), 'status' ), 'The list says the content is compared again.' );
+		$this->assertNotFalse( wp_next_scheduled( Knowledge::CRON ), 'And it starts WP-Cron.' );
+		$this->cron();
+		$this->assertSame( [ $menu ], $this->linked() );
+		$this->assertSame( $chunks, Db::col( 'SELECT id FROM ' . Db::table( 'chatbot_chunks' ) ), 'The pieces of the content stay.' );
+	}
+
+	public function test_only_a_content_links_and_only_a_file_is_linked(): void {
+		$page = $this->page( 'Menu', '<p>Il menu.</p>' );
+		$news = $this->page( 'Novità', '<p>Le novità.</p>' );
+		$menu = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$text = SourceRepository::save(
+			null,
+			[
+				'title'   => 'Note',
+				'content' => 'Si paga con il bancomat.',
+			]
+		);
+		$this->assertIsInt( $text );
+		$source = $this->source( $page );
+
+		SourceRepository::link( $text, [ $menu ] );
+		$this->assertSame( [], $this->linked(), 'A text links nothing.' );
+
+		SourceRepository::link( $source, [ $menu, $news ] );
+		$link = (int) Db::var( 'SELECT id FROM ' . Db::table( 'chatbot_sources' ) . " WHERE post_id = {$menu}" );
+		$this->assertSame( [ [ "{$source}", "{$link}" ] ], array_map( 'array_values', Db::rows( 'SELECT source_id, link_id FROM ' . Db::table( 'chatbot_links' ) ) ), 'A content that is a source is not a file.' );
+		$this->assertSame( 'post', Db::var( 'SELECT type FROM ' . Db::table( 'chatbot_sources' ) . " WHERE post_id = {$news}" ) );
+
+		SourceRepository::link( $link, [ $menu ] );
+		$this->assertSame( '1', Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'chatbot_links' ) ), 'A file links nothing.' );
+	}
+
+	public function test_a_linked_document_is_read_where_it_is_and_its_file_stays_also_after_an_error_or_a_new_file(): void {
+		$pdf           = "%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n";
+		$menu          = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$file          = $this->write( $menu, $pdf );
+		$this->answers = [
+			[
+				'lines'   => [ 'Pizza margherita | 8 euro' ],
+				'pages'   => 7,
+				'context' => 'Il menu della pizzeria.',
+			],
+			503,
+		];
+		$this->page( 'Ristorante', '<p>Il <a href="' . wp_get_attachment_url( $menu ) . '">menu</a>.</p>' );
+		$this->cron();
+
+		$this->assertSame( base64_encode( $pdf ), $this->generated[0]['contents'][0]['parts'][0]['inlineData']['data'] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$row = $this->link( $menu );
+		$this->assertSame( [ '6', 'Pizza margherita | 8 euro', md5( $pdf ) ], [ $row['page'], $row['content'], $row['checksum'] ] );
+		$this->assertStringStartsWith( 'Google answered with error 503.', (string) $row['error'] );
+		$this->assertFileExists( $file, 'After an error of Google.' );
+
+		// Un file nuovo a metà, senza gli hook di WordPress (via FTP): si ricomincia dalla prima pagina.
+		$pdf           = "%PDF-1.7\n2 0 obj << /Type /Catalog >> endobj\n%%EOF\n";
+		$this->answers = [
+			[
+				'lines'   => [ 'Pizza diavola | 9 euro' ],
+				'pages'   => 1,
+				'context' => 'Il menu nuovo.',
+			],
+		];
+		file_put_contents( $file, $pdf ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->cron();
+
+		$this->assertCount( 3, $this->generated );
+		$this->assertStringContainsString( 'pages 1 to 5', $this->generated[2]['contents'][0]['parts'][1]['text'] );
+		$this->assertSame( base64_encode( $pdf ), $this->generated[2]['contents'][0]['parts'][0]['inlineData']['data'] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$row = $this->link( $menu );
+		$this->assertSame( [ null, 'Pizza diavola | 9 euro', 'Il menu nuovo.', md5( $pdf ), null ], [ $row['page'], $row['content'], $row['context'], $row['checksum'], $row['error'] ] );
+		$this->assertFileExists( $file, 'After the end.' );
+		$found = $this->search( 'pizza diavola euro' );
+		$this->assertSame(
+			[ 'Pizza diavola | 9 euro', 'Menu', wp_get_attachment_url( $menu ), get_date_from_gmt( $row['updated_at'], 'Y-m-d' ) ],
+			[ $found[0]['text'], $found[0]['title'], $found[0]['url'], $found[0]['date'] ],
+			'The address of the file, and the date it was read.'
+		);
+	}
+
+	public function test_a_linked_document_too_large_of_another_type_or_missing_is_an_error_of_its_row(): void {
+		$scan  = $this->attachment( 'scansione.pdf', 'application/pdf', 'Scansione' );
+		$large = $this->write( $scan, str_repeat( '0', 20 * MB_IN_BYTES + 1 ) );
+		$fake  = $this->attachment( 'listino.pdf', 'application/pdf', 'Listino' );
+		$file  = $this->write( $fake, "MZ\x90\x00\x03\x00\x00\x00\x04\x00" );
+		$gone  = $this->attachment( 'orari.txt', 'text/plain', 'Orari' );
+		$this->page( 'Documenti', implode( ' ', array_map( static fn( int $id ): string => '<a href="' . wp_get_attachment_url( $id ) . '">file</a>', [ $scan, $fake, $gone ] ) ) );
+		$this->cron();
+
+		$this->assertSame(
+			[
+				[ null, md5_file( $large ), 'The file is too large. Maximum size: 20 MB.' ],
+				[ null, md5_file( $file ), 'This file type is not allowed. Accepted formats: PDF, DOCX, TXT, MD.' ],
+				[ null, null, 'The file is missing.' ],
+			],
+			array_map( fn( int $id ): array => array_values( array_intersect_key( $this->link( $id ), array_flip( [ 'page', 'error', 'checksum' ] ) ) ), [ $scan, $fake, $gone ] )
+		);
+		$this->assertSame( [], $this->generated, 'Google is not asked.' );
+		$this->assertFileExists( $large );
+		$this->assertFileExists( $file );
+
+		do_action( 'barrio_chatbot_purge' );
+		$this->cron();
+		$this->assertSame( 'The file is too large. Maximum size: 20 MB.', $this->link( $scan )['error'], 'The same file is not read again.' );
+	}
+
+	public function test_an_uploaded_document_is_read_before_the_linked_ones(): void {
+		$menu = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		SourceRepository::link( $this->source( $this->page( 'Ristorante', '<p>Il menu.</p>' ) ), [ $menu ] );
+		$hours = $this->upload( 'orari.md', "# Orari\nAperto la sera." )->get_data()['id'];
+
+		$this->assertSame( $hours, SourceRepository::waiting()['id'] ?? null );
+	}
+
+	public function test_a_linked_document_replaced_by_the_ai_agents_or_over_ftp_is_read_again_without_its_old_pieces(): void {
+		$hours = $this->attachment( 'orari.txt', 'text/plain', 'Orari' );
+		$file  = $this->write( $hours, 'Aperto la sera.' );
+		$news  = $this->attachment( 'nuovi-orari.txt', 'text/plain', 'Nuovi orari' );
+		$this->write( $news, 'Aperto a pranzo.' );
+		$this->page( 'Ristorante', '<p>Gli <a href="' . wp_get_attachment_url( $hours ) . '">orari</a>.</p>' );
+		$this->answers = [ 'Gli orari della sera.', 'Gli orari del pranzo.', 'Gli orari della domenica.' ];
+		$this->cron();
+		$this->assertSame( [ 'Aperto la sera.' ], array_column( $this->search( 'aperto la sera' ), 'text' ) );
+		do_action( 'barrio_chatbot_purge' );
+		$this->cron();
+		$this->assertCount( 1, $this->generated, 'The same file is not read again.' );
+
+		$this->assertIsArray(
+			Library::replace(
+				[
+					'id'  => $hours,
+					'url' => (string) wp_get_attachment_url( $news ),
+				]
+			)
+		);
+		$this->assertSame( [], $this->search( 'aperto la sera' ), 'The old pieces leave at once.' );
+		$this->assertSame( [ '1', null, null ], array_values( array_intersect_key( $this->link( $hours ), array_flip( [ 'page', 'content', 'checksum' ] ) ) ) );
+		$this->assertNotFalse( wp_next_scheduled( Knowledge::CRON ) );
+		$this->cron();
+		$this->assertSame( [ 'Aperto a pranzo.', 'Gli orari del pranzo.' ], [ $this->search( 'aperto a pranzo' )[0]['text'], $this->link( $hours )['context'] ] );
+
+		file_put_contents( $file, 'Aperto la domenica.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		do_action( 'barrio_chatbot_purge' );
+		$this->assertSame( [], $this->search( 'aperto a pranzo' ), 'Every day the files are compared.' );
+		$this->cron();
+		$this->assertSame( [ 'Aperto la domenica.' ], array_column( $this->search( 'aperto la domenica' ), 'text' ) );
+		$this->assertFileExists( $file );
+	}
+
+	public function test_an_answer_cites_a_linked_document_with_the_address_of_its_file(): void {
+		$menu = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$this->page( 'Ristorante', '<p>Il <a href="' . wp_get_attachment_url( $menu ) . '">menu</a>.</p>' );
+		$this->chatbot();
+		$this->cron();
+		$this->extracted( $menu, 'Pizza margherita 8 euro.' );
+		$this->answers = [ self::answer( 'answer', 'La margherita costa 8 euro.', [ 1 ] ) ];
+
+		$this->assertSame(
+			[
+				[
+					'title' => 'Menu',
+					'url'   => wp_get_attachment_url( $menu ),
+				],
+			],
+			$this->ask( 'Pizza margherita, quanti euro?' )['links']
+		);
+	}
+
+	public function test_of_a_linked_document_only_its_context_and_turning_it_on_and_off_change(): void {
+		$menu   = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$page   = $this->page( 'Ristorante', '<p>Il <a href="' . wp_get_attachment_url( $menu ) . '">menu</a>.</p>' );
+		$source = $this->source( $page );
+		$link   = $this->source( $menu );
+		$change = fn(): array => $this->rest(
+			"/barrio/v1/chatbot/sources/{$link}",
+			[
+				'title'      => 'Altro',
+				'content'    => 'Altro testo.',
+				'context'    => 'Il menu della sera.',
+				'lang'       => null,
+				'is_enabled' => false,
+			],
+			'PUT'
+		)->get_data();
+		Db::query( 'UPDATE ' . Db::table( 'chatbot_sources' ) . " SET page = 3, error = NULL WHERE id = {$link}" );
+
+		$reading = $change();
+		$this->assertSame( [ 'Menu', null, null, 'it', false ], [ $reading['title'], $reading['content'], $reading['context'], $reading['lang'], $reading['is_enabled'] ], 'While Google reads it, only on and off.' );
+
+		$this->extracted( $menu, 'Pizza margherita 8 euro.' );
+		$read = $change();
+		$this->assertSame( [ 'Menu', 'Pizza margherita 8 euro.', 'Il menu della sera.', 'it', false ], [ $read['title'], $read['content'], $read['context'], $read['lang'], $read['is_enabled'] ], 'Title and text come from the file, the language from the contents.' );
+		$this->assertSame( "{$source}", Db::var( 'SELECT source_id FROM ' . Db::table( 'chatbot_links' ) . " WHERE link_id = {$link}" ) );
+	}
+
+	public function test_a_linked_document_gives_the_address_of_its_file_and_the_contents_that_link_it(): void {
+		$menu   = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$html   = '<p>Il <a href="' . wp_get_attachment_url( $menu ) . '">menu</a>.</p>';
+		$lunch  = $this->page( 'Pranzo', $html );
+		$dinner = $this->page( 'Cena', $html );
+		$this->cron();
+		$this->extracted( $menu, 'Pizza margherita 8 euro.' );
+		$link = $this->source( $menu );
+		wp_trash_post( $lunch );
+		$this->page( 'Aperitivo', $html );
+		$this->cron();
+
+		$response = $this->rest( "/barrio/v1/chatbot/sources/{$link}", [], 'GET' )->get_data();
+		$this->assertSame( wp_get_attachment_url( $menu ), $response['url'] );
+		$this->assertSame( [ 'Aperitivo', 'Cena' ], array_column( $response['linked_from'], 'title' ), 'The contents that are sources, by title.' );
+		$this->assertArrayNotHasKey( 'url', $this->rest( "/barrio/v1/chatbot/sources/{$this->source( $dinner )}", [], 'GET' )->get_data() );
+	}
+
+	public function test_in_the_list_a_linked_document_has_the_date_it_was_read_and_a_content_that_of_its_change(): void {
+		global $wpdb;
+		$menu = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$page = $this->page( 'Ristorante', '<p>Il <a href="' . wp_get_attachment_url( $menu ) . '">menu</a>.</p>' );
+		$this->cron();
+		$this->extracted( $menu, 'Pizza margherita 8 euro.' );
+		$wpdb->update( $wpdb->posts, [ 'post_modified_gmt' => '2020-01-01 10:00:00' ], [ 'ID' => $menu ] );
+
+		$dates = array_column( $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data(), 'updated_at', 'post_id' );
+		$this->assertSame( Period::local( $this->link( $menu )['updated_at'] ), $dates[ $menu ], 'As in the answers, not the date of the attachment.' );
+		$this->assertSame( Period::local( get_post( $page )->post_modified_gmt ), $dates[ $page ] );
+	}
+
 	public function test_an_answer_that_cites_none_of_the_pieces_given_is_unknown_with_the_contact(): void {
 		$page = $this->page( 'Orari', '<p>Il ristorante è aperto dal martedì alla domenica.</p>' );
 		$this->chatbot();
@@ -1360,9 +1776,70 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		return array_map( fn( int $post ): ?string => Db::var( 'SELECT lang FROM ' . Db::table( 'chatbot_sources' ) . " WHERE id = {$this->source( $post )}" ), $posts );
 	}
 
+	public function test_read_again_reads_a_linked_document_from_its_first_page_and_no_other_source(): void {
+		$hours = $this->attachment( 'orari.txt', 'text/plain', 'Orari' );
+		$this->write( $hours, 'Aperto la sera.' );
+		$page          = $this->page( 'Ristorante', '<p>Gli <a href="' . wp_get_attachment_url( $hours ) . '">orari</a>.</p>' );
+		$this->answers = [ 'Gli orari della sera.', 'Gli orari, letti di nuovo.' ];
+		$link          = $this->source( $hours );
+		$chunks        = (int) Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'chatbot_chunks' ) );
+		$this->assertCount( 1, $this->generated );
+
+		$response = $this->rest(
+			'/barrio/v1/chatbot/sources/bulk',
+			[
+				'action' => 'read',
+				'ids'    => [ $link, $this->source( $page ) ],
+			]
+		);
+		$this->assertSame( [ 'count' => 1 ], $response->get_data(), 'Only the linked document.' );
+		$this->assertSame( [ '1', null, null ], array_values( array_intersect_key( $this->link( $hours ), array_flip( [ 'page', 'content', 'checksum' ] ) ) ) );
+		$this->assertSame( $chunks - 1, (int) Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'chatbot_chunks' ) ), 'The content keeps its pieces.' );
+		$this->assertNotFalse( wp_next_scheduled( Knowledge::CRON ) );
+		$this->cron();
+		$this->assertCount( 2, $this->generated, 'Google reads the same file again.' );
+		$this->assertSame( [ 'Aperto la sera.', 'Gli orari, letti di nuovo.' ], array_values( array_intersect_key( $this->link( $hours ), array_flip( [ 'content', 'context' ] ) ) ) );
+	}
+
 	private function source( int $post ): int {
 		$this->cron();
 		return (int) Db::var( 'SELECT id FROM ' . Db::table( 'chatbot_sources' ) . ' WHERE post_id = ' . $post );
+	}
+
+	private function attachment( string $file, string $type, string $title, int $attached = 0 ): int {
+		return self::factory()->attachment->create_object(
+			[
+				'file'           => $file,
+				'post_mime_type' => $type,
+				'post_title'     => $title,
+				'post_parent'    => $attached,
+			]
+		);
+	}
+
+	/** @return array<string, string|null> La riga del documento collegato dell'allegato $attachment. */
+	private function link( int $attachment ): array {
+		return Db::rows( 'SELECT page, content, context, checksum, error, updated_at FROM ' . Db::table( 'chatbot_sources' ) . " WHERE type = 'link' AND post_id = {$attachment}" )[0] ?? [];
+	}
+
+	// Il file di un allegato, nella sua cartella di uploads.
+	private function write( int $attachment, string $content ): string {
+		$file = (string) get_attached_file( $attachment );
+		wp_mkdir_p( dirname( $file ) );
+		file_put_contents( $file, $content ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		return $file;
+	}
+
+	/** @return list<int> Gli allegati che sono documenti collegati. */
+	private function linked(): array {
+		return array_map( 'intval', Db::col( 'SELECT post_id FROM ' . Db::table( 'chatbot_sources' ) . " WHERE type = 'link' ORDER BY post_id" ) );
+	}
+
+	// Il testo di un documento collegato come se Google l'avesse estratto, poi indicizzato.
+	private function extracted( int $attachment, string $text ): void {
+		global $wpdb;
+		Db::query( $wpdb->prepare( "UPDATE %i SET content = %s, page = NULL WHERE type = 'link' AND post_id = %d", Db::table( 'chatbot_sources' ), $text, $attachment ) );
+		$this->cron();
 	}
 
 	/**

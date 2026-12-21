@@ -244,8 +244,8 @@ final class Answer {
 	}
 
 	/**
-	 * Il testo, i link dei contenuti citati (documenti e testi non hanno un indirizzo) e, se non lo sa, il messaggio fisso
-	 * (o la sua traduzione) con il contatto.
+	 * Il testo, i link dei contenuti e dei documenti collegati citati (quelli caricati e i testi non hanno un indirizzo) e,
+	 * se non lo sa, il messaggio fisso (o la sua traduzione) con il contatto.
 	 *
 	 * @param 'answer'|'chat'|'unknown' $type
 	 * @param Texts                     $texts
