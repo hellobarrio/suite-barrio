@@ -282,7 +282,9 @@ final class Library {
 	}
 
 	private static function delete_files( int $id ): void {
-		wp_delete_attachment_files( $id, wp_get_attachment_metadata( $id ) ?: [], (array) ( get_post_meta( $id, '_wp_attachment_backup_sizes', true ) ?: [] ), (string) get_attached_file( $id ) );
+		// WordPress legge il file dai metadati per le copie di backup: i metadati di un documento non l'hanno.
+		$meta = ( wp_get_attachment_metadata( $id ) ?: [] ) + [ 'file' => (string) get_post_meta( $id, '_wp_attached_file', true ) ];
+		wp_delete_attachment_files( $id, $meta, (array) ( get_post_meta( $id, '_wp_attachment_backup_sizes', true ) ?: [] ), (string) get_attached_file( $id ) );
 	}
 
 	/**

@@ -1387,11 +1387,11 @@ msgstr ""
 msgid "The file could not be put back from its copy."
 msgstr ""
 
-#: modules/agents/src/Library.php:313
+#: modules/agents/src/Library.php:315
 msgid "This media file does not exist."
 msgstr ""
 
-#: modules/agents/src/Library.php:317
+#: modules/agents/src/Library.php:319
 msgid "The file could not be copied on this server: nothing was changed."
 msgstr ""
 
