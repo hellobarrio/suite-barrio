@@ -4,17 +4,15 @@
 import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useState } from '@wordpress/element';
 
-import { AgentsCard } from '../../../modules/agents/assets/src/Agents.js';
-import { AltCard } from '../../../modules/alt/assets/src/Alt.js';
 import { AnalyticsCard } from '../../../modules/analytics/assets/src/Analytics.js';
 import { BannersCard } from '../../../modules/banners/assets/src/Banners.js';
-import { ChatbotCard } from '../../../modules/chatbot/assets/src/Chatbot.js';
 import { CompanyCard } from '../../../modules/company/assets/src/Company.js';
 import { FormsCard } from '../../../modules/forms/assets/src/forms/FormsCard.js';
 import { HoursCard } from '../../../modules/hours/assets/src/Hours.js';
 import { PerformanceCard } from '../../../modules/performance/assets/src/Performance.js';
 import { PopupsCard } from '../../../modules/popups/assets/src/Popups.js';
 import { SeoCard } from '../../../modules/seo/assets/src/seo/SeoCard.js';
+import { AiCard } from '../ai/Ai.js';
 import { ContentsCard } from '../contents/Contents.js';
 import { LaunchBanner, launchUrl } from '../launch/Launch.js';
 
@@ -43,14 +41,12 @@ export function Dashboard() {
 				<AnalyticsCard />
 				<FormsCard />
 				<SeoCard />
-				<AltCard />
 				<PopupsCard />
 				<BannersCard />
 				<HoursCard />
 				<ContentsCard />
 				<PerformanceCard />
-				<AgentsCard />
-				<ChatbotCard />
+				<AiCard />
 			</div>
 		</div>
 	);

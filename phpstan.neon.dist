@@ -3,6 +3,7 @@ parameters:
 	paths:
 		- barrio-suite.php
 		- src
+		- migrations
 		- modules
 		- extensions
 		- whatsapp-router

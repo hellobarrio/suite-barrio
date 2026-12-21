@@ -119,7 +119,7 @@ final class Conversations {
 		global $wpdb;
 		$from      = (string) ( $request['from'] ?? wp_date( 'Y-m-01' ) );
 		$to        = (string) ( $request['to'] ?? wp_date( 'Y-m-d' ) );
-		$counts    = Db::rows( $wpdb->prepare( 'SELECT COALESCE(SUM(messages), 0) AS messages, COALESCE(SUM(unanswered), 0) AS unanswered FROM %i WHERE day BETWEEN %s AND %s', Db::table( 'chatbot_usage' ), $from, $to ) )[0];
+		$counts    = Db::rows( $wpdb->prepare( "SELECT COALESCE(SUM(requests), 0) AS messages, COALESCE(SUM(unanswered), 0) AS unanswered FROM %i WHERE feature = 'chatbot' AND day BETWEEN %s AND %s", Db::table( 'ai_usage' ), $from, $to ) )[0];
 		$rows      = Db::rows( $wpdb->prepare( 'SELECT id, lang, messages, updated_at FROM %i WHERE unanswered > 0 AND updated_at BETWEEN %s AND %s ORDER BY updated_at DESC, id DESC', Db::table( 'chatbot_conversations' ), get_gmt_from_date( "{$from} 00:00:00" ), get_gmt_from_date( "{$to} 23:59:59" ) ) );
 		$questions = [];
 		foreach ( $rows as $row ) {

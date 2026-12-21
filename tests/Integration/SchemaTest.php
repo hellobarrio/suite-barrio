@@ -5,6 +5,7 @@ namespace BarrioSuite\Tests\Integration;
 use BarrioSuite\Agents\Channel;
 use BarrioSuite\Agents\LogStatus;
 use BarrioSuite\Agents\ObjectType;
+use BarrioSuite\AiUsage;
 use BarrioSuite\Chatbot\SourceType;
 use BarrioSuite\Columns\DateStorage;
 use BarrioSuite\Columns\Format;
@@ -19,7 +20,7 @@ use WP_UnitTestCase;
 // Nel SQL {tabella} diventa il nome completo, {nome} l'id creato in set_up, {p} il prefisso.
 final class SchemaTest extends WP_UnitTestCase {
 
-	private const TABLES = [ 'forms', 'form_i18n', 'form_notifications', 'form_notifications_i18n', 'form_integrations', 'form_integrations_i18n', 'form_versions', 'form_fields', 'form_fields_i18n', 'entries', 'entry_values', 'entry_files', 'entry_notes', 'redirects', 'banners', 'banners_i18n', 'popups', 'popups_i18n', 'columns', 'agents_log', 'agents_chats', 'agents_embeddings', 'chatbot_sources', 'chatbot_chunks', 'chatbot_usage', 'chatbot_conversations' ];
+	private const TABLES = [ 'forms', 'form_i18n', 'form_notifications', 'form_notifications_i18n', 'form_integrations', 'form_integrations_i18n', 'form_versions', 'form_fields', 'form_fields_i18n', 'entries', 'entry_values', 'entry_files', 'entry_notes', 'redirects', 'banners', 'banners_i18n', 'popups', 'popups_i18n', 'columns', 'agents_log', 'agents_chats', 'agents_embeddings', 'chatbot_sources', 'chatbot_chunks', 'chatbot_conversations', 'ai_usage' ];
 
 	/** @var array<string, int> */
 	private array $id = [];
@@ -205,10 +206,11 @@ final class SchemaTest extends WP_UnitTestCase {
 			]
 		);
 		$this->insert(
-			'chatbot_usage',
+			'ai_usage',
 			[
 				'day'           => '2026-01-01',
-				'messages'      => 3,
+				'feature'       => 'chatbot',
+				'requests'      => 3,
 				'unanswered'    => 1,
 				'input_tokens'  => 4500,
 				'output_tokens' => 300,
@@ -397,7 +399,9 @@ final class SchemaTest extends WP_UnitTestCase {
 			'empty chunk embedding'                  => [ "UPDATE {chatbot_chunks} SET embedding = '' WHERE id = {chunk}", '{p}bcc_bytes_chk' ],
 			'chunk model without the embedding'      => [ 'UPDATE {chatbot_chunks} SET embedding = NULL WHERE id = {chunk}', '{p}bcc_embedded_chk' ],
 			'chunk embedding without its model'      => [ "UPDATE {chatbot_chunks} SET embedding = 'abcd' WHERE id = {bare_chunk}", '{p}bcc_embedded_chk' ],
-			'more unanswered than messages'          => [ "UPDATE {chatbot_usage} SET unanswered = 4 WHERE day = '2026-01-01'", '{p}bcu_unanswered_chk' ],
+			'more unanswered than requests'          => [ "UPDATE {ai_usage} SET unanswered = 4 WHERE day = '2026-01-01'", '{p}bau_unanswered_chk' ],
+			'AI feature that does not exist'         => [ "INSERT INTO {ai_usage} (day, feature) VALUES ('2026-01-01', 'mcp')", '{p}bau_feature_chk' ],
+			'unanswered of the chat'                 => [ "INSERT INTO {ai_usage} (day, feature, requests, unanswered) VALUES ('2026-01-01', 'chat', 1, 1)", '{p}bau_chatbot_chk' ],
 			'conversation token too short'           => [ "UPDATE {chatbot_conversations} SET token = 'abc' WHERE id = {conversation}", '{p}bcv_token_chk' ],
 			'conversation token with uppercase'      => [ 'UPDATE {chatbot_conversations} SET token = UPPER(token) WHERE id = {conversation}', '{p}bcv_token_chk' ],
 			'saved conversation lang uppercase'      => [ "UPDATE {chatbot_conversations} SET lang = 'IT' WHERE id = {conversation}", '{p}bcv_lang_chk' ],
@@ -453,7 +457,7 @@ final class SchemaTest extends WP_UnitTestCase {
 			'the same piece of a message twice'      => [ "INSERT INTO {agents_embeddings} (chat_id, message, start, length, created_at) VALUES ({chat}, 0, 0, 9, '2026-01-01')", 'chunk' ],
 			'the same content twice'                 => [ "INSERT INTO {chatbot_sources} (type, post_id, lang, created_at, updated_at) VALUES ('post', 12, 'en', '2026-01-01', '2026-01-01')", "post'" ],
 			'two chunks in the same position'        => [ "INSERT INTO {chatbot_chunks} (source_id, position, text) VALUES ({post_source}, 0, 'x')", "chunk'" ],
-			'two counters for a day'                 => [ "INSERT INTO {chatbot_usage} (day) VALUES ('2026-01-01')", 'PRIMARY' ],
+			'two counters for a day'                 => [ "INSERT INTO {ai_usage} (day, feature) VALUES ('2026-01-01', 'chatbot')", 'PRIMARY' ],
 			'two saved conversations, same token'    => [ "INSERT INTO {chatbot_conversations} (token, lang, messages, created_at, updated_at) VALUES (MD5('conversation'), 'en', '[1]', '2026-01-01', '2026-01-01')", "token'" ],
 		];
 	}
@@ -531,8 +535,10 @@ final class SchemaTest extends WP_UnitTestCase {
 			'document that failed'        => [ "UPDATE {chatbot_sources} SET file = NULL, page = NULL, error = 'Not a PDF.' WHERE id = {document}" ],
 			'image waiting for its text'  => [ "INSERT INTO {chatbot_sources} (type, lang, title, file, page, created_at, updated_at) VALUES ('file', 'it', 'Menu', CONCAT(MD5('menu'), '.webp'), 1, '2026-01-01', '2026-01-01')" ],
 			'chunk in another source'     => [ "INSERT INTO {chatbot_chunks} (source_id, position, text) VALUES ({document}, 0, 'Pizza 8 €')" ],
-			'a message more in the day'   => [ "INSERT INTO {chatbot_usage} (day, messages, unanswered, input_tokens, output_tokens) VALUES ('2026-01-01', 1, 1, 4000, 200) ON DUPLICATE KEY UPDATE messages = messages + 1, unanswered = unanswered + 1, input_tokens = input_tokens + 4000, output_tokens = output_tokens + 200" ],
-			'a day without answers'       => [ "INSERT INTO {chatbot_usage} (day, messages, unanswered) VALUES ('2026-01-02', 2, 2)" ],
+			'a message more in the day'   => [ "INSERT INTO {ai_usage} (day, feature, requests, unanswered, input_tokens, output_tokens) VALUES ('2026-01-01', 'chatbot', 1, 1, 4000, 200) ON DUPLICATE KEY UPDATE requests = requests + 1, unanswered = unanswered + 1, input_tokens = input_tokens + 4000, output_tokens = output_tokens + 200" ],
+			'a day without answers'       => [ "INSERT INTO {ai_usage} (day, feature, requests, unanswered) VALUES ('2026-01-02', 'chatbot', 2, 2)" ],
+			'a message of the chat'       => [ "INSERT INTO {ai_usage} (day, feature, requests, input_tokens, output_tokens) VALUES ('2026-01-01', 'chat', 1, 9000, 400)" ],
+			'an alt text after upload'    => [ "INSERT INTO {ai_usage} (day, feature, automatic) VALUES ('2026-01-01', 'alt', 1)" ],
 		];
 	}
 
@@ -610,6 +616,7 @@ final class SchemaTest extends WP_UnitTestCase {
 			'Channel'      => [ 'bal_channel_chk', array_column( Channel::cases(), 'value' ) ],
 			'Chat channel' => [ 'bac_channel_chk', [ Channel::Chat->value, Channel::Whatsapp->value ] ],
 			'SourceType'   => [ 'bcs_type_chk', array_column( SourceType::cases(), 'value' ) ],
+			'AI feature'   => [ 'bau_feature_chk', array_keys( AiUsage::FEATURES ) ],
 		];
 	}
 

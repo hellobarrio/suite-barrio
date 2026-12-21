@@ -4,6 +4,7 @@ namespace BarrioSuite\Chatbot;
 
 use BarrioSuite\Admin;
 use BarrioSuite\Ai;
+use BarrioSuite\AiUsage;
 use BarrioSuite\I18n;
 use BarrioSuite\Modules;
 use BarrioSuite\Roles;
@@ -15,8 +16,8 @@ use WP_REST_Response;
  * Chatbot: risponde ai visitatori solo con ciò che il sito gli ha dato (i suoi contenuti, i documenti caricati e i testi
  * scritti a mano), con l'AI del core. Se la risposta non è lì, lo dice e dà il contatto dell'assistenza.
  *
- * @phpstan-type Texts array{name: string, welcome: string, unknown: string, notice: string, link_label: string, link_url: string}
- * @phpstan-type Settings array{enabled: bool, floating: bool, model: string, post_types: array<string, bool>, hours: bool, company: bool, rules: string, new_tab: bool, visitor_messages: int, monthly_messages: int, budget: int|float, price_input: int|float, price_output: int|float, save_conversations: bool, retention_days: int, texts: array<string, Texts>}
+ * @phpstan-type Texts array{name: string, welcome: string, unknown: string, unavailable: string, notice: string, link_label: string, link_url: string}
+ * @phpstan-type Settings array{enabled: bool, floating: bool, model: string, post_types: array<string, bool>, hours: bool, company: bool, rules: string, new_tab: bool, visitor_messages: int, save_conversations: bool, retention_days: int, texts: array<string, Texts>}
  */
 final class Module {
 
@@ -27,8 +28,8 @@ final class Module {
 	private const OPTION = 'barrio_chatbot';
 
 	// Costi, comportamento e privacy: solo per chi ha manage_options, come le impostazioni degli altri moduli. Con la
-	// sola CAP non si leggono né si cambiano.
-	private const ADMIN = [ 'model', 'rules', 'visitor_messages', 'monthly_messages', 'budget', 'price_input', 'price_output', 'save_conversations', 'retention_days' ];
+	// sola CAP non si leggono né si cambiano. I limiti del mese sono in Barrio → AI → Impostazioni (AiUsage).
+	private const ADMIN = [ 'model', 'rules', 'visitor_messages', 'save_conversations', 'retention_days' ];
 
 	private const DEFAULTS = [
 		'enabled'            => false,
@@ -46,11 +47,6 @@ final class Module {
 		'new_tab'            => false,
 		// Al giorno per visitatore; 0: nessun limite.
 		'visitor_messages'   => 20,
-		'monthly_messages'   => 1000,
-		// Euro al mese, 0: nessun budget. I prezzi sono in euro per milione di token.
-		'budget'             => 0,
-		'price_input'        => 0,
-		'price_output'       => 0,
 		'save_conversations' => false,
 		// Dall'ultimo messaggio; 0: finché non si eliminano.
 		'retention_days'     => 90,
@@ -75,7 +71,6 @@ final class Module {
 		add_action( 'admin_menu', [ self::class, 'menu' ] );
 		add_filter( 'barrio_admin_data', [ self::class, 'admin_data' ] );
 		add_action( 'init', [ Usage::class, 'schedule' ] );
-		add_action( Usage::CRON, [ Usage::class, 'purge' ] );
 		add_action( Usage::CRON, [ Conversations::class, 'purge' ] );
 		// Le estensioni del modulo (ACF) si collegano qui, come a barrio_company_loaded.
 		add_action( 'init', static fn() => do_action( 'barrio_chatbot_loaded' ), 5 );
@@ -102,12 +97,13 @@ final class Module {
 	}
 
 	public static function menu(): void {
-		Admin::add_page( 'barrio-chatbot', __( 'Chatbot', 'barrio-suite' ), self::CAP );
+		Admin::ai_tab( self::CAP );
 	}
 
 	/**
-	 * In window.barrioAdmin.chatbot, per la card della Bacheca, a chi gestisce il chatbot: lo stato (on, off, setup
-	 * senza l'AI, full fermo per un tetto) e i messaggi del mese. Senza, il JavaScript sa che il modulo è spento.
+	 * In window.barrioAdmin.chatbot, per la card AI della Bacheca, a chi gestisce il chatbot: lo stato (on, off, setup
+	 * senza l'AI, full fermo per un limite del mese) e le domande senza risposta del mese. Senza, il JavaScript sa che il
+	 * modulo è spento.
 	 *
 	 * @param array<string, mixed> $data
 	 * @return array<string, mixed>
@@ -117,17 +113,15 @@ final class Module {
 			return $data;
 		}
 		$settings = self::settings();
-		$month    = Usage::month();
 		return $data + [
 			'chatbot' => [
 				'status'     => match ( true ) {
 					! $settings['enabled'] => 'off',
 					! Ai::is_ready() => 'setup',
-					Usage::full( $settings ) => 'full',
+					AiUsage::full( 'chatbot' ) => 'full',
 					default => 'on',
 				},
-				'messages'   => $month['messages'],
-				'unanswered' => $month['unanswered'],
+				'unanswered' => Usage::unanswered(),
 			],
 		];
 	}
@@ -154,8 +148,7 @@ final class Module {
 
 	/**
 	 * Le impostazioni e ciò che la pagina mostra con loro: se sono già state salvate, se l'AI è pronta, se Orari e Dati
-	 * aziendali sono accesi, il file più grande e, per gli amministratori, il modello del sito, i consumi del mese e se
-	 * un tetto ferma il chatbot.
+	 * aziendali sono accesi, il file più grande e, per gli amministratori, il modello del sito.
 	 */
 	public static function get(): WP_REST_Response {
 		$settings = self::settings();
@@ -168,11 +161,7 @@ final class Module {
 				'hours'      => Modules::is_enabled( 'hours' ),
 				'company'    => Modules::is_enabled( 'company' ),
 				'upload'     => Documents::max(),
-			] + ( $admin ? [
-				'model' => basename( Ai::settings()['model'] ),
-				'month' => Usage::month(),
-				'full'  => Usage::full( $settings ),
-			] : [] )
+			] + ( $admin ? [ 'model' => basename( Ai::settings()['model'] ) ] : [] )
 		);
 	}
 
@@ -211,12 +200,13 @@ final class Module {
 	public static function texts( string $lang ): array {
 		$saved = self::settings()['texts'];
 		$texts = [
-			'name'       => __( 'Assistant', 'barrio-suite' ),
-			'welcome'    => __( 'Hi! How can I help you?', 'barrio-suite' ),
-			'unknown'    => __( "I don't have this information.", 'barrio-suite' ),
-			'notice'     => __( 'Do not write personal data.', 'barrio-suite' ),
-			'link_label' => __( 'Contact us', 'barrio-suite' ),
-			'link_url'   => '',
+			'name'        => __( 'Assistant', 'barrio-suite' ),
+			'welcome'     => __( 'Hi! How can I help you?', 'barrio-suite' ),
+			'unknown'     => __( "I don't have this information.", 'barrio-suite' ),
+			'unavailable' => __( 'The service is temporarily unavailable: try again later or contact us.', 'barrio-suite' ),
+			'notice'      => __( 'Do not write personal data.', 'barrio-suite' ),
+			'link_label'  => __( 'Contact us', 'barrio-suite' ),
+			'link_url'    => '',
 		];
 		foreach ( $texts as $key => $text ) {
 			$texts[ $key ] = ( $saved[ $lang ][ $key ] ?? '' ) ?: ( $saved[ I18n::languages()[0] ][ $key ] ?? '' ) ?: $text;
@@ -231,22 +221,19 @@ final class Module {
 			'type'    => 'integer',
 			'minimum' => 0,
 		];
-		$euros  = [
-			'type'    => 'number',
-			'minimum' => 0,
-		];
 		$text   = static fn( int $max ): array => [
 			'type'      => 'string',
 			'maxLength' => $max,
 		];
 		$texts  = [
-			'name'       => $text( 100 ),
-			'welcome'    => $text( 500 ),
-			'unknown'    => $text( 500 ),
-			'notice'     => $text( 500 ),
-			'link_label' => $text( 255 ),
+			'name'        => $text( 100 ),
+			'welcome'     => $text( 500 ),
+			'unknown'     => $text( 500 ),
+			'unavailable' => $text( 500 ),
+			'notice'      => $text( 500 ),
+			'link_label'  => $text( 255 ),
 			// Anche un'email o un telefono.
-			'link_url'   => [
+			'link_url'    => [
 				'type'      => 'string',
 				'maxLength' => 2048,
 				'pattern'   => '^((/|https?://|mailto:|tel:)\S*)?$',
@@ -272,11 +259,6 @@ final class Module {
 				'rules'              => $text( 2000 ),
 				'new_tab'            => $switch,
 				'visitor_messages'   => $count,
-				// Un tetto in messaggi c'è sempre: il budget è facoltativo.
-				'monthly_messages'   => [ 'minimum' => 1 ] + $count,
-				'budget'             => $euros,
-				'price_input'        => $euros,
-				'price_output'       => $euros,
 				'save_conversations' => $switch,
 				'retention_days'     => [ 'maximum' => 3650 ] + $count,
 				'texts'              => [

@@ -44,7 +44,7 @@ const analyticsData = () => window.barrioAdmin?.analytics;
 
 // I numeri, le date e i paesi nella lingua di chi guarda.
 const locale = document.documentElement.lang || undefined;
-const formatNumber = ( value ) =>
+export const formatNumber = ( value ) =>
 	new Intl.NumberFormat( locale ).format( Math.round( value ) );
 const formatPercent = ( value ) =>
 	new Intl.NumberFormat( locale, {
@@ -78,7 +78,7 @@ const NUMBERS = [
 	[ 'bounce', __( 'Bounce rate', 'barrio-suite' ), formatPercent ],
 ];
 
-const PERIODS = [
+export const PERIODS = [
 	{ value: '7', label: __( 'Last 7 days', 'barrio-suite' ) },
 	{ value: '28', label: __( 'Last 28 days', 'barrio-suite' ) },
 	{ value: '90', label: __( 'Last 90 days', 'barrio-suite' ) },
@@ -176,7 +176,7 @@ const pointLabel = ( unit, date ) => {
 };
 
 // Y-m-d di $days giorni prima.
-const daysBefore = ( date, days ) => {
+export const daysBefore = ( date, days ) => {
 	const value = new Date( `${ date }T12:00:00Z` );
 	value.setUTCDate( value.getUTCDate() - days );
 	return value.toISOString().slice( 0, 10 );
@@ -316,22 +316,27 @@ const TOP = 8;
 const BOTTOM = 24;
 
 /**
- * L'andamento: due curve in un SVG scritto a mano, con la legenda; le visualizzazioni hanno l'area sotto, gli utenti
- * sono tratteggiati. Il punto si sceglie col mouse o, dopo il Tab, con le frecce, Home e Fine: è uno slider, e dice data
- * e valori. La tabella nascosta ha tutti i punti per gli screen reader.
+ * L'andamento: fino a quattro curve in un SVG scritto a mano, con la legenda; la prima ha l'area sotto, la seconda è
+ * tratteggiata.
+ * Anche nella Panoramica di Barrio → AI (assets/src/general/AiUsage.js). Il punto si sceglie col mouse o, dopo il Tab,
+ * con le frecce, Home e Fine: è uno slider, e dice data e valori. La tabella nascosta ha tutti i punti per gli screen
+ * reader.
  * ponytail: grafico a mano; una libreria se servono altri tipi di grafico.
  *
  * @param {Object} props
- * @param {Object} props.trend  { unit: day|week|month, points: [ { date, views, users } ] }.
+ * @param {Object} props.trend  { unit: day|week|month, points: [ { date, views, users } ] }, con le chiavi di series.
  * @param {number} props.height
+ * @param {Array}  props.series [ chiave, etichetta ] delle curve.
  */
-function Chart( { trend, height = 240 } ) {
+export function Chart( { trend, height = 240, series = SERIES } ) {
 	const [ ref, width ] = useWidth();
 	const [ active, setActive ] = useState( null );
 	const { unit, points } = trend;
 	const ticks = scale(
 		Math.max(
-			...points.flatMap( ( point ) => [ point.views, point.users ] )
+			...points.flatMap( ( point ) =>
+				series.map( ( [ key ] ) => point[ key ] )
+			)
 		)
 	);
 	const top = ticks[ ticks.length - 1 ];
@@ -347,10 +352,12 @@ function Chart( { trend, height = 240 } ) {
 	// Una data ogni 80px circa.
 	const every = Math.ceil( points.length / Math.max( 1, plot / 80 ) );
 	const values = ( point ) =>
-		SERIES.map(
-			( [ key, label ] ) =>
-				`${ label }: ${ formatNumber( point[ key ] ) }`
-		).join( ', ' );
+		series
+			.map(
+				( [ key, label ] ) =>
+					`${ label }: ${ formatNumber( point[ key ] ) }`
+			)
+			.join( ', ' );
 	const current = points[ active ?? last ];
 
 	const pick = ( event ) => {
@@ -375,8 +382,8 @@ function Chart( { trend, height = 240 } ) {
 	return (
 		<div className="barrio-chart" ref={ ref }>
 			<ul className="barrio-chart__legend" aria-hidden="true">
-				{ SERIES.map( ( [ key, label ] ) => (
-					<li key={ key } className={ `is-${ key }` }>
+				{ series.map( ( [ key, label ], index ) => (
+					<li key={ key } className={ `is-series-${ index }` }>
 						{ label }
 					</li>
 				) ) }
@@ -440,15 +447,15 @@ function Chart( { trend, height = 240 } ) {
 							)
 					) }
 					<path
-						className="barrio-chart__area is-views"
-						d={ `${ line( 'views' ) }L${ x( last ) },${ y(
+						className="barrio-chart__area is-series-0"
+						d={ `${ line( series[ 0 ][ 0 ] ) }L${ x( last ) },${ y(
 							0
 						) }L${ x( 0 ) },${ y( 0 ) }Z` }
 					/>
-					{ SERIES.map( ( [ key ] ) => (
+					{ series.map( ( [ key ], index ) => (
 						<path
 							key={ key }
-							className={ `barrio-chart__line is-${ key }` }
+							className={ `barrio-chart__line is-series-${ index }` }
 							d={ line( key ) }
 						/>
 					) ) }
@@ -461,10 +468,10 @@ function Chart( { trend, height = 240 } ) {
 								y1={ TOP }
 								y2={ height - BOTTOM }
 							/>
-							{ SERIES.map( ( [ key ] ) => (
+							{ series.map( ( [ key ], index ) => (
 								<circle
 									key={ key }
-									className={ `barrio-chart__dot is-${ key }` }
+									className={ `barrio-chart__dot is-series-${ index }` }
 									cx={ x( active ) }
 									cy={ y( points[ active ][ key ] ) }
 									r="4"
@@ -486,8 +493,8 @@ function Chart( { trend, height = 240 } ) {
 					}
 				>
 					<strong>{ pointLabel( unit, current.date ) }</strong>
-					{ SERIES.map( ( [ key, label ] ) => (
-						<span key={ key } className={ `is-${ key }` }>
+					{ series.map( ( [ key, label ], index ) => (
+						<span key={ key } className={ `is-series-${ index }` }>
 							{ label }: { formatNumber( current[ key ] ) }
 						</span>
 					) ) }
@@ -502,7 +509,7 @@ function Chart( { trend, height = 240 } ) {
 							<th scope="col">
 								{ __( 'Date', 'barrio-suite' ) }
 							</th>
-							{ SERIES.map( ( [ key, label ] ) => (
+							{ series.map( ( [ key, label ] ) => (
 								<th key={ key } scope="col">
 									{ label }
 								</th>
@@ -515,7 +522,7 @@ function Chart( { trend, height = 240 } ) {
 								<th scope="row">
 									{ pointLabel( unit, point.date ) }
 								</th>
-								{ SERIES.map( ( [ key ] ) => (
+								{ series.map( ( [ key ] ) => (
 									<td key={ key }>
 										{ formatNumber( point[ key ] ) }
 									</td>

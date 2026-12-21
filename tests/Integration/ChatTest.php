@@ -13,6 +13,7 @@ use BarrioSuite\Agents\LogStatus;
 use BarrioSuite\Agents\Module;
 use BarrioSuite\Agents\ObjectType;
 use BarrioSuite\Ai;
+use BarrioSuite\AiUsage;
 use BarrioSuite\Database\Db;
 use BarrioSuite\I18n;
 use BarrioSuite\Plugin;
@@ -97,7 +98,14 @@ final class ChatTest extends WP_UnitTestCase {
 			$this->requests[] = $args['body'];
 			$turn             = array_shift( $this->turns );
 			// Un candidato intero, con groundingMetadata o finishReason, o il solo turno del modello.
-			$body = [ 'candidates' => [ isset( $turn['content'] ) ? $turn : [ 'content' => $turn ] ] ];
+			$body = [
+				'candidates'    => [ isset( $turn['content'] ) ? $turn : [ 'content' => $turn ] ],
+				'usageMetadata' => [
+					'promptTokenCount'     => 1000,
+					'candidatesTokenCount' => 20,
+					'thoughtsTokenCount'   => 30,
+				],
+			];
 		}
 		$code = 200;
 		if ( str_ends_with( $url, ':embedContent' ) ) {
@@ -1499,6 +1507,7 @@ final class ChatTest extends WP_UnitTestCase {
 		];
 
 		$response = $this->ask( 'Quando apre il mercatino di Natale?' )->get_data();
+		$this->assertSame( [ '1', '2000', '100' ], array_values( Db::rows( 'SELECT requests, input_tokens, output_tokens FROM ' . Db::table( 'ai_usage' ) )[0] ), 'The tokens of the search too.' );
 
 		$this->assertSame( [ [ [ 'sources' => $sources ] ], 'model' ], [ $response['messages'], $response['next'] ], 'Google wants the sources shown to who asked; only links of the web, one for each domain, which is their text.' );
 		$search = json_decode( $this->requests[1], true );
@@ -2151,6 +2160,21 @@ final class ChatTest extends WP_UnitTestCase {
 		$again = $this->ask( 'Disegna', $id );
 		$this->assertSame( 'barrio_ai_empty', $again->as_error()->get_error_code() );
 		$this->assertSame( 'model', $this->open( $id )['next'], 'The message stays, waiting for an answer.' );
+	}
+
+	public function test_the_new_messages_of_the_month_have_a_limit_and_the_tokens_of_every_turn_are_counted(): void {
+		update_option( 'barrio_ai_limits', [ 'chat' => 2 ] );
+		$this->switch( 'site' );
+		$this->turns = [ $this->call( 'site-get' ), $this->model( [ 'text' => 'Barrio.' ] ), $this->model( [ 'text' => 'Ciao!' ] ) ];
+		$id          = $this->ask( 'Come si chiama il sito?' )->get_data()['id'];
+		$this->post( $id, [] );
+		$this->ask( 'Grazie', $id );
+
+		$this->assertSame( [ [ wp_date( 'Y-m-d' ), 'chat', '2', '0', '0', '3000', '150' ] ], array_map( 'array_values', Db::rows( 'SELECT * FROM ' . Db::table( 'ai_usage' ) ) ), 'Two messages, the answers after a function included, and three turns, the thoughts paid as the answer.' );
+		$error = $this->post( $id, [ 'message' => 'Altro?' ] )->as_error();
+		$this->assertSame( [ 'barrio_ai_limit', 429 ], [ $error->get_error_code(), $error->get_error_data()['status'] ] );
+		$this->assertSame( 2, AiUsage::month()['chat'], 'A message refused does not count.' );
+		$this->assertSame( 'barrio_ai_limit', $this->post( 0, [ 'message' => 'Ciao' ] )->as_error()->get_error_code(), 'Also in a new conversation.' );
 	}
 
 	public function test_without_google_ai_the_chat_says_what_is_missing(): void {

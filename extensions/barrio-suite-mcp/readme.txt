@@ -23,7 +23,7 @@ Any MCP client with the HTTP transport that sends a header can connect: the addr
 
 `claude mcp add --transport http barrio-example-com https://example.com/wp-json/barrio/mcp --header "Authorization: Basic <base64 of user:application-password>"`
 
-The name of the server comes from the address of the site, so Claude Code can connect to more sites. Barrio → AI agents shows the address of the server and this command, and installs MCP Adapter with one click.
+The name of the server comes from the address of the site, so Claude Code can connect to more sites. Barrio → AI → Agents shows the address of the server and this command, and installs MCP Adapter with one click.
 
 It needs Barrio Suite and the MCP Adapter plugin. Without MCP Adapter it does nothing.
 

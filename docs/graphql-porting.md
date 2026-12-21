@@ -438,8 +438,8 @@ mutation askChatbot($input: HbAskChatbotInput!) {
   se il pulsante flottante va in tutte le pagine.
 - La mutation parte dal server del frontend con l'utente dell'application password, come `hbSubmitForm` (da
   Collaboratore in su: con un Sottoscrittore il limite per IP vale per tutti i visitatori insieme): ogni domanda è una
-  richiesta a Google che si paga, e i tetti del mese di Barrio → Chatbot valgono per tutto il sito. Le variabili
-  sono `{ input: { question, language, history, token } }`: `history` sono gli ultimi 6 messaggi,
+  richiesta a Google che si paga, e i limiti del mese di Barrio → AI → Impostazioni valgono per tutto il sito. Le
+  variabili sono `{ input: { question, language, history, token } }`: `history` sono gli ultimi 6 messaggi,
   `[{ role: "USER" | "MODEL", text }]`, e `token` quello della risposta di prima, se c'era.
 - La conversazione resta nel `sessionStorage` del browser, come nel widget di WordPress. `type` è `ANSWER`, `CHAT` (un
   saluto o un rifiuto breve) o `UNKNOWN`; con `UNKNOWN` il testo è quello delle impostazioni, tradotto per chi scrive

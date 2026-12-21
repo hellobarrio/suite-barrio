@@ -277,7 +277,7 @@ final class SeoMigrationTest extends WP_UnitTestCase {
 		$report = $this->migrate();
 
 		$this->assertContains( 'AI: the context and the keywords of the SEO advisor become the description of the site.', $report['notes'] );
-		$this->assertContains( 'AI: the API keys of Suite Barrio are not migrated. Barrio Suite connects to Google with a service account: add it in Barrio → Settings and choose the model.', $report['warnings'] );
+		$this->assertContains( 'AI: the API keys of Suite Barrio are not migrated. Barrio Suite connects to Google with a service account: add it in Barrio → Settings and choose the model in Barrio → AI → Settings.', $report['warnings'] );
 		$this->assertSame( "Trattoria a Torino.\nParole chiave da includere se pertinenti: trattoria, Torino", Ai::settings()['instructions'] );
 		$this->assertSame( '', Ai::settings()['model'] );
 

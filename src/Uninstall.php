@@ -64,10 +64,12 @@ final class Uninstall {
 			if ( $site ) {
 				switch_to_blog( (int) $site );
 			}
-			// La disattivazione toglie gli eventi di WP-Cron dei moduli solo dal sito da cui parte, anche in una rete.
+			// La disattivazione toglie gli eventi di WP-Cron dei moduli e del core solo dal sito da cui parte, anche in
+			// una rete.
 			foreach ( $modules as $module_class ) {
 				$module_class::deactivate();
 			}
+			wp_clear_scheduled_hook( AiUsage::CRON );
 			if ( get_option( self::OPTION ) ) {
 				self::delete( $modules );
 			}

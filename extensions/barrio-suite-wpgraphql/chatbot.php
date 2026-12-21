@@ -41,7 +41,7 @@ function barrio_wpgraphql_register_chatbot(): void {
 	register_graphql_object_type(
 		'HbChatbot',
 		[
-			'description' => 'The chatbot of the site, with the texts of Barrio → Chatbot in the requested language or the main one.',
+			'description' => 'The chatbot of the site, with the texts of Barrio → AI → Chatbot in the requested language or the main one.',
 			'fields'      => [
 				'name'       => barrio_wpgraphql_required( 'String', 'The title of the chat and the label of its button.' ),
 				'welcome'    => barrio_wpgraphql_required( 'String', 'The first message of the chat.' ),

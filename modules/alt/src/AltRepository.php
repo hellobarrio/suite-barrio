@@ -5,8 +5,8 @@ namespace BarrioSuite\Alt;
 use Closure;
 
 /**
- * L'unico punto del modulo che usa $wpdb: l'ordinamento della tabella di Barrio → Testi alternativi per le colonne che
- * WP_Query non sa ordinare, come clausole di posts_clauses.
+ * L'unico punto del modulo che usa $wpdb: l'ordinamento della tabella di Barrio → AI → Testi alternativi per le
+ * colonne che WP_Query non sa ordinare, come clausole di posts_clauses.
  */
 final class AltRepository {
 

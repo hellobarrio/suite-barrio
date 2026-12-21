@@ -394,7 +394,7 @@ final class Admin {
 			<?php
 		endforeach;
 		if ( is_string( $key ) ) {
-			self::card( 'admin-network', __( 'Connection key', 'barrio-whatsapp-router' ), __( 'The connection key of the site, shown only now: paste it in the WhatsApp card of Barrio → AI agents, on that site.', 'barrio-whatsapp-router' ) );
+			self::card( 'admin-network', __( 'Connection key', 'barrio-whatsapp-router' ), __( 'The connection key of the site, shown only now: paste it in the WhatsApp card of Barrio → AI → Agents, on that site.', 'barrio-whatsapp-router' ) );
 			?>
 			<div class="hb-row">
 				<input type="text" id="hb-whatsapp-key" class="hb-input" readonly aria-label="<?php esc_attr_e( 'Connection key', 'barrio-whatsapp-router' ); ?>" value="<?php echo esc_attr( $key ); ?>">

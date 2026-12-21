@@ -10,10 +10,10 @@ plugin o servizi di terzi. Nove esempi completi, in `extensions/`:
 | [`barrio-suite-recaptcha`](../extensions/barrio-suite-recaptcha/barrio-suite-recaptcha.php) | Un captcha: solo impostazioni globali (la chiave del sito, da una tendina con `options`), il service account del core, `barrio_forms_render`, `beforeSubmit` nel browser e `barrio_forms_spam_check`; il filtro `barrio_recaptcha_threshold` cambia il punteggio minimo (0.5) |
 | [`barrio-suite-wpml`](../extensions/barrio-suite-wpml/barrio-suite-wpml.php) | Le lingue da un plugin multilingua, con i filtri `barrio_languages` e seguenti |
 | [`barrio-suite-wpgraphql`](../extensions/barrio-suite-wpgraphql/barrio-suite-wpgraphql.php) | Un'altra porta per i moduli: lo schema GraphQL `hb*` sopra `FormRepository`, `Submission::process()`, `Seo\Meta` e i dati degli altri moduli, un file per modulo, e la card Frontend headless di Barrio → Impostazioni, con le sue rotte e la revalidation (vedi [GraphQL](#graphql)) |
-| [`barrio-suite-mcp`](../extensions/barrio-suite-mcp/barrio-suite-mcp.php) | Un server di un altro plugin: il server MCP degli Agenti AI su MCP Adapter, a `/wp-json/barrio/mcp`, con gli strumenti di `Agents\Abilities::enabled()` che l'utente può usare (`Abilities::usable()`), a cui si collega ogni utente con i suoi permessi (`Agents\Channel::Mcp->cap()`, `read`); lo schema di input si rilegge a ogni elenco (`mcp_adapter_tools_list`), perché il server nasce prima delle rotte di `wp/v2`. Alla pagina Barrio → Agenti AI dà `mcp` in `barrio_admin_data`: l'indirizzo del server e se c'è l'adapter |
+| [`barrio-suite-mcp`](../extensions/barrio-suite-mcp/barrio-suite-mcp.php) | Un server di un altro plugin: il server MCP degli Agenti AI su MCP Adapter, a `/wp-json/barrio/mcp`, con gli strumenti di `Agents\Abilities::enabled()` che l'utente può usare (`Abilities::usable()`), a cui si collega ogni utente con i suoi permessi (`Agents\Channel::Mcp->cap()`, `read`); lo schema di input si rilegge a ogni elenco (`mcp_adapter_tools_list`), perché il server nasce prima delle rotte di `wp/v2`. Alla pagina Barrio → AI dà `mcp` in `barrio_admin_data`: l'indirizzo del server e se c'è l'adapter |
 | [`barrio-suite-acf`](../extensions/barrio-suite-acf/barrio-suite-acf.php) | Le colonne di un altro plugin: i campi di ACF nelle liste del modulo Colonne con `barrio_columns_sources`, un formato per tipo di campo. Negli Agenti AI, con `barrio_agents_rows`: "Leggi i campi di un tipo", il campo REST `barrio_acf` dei contenuti (solo nel contesto `edit` e per chi può modificarli) in Crea e Modifica un contenuto, e il `check` che rifiuta di pubblicare con un obbligatorio vuoto; con `barrio_agents_groups` il gruppo ACF (tipi di contenuto, tassonomie e gruppi di campi salvati nel database, nel formato dell'esportazione di ACF), con le rotte `barrio/v1/acf` per la capability di ACF. Nel chatbot, con `barrio_chatbot_text`, i valori dei campi di un contenuto e dei suoi blocchi ACF senza un modello |
 | [`barrio-suite-migration`](../extensions/barrio-suite-migration/barrio-suite-migration.php) | Un'importazione: legge le tabelle e le opzioni di un altro plugin e scrive con `FormRepository::create()` (con l'ID), `EntryRepository::create()` (con data e stato di lettura), `Seo\Settings::save()`, `RedirectRepository::create()`, `PopupRepository::save()`, `BannerRepository::save()`, `ColumnRepository::save()` e le opzioni dei moduli, da Barrio → Migration (rotte `barrio/v1/migration`); tiene spento un modulo finché i dati non sono migrati (vedi [Migrazione dal prototipo](#migrazione-dal-prototipo)) |
-| [`barrio-suite-whatsapp`](../extensions/barrio-suite-whatsapp/barrio-suite-whatsapp.php) | Un altro client della chat degli Agenti AI: riceve le richieste firmate di un instradatore WhatsApp (`POST barrio/v1/whatsapp`) e chiama con `rest_do_request()` le rotte della chat e di Annulla come l'utente collegato (o `Chat::ask_undo()`, se Annulla perde anche delle modifiche venute dopo), con `barrio_agents_chat_instructions` e `barrio_agents_chat_channel` solo nelle sue richieste. Alla pagina Barrio → Agenti AI dà `whatsapp` in `barrio_admin_data` (vedi [WhatsApp](#whatsapp)) |
+| [`barrio-suite-whatsapp`](../extensions/barrio-suite-whatsapp/barrio-suite-whatsapp.php) | Un altro client della chat degli Agenti AI: riceve le richieste firmate di un instradatore WhatsApp (`POST barrio/v1/whatsapp`) e chiama con `rest_do_request()` le rotte della chat e di Annulla come l'utente collegato (o `Chat::ask_undo()`, se Annulla perde anche delle modifiche venute dopo), con `barrio_agents_chat_instructions` e `barrio_agents_chat_channel` solo nelle sue richieste. Alla pagina Barrio → AI dà `whatsapp` in `barrio_admin_data` (vedi [WhatsApp](#whatsapp)) |
 
 I test delle estensioni sono in `tests/Integration/` (`MailchimpTest`, `HubspotTest`, `RecaptchaTest`, `WpmlTest`,
 `WpGraphqlTest`, `McpTest`, `SeoGraphqlTest`, `ModulesGraphqlTest`, `RevalidationTest`, `AcfTest`, `MigrationTest`, `SeoMigrationTest`, `ModulesMigrationTest`, `WhatsappTest`): le risposte dei servizi si simulano con `pre_http_request`. I test GraphQL, MCP e ACF
@@ -399,14 +399,15 @@ del blocco. Sono pubblici, come nel footer e nel JSON-LD.
   pagina), `history` (`[{role: USER|MODEL, text}]`, di cui il modello legge gli ultimi 6 messaggi) e `token`. Risponde
   come la REST: `type` (`ANSWER`, `CHAT`, `UNKNOWN`), `text` in testo semplice, `links` (`title`, `url`) dei contenuti
   citati, `contact` (`label`, `url`, `target`) solo con `UNKNOWN` e un link nelle impostazioni, `token` solo con Salva
-  le conversazioni. Un controllo che ferma (chatbot spento, tetto del mese, limite per visitatore) e un errore di
-  Google rispondono `UNKNOWN` con il contatto, non con un errore GraphQL.
+  le conversazioni. Il chatbot spento risponde `UNKNOWN` con il testo di quando non sa; un limite del mese (Barrio →
+  AI → Impostazioni), il limite per visitatore e un errore di Google `UNKNOWN` con il testo `unavailable` ("Servizio
+  momentaneamente non disponibile…"). Tutti e due con il contatto, mai con un errore GraphQL.
 - **Indirizzi**: `links` e l'`url` del contatto passano da `barrio_wpgraphql_frontend_url()`, come gli URL del SEO:
   con l'indirizzo del frontend impostato, un permalink di WordPress diventa la pagina del frontend; un indirizzo
   relativo, `mailto:` e `tel:` restano come sono.
 - **Limite per visitatore**: come per i form, non vale per chi scrive almeno un tipo di contenuto (`Visitor::ip()`).
   Un frontend che chiama dal suo server con l'application password (da Collaboratore in su: con un Sottoscrittore il
-  limite per IP vale per tutti i visitatori insieme) ha solo i tetti del mese, senza un argomento per riconoscere il
+  limite per IP vale per tutti i visitatori insieme) ha solo i limiti del mese, senza un argomento per riconoscere il
   visitatore; un client che chiama GraphQL dal browser, senza utente, ha anche il limite per IP.
 
 ## Migrazione dal prototipo
@@ -509,7 +510,7 @@ processo, le copie restano in `uploads/barrio-suite/forms/AAAA/MM` senza una reg
   Barrio Suite ha già e gli index e follow uguali al default del tipo, che restano "predefinito"; i redirect,
   tranne doppioni, cicli e quelli già nella tabella. Il resoconto conta per ogni meta trovati, migrati,
   predefiniti e saltati: gli stessi numeri nella prova a vuoto e nella migrazione. Contesto, settore e parole
-  chiave dell'advisor diventano la descrizione del sito dell'AI (Barrio → Impostazioni), se non ce n'è già una.
+  chiave dell'advisor diventano la descrizione del sito dell'AI (Barrio → AI → Impostazioni), se non ce n'è già una.
 - **Avvisi**: i contenuti fuori dalla sitemap ma indicizzabili (in Barrio Suite in sitemap c'è ciò che è
   indicizzabile: se devono restarne fuori, noindex), le immagini dello schema che non sono nella libreria dei media,
   i prezzi che non sono numeri, i redirect scartati, la lingua dello schema diversa da quella del sito, le chiavi API
@@ -617,7 +618,7 @@ estensioni, con uno zip suo (`npm run zip:router`) da aggiornare a mano. Il prot
   numero collegato e `barrio_use_chat`.
 
 Nel sito, React nel core e solo con `whatsapp` in `barrio_admin_data`: la sezione `whatsappSection`, la card WhatsApp
-della prima scheda di Barrio → Agenti AI per chi gestisce gli agenti (la chiave: `barrio/v1/whatsapp/settings`), e la
+della scheda Agenti di Barrio → AI per chi gestisce gli agenti (la chiave: `barrio/v1/whatsapp/settings`), e la
 card WhatsApp in cima alla Chat, l'unico posto in cui si vede il numero del sito: chi usa la chat collega il suo se il
 sito non ne ha, e scollega anche quello di un altro utente (`barrio/v1/whatsapp/link`, che dice anche chi ha il numero).
 

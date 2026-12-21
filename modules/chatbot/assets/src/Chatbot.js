@@ -1,6 +1,6 @@
-// Barrio → Chatbot (modules/chatbot): le schede Chatbot e Limiti e consumi salvano l'opzione con GET e PUT /chatbot,
-// ognuna le sue chiavi; Prova risponde con la stessa pipeline dei visitatori, senza contatori. Conversazioni legge
-// quelle salvate; la Conoscenza è in Knowledge.js.
+// Barrio → AI → Chatbot (modules/chatbot): le schede Chatbot e Impostazioni salvano l'opzione con GET e PUT /chatbot,
+// ognuna le sue chiavi; Prova risponde con la stessa pipeline dei visitatori e conta nei limiti come loro.
+// Conversazioni legge quelle salvate; la Conoscenza è in Knowledge.js.
 import apiFetch from '@wordpress/api-fetch';
 import {
 	Fragment,
@@ -27,7 +27,6 @@ import {
 	LangPicker,
 	Loading,
 	Menu,
-	ModuleCard,
 	Notice,
 	Select,
 	Shortcode,
@@ -47,11 +46,8 @@ export const CHATBOT = {
 		'Answers the visitors only with what the site gave it: its contents, documents and texts',
 		'barrio-suite'
 	),
-	color: 'linear-gradient(135deg, #134e4a, #0f766e)',
 };
 
-// Module::admin_data(), a chi gestisce il chatbot, con il modulo acceso.
-const chatbotData = window.barrioAdmin.chatbot;
 const { languages, canManageOptions } = window.barrioAdmin;
 const [ main, ...others ] = languages;
 
@@ -64,19 +60,12 @@ const SETTINGS = [
 	'texts',
 	...( canManageOptions ? [ 'model', 'rules' ] : [] ),
 ];
-const LIMITS = [
-	'visitor_messages',
-	'monthly_messages',
-	'budget',
-	'price_input',
-	'price_output',
-	'save_conversations',
-	'retention_days',
-];
+const LIMITS = [ 'visitor_messages', 'save_conversations', 'retention_days' ];
 const TEXTS = [
 	'name',
 	'welcome',
 	'unknown',
+	'unavailable',
 	'notice',
 	'link_label',
 	'link_url',
@@ -154,7 +143,7 @@ function ChatbotCards( { data, draft, set, dirty, view, setView, onNotice } ) {
 					notice={ {
 						status: 'info',
 						message: __(
-							'To use the chatbot, set up Google AI in Barrio → Settings.',
+							'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.',
 							'barrio-suite'
 						),
 					} }
@@ -193,7 +182,7 @@ function ChatbotCards( { data, draft, set, dirty, view, setView, onNotice } ) {
 							<Select
 								label={ __( 'Model', 'barrio-suite' ) }
 								help={ __(
-									'A cheaper model keeps the cost of each answer down. When you change it, update its prices in Limits and usage.',
+									'A cheaper model keeps the cost of each answer down.',
 									'barrio-suite'
 								) }
 								value={ draft.model }
@@ -272,12 +261,23 @@ function ChatbotCards( { data, draft, set, dirty, view, setView, onNotice } ) {
 					optional
 					maxLength={ 500 }
 					label={ __( 'When it does not know', 'barrio-suite' ) }
+					placeholder={ __(
+						"I don't have this information.",
+						'barrio-suite'
+					) }
+				/>
+				<TextIn
+					{ ...texts }
+					name="unavailable"
+					optional
+					maxLength={ 500 }
+					label={ __( 'When it is unavailable', 'barrio-suite' ) }
 					help={ __(
-						'Also when a limit stops it or Google does not answer.',
+						'When a limit stops it or Google does not answer.',
 						'barrio-suite'
 					) }
 					placeholder={ __(
-						"I don't have this information.",
+						'The service is temporarily unavailable: try again later or contact us.',
 						'barrio-suite'
 					) }
 				/>
@@ -285,7 +285,7 @@ function ChatbotCards( { data, draft, set, dirty, view, setView, onNotice } ) {
 					{ ...texts }
 					label={ __( 'Contact', 'barrio-suite' ) }
 					help={ __(
-						'A button under that message: a page, an email (mailto:) or a phone number (tel:).',
+						'A button under these two messages: a page, an email (mailto:) or a phone number (tel:).',
 						'barrio-suite'
 					) }
 					text="link_label"
@@ -352,104 +352,29 @@ export const chatbotSection = {
 	Cards: ChatbotCards,
 };
 
-// Un numero intero o in euro: un campo vuoto vale 0.
-const NumberField = ( { value, onChange, step = 1, ...props } ) => (
+// Un numero intero: un campo vuoto vale 0.
+const NumberField = ( { value, onChange, ...props } ) => (
 	<Text
 		type="number"
 		min={ 0 }
-		step={ step }
 		value={ value }
 		onChange={ ( text ) => onChange( Number( text ) ) }
 		{ ...props }
 	/>
 );
 
-const euros = ( value ) =>
-	value.toLocaleString( undefined, { style: 'currency', currency: 'EUR' } );
-
-function MonthCard( { data } ) {
-	const { settings, month } = data;
-	const priced = settings.price_input > 0 || settings.price_output > 0;
-	const cost =
-		( month.input_tokens * settings.price_input +
-			month.output_tokens * settings.price_output ) /
-		1000000;
-	const rows = [
-		[
-			__( 'Messages', 'barrio-suite' ),
-			sprintf(
-				/* translators: 1: messages of this month; 2: messages a month at most. */
-				__( '%1$s of %2$s', 'barrio-suite' ),
-				month.messages.toLocaleString(),
-				settings.monthly_messages.toLocaleString()
-			),
-		],
-		[
-			__( 'Without an answer', 'barrio-suite' ),
-			month.unanswered.toLocaleString(),
-		],
-		[
-			__( 'Tokens', 'barrio-suite' ),
-			sprintf(
-				/* translators: 1: tokens sent to the AI; 2: tokens of its answers. */
-				__( '%1$s in, %2$s out', 'barrio-suite' ),
-				month.input_tokens.toLocaleString(),
-				month.output_tokens.toLocaleString()
-			),
-		],
-		priced && [
-			__( 'Estimated cost', 'barrio-suite' ),
-			settings.budget > 0
-				? sprintf(
-						/* translators: 1: estimated cost of this month; 2: budget of the month. */
-						__( '%1$s of %2$s', 'barrio-suite' ),
-						euros( cost ),
-						euros( settings.budget )
-					)
-				: euros( cost ),
-		],
-	].filter( Boolean );
-	return (
-		<Card
-			className="barrio-wide"
-			icon="chart-bar"
-			title={ __( 'This month', 'barrio-suite' ) }
-		>
-			{ data.full && (
-				<Notice
-					notice={ {
-						status: 'error',
-						message: __(
-							'A limit of the month is reached: until next month the visitors read the message for when it does not know.',
-							'barrio-suite'
-						),
-					} }
-				/>
-			) }
-			<dl className="barrio-dl">
-				{ rows.map( ( [ label, value ] ) => (
-					<Fragment key={ label }>
-						<dt>{ label }</dt>
-						<dd>{ value }</dd>
-					</Fragment>
-				) ) }
-			</dl>
-		</Card>
-	);
-}
-
-// La scheda Limiti e consumi, per General: i tetti, i prezzi e le conversazioni, con il mese in corso.
-export const usageSection = {
-	id: 'usage',
+// La scheda Impostazioni, per General: il limite per visitatore e le conversazioni. I limiti del mese sono in Barrio →
+// AI → Impostazioni.
+export const chatbotSettingsSection = {
+	id: 'settings',
 	load,
 	value: ( data ) => pick( data.settings, LIMITS ),
 	save,
-	Cards: ( { data, draft, set } ) => {
+	Cards: ( { draft, set } ) => {
 		const change = ( key ) => ( value ) =>
 			set( { ...draft, [ key ]: value } );
 		return (
 			<>
-				<MonthCard data={ data } />
 				<Card
 					className="barrio-wide"
 					icon="shield"
@@ -466,49 +391,6 @@ export const usageSection = {
 						) }
 						value={ draft.visitor_messages }
 						onChange={ change( 'visitor_messages' ) }
-					/>
-					<NumberField
-						label={ __( 'Messages a month', 'barrio-suite' ) }
-						help={ __(
-							'For the whole site: then, until next month, the visitors read the message for when it does not know.',
-							'barrio-suite'
-						) }
-						min={ 1 }
-						value={ draft.monthly_messages }
-						onChange={ change( 'monthly_messages' ) }
-					/>
-					<NumberField
-						label={ __( 'Budget a month (€)', 'barrio-suite' ) }
-						help={ __(
-							'Counted from the tokens of every answer at the prices below: without them it stops nothing. 0: no budget.',
-							'barrio-suite'
-						) }
-						step="0.01"
-						value={ draft.budget }
-						onChange={ change( 'budget' ) }
-					/>
-					<NumberField
-						label={ __( 'Price of the input (€)', 'barrio-suite' ) }
-						help={ __(
-							'For a million tokens, from the price list of Google for the model of the chatbot. Update it when you change the model.',
-							'barrio-suite'
-						) }
-						step="any"
-						value={ draft.price_input }
-						onChange={ change( 'price_input' ) }
-					/>
-					<NumberField
-						label={ __(
-							'Price of the output (€)',
-							'barrio-suite'
-						) }
-						help={ __(
-							'For a million tokens, thoughts of the models that reason included.',
-							'barrio-suite'
-						) }
-						step="any"
-						value={ draft.price_output }
-						onChange={ change( 'price_output' ) }
 					/>
 				</Card>
 				<Card
@@ -640,8 +522,9 @@ function TestDetails( { reply } ) {
 const knowledgeUrl = ( question ) =>
 	'?' +
 	new URLSearchParams( {
-		page: 'barrio-chatbot',
-		tab: 'knowledge',
+		page: 'barrio-ai',
+		tab: 'chatbot',
+		view: 'knowledge',
 		text: question.slice( 0, 255 ),
 	} );
 
@@ -936,7 +819,7 @@ export function ChatbotConversations() {
 	}
 
 	const off = __(
-		'The conversations are not saved: turn on Save the conversations in Limits and usage.',
+		'The conversations are not saved: turn on Save the conversations in Settings.',
 		'barrio-suite'
 	);
 	if ( ! data.saving && ! data.counts.all && query === INITIAL ) {
@@ -1131,41 +1014,5 @@ export function ChatbotConversations() {
 				/>
 			) }
 		</div>
-	);
-}
-
-const STATUS = {
-	on: __( 'On', 'barrio-suite' ),
-	off: __( 'Off', 'barrio-suite' ),
-	setup: __( 'To set up', 'barrio-suite' ),
-	full: __( 'Stopped by a limit', 'barrio-suite' ),
-};
-
-// Nella Bacheca: lo stato e i messaggi del mese.
-export function ChatbotCard() {
-	if ( ! chatbotData ) {
-		return null;
-	}
-	return (
-		<ModuleCard
-			module={ CHATBOT }
-			stats={ [
-				[
-					__( 'Status', 'barrio-suite' ),
-					STATUS[ chatbotData.status ],
-				],
-				[
-					__( 'Messages this month', 'barrio-suite' ),
-					chatbotData.messages,
-				],
-				[
-					__( 'Without an answer', 'barrio-suite' ),
-					chatbotData.unanswered,
-				],
-			] }
-			actions={ [
-				[ CHATBOT.title, '?page=barrio-chatbot', CHATBOT.icon ],
-			] }
-		/>
 	);
 }

@@ -4,6 +4,7 @@ namespace BarrioSuite\Alt;
 
 use BarrioSuite\Admin;
 use BarrioSuite\Ai;
+use BarrioSuite\AiUsage;
 use BarrioSuite\I18n;
 use BarrioSuite\Roles;
 use WP_Error;
@@ -14,9 +15,9 @@ use WP_REST_Request;
 use WP_REST_Response;
 
 /**
- * Testi alternativi: l'alt delle immagini, e a scelta il titolo, scritti dall'AI del core
- * (src/Ai.php) guardando l'immagine. Dal pulsante nei dettagli dell'allegato, dalla pagina Barrio → Testi alternativi
- * e, se acceso, dopo il caricamento. Nessun dato nuovo: l'alt è il meta del core, il titolo è post_title.
+ * Testi alternativi: l'alt delle immagini, e a scelta il titolo, scritti dall'AI del core (src/Ai.php) guardando
+ * l'immagine. Dal pulsante nei dettagli dell'allegato, dalla scheda Testi alternativi di Barrio → AI e, se acceso, dopo
+ * il caricamento. Nessun dato nuovo: l'alt è il meta del core, il titolo è post_title.
  *
  * @phpstan-type Settings array{on_upload: bool, title: bool}
  * @phpstan-type Text array{alt: string, title: string}
@@ -64,13 +65,11 @@ final class Module {
 	}
 
 	public static function menu(): void {
-		if ( self::can() ) {
-			Admin::add_page( 'barrio-alt', _x( 'Alt text', 'module name', 'barrio-suite' ), self::CAP );
-		}
+		Admin::ai_tab( self::CAP );
 	}
 
 	/**
-	 * In window.barrioAdmin.alt, per la pagina e la card della Bacheca, a chi genera. Senza, il JavaScript sa che il
+	 * In window.barrioAdmin.alt, per la pagina e la card AI della Bacheca, a chi genera. Senza, il JavaScript sa che il
 	 * modulo è spento.
 	 *
 	 * @param array<string, mixed> $data
@@ -252,6 +251,10 @@ final class Module {
 		if ( $request['save'] && ! self::wanted( $id ) ) {
 			return new WP_REST_Response( array_fill_keys( [ 'alt', 'title' ], '' ) );
 		}
+		$limited = AiUsage::limited( 'alt' );
+		if ( $limited ) {
+			return $limited;
+		}
 		$text = self::generate( $id );
 		if ( is_wp_error( $text ) ) {
 			return $text;
@@ -271,9 +274,10 @@ final class Module {
 		return $metadata;
 	}
 
-	// Nessun registro degli errori: un'immagine rimasta senza alt si vede nella tabella.
+	// Nessun registro degli errori: un'immagine rimasta senza alt si vede nella tabella. Fuori dai limiti, come tutto ciò
+	// che parte da solo.
 	public static function cron( int $id ): void {
-		$text = self::wanted( $id ) ? self::generate( $id ) : null;
+		$text = self::wanted( $id ) ? self::generate( $id, true ) : null;
 		if ( is_array( $text ) ) {
 			self::save( $id, $text );
 		}
@@ -327,7 +331,7 @@ final class Module {
 			$post->ID,
 			disabled( $ready, false, false ),
 			esc_html__( 'Generate alt text with AI', 'barrio-suite' ),
-			$ready ? '' : esc_html__( 'To use it, set up Google AI in Barrio → Settings.', 'barrio-suite' )
+			$ready ? '' : esc_html__( 'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.', 'barrio-suite' )
 		);
 	}
 
@@ -341,11 +345,12 @@ final class Module {
 
 	/**
 	 * Alt e, se scelto nelle impostazioni, titolo di un'immagine, nella lingua principale del sito. A Google vanno
-	 * l'immagine (Ai::image()), il nome del file e il titolo del contenuto a cui è allegata.
+	 * l'immagine (Ai::image()), il nome del file e il titolo del contenuto a cui è allegata. $automatic: dopo il
+	 * caricamento.
 	 *
 	 * @return Text|WP_Error
 	 */
-	public static function generate( int $id ): array|WP_Error {
+	public static function generate( int $id, bool $automatic = false ): array|WP_Error {
 		$post = get_post( $id );
 		if ( ! $post || ! wp_attachment_is_image( $post ) ) {
 			return new WP_Error( 'barrio_alt_not_image', __( 'This is not an image.', 'barrio-suite' ), [ 'status' => 404 ] );
@@ -372,7 +377,10 @@ final class Module {
 			],
 			[ [ 'inlineData' => $image ] ]
 		);
-		$json       = is_wp_error( $json ) ? $json : json_decode( $json, true );
+		if ( ! is_wp_error( $json ) ) {
+			AiUsage::count( 'alt', 1, $json['input'], $json['output'], $automatic );
+		}
+		$json = is_wp_error( $json ) ? $json : json_decode( $json['text'], true );
 		if ( ! is_array( $json ) ) {
 			return $json instanceof WP_Error ? $json : new WP_Error( 'barrio_ai_json', __( 'The answer of Google is not valid. Try again, or choose another model.', 'barrio-suite' ), [ 'status' => 502 ] );
 		}

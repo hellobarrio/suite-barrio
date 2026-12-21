@@ -1,8 +1,8 @@
-// La pagina Barrio → Testi alternativi (modules/alt/src/Module.php). Immagini: la libreria dei media, con ricerca,
-// filtro e pagine sul server (GET /alt/images), all'inizio quelle senza testo alternativo. Genera, accanto a ogni riga, e
-// Modifica, nel menu ⋯, aprono la modale, che salva con la REST del core. La massa e "Genera tutti" lavorano nel browser,
-// un'immagine alla volta: il server scrive solo dove manca, quindi si riprende da dove si era. Impostazioni, agli
-// amministratori: la generazione. E la card della Bacheca.
+// La scheda Testi alternativi di Barrio → AI (modules/alt/src/Module.php). Immagini: la libreria dei media, con
+// ricerca, filtro e pagine sul server (GET /alt/images), all'inizio quelle senza testo alternativo. Genera, accanto a
+// ogni riga, e Modifica, nel menu ⋯, aprono la modale, che salva con la REST del core. La massa e "Genera tutti"
+// lavorano nel browser, un'immagine alla volta: il server scrive solo dove manca, quindi si riprende da dove si era.
+// Impostazioni, agli amministratori: la generazione.
 import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, _x, sprintf } from '@wordpress/i18n';
@@ -15,7 +15,6 @@ import {
 	Icon,
 	Loading,
 	Lucide,
-	ModuleCard,
 	Notice,
 	RowActions,
 	Table,
@@ -33,14 +32,13 @@ export const ALT = {
 		'Alternative text of the images, generated with AI',
 		'barrio-suite'
 	),
-	color: 'linear-gradient(135deg, #831843, #be185d)',
 };
 
 // Module::admin_data(), a chi genera. Con il modulo spento manca.
 const altData = window.barrioAdmin.alt;
 
 const AI_SETUP = __(
-	'To use it, set up Google AI in Barrio → Settings.',
+	'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.',
 	'barrio-suite'
 );
 
@@ -245,60 +243,6 @@ export const altSection = {
 		</Card>
 	),
 };
-
-// Nella Bacheca: tutte le immagini, quelle senza testo alternativo e quelle con, dai conteggi della tabella.
-export function AltCard() {
-	const [ counts, setCounts ] = useState( null );
-	const [ notice, setNotice ] = useState( null );
-
-	useEffect( () => {
-		if ( altData ) {
-			apiFetch( { path: '/barrio/v1/alt/images?alt=missing' } )
-				.then( ( result ) => setCounts( result.counts ) )
-				.catch( ( error ) =>
-					setNotice( {
-						status: 'error',
-						message: errorMessage( error ),
-					} )
-				);
-		}
-	}, [] );
-
-	if ( ! altData ) {
-		return null;
-	}
-	return (
-		<ModuleCard
-			module={ ALT }
-			notice={ notice }
-			stats={
-				counts && [
-					[ __( 'Images', 'barrio-suite' ), counts.all ],
-					[
-						__( 'Without alt text', 'barrio-suite' ),
-						counts.missing,
-					],
-					[
-						__( 'With alt text', 'barrio-suite' ),
-						counts.all - counts.missing,
-					],
-				]
-			}
-			actions={ [
-				[
-					__( 'Images', 'barrio-suite' ),
-					'?page=barrio-alt',
-					ALT.icon,
-				],
-				window.barrioAdmin.canManageOptions && [
-					__( 'Settings', 'barrio-suite' ),
-					'?page=barrio-alt&tab=settings',
-					'admin-generic',
-				],
-			].filter( Boolean ) }
-		/>
-	);
-}
 
 export function AltText() {
 	const [ query, setQuery ] = useState( INITIAL );
@@ -543,10 +487,7 @@ export function AltText() {
 				<Notice
 					notice={ {
 						status: 'info',
-						message: __(
-							'To generate the alt text, set up Google AI in Barrio → Settings.',
-							'barrio-suite'
-						),
+						message: AI_SETUP,
 					} }
 				/>
 			) }

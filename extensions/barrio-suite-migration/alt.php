@@ -16,7 +16,7 @@ function barrio_migration_alt_run( bool $dry_run, array &$report ): ?WP_Error {
 	// Anche il lavoro in blocco e il registro, che non passano.
 	barrio_migration_unknown_options( 'Alt text', [ 'suite_barrio_alt_ai_' ], array_map( static fn( string $name ): string => "suite_barrio_alt_ai_{$name}", [ ...$names, 'bulk_job', 'log' ] ), $report['warnings'] );
 	if ( array_diff_key( array_filter( $saved ), array_flip( [ 'auto_upload', 'log_enabled' ] ) ) ) {
-		$report['warnings'][] = 'Alt text: the provider, the API keys, the model, the language, the tone, the style, the context and the keywords of Auto Alt are not migrated. Barrio Suite uses the AI of Barrio → Settings: the service account, the model and the description of the site, in the main language of the site.';
+		$report['warnings'][] = 'Alt text: the provider, the API keys, the model, the language, the tone, the style, the context and the keywords of Auto Alt are not migrated. Barrio Suite uses the AI of Barrio → Settings and Barrio → AI → Settings: the service account, the model and the description of the site, in the main language of the site.';
 	}
 	if ( false !== get_option( 'barrio_alt' ) ) {
 		$report['notes'][] = 'Alt text: Barrio Suite already has its settings, they stay as they are.';

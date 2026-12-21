@@ -3,6 +3,7 @@
 namespace BarrioSuite\Chatbot;
 
 use BarrioSuite\Ai;
+use BarrioSuite\AiUsage;
 use BarrioSuite\Folder;
 use WP_Error;
 use WP_REST_Request;
@@ -279,7 +280,11 @@ final class Documents {
 				'generationConfig' => $config,
 			]
 		);
-		return is_wp_error( $answer ) ? $answer : $answer['text'];
+		if ( is_wp_error( $answer ) ) {
+			return $answer;
+		}
+		AiUsage::count( 'chatbot', 1, $answer['input'], $answer['output'], true );
+		return $answer['text'];
 	}
 
 	// Testo semplice a righe, come quello dei contenuti.

@@ -2,6 +2,7 @@
 
 namespace BarrioSuite\Tests\Integration;
 
+use BarrioSuite\Admin;
 use BarrioSuite\Agents\Abilities;
 use BarrioSuite\Agents\Channel;
 use BarrioSuite\Agents\Library;
@@ -1834,17 +1835,13 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertContains( "#{$author}", array_column( $this->rest( 'GET', '/barrio/v1/agents/log' )->get_data()['rows'], 'user' ), 'Who is no longer there, as in the filter.' );
 	}
 
-	public function test_the_dashboard_card_counts_the_groups_on_for_any_channel_and_the_last_call(): void {
+	public function test_the_admin_data_gives_the_groups_of_the_chat_only_in_its_page(): void {
 		$this->assertArrayNotHasKey( 'agents', Module::admin_data( [] ), 'Only for who manages the agents or uses the chat.' );
 		$admin = self::factory()->user->create( [ 'role' => 'administrator' ] );
 		wp_set_current_user( $admin );
 		update_option(
 			'barrio_agents',
 			[
-				'mcp'  => [
-					'seo'  => [ 'read' => true ],
-					'site' => [ 'read' => true ],
-				],
 				'chat' => [
 					'seo'   => [ 'read' => true ],
 					'media' => [ 'read' => true ],
@@ -1853,9 +1850,6 @@ final class AgentsTest extends WP_UnitTestCase {
 		);
 		$this->assertSame(
 			[
-				'on'     => 3,
-				'groups' => count( Module::groups() ),
-				'last'   => '',
 				'manage' => true,
 				'chat'   => [
 					'ai'     => false,
@@ -1865,28 +1859,30 @@ final class AgentsTest extends WP_UnitTestCase {
 			],
 			Module::admin_data( [] )['agents']
 		);
-		$_GET['page'] = 'barrio-agents';
+		$_GET['page'] = 'barrio-ai';
 		$this->assertSame( [ 'media', 'seo' ], Module::admin_data( [] )['agents']['chat']['groups'], 'In the page of the chat, the groups it can use.' );
 		unset( $_GET['page'] );
-		Log::add( 'barrio-suite/site-get', LogStatus::Ok, 'Get the site' );
-		$this->assertNotSame( '', Module::admin_data( [] )['agents']['last'] );
 	}
 
 	public function test_the_chat_alone_opens_the_page_without_the_rest(): void {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		$names = [ 'menu', 'submenu', '_registered_pages', '_parent_pages', 'admin_page_hooks', '_wp_submenu_nopriv' ];
 		$saved = array_map( static fn( string $name ): mixed => $GLOBALS[ $name ] ?? null, $names );
-		$pages = static fn(): array => array_column( $GLOBALS['submenu']['barrio'] ?? [], 2 );
+		$pages = static function (): array {
+			$GLOBALS['submenu'] = []; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- il menu di WordPress.
+			Admin::menu();
+			Module::menu();
+			Admin::menu_end();
+			return array_column( $GLOBALS['submenu']['barrio'] ?? [], 2 );
+		};
 		$user  = self::factory()->user->create( [ 'role' => 'editor' ] );
 		wp_set_current_user( $user );
 
-		Module::menu();
-		$this->assertNotContains( 'barrio-agents', $pages() );
+		$this->assertNotContains( 'barrio-ai', $pages() );
 		$this->assertArrayNotHasKey( 'agents', Module::admin_data( [] ) );
 
 		wp_get_current_user()->add_cap( Module::CHAT_CAP );
-		Module::menu();
-		$this->assertContains( 'barrio-agents', $pages() );
+		$this->assertContains( 'barrio-ai', $pages() );
 		$data = Module::admin_data( [] )['agents'];
 		$this->assertSame(
 			[

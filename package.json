@@ -6,6 +6,7 @@
 		"readme.txt",
 		"package.json",
 		"src",
+		"migrations",
 		"assets/src",
 		"build",
 		"modules/*/src",

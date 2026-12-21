@@ -13,6 +13,9 @@ final class Admin {
 
 	private const PAGE = 'barrio';
 
+	/** @var list<string> */
+	private static array $ai = [];
+
 	// L'icona del prototipo: WordPress ricolora l'SVG come le altre icone del menu.
 	private const ICON = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAyMCIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiBhcmlhLWhpZGRlbj0idHJ1ZSIgZm9jdXNhYmxlPSJmYWxzZSIgcm9sZT0iaW1nIj48cGF0aCBmaWxsPSJibGFjayIgZD0iTTUsNWgyLjV2Mi41SDVaTTAsOC43NWgyLjV2Mi41SDBaTTIuNSwxMS4yNWgyLjV2Mi41SDIuNVpNNSwxMy43NWgxMHYyLjVINVpNMTcuNSw4Ljc1aDIuNXYyLjVIMTcuNVpNMTUsMTEuMjVoMi41djIuNUgxNVpNMTIuNSw1aDIuNXYyLjVIMTIuNVoiLz48L3N2Zz4=';
 
@@ -49,11 +52,16 @@ final class Admin {
 	// La Bacheca si apre con read: ogni card controlla la capability del suo modulo (menu_end() la toglie a chi non
 	// ne ha).
 	public static function menu(): void {
+		self::$ai = [];
 		add_menu_page( 'Barrio Suite', 'Barrio', 'read', self::PAGE, [ self::class, 'page' ], self::ICON, 30 );
 		self::add_page( self::PAGE, __( 'Dashboard', 'barrio-suite' ), 'read' );
 	}
 
 	public static function menu_end(): void {
+		$ai = current( array_filter( [ 'manage_options', ...self::$ai ], 'current_user_can' ) );
+		if ( $ai ) {
+			self::add_page( 'barrio-ai', __( 'AI', 'barrio-suite' ), $ai );
+		}
 		// Installare e aggiornare richiedono altre capability (src/Extensions.php).
 		self::add_page( 'barrio-extensions', __( 'Extensions', 'barrio-suite' ), 'activate_plugins' );
 		self::add_page( 'barrio-settings', __( 'Settings', 'barrio-suite' ), 'manage_options' );
@@ -63,6 +71,14 @@ final class Admin {
 			remove_menu_page( self::PAGE );
 			add_action( 'load-toplevel_page_' . self::PAGE, static fn() => wp_die( esc_html__( 'You are not allowed to open this page.', 'barrio-suite' ), 403 ), 0 );
 		}
+	}
+
+	/**
+	 * Barrio → AI: le schede dei moduli dell'AI accesi, che qui su admin_menu dicono chi le apre, più la Panoramica e le
+	 * Impostazioni degli amministratori. La pagina si aggiunge una volta, in menu_end().
+	 */
+	public static function ai_tab( string ...$caps ): void {
+		array_push( self::$ai, ...$caps );
 	}
 
 	/**

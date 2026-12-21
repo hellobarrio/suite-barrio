@@ -3,6 +3,7 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Ai;
+use BarrioSuite\AiUsage;
 use BarrioSuite\Chatbot\Documents;
 use BarrioSuite\Chatbot\Knowledge;
 use BarrioSuite\Chatbot\SourceRepository;
@@ -47,12 +48,13 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 	];
 
 	private const TEXTS = [
-		'name'       => 'Assistente',
-		'welcome'    => 'Ciao!',
-		'unknown'    => 'Non ho questa informazione.',
-		'notice'     => 'Non scrivere dati personali.',
-		'link_label' => 'Scrivici',
-		'link_url'   => '/contatti/',
+		'name'        => 'Assistente',
+		'welcome'     => 'Ciao!',
+		'unknown'     => 'Non ho questa informazione.',
+		'unavailable' => 'Servizio non disponibile.',
+		'notice'      => 'Non scrivere dati personali.',
+		'link_label'  => 'Scrivici',
+		'link_url'    => '/contatti/',
 	];
 
 	public static function set_up_before_class(): void {
@@ -639,6 +641,7 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$this->assertSame( 'Caffè | 1,20 €', $this->rest( "/barrio/v1/chatbot/sources/{$list}", [], 'GET' )->get_data()['content'], 'From UTF-16, as Excel saves "Unicode text".' );
 		$this->assertCount( 4, $this->generated );
 		$this->assertSame( [], $this->files() );
+		$this->assertSame( [ '0', '4' ], array_values( Db::rows( 'SELECT requests, automatic FROM ' . Db::table( 'ai_usage' ) )[0] ), 'Started by itself, outside the limits.' );
 	}
 
 	/** @return array<string, array{string, string, string}> */
@@ -790,49 +793,55 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$this->assertNull( $this->ask( 'Ciao' )['contact'], 'Without a link, no contact.' );
 	}
 
-	public function test_with_a_cap_of_the_month_reached_google_is_not_called(): void {
-		$this->chatbot(
-			[
-				'monthly_messages' => 3,
-				'budget'           => 1,
-				'price_input'      => 0.5,
-				'price_output'     => 2,
-			]
-		);
-		$usage = Db::table( 'chatbot_usage' );
+	public function test_with_a_limit_of_the_month_reached_google_is_not_called(): void {
+		$this->chatbot();
+		update_option( 'barrio_ai_limits', [ 'chatbot' => 3 ] );
+		$usage = Db::table( 'ai_usage' );
 		Db::insert(
 			$usage,
 			[
-				'day'          => current_datetime()->modify( 'first day of last month' )->format( 'Y-m-d' ),
-				'messages'     => 1000,
-				'input_tokens' => 9000000,
+				'day'      => current_datetime()->modify( 'first day of last month' )->format( 'Y-m-d' ),
+				'feature'  => 'chatbot',
+				'requests' => 1000,
 			]
 		);
 		$this->answers = array_fill( 0, 3, self::answer( 'chat', 'Ciao!' ) );
 		$this->assertSame( 'chat', $this->ask( 'Ciao' )['type'], 'Last month does not count.' );
 
-		$today = wp_date( 'Y-m-d' );
-		Db::update( $usage, [ 'messages' => 3 ], [ 'day' => $today ] );
+		$today = [
+			'day'     => wp_date( 'Y-m-d' ),
+			'feature' => 'chatbot',
+		];
+		Db::update( $usage, [ 'requests' => 3 ], $today );
 		$this->stopped( 'The messages of the month.' );
-
+		$reply = $this->ask( 'Ciao' );
+		$this->assertSame( [ 'unknown', 'Scrivici' ], [ $reply['type'], $reply['contact']['label'] ], 'With the contact.' );
 		Db::update(
 			$usage,
 			[
-				'messages'      => 1,
-				'input_tokens'  => 1000000,
-				'output_tokens' => 250000,
+				'requests'      => 2,
+				'input_tokens'  => 90000000,
+				'output_tokens' => 90000000,
 			],
-			[ 'day' => $today ]
+			$today
 		);
-		$this->stopped( 'The budget: 0.50 + 0.50 euros.' );
-		Db::update( $usage, [ 'output_tokens' => 249999 ], [ 'day' => $today ] );
-		$this->assertSame( 'chat', $this->ask( 'Ciao' )['type'], 'Under the budget.' );
+		$this->assertSame( 'chat', $this->ask( 'Ciao' )['type'], 'The tokens stop nothing.' );
+		update_option(
+			'barrio_ai_limits',
+			[
+				'general' => 4,
+				'chatbot' => null,
+			]
+		);
+		AiUsage::count( 'alt', 5, automatic: true );
+		$this->assertSame( 'chat', $this->ask( 'Ciao' )['type'], 'Without its own limit, and the requests started by themselves stay outside.' );
+		$this->stopped( 'The general limit.' );
 
 		$this->chatbot( [ 'enabled' => false ] );
-		$this->stopped( 'The chatbot off.' );
+		$this->stopped( 'The chatbot off.', 'Non ho questa informazione.' );
 		$this->chatbot();
 		Ai::save( [ 'model' => '' ] );
-		$this->stopped( 'The AI not set up.' );
+		$this->stopped( 'The AI not set up.', 'Non ho questa informazione.' );
 	}
 
 	public function test_a_visitor_has_a_limit_of_messages_a_day_unless_they_write_contents(): void {
@@ -928,17 +937,17 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$this->answers = [ self::answer( 'chat', 'Ciao!' ), self::answer( 'unknown', '' ), 503 ];
 		$this->ask( 'Ciao' );
 		$this->assertSame( [ 'gemini-2.5-flash-lite' ], $this->models, 'Its own model, not the one of the site.' );
-		$this->assertSame( $this->month( 1, 0, 4000, 300 ), Usage::month(), 'The thoughts are paid as the answer.' );
+		$this->assertSame( $this->month( 1, 0, 4000, 300 ), $this->counted(), 'The thoughts are paid as the answer.' );
 
 		$this->usage = [
 			'promptTokenCount'     => 3000,
 			'candidatesTokenCount' => 50,
 		];
 		$this->ask( 'Avete il parcheggio?' );
-		$this->assertSame( $this->month( 2, 1, 7000, 350 ), Usage::month() );
-		$this->ask( 'Avete il wifi?' );
-		$this->assertSame( $this->month( 3, 2, 7000, 350 ), Usage::month(), 'An error of Google is a message without an answer.' );
-		$this->assertSame( [ wp_date( 'Y-m-d' ) ], Db::col( 'SELECT day FROM ' . Db::table( 'chatbot_usage' ) ), 'One row a day, in the time zone of the site.' );
+		$this->assertSame( $this->month( 2, 1, 7000, 350 ), $this->counted() );
+		$this->assertSame( 'Servizio non disponibile.', $this->ask( 'Avete il wifi?' )['text'], 'Google did not answer.' );
+		$this->assertSame( $this->month( 3, 2, 7000, 350 ), $this->counted(), 'An error of Google is a message without an answer.' );
+		$this->assertSame( [ wp_date( 'Y-m-d' ) ], Db::col( 'SELECT day FROM ' . Db::table( 'ai_usage' ) ), 'One row a day, in the time zone of the site.' );
 	}
 
 	public function test_the_pieces_reach_the_model_with_their_source_date_and_context_once_with_hours_and_company(): void {
@@ -1054,20 +1063,9 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 
 		$old = gmdate( 'Y-m-d H:i:s', time() - 91 * DAY_IN_SECONDS );
 		Db::query( "UPDATE {$table} SET created_at = '{$old}', updated_at = '{$old}' WHERE token = '{$token}'" );
-		$usage = Db::table( 'chatbot_usage' );
-		foreach ( [ '-14 months', '-12 months' ] as $ago ) {
-			Db::insert(
-				$usage,
-				[
-					'day'      => current_datetime()->modify( $ago )->format( 'Y-m-d' ),
-					'messages' => 5,
-				]
-			);
-		}
 		$this->assertNotFalse( wp_next_scheduled( Usage::CRON ) );
 		do_action( 'barrio_chatbot_purge' );
 		$this->assertSame( [ $other ], Db::col( "SELECT token FROM {$table}" ), 'After 90 days from the last message.' );
-		$this->assertSame( [ current_datetime()->modify( '-12 months' )->format( 'Y-m-d' ), wp_date( 'Y-m-d' ) ], Db::col( "SELECT day FROM {$usage} ORDER BY day" ), 'The days of the last 13 months stay.' );
 
 		$this->chatbot(
 			[
@@ -1086,17 +1084,11 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$this->chatbot(
 			[
 				'enabled'            => false,
-				'monthly_messages'   => 3,
 				'save_conversations' => true,
 			]
 		);
-		Db::insert(
-			Db::table( 'chatbot_usage' ),
-			[
-				'day'      => wp_date( 'Y-m-d' ),
-				'messages' => 1,
-			]
-		);
+		update_option( 'barrio_ai_limits', [ 'chatbot' => 3 ] );
+		AiUsage::count( 'chatbot', 1 );
 		$this->cron();
 		$this->answers = [ self::answer( 'answer', 'Dal martedì alla domenica.', [ 1 ] ), 503 ];
 
@@ -1136,20 +1128,20 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 				],
 			]
 		);
-		$this->assertSame( [ 'unknown', 'Non ho questa informazione.' ], [ $reply['type'], $reply['text'] ] );
+		$this->assertSame( [ 'unknown', 'Servizio non disponibile.' ], [ $reply['type'], $reply['text'] ] );
 		$this->assertStringStartsWith( 'Google answered with error 503.', (string) $reply['error'], 'The error of Google, which a visitor does not read.' );
 		$this->assertStringContainsString( 'Visitor: Il ristorante è aperto', $this->read() );
 
-		$this->assertSame( [ 3, 0 ], [ Usage::month()['messages'], Usage::month()['unanswered'] ], 'Counted like the visitors, not among the unanswered.' );
+		$this->assertSame( [ 3, 0 ], [ AiUsage::month()['chatbot'], Usage::unanswered() ], 'Counted like the visitors, not among the unanswered.' );
 		$this->assertSame( '0', Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'chatbot_conversations' ) ), 'Not saved.' );
 		$this->assertSame( 400, $this->rest( '/barrio/v1/chatbot/test', [ 'question' => str_repeat( 'a', 501 ) ] )->get_status() );
 		$calls = count( $this->generated );
-		$this->assertSame( 'A limit of the month is reached, and Try counts in it like the visitors.', $this->try( 'Il ristorante è aperto' )['error'] );
+		$this->assertSame( 'The AI requests of this month are used up, and Try counts in them like the visitors: an administrator can raise the limits in Barrio → AI → Settings.', $this->try( 'Il ristorante è aperto' )['error'] );
 		$this->assertCount( $calls, $this->generated, 'Over the cap it does not call Google.' );
 
-		$this->chatbot( [ 'monthly_messages' => 1000 ] );
+		delete_option( 'barrio_ai_limits' );
 		Ai::save( [ 'model' => '' ] );
-		$this->assertSame( 'Set up Google AI in Barrio → Settings: the service account and the model.', $this->try( 'Il ristorante è aperto' )['error'] );
+		$this->assertSame( 'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.', $this->try( 'Il ristorante è aperto' )['error'] );
 	}
 
 	public function test_only_who_manages_the_chatbot_reads_the_sources(): void {
@@ -1225,10 +1217,10 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		return [ $reply['text'], $reply['contact']['label'], $reply['contact']['url'] ];
 	}
 
-	// Una domanda a cui risponde il messaggio fisso, senza chiamare Google.
-	private function stopped( string $message ): void {
+	// Una domanda a cui risponde un testo fisso, senza chiamare Google: quello di non disponibile, o $text.
+	private function stopped( string $message, string $text = 'Servizio non disponibile.' ): void {
 		$calls = [ count( $this->embedded ), count( $this->generated ) ];
-		$this->assertSame( 'Non ho questa informazione.', $this->ask( 'Ciao' )['text'], $message );
+		$this->assertSame( $text, $this->ask( 'Ciao' )['text'], $message );
 		$this->assertSame( $calls, [ count( $this->embedded ), count( $this->generated ) ], $message );
 	}
 
@@ -1246,6 +1238,11 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 			'input_tokens'  => $input,
 			'output_tokens' => $output,
 		];
+	}
+
+	/** @return array<string, int> I contatori di tutti i giorni. */
+	private function counted(): array {
+		return array_map( 'intval', Db::rows( 'SELECT SUM(requests) AS messages, SUM(unanswered) AS unanswered, SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens FROM ' . Db::table( 'ai_usage' ) )[0] );
 	}
 
 	/** @return list<string> I documenti che aspettano nella cartella protetta. */
