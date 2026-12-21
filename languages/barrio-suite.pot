@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-21T09:07:33+00:00\n"
+"POT-Creation-Date: 2026-12-21T09:30:01+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite\n"
@@ -944,7 +944,7 @@ msgid "Special day"
 msgstr ""
 
 #: modules/agents/src/Changes.php:505
-#: modules/chatbot/src/Answer.php:276
+#: modules/chatbot/src/Answer.php:283
 #: modules/hours/src/Module.php:111
 #: build/barrio-admin.js:17
 #: build/barrio-admin.js:37
@@ -1827,12 +1827,16 @@ msgid "Banners"
 msgstr ""
 
 #. translators: %d: maximum number of characters.
-#: modules/chatbot/src/Answer.php:130
+#: modules/chatbot/src/Answer.php:131
 #, php-format
 msgid "Write a question of up to %d characters."
 msgstr ""
 
-#: modules/chatbot/src/Answer.php:277
+#: modules/chatbot/src/Answer.php:141
+msgid "A limit of the month is reached, and Try counts in it like the visitors."
+msgstr ""
+
+#: modules/chatbot/src/Answer.php:284
 #: modules/company/src/Module.php:89
 #: build/barrio-admin.js:17
 #: build/barrio-admin.js:37
@@ -1899,34 +1903,38 @@ msgstr ""
 msgid "A content of the site leaves the knowledge when you turn it off."
 msgstr ""
 
-#: modules/chatbot/src/Module.php:100
+#: modules/chatbot/src/Module.php:105
 #: build/barrio-admin.js:17
 #: build/barrio-admin.js:29
 #: modules/chatbot/assets/block/index.js:15
 msgid "Chatbot"
 msgstr ""
 
-#: modules/chatbot/src/Module.php:210
+#: modules/chatbot/src/Module.php:185
+msgid "Only administrators can change the model, the rules, the limits and the conversations."
+msgstr ""
+
+#: modules/chatbot/src/Module.php:214
 #: build/barrio-admin.js:30
 msgid "Assistant"
 msgstr ""
 
-#: modules/chatbot/src/Module.php:211
+#: modules/chatbot/src/Module.php:215
 #: build/barrio-admin.js:30
 msgid "Hi! How can I help you?"
 msgstr ""
 
-#: modules/chatbot/src/Module.php:212
+#: modules/chatbot/src/Module.php:216
 #: build/barrio-admin.js:30
 msgid "I don't have this information."
 msgstr ""
 
-#: modules/chatbot/src/Module.php:213
+#: modules/chatbot/src/Module.php:217
 #: build/barrio-admin.js:30
 msgid "Do not write personal data."
 msgstr ""
 
-#: modules/chatbot/src/Module.php:214
+#: modules/chatbot/src/Module.php:218
 #: build/barrio-admin.js:30
 msgid "Contact us"
 msgstr ""
@@ -8078,7 +8086,7 @@ msgid "Manage the chatbot"
 msgstr ""
 
 #: build/barrio-admin.js:132
-msgid "In Barrio → Chatbot, its settings and knowledge, and the conversations it saves."
+msgid "In Barrio → Chatbot, its knowledge, its texts, the conversations it saves and Try. The model, the rules, the limits and the usage stay with administrators."
 msgstr ""
 
 #: build/barrio-admin.js:132

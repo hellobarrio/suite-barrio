@@ -4012,7 +4012,7 @@ msgid "With alt text"
 msgstr "Con testo alternativo"
 
 #: modules/agents/src/Changes.php:505
-#: modules/chatbot/src/Answer.php:276
+#: modules/chatbot/src/Answer.php:283
 #: modules/hours/src/Module.php:111
 #: build/barrio-admin.js:17
 #: build/barrio-admin.js:37
@@ -5243,7 +5243,7 @@ msgstr "Immagine %1$d: %2$s"
 msgid "Every image in the Media Library has its alt text."
 msgstr "Ogni immagine della Libreria dei media ha il suo testo alternativo."
 
-#: modules/chatbot/src/Answer.php:277
+#: modules/chatbot/src/Answer.php:284
 #: modules/company/src/Module.php:89
 #: build/barrio-admin.js:17
 #: build/barrio-admin.js:37
@@ -8237,7 +8237,7 @@ msgid "The role also has these, from WordPress or from other plugins. They are n
 msgstr "Il ruolo ha anche questi, di WordPress o di altri plugin. Qui non si cambiano, e un duplicato del ruolo li riceve."
 
 #. translators: %d: maximum number of characters.
-#: modules/chatbot/src/Answer.php:130
+#: modules/chatbot/src/Answer.php:131
 #, php-format
 msgid "Write a question of up to %d characters."
 msgstr "Scrivi una domanda di al più %d caratteri."
@@ -8265,34 +8265,34 @@ msgstr "Il testo di questo file è più lungo di %s caratteri."
 msgid "A content of the site leaves the knowledge when you turn it off."
 msgstr "Un contenuto del sito esce dalla conoscenza quando lo spegni."
 
-#: modules/chatbot/src/Module.php:100
+#: modules/chatbot/src/Module.php:105
 #: build/barrio-admin.js:17
 #: build/barrio-admin.js:29
 #: modules/chatbot/assets/block/index.js:15
 msgid "Chatbot"
 msgstr "Chatbot"
 
-#: modules/chatbot/src/Module.php:210
+#: modules/chatbot/src/Module.php:214
 #: build/barrio-admin.js:30
 msgid "Assistant"
 msgstr "Assistente"
 
-#: modules/chatbot/src/Module.php:211
+#: modules/chatbot/src/Module.php:215
 #: build/barrio-admin.js:30
 msgid "Hi! How can I help you?"
 msgstr "Ciao! Come posso aiutarti?"
 
-#: modules/chatbot/src/Module.php:212
+#: modules/chatbot/src/Module.php:216
 #: build/barrio-admin.js:30
 msgid "I don't have this information."
 msgstr "Non ho questa informazione."
 
-#: modules/chatbot/src/Module.php:213
+#: modules/chatbot/src/Module.php:217
 #: build/barrio-admin.js:30
 msgid "Do not write personal data."
 msgstr "Non scrivere dati personali."
 
-#: modules/chatbot/src/Module.php:214
+#: modules/chatbot/src/Module.php:218
 #: build/barrio-admin.js:30
 msgid "Contact us"
 msgstr "Contattaci"
@@ -8604,10 +8604,6 @@ msgstr "Lo usano la chat degli agenti AI per cercare nelle conversazioni passate
 msgid "Manage the chatbot"
 msgstr "Gestire il chatbot"
 
-#: build/barrio-admin.js:132
-msgid "In Barrio → Chatbot, its settings and knowledge, and the conversations it saves."
-msgstr "In Barrio → Chatbot, le sue impostazioni e la sua conoscenza, e le conversazioni che salva."
-
 #: build/barrio-admin.js:144
 msgid "Answers the visitors of the site only with its contents, the documents and the texts you give it; when it does not know, it says so and gives your contact. The questions of the visitors go to Google AI."
 msgstr "Risponde ai visitatori del sito solo con i suoi contenuti, i documenti e i testi che gli dai; quando non sa, lo dice e dà il tuo contatto. Le domande dei visitatori vanno all'AI di Google."
@@ -8847,3 +8843,15 @@ msgstr "Aggiunge e cambia i testi del chatbot, che li usa nelle risposte in poch
 #: build/barrio-admin.js:17
 msgid "Which questions did the chatbot not answer this month?"
 msgstr "A quali domande il chatbot non ha saputo rispondere questo mese?"
+
+#: modules/chatbot/src/Answer.php:141
+msgid "A limit of the month is reached, and Try counts in it like the visitors."
+msgstr "È stato raggiunto un limite del mese, e Prova conta come i visitatori."
+
+#: modules/chatbot/src/Module.php:185
+msgid "Only administrators can change the model, the rules, the limits and the conversations."
+msgstr "Solo gli amministratori possono cambiare il modello, le regole, i limiti e le conversazioni."
+
+#: build/barrio-admin.js:132
+msgid "In Barrio → Chatbot, its knowledge, its texts, the conversations it saves and Try. The model, the rules, the limits and the usage stay with administrators."
+msgstr "In Barrio → Chatbot, la sua conoscenza, i suoi testi, le conversazioni che salva e Prova. Il modello, le regole, i limiti e i consumi restano agli amministratori."

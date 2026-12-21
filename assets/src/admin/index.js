@@ -286,7 +286,8 @@ const PAGES = {
 						__( 'Conversations', 'barrio-suite' ),
 						ChatbotConversations,
 					],
-					[
+					// Costi e privacy: come le Impostazioni degli altri moduli.
+					window.barrioAdmin.canManageOptions && [
 						'usage',
 						__( 'Limits and usage', 'barrio-suite' ),
 						() => (
@@ -299,7 +300,7 @@ const PAGES = {
 							/>
 						),
 					],
-				] }
+				].filter( Boolean ) }
 			/>
 		),
 	},

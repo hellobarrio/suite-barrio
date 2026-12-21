@@ -118,9 +118,10 @@ final class Answer {
 	 * @param list<Message> $history Dal browser, che potrebbe inventarla: riguarda solo la conversazione di chi la inventa.
 	 * @param string        $token   La conversazione salvata, se c'è.
 	 * @param string|null   $ip      Per il limite per visitatore; null: nessun limite.
-	 * @param bool          $test    Prova, nell'admin: anche con il chatbot spento o fermo per un tetto, senza contatori
-	 *                               e conversazioni salvate; in più i pezzi dati al modello, con il punteggio e se li ha
-	 *                               citati, e l'errore di Google.
+	 * @param bool          $test    Prova, nell'admin: anche con il chatbot spento e senza conversazioni salvate, ma nei
+	 *                               tetti del mese, che conta come le domande dei visitatori (non tra quelle senza
+	 *                               risposta); in più i pezzi dati al modello, con il punteggio e se li ha citati, e
+	 *                               l'errore di Google.
 	 * @return Reply|Tested|WP_Error
 	 */
 	public static function ask( string $question, string $lang, array $history, string $token, ?string $ip, bool $test = false ): array|WP_Error {
@@ -133,6 +134,12 @@ final class Answer {
 		$texts    = Module::texts( $lang );
 		if ( ! $test && ( ! $settings['enabled'] || ! Ai::is_ready() || Visitor::limited( 'chatbot', $ip, $settings['visitor_messages'], DAY_IN_SECONDS ) || Usage::full( $settings ) ) ) {
 			return self::reply( 'unknown', $texts );
+		}
+		if ( $test && Usage::full( $settings ) ) {
+			return self::reply( 'unknown', $texts ) + [
+				'pieces' => [],
+				'error'  => __( 'A limit of the month is reached, and Try counts in it like the visitors.', 'barrio-suite' ),
+			];
 		}
 		// Con il limite spento non si tiene neanche l'hash dell'IP.
 		Visitor::count( 'chatbot', $settings['visitor_messages'] ? $ip : null, DAY_IN_SECONDS );
@@ -170,6 +177,7 @@ final class Answer {
 		$foreign  = 'unknown' === $said && '' !== $language && ! str_starts_with( $lang, $language ) && mb_strlen( $text ) <= 2 * mb_strlen( $texts['unknown'] );
 		$used     = 'answer' === $type ? array_values( $cited ) : [];
 		$reply    = self::reply( $type, $texts, 'unknown' !== $type || $foreign ? $text : '', $used );
+		Usage::count( ! $test && 'unknown' === $type, is_wp_error( $answer ) ? 0 : $answer['input'], is_wp_error( $answer ) ? 0 : $answer['output'] );
 		if ( $test ) {
 			$found = [];
 			foreach ( $pieces as $i => $piece ) {
@@ -186,7 +194,6 @@ final class Answer {
 			];
 		}
 
-		Usage::count( 'unknown' === $type, is_wp_error( $answer ) ? 0 : $answer['input'], is_wp_error( $answer ) ? 0 : $answer['output'] );
 		if ( $settings['save_conversations'] ) {
 			$sources        = array_map(
 				static fn( array $piece ): array => [

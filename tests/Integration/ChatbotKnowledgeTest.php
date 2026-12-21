@@ -1080,13 +1080,13 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$this->assertSame( [ $other ], Db::col( "SELECT token FROM {$table}" ), '0: until they are deleted.' );
 	}
 
-	public function test_try_answers_off_and_over_the_caps_with_the_pieces_and_their_score_and_counts_nothing(): void {
+	public function test_try_answers_off_with_the_pieces_and_their_score_and_counts_in_the_caps(): void {
 		$page = $this->page( 'Orari', '<p>Il ristorante è aperto dal martedì alla domenica.</p>' );
 		update_option( 'barrio_company', [ 'name' => 'Trattoria Barrio' ] );
 		$this->chatbot(
 			[
 				'enabled'            => false,
-				'monthly_messages'   => 1,
+				'monthly_messages'   => 3,
 				'save_conversations' => true,
 			]
 		);
@@ -1140,11 +1140,14 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$this->assertStringStartsWith( 'Google answered with error 503.', (string) $reply['error'], 'The error of Google, which a visitor does not read.' );
 		$this->assertStringContainsString( 'Visitor: Il ristorante è aperto', $this->read() );
 
-		$this->assertSame( 1, Usage::month()['messages'], 'Not counted.' );
+		$this->assertSame( [ 3, 0 ], [ Usage::month()['messages'], Usage::month()['unanswered'] ], 'Counted like the visitors, not among the unanswered.' );
 		$this->assertSame( '0', Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'chatbot_conversations' ) ), 'Not saved.' );
 		$this->assertSame( 400, $this->rest( '/barrio/v1/chatbot/test', [ 'question' => str_repeat( 'a', 501 ) ] )->get_status() );
-		$this->stopped( 'The visitors still read the message of the cap.' );
+		$calls = count( $this->generated );
+		$this->assertSame( 'A limit of the month is reached, and Try counts in it like the visitors.', $this->try( 'Il ristorante è aperto' )['error'] );
+		$this->assertCount( $calls, $this->generated, 'Over the cap it does not call Google.' );
 
+		$this->chatbot( [ 'monthly_messages' => 1000 ] );
 		Ai::save( [ 'model' => '' ] );
 		$this->assertSame( 'Set up Google AI in Barrio → Settings: the service account and the model.', $this->try( 'Il ristorante è aperto' )['error'] );
 	}
