@@ -293,6 +293,7 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		add_shortcode( 'barrio_test_broken', static fn(): string => throw new RuntimeException( 'Shortcode rotto.' ) );
 		$broken = $this->page( 'Rotta', '[barrio_test_broken]' );
 		$this->page( 'Prenota', '<p>[barrio_test_visitor]</p>' );
+		$this->page( 'Vuota', '' );
 		$this->cron();
 		remove_shortcode( 'barrio_test_visitor' );
 		remove_shortcode( 'barrio_test_broken' );
@@ -301,6 +302,15 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$this->assertSame( $user, get_current_user_id() );
 		$this->assertSame( 'Shortcode rotto.', Db::var( 'SELECT error FROM ' . Db::table( 'chatbot_sources' ) . " WHERE post_id = {$broken}" ) );
 		$this->assertFalse( wp_next_scheduled( Knowledge::CRON ), 'The broken one waits, without a round after the other.' );
+		$this->assertEquals(
+			[
+				'Rotta'   => 0,
+				'Prenota' => 1,
+				'Vuota'   => 0,
+			],
+			array_column( $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data(), 'chunks', 'title' ),
+			'A content without text has no pieces: the list says so.'
+		);
 	}
 
 	public function test_a_content_of_a_type_without_pages_on_the_site_is_found_without_an_address(): void {

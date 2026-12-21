@@ -49,6 +49,9 @@ const TYPES = {
 const STATUS = {
 	on: [ __( 'On', 'barrio-suite' ), 'is-success' ],
 	pending: [ __( 'To index', 'barrio-suite' ), 'is-warning' ],
+	// Indicizzata senza pezzi: il chatbot non la trova. Non è un errore: una pagina di soli orari, che vanno già con
+	// ogni domanda, o di campi che the_content non dà.
+	empty: [ __( 'No text', 'barrio-suite' ), '' ],
 	error: [ __( 'Error', 'barrio-suite' ), 'is-error' ],
 	off: [ __( 'Off', 'barrio-suite' ), '' ],
 };
@@ -57,7 +60,10 @@ const stateOf = ( row ) => {
 	if ( ! row.is_enabled ) {
 		return 'off';
 	}
-	return 'ready' === row.status ? 'on' : row.status;
+	if ( 'ready' !== row.status ) {
+		return row.status;
+	}
+	return row.chunks ? 'on' : 'empty';
 };
 
 const typeLabel = ( row ) =>

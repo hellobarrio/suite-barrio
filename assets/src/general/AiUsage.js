@@ -15,6 +15,7 @@ import { CHATBOT } from '../../../modules/chatbot/assets/src/Chatbot.js';
 import { SEO } from '../../../modules/seo/assets/src/seo/SeoCard.js';
 import {
 	Card,
+	Icon,
 	Loading,
 	Notice,
 	Picker,
@@ -208,6 +209,15 @@ function Usage( { from, to, wait } ) {
 	);
 }
 
+// Le funzioni che un limite ha fermato fino al mese prossimo, come AiUsage::full().
+const stopped = ( { limits, month, features } ) =>
+	features.filter(
+		( feature ) =>
+			monthTotal( month ) >= limits.general ||
+			( null !== limits[ feature ] &&
+				month[ feature ] >= limits[ feature ] )
+	);
+
 export const aiUsageSection = {
 	id: 'ai-usage',
 	load: () => apiFetch( { path: '/barrio/v1/ai/limits' } ),
@@ -240,8 +250,39 @@ export const aiUsageSection = {
 						from: daysBefore( data.today, Number( period ) - 1 ),
 						to: data.today,
 					};
+		const full = stopped( data );
 		return (
 			<>
+				{ full.length > 0 && (
+					<Notice
+						notice={ {
+							status: 'info',
+							message: sprintf(
+								/* translators: %s: names of features, like Chatbot, Chat. */
+								__(
+									'Stopped by a limit until next month: %s.',
+									'barrio-suite'
+								),
+								full
+									.map(
+										( feature ) => FEATURES[ feature ].title
+									)
+									.join( ', ' )
+							),
+							action: (
+								<a
+									className="barrio-button"
+									href="?page=barrio-ai&tab=settings"
+								>
+									<Icon name="admin-generic" />
+									<span className="barrio-button__text">
+										{ __( 'Settings', 'barrio-suite' ) }
+									</span>
+								</a>
+							),
+						} }
+					/>
+				) }
 				{ 'custom' === period && (
 					<div className="barrio-card barrio-dates">
 						<Text

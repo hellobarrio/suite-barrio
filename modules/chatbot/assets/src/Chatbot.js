@@ -171,7 +171,7 @@ function ChatbotCards( { data, draft, set, dirty, view, setView, onNotice } ) {
 					<Toggle
 						label={ __( 'Floating button', 'barrio-suite' ) }
 						help={ __(
-							'On every page of the site. Without, it shows up only where you put its block or shortcode.',
+							'On every page of the site. Without, it shows up only where you put its block or shortcode. A link to #barrio-chatbot opens it.',
 							'barrio-suite'
 						) }
 						checked={ draft.floating }
