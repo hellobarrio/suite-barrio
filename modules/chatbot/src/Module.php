@@ -7,6 +7,7 @@ use BarrioSuite\Ai;
 use BarrioSuite\I18n;
 use BarrioSuite\Modules;
 use BarrioSuite\Roles;
+use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -24,6 +25,10 @@ final class Module {
 
 	// In autoload: ogni pagina la legge per il pulsante.
 	private const OPTION = 'barrio_chatbot';
+
+	// Costi, comportamento e privacy: solo per chi ha manage_options, come le impostazioni degli altri moduli. Con la
+	// sola CAP non si leggono né si cambiano.
+	private const ADMIN = [ 'model', 'rules', 'visitor_messages', 'monthly_messages', 'budget', 'price_input', 'price_output', 'save_conversations', 'retention_days' ];
 
 	private const DEFAULTS = [
 		'enabled'            => false,
@@ -145,42 +150,41 @@ final class Module {
 				],
 			]
 		);
-		// Il modello del chatbot si sceglie qui: la rotta del core è solo per gli amministratori.
-		register_rest_route(
-			'barrio/v1',
-			'/chatbot/models',
-			[
-				'methods'             => 'GET',
-				'callback'            => [ Ai::class, 'models' ],
-				'permission_callback' => [ self::class, 'can' ],
-			]
-		);
 	}
 
 	/**
-	 * Le impostazioni e ciò che la pagina mostra con loro: se sono già state salvate, se l'AI è pronta e il modello del
-	 * sito, se Orari e Dati aziendali sono accesi, il file più grande, i consumi del mese e se un tetto ferma il chatbot.
+	 * Le impostazioni e ciò che la pagina mostra con loro: se sono già state salvate, se l'AI è pronta, se Orari e Dati
+	 * aziendali sono accesi, il file più grande e, per gli amministratori, il modello del sito, i consumi del mese e se
+	 * un tetto ferma il chatbot.
 	 */
 	public static function get(): WP_REST_Response {
 		$settings = self::settings();
+		$admin    = current_user_can( 'manage_options' );
 		return new WP_REST_Response(
 			[
-				'settings'   => $settings,
+				'settings'   => $admin ? $settings : array_diff_key( $settings, array_flip( self::ADMIN ) ),
 				'configured' => self::configured(),
 				'ai'         => Ai::is_ready(),
-				'model'      => basename( Ai::settings()['model'] ),
 				'hours'      => Modules::is_enabled( 'hours' ),
 				'company'    => Modules::is_enabled( 'company' ),
 				'upload'     => Documents::max(),
-				'month'      => Usage::month(),
-				'full'       => Usage::full( $settings ),
-			]
+			] + ( $admin ? [
+				'model' => basename( Ai::settings()['model'] ),
+				'month' => Usage::month(),
+				'full'  => Usage::full( $settings ),
+			] : [] )
 		);
 	}
 
-	// Un'impostazione assente resta com'è. I testi arrivano al widget e al modello: senza tag.
-	public static function put( WP_REST_Request $request ): WP_REST_Response {
-		$settings          = array_replace( self::settings(), array_intersect_key( $request->get_params(), self::DEFAULTS ) );
+	// Un'impostazione assente resta com'è, e così una di ADMIN rimandata com'è. I testi arrivano al widget e al modello:
+	// senza tag.
+	public static function put( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$before  = self::settings();
+		$changed = array_filter( self::ADMIN, static fn( string $key ): bool => $request->has_param( $key ) && $request[ $key ] !== $before[ $key ] );
+		if ( $changed && ! current_user_can( 'manage_options' ) ) {
+			return new WP_Error( 'rest_forbidden', __( 'Only administrators can change the model, the rules, the limits and the conversations.', 'barrio-suite' ), [ 'status' => 403 ] );
+		}
+		$settings          = array_replace( $before, array_intersect_key( $request->get_params(), self::DEFAULTS ) );
 		$settings['rules'] = Knowledge::plain( $settings['rules'] );
 		// L'indirizzo come quelli di popup e banner: sanitize_text_field() toglierebbe i %20.
 		$settings['texts'] = array_map( static fn( array $texts ): array => array_replace( array_map( static fn( string $text ): string => Knowledge::plain( sanitize_text_field( $text ) ), $texts ), [ 'link_url' => esc_url_raw( $texts['link_url'] ) ] ), $settings['texts'] );

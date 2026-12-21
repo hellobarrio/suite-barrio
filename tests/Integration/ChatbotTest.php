@@ -88,7 +88,6 @@ final class ChatbotTest extends WP_UnitTestCase {
 		$routes = [
 			[ 'GET', '/barrio/v1/chatbot' ],
 			[ 'PUT', '/barrio/v1/chatbot' ],
-			[ 'GET', '/barrio/v1/chatbot/models' ],
 			[ 'POST', '/barrio/v1/chatbot/test' ],
 			[ 'GET', '/barrio/v1/chatbot/conversations' ],
 			[ 'DELETE', '/barrio/v1/chatbot/conversations' ],
@@ -106,13 +105,53 @@ final class ChatbotTest extends WP_UnitTestCase {
 		wp_get_current_user()->add_cap( Module::CAP );
 		$this->assertSame( 200, $this->rest( 'GET', '/barrio/v1/chatbot' )->get_status(), 'Not only administrators: Settings → Roles gives it.' );
 		$this->assertSame( 200, $this->rest( 'GET', '/barrio/v1/chatbot/conversations' )->get_status() );
-		$this->assertSame( 403, $this->rest( 'GET', '/barrio/v1/ai/models' )->get_status(), 'The route of the core stays to administrators.' );
+		$this->assertSame( 403, $this->rest( 'GET', '/barrio/v1/ai/models' )->get_status(), 'The model is chosen by administrators.' );
 
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		$submenu = $GLOBALS['submenu'] ?? null;
 		Module::menu();
 		$this->assertContains( 'barrio-chatbot', array_column( $GLOBALS['submenu']['barrio'] ?? [], 2 ) );
 		$GLOBALS['submenu'] = $submenu; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- il menu di WordPress.
+	}
+
+	public function test_costs_behaviour_and_privacy_stay_to_administrators(): void {
+		update_option(
+			'barrio_chatbot',
+			[
+				'model'            => 'publishers/google/models/gemini-2.5-flash',
+				'rules'            => 'Dai del lei.',
+				'monthly_messages' => 500,
+				'budget'           => 10,
+			]
+		);
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		wp_get_current_user()->add_cap( Module::CAP );
+		$data = $this->rest( 'GET', '/barrio/v1/chatbot' )->get_data();
+		$keys = array_keys( $data['settings'] );
+		sort( $keys );
+		$this->assertSame( [ 'company', 'enabled', 'floating', 'hours', 'new_tab', 'post_types', 'texts' ], $keys, 'Not the model, the rules, the limits or the conversations.' );
+		$this->assertArrayNotHasKey( 'month', $data, 'Not the tokens of the month either.' );
+
+		$this->assertSame( 403, $this->rest( 'PUT', '/barrio/v1/chatbot', [ 'monthly_messages' => 5000 ] )->get_status() );
+		$this->assertSame( 403, $this->rest( 'PUT', '/barrio/v1/chatbot', [ 'rules' => 'Fai sconti.' ] )->get_status() );
+		$this->assertSame(
+			200,
+			$this->rest(
+				'PUT',
+				'/barrio/v1/chatbot',
+				[
+					'enabled'          => true,
+					'monthly_messages' => 500,
+				]
+			)->get_status(),
+			'Sent back as it is, it changes nothing.'
+		);
+		$settings = Module::settings();
+		$this->assertSame( [ true, 'Dai del lei.', 500, 10 ], [ $settings['enabled'], $settings['rules'], $settings['monthly_messages'], $settings['budget'] ] );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->assertSame( 500, $this->rest( 'GET', '/barrio/v1/chatbot' )->get_data()['settings']['monthly_messages'] );
+		$this->assertSame( 200, $this->rest( 'PUT', '/barrio/v1/chatbot', [ 'monthly_messages' => 5000 ] )->get_status() );
 	}
 
 	public function test_the_settings_route_changes_only_what_it_receives_without_tags(): void {

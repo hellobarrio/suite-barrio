@@ -52,17 +52,17 @@ export const CHATBOT = {
 
 // Module::admin_data(), a chi gestisce il chatbot, con il modulo acceso.
 const chatbotData = window.barrioAdmin.chatbot;
-const { languages } = window.barrioAdmin;
+const { languages, canManageOptions } = window.barrioAdmin;
 const [ main, ...others ] = languages;
 
-// Le chiavi dell'opzione di ogni scheda: la rotta lascia com'è quelle che non riceve.
+// Le chiavi dell'opzione di ogni scheda: la rotta lascia com'è quelle che non riceve. Modello e regole solo agli
+// amministratori (Module::ADMIN).
 const SETTINGS = [
 	'enabled',
 	'floating',
-	'model',
-	'rules',
 	'new_tab',
 	'texts',
+	...( canManageOptions ? [ 'model', 'rules' ] : [] ),
 ];
 const LIMITS = [
 	'visitor_messages',
@@ -119,7 +119,7 @@ function useModels( ready, onNotice ) {
 	const [ models, setModels ] = useState( [] );
 	useEffect( () => {
 		if ( ready ) {
-			apiFetch( { path: '/barrio/v1/chatbot/models' } )
+			apiFetch( { path: '/barrio/v1/ai/models' } )
 				.then( ( result ) => setModels( result.models ) )
 				.catch( ( error ) =>
 					onNotice( {
@@ -134,7 +134,7 @@ function useModels( ready, onNotice ) {
 
 function ChatbotCards( { data, draft, set, dirty, view, setView, onNotice } ) {
 	const lang = view.lang ?? main;
-	const models = useModels( data.ai, onNotice );
+	const models = useModels( data.ai && canManageOptions, onNotice );
 	const change = ( key ) => ( value ) => set( { ...draft, [ key ]: value } );
 	const item = { i18n: ownTexts( draft.texts ), new_tab: draft.new_tab };
 	const texts = {
@@ -188,54 +188,58 @@ function ChatbotCards( { data, draft, set, dirty, view, setView, onNotice } ) {
 						checked={ draft.floating }
 						onChange={ change( 'floating' ) }
 					/>
-					<Select
-						label={ __( 'Model', 'barrio-suite' ) }
-						help={ __(
-							'A cheaper model keeps the cost of each answer down. When you change it, update its prices in Limits and usage.',
-							'barrio-suite'
-						) }
-						value={ draft.model }
-						options={ [
-							{
-								value: '',
-								label: sprintf(
-									/* translators: %s: name of the AI model of the site, such as gemini-2.5-flash. */
-									__(
-										'The model of the site (%s)',
-										'barrio-suite'
-									),
-									data.model || '—'
-								),
-							},
-							...( draft.model &&
-							! models.some(
-								( { value } ) => value === draft.model
-							)
-								? [
-										{
-											value: draft.model,
-											label: draft.model
-												.split( '/' )
-												.pop(),
-										},
-									]
-								: [] ),
-							...models,
-						] }
-						onChange={ change( 'model' ) }
-					/>
-					<Text
-						multiline
-						rows={ 5 }
-						maxLength={ 2000 }
-						label={ __( 'Rules', 'barrio-suite' ) }
-						help={ __(
-							'The tone, how to address the visitors, what never to say. They go with every question: a long text costs more.',
-							'barrio-suite'
-						) }
-						value={ draft.rules }
-						onChange={ change( 'rules' ) }
-					/>
+					{ canManageOptions && (
+						<>
+							<Select
+								label={ __( 'Model', 'barrio-suite' ) }
+								help={ __(
+									'A cheaper model keeps the cost of each answer down. When you change it, update its prices in Limits and usage.',
+									'barrio-suite'
+								) }
+								value={ draft.model }
+								options={ [
+									{
+										value: '',
+										label: sprintf(
+											/* translators: %s: name of the AI model of the site, such as gemini-2.5-flash. */
+											__(
+												'The model of the site (%s)',
+												'barrio-suite'
+											),
+											data.model || '—'
+										),
+									},
+									...( draft.model &&
+									! models.some(
+										( { value } ) => value === draft.model
+									)
+										? [
+												{
+													value: draft.model,
+													label: draft.model
+														.split( '/' )
+														.pop(),
+												},
+											]
+										: [] ),
+									...models,
+								] }
+								onChange={ change( 'model' ) }
+							/>
+							<Text
+								multiline
+								rows={ 5 }
+								maxLength={ 2000 }
+								label={ __( 'Rules', 'barrio-suite' ) }
+								help={ __(
+									'The tone, how to address the visitors, what never to say. They go with every question: a long text costs more.',
+									'barrio-suite'
+								) }
+								value={ draft.rules }
+								onChange={ change( 'rules' ) }
+							/>
+						</>
+					) }
 				</Card>
 			</Fixed>
 			<Card

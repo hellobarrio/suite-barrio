@@ -158,7 +158,7 @@ const MODULE_CAPS = {
 	barrio_manage_chatbot: [
 		__( 'Manage the chatbot', 'barrio-suite' ),
 		__(
-			'In Barrio → Chatbot, its settings and knowledge, and the conversations it saves.',
+			'In Barrio → Chatbot, its knowledge, its texts, the conversations it saves and Try. The model, the rules, the limits and the usage stay with administrators.',
 			'barrio-suite'
 		),
 	],
