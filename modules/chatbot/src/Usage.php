@@ -9,7 +9,7 @@ use BarrioSuite\Database\Db;
  */
 final class Usage {
 
-	// La pulizia di ogni giorno delle conversazioni salvate.
+	// La pulizia di ogni giorno delle conversazioni salvate, e il confronto dei documenti collegati con i loro file.
 	public const CRON = 'barrio_chatbot_purge';
 
 	// Le domande senza risposta del mese in corso, per la Bacheca.

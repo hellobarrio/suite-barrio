@@ -1,8 +1,9 @@
 <?php
-// I campi di ACF nella conoscenza del chatbot (barrio_chatbot_text): una riga "Etichetta: valore" per ogni campo di un
-// contenuto e dei suoi blocchi ACF senza un modello, come quelli di un sito headless, che the_content non dà. Un blocco
-// con un modello è già nel testo, come lo vede chi visita il sito. Restano fuori le password, come negli Agenti AI, e
-// ciò che non è testo: immagini, file, colori, utenti, vero o falso.
+// I campi di ACF nella conoscenza del chatbot, quelli di un contenuto e dei suoi blocchi ACF senza un modello, come
+// quelli di un sito headless, che the_content non dà. Un blocco con un modello è già nel testo e nei suoi link, come lo
+// vede chi visita il sito. barrio_chatbot_text: una riga "Etichetta: valore" per ogni campo, tranne le password, come
+// negli Agenti AI, e ciò che non è testo: immagini, file, colori, utenti, vero o falso. barrio_chatbot_files: i
+// documenti dei campi File e Galleria e quelli linkati nei campi WYSIWYG, Link e URL.
 
 use BarrioSuite\Chatbot\Knowledge;
 
@@ -10,10 +11,52 @@ defined( 'ABSPATH' ) || exit;
 
 function barrio_acf_chatbot_boot(): void {
 	add_filter( 'barrio_chatbot_text', 'barrio_acf_chatbot_text', 10, 2 );
+	add_filter( 'barrio_chatbot_files', 'barrio_acf_chatbot_files', 10, 2 );
 }
 
 function barrio_acf_chatbot_text( string $text, WP_Post $post ): string {
-	$lines = barrio_acf_chatbot_of( barrio_acf_agents_fields( '', $post->ID ), $post->ID );
+	$lines = [];
+	foreach ( barrio_acf_chatbot_fields( $post ) as [ $field, $value ] ) {
+		$value = barrio_acf_chatbot_value( $field, $value );
+		if ( '' !== $value ) {
+			$lines[] = ( '' !== $field['label'] ? $field['label'] : $field['name'] ) . ': ' . $value;
+		}
+	}
+	return implode( "\n", [ $text, ...$lines ] );
+}
+
+/**
+ * @param list<int> $files
+ * @return list<int>
+ */
+function barrio_acf_chatbot_files( array $files, WP_Post $post ): array {
+	$html = '';
+	foreach ( barrio_acf_chatbot_fields( $post ) as [ $field, $value ] ) {
+		if ( 'wysiwyg' === $field['type'] ) {
+			$html .= is_string( $value ) ? $value : '';
+		} elseif ( in_array( $field['type'], [ 'file', 'gallery', 'link', 'url' ], true ) ) {
+			// Secondo il formato scelto nel campo: un ID, un indirizzo o un array, con l'ID di un allegato o l'indirizzo
+			// di un link.
+			foreach ( is_array( $value ) && array_is_list( $value ) ? $value : [ $value ] as $item ) {
+				$item = is_array( $item ) ? $item['ID'] ?? $item['url'] ?? '' : $item;
+				if ( is_numeric( $item ) ) {
+					$files[] = (int) $item;
+				} elseif ( is_string( $item ) ) {
+					$html .= '<a href="' . esc_attr( $item ) . '"></a>';
+				}
+			}
+		}
+	}
+	return [ ...$files, ...Knowledge::linked( $html ) ];
+}
+
+/**
+ * I campi di un contenuto e dei suoi blocchi ACF senza un modello, con i valori formattati da ACF.
+ *
+ * @return list<array{array<string, mixed>, mixed}>
+ */
+function barrio_acf_chatbot_fields( WP_Post $post ): array {
+	$fields = barrio_acf_chatbot_of( barrio_acf_agents_fields( '', $post->ID ), $post->ID );
 	if ( function_exists( 'acf_get_block_type' ) ) {
 		foreach ( barrio_acf_chatbot_blocks( parse_blocks( $post->post_content ) ) as $block ) {
 			// Come quando ACF mostra un blocco: i suoi dati, per nome o per chiave, valgono come i meta di un contenuto. ACF
@@ -21,21 +64,21 @@ function barrio_acf_chatbot_text( string $text, WP_Post $post ): string {
 			$data = (array) ( $block['attrs']['data'] ?? [] );
 			$id   = 'block_' . md5( (string) wp_json_encode( $data ) );
 			acf_setup_meta( $data, $id );
-			array_push( $lines, ...barrio_acf_chatbot_of( array_merge( ...array_column( barrio_acf_agents_groups( [ 'block' => $block['blockName'] ] ), 'fields' ) ), $id ) );
+			array_push( $fields, ...barrio_acf_chatbot_of( array_merge( ...array_column( barrio_acf_agents_groups( [ 'block' => $block['blockName'] ] ), 'fields' ) ), $id ) );
 			acf_reset_meta( $id );
 		}
 	}
-	return implode( "\n", [ $text, ...$lines ] );
+	return $fields;
 }
 
 /**
- * Le righe dei campi di un contenuto o di un blocco.
+ * I campi di un contenuto o di un blocco con il loro valore.
  *
  * @param array<string, array<string, mixed>> $fields Per nome.
- * @return list<string>
+ * @return list<array{array<string, mixed>, mixed}>
  */
 function barrio_acf_chatbot_of( array $fields, int|string $id ): array {
-	return barrio_acf_chatbot_lines( $fields, array_map( static fn( array $field ): mixed => get_field( $field['key'], $id ), $fields ) );
+	return barrio_acf_chatbot_leaves( $fields, array_map( static fn( array $field ): mixed => get_field( $field['key'], $id ), $fields ) );
 }
 
 /**
@@ -57,30 +100,28 @@ function barrio_acf_chatbot_blocks( array $blocks ): array {
 }
 
 /**
- * "Etichetta: valore" per ogni campo con un valore, anche dentro gruppi, ripetitori e contenuti flessibili, nell'ordine.
+ * I campi che non ne contengono altri, con il loro valore, anche dentro gruppi, ripetitori e contenuti flessibili,
+ * nell'ordine.
  *
  * @param array<array<string, mixed>> $fields
  * @param array<string, mixed>        $values Per nome, formattati da ACF.
- * @return list<string>
+ * @return list<array{array<string, mixed>, mixed}>
  */
-function barrio_acf_chatbot_lines( array $fields, array $values ): array {
-	$lines = [];
+function barrio_acf_chatbot_leaves( array $fields, array $values ): array {
+	$leaves = [];
 	foreach ( $fields as $field ) {
 		$value = $values[ $field['name'] ] ?? null;
 		if ( isset( $field['sub_fields'] ) || isset( $field['layouts'] ) ) {
 			$rows = in_array( $field['type'], [ 'group', 'clone' ], true ) ? [ $value ] : (array) $value;
 			foreach ( array_filter( $rows, 'is_array' ) as $row ) {
 				$sub = $field['sub_fields'] ?? array_column( $field['layouts'], 'sub_fields', 'name' )[ $row['acf_fc_layout'] ?? '' ] ?? [];
-				array_push( $lines, ...barrio_acf_chatbot_lines( $sub, $row ) );
+				array_push( $leaves, ...barrio_acf_chatbot_leaves( $sub, $row ) );
 			}
 			continue;
 		}
-		$text = barrio_acf_chatbot_value( $field, $value );
-		if ( '' !== $text ) {
-			$lines[] = ( '' !== $field['label'] ? $field['label'] : $field['name'] ) . ': ' . $text;
-		}
+		$leaves[] = [ $field, $value ];
 	}
-	return $lines;
+	return $leaves;
 }
 
 /**

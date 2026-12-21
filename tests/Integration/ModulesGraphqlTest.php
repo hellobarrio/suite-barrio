@@ -5,6 +5,7 @@ namespace BarrioSuite\Tests\Integration;
 use BarrioSuite\Banners\BannerRepository;
 use BarrioSuite\Chatbot\Knowledge;
 use BarrioSuite\Crypto;
+use BarrioSuite\Database\Db;
 use BarrioSuite\Popups\PopupRepository;
 use WP_Locale_Switcher;
 use WP_UnitTestCase;
@@ -594,7 +595,7 @@ final class ModulesGraphqlTest extends WP_UnitTestCase {
 			[
 				'type'    => 'answer',
 				'text'    => 'Dal martedì alla domenica.',
-				'sources' => [ 1 ],
+				'sources' => [ 1, 2 ],
 			],
 			...array_fill(
 				0,
@@ -638,20 +639,33 @@ final class ModulesGraphqlTest extends WP_UnitTestCase {
 			]
 		);
 		update_option( 'barrio_frontend', [ 'url' => 'https://www.libreria.it' ] );
+		$file = self::factory()->attachment->create_object(
+			[
+				'file'           => 'calendario.txt',
+				'post_mime_type' => 'text/plain',
+				'post_title'     => 'Calendario',
+			]
+		);
 		self::factory()->post->create(
 			[
 				'post_type'    => 'page',
 				'post_title'   => 'Orari',
 				'post_name'    => 'orari',
-				'post_content' => '<p>La libreria è aperta dal martedì alla domenica.</p>',
+				'post_content' => '<p>La libreria è aperta dal martedì alla domenica, come dice il <a href="' . wp_get_attachment_url( $file ) . '">calendario</a>.</p>',
 			]
 		);
-		// WP-Cron, un giro dopo l'altro: la pagina diventa una fonte con i suoi vettori.
-		$rounds = 0;
-		do {
-			wp_clear_scheduled_hook( Knowledge::CRON );
-			do_action( 'barrio_chatbot_index' );
-		} while ( ++$rounds < 5 && wp_next_scheduled( Knowledge::CRON ) );
+		// WP-Cron, un giro dopo l'altro: la pagina e il suo documento collegato, come se Google l'avesse letto, diventano
+		// fonti con i loro vettori.
+		foreach ( [ 'page', 'link' ] as $type ) {
+			if ( 'link' === $type ) {
+				Db::query( 'UPDATE ' . Db::table( 'chatbot_sources' ) . " SET content = 'Chiuso il lunedì.', page = NULL WHERE type = 'link'" );
+			}
+			$rounds = 0;
+			do {
+				wp_clear_scheduled_hook( Knowledge::CRON );
+				do_action( 'barrio_chatbot_index' );
+			} while ( ++$rounds < 5 && wp_next_scheduled( Knowledge::CRON ) );
+		}
 
 		$history = [
 			[
@@ -672,11 +686,16 @@ final class ModulesGraphqlTest extends WP_UnitTestCase {
 						'title' => 'Orari',
 						'url'   => 'https://www.libreria.it/orari/',
 					],
+					[
+						'title' => 'Calendario',
+						'url'   => wp_get_attachment_url( $file ),
+					],
 				],
 				'contact' => null,
 				'token'   => null,
 			],
-			$this->ask( 'Quando siete aperti?', [ 'history' => $history ] )
+			$this->ask( 'Quando siete aperti?', [ 'history' => $history ] ),
+			'A file stays on WordPress.'
 		);
 		$this->assertStringContainsString( "Visitor: Ciao\nAssistant: Ciao! Come posso aiutarti?", $read[0] );
 

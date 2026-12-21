@@ -110,7 +110,7 @@ function barrio_wpgraphql_register_chatbot(): void {
 			'outputFields'        => [
 				'type'    => barrio_wpgraphql_required( 'HbChatbotAnswerTypeEnum' ),
 				'text'    => barrio_wpgraphql_required( 'String', 'Plain text, without Markdown.' ),
-				'links'   => barrio_wpgraphql_list( 'HbChatbotLink', 'The contents of the site the answer cites; documents and texts have no address.' ),
+				'links'   => barrio_wpgraphql_list( 'HbChatbotLink', 'The contents and linked documents of the site the answer cites; uploaded documents and texts have no address.' ),
 				'contact' => [
 					'type'        => 'HbChatbotContact',
 					'description' => 'Only with UNKNOWN, when the settings have a link.',

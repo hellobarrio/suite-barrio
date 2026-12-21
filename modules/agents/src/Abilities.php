@@ -636,7 +636,7 @@ final class Abilities {
 				'group'       => 'chatbot',
 				'module'      => 'chatbot',
 				'label'       => __( 'List the chatbot knowledge', 'barrio-suite' ),
-				'description' => __( 'Lists the documents and the texts the chatbot answers from, with type, title, language (null: all) and whether they are on. The chatbot also answers from the contents of the site of the types chosen in its settings, which change with the tools of the contents.', 'barrio-suite' ),
+				'description' => __( 'Lists the documents, the linked documents and the texts the chatbot answers from, with type (file, link, text), title, language (null: all) and whether they are on. A linked document is a PDF, DOCX, TXT or MD file of the Media Library linked in a content of the site: it joins by itself and leaves when no content links it. The chatbot also answers from the contents of the site of the types chosen in its settings, which change with the tools of the contents.', 'barrio-suite' ),
 				'route'       => '/barrio/v1/chatbot/sources',
 				'then'        => static fn( mixed $rows ): array => array_values( array_filter( (array) $rows, static fn( mixed $row ): bool => SourceType::Post->value !== ( $row['type'] ?? '' ) ) ),
 			],
@@ -644,7 +644,7 @@ final class Abilities {
 				'group'       => 'chatbot',
 				'module'      => 'chatbot',
 				'label'       => __( 'Get a chatbot source', 'barrio-suite' ),
-				'description' => __( 'Returns one document or text of the chatbot with its text, context and language.', 'barrio-suite' ),
+				'description' => __( 'Returns one document, linked document or text of the chatbot with its text, context and language; a linked document also with the address of its file (url) and the contents that link it (linked_from).', 'barrio-suite' ),
 				'route'       => '/barrio/v1/chatbot/sources/(?P<id>\d+)',
 			],
 			'chatbot-create'       => [
@@ -662,12 +662,13 @@ final class Abilities {
 			'chatbot-update'       => [
 				'group'       => 'chatbot',
 				'module'      => 'chatbot',
-				'label'       => __( 'Update a chatbot text', 'barrio-suite' ),
-				'description' => __( 'Changes the title, text or context given of one text of the chatbot, the others stay as they are. The text goes whole. Documents change only from Barrio → AI → Chatbot.', 'barrio-suite' ),
+				'label'       => __( 'Update a chatbot source', 'barrio-suite' ),
+				'description' => __( 'Changes what is given of one text of the chatbot (title, text, context, is_enabled), the rest stays as it is. The text goes whole. Of a linked document only the context, once Google AI has read the file, and is_enabled change. Uploaded documents change only from Barrio → AI → Chatbot.', 'barrio-suite' ),
 				'route'       => '/barrio/v1/chatbot/sources/(?P<id>\d+)',
 				'method'      => 'PUT',
 				'schema'      => static fn(): array => self::text( false ),
-				'check'       => static fn( array $input ): ?WP_Error => in_array( SourceRepository::get( (int) $input['id'] )['type'] ?? null, [ SourceType::Text->value, null ], true ) ? null : new WP_Error( 'barrio_agents_not_text', __( 'This is not a text: documents change only from Barrio → AI → Chatbot, the contents of the site with the tools of the contents.', 'barrio-suite' ), [ 'status' => 400 ] ),
+				'check'       => [ self::class, 'chatbot_source' ],
+				'live'        => 'is_enabled',
 				'destructive' => true,
 			],
 			'analytics-get'        => [
@@ -1226,7 +1227,24 @@ final class Abilities {
 				'description' => __( 'Plain text: the chatbot answers only with what it says.', 'barrio-suite' ),
 			],
 			'context' => $properties['context'] + [ 'description' => __( 'What it is, when and where it applies and for whom, if it matters. It goes with every piece of the text.', 'barrio-suite' ) ],
-		];
+		] + ( $create ? [] : [ 'is_enabled' => $properties['is_enabled'] + [ 'description' => __( 'Off, the chatbot does not answer from it.', 'barrio-suite' ) ] ] );
+	}
+
+	/**
+	 * Solo un testo o, di un documento collegato, il Contesto a lettura finita e is_enabled: la rotta scarterebbe in
+	 * silenzio il resto, e l'AI direbbe fatto.
+	 *
+	 * @param array<string, mixed> $input
+	 */
+	public static function chatbot_source( array $input ): ?WP_Error {
+		$source = SourceRepository::get( (int) $input['id'] );
+		return match ( $source['type'] ?? null ) {
+			SourceType::Text->value, null => null,
+			SourceType::Link->value => isset( $input['title'] ) || isset( $input['content'] ) || ( isset( $input['context'] ) && null !== ( $source['page'] ?? null ) )
+				? new WP_Error( 'barrio_agents_link', __( 'Of a linked document only the context, once Google AI has read the file, and whether it is on change: its title and text come from the file in the Media Library.', 'barrio-suite' ), [ 'status' => 400 ] )
+				: null,
+			default => new WP_Error( 'barrio_agents_not_text', __( 'This is not a text: documents change only from Barrio → AI → Chatbot, the contents of the site with the tools of the contents.', 'barrio-suite' ), [ 'status' => 400 ] ),
+		};
 	}
 
 	/**

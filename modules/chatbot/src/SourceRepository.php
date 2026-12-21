@@ -20,6 +20,10 @@ final class SourceRepository {
 	// Il testo più lungo di una fonte: ogni pezzo da 1.000 caratteri costa un embedding.
 	public const LENGTH = 1000000;
 
+	// I contenuti confrontati con WordPress fino a questo momento (GMT) si confrontano di nuovo, per trovare i loro
+	// documenti collegati, senza ricalcolare i pezzi che non cambiano: dalla migrazione 0005 e quando si riaccendono.
+	public const RELINK = 'barrio_chatbot_relink';
+
 	private const FIELDS = [ 'title', 'content', 'context', 'lang', 'is_enabled' ];
 
 	/** @return array<string, mixed> Lo schema di ciò che si scrive di una fonte: di un contenuto del sito solo is_enabled. */
@@ -54,7 +58,7 @@ final class SourceRepository {
 
 	/**
 	 * Allinea le fonti dei contenuti a WordPress: i contenuti nuovi diventano fonti da indicizzare, quelli che non lo sono
-	 * più perdono i pezzi, quelli eliminati mentre il modulo era spento perdono la riga.
+	 * più perdono i pezzi e i link, quelli e gli allegati eliminati mentre il modulo era spento perdono la riga.
 	 *
 	 * @param list<string> $types
 	 */
@@ -63,31 +67,78 @@ final class SourceRepository {
 		$sources  = Db::table( 'chatbot_sources' );
 		$eligible = self::eligible( $types );
 		$now      = gmdate( 'Y-m-d H:i:s' );
-		Db::query( $wpdb->prepare( "DELETE s FROM %i s LEFT JOIN %i p ON p.ID = s.post_id WHERE s.type = 'post' AND p.ID IS NULL", $sources, $wpdb->posts ) );
-		Db::query( $wpdb->prepare( 'DELETE c FROM %i c JOIN %i s ON s.id = c.source_id JOIN %i p ON p.ID = s.post_id', Db::table( 'chatbot_chunks' ), $sources, $wpdb->posts ) . " WHERE NOT {$eligible}" );
-		Db::query( $wpdb->prepare( 'UPDATE %i s JOIN %i p ON p.ID = s.post_id SET s.hash = NULL WHERE s.hash IS NOT NULL', $sources, $wpdb->posts ) . " AND NOT {$eligible}" );
+		Db::query( $wpdb->prepare( "DELETE s FROM %i s LEFT JOIN %i p ON p.ID = s.post_id WHERE s.type IN ('post', 'link') AND p.ID IS NULL", $sources, $wpdb->posts ) );
+		Db::query( $wpdb->prepare( "DELETE c FROM %i c JOIN %i s ON s.id = c.source_id JOIN %i p ON p.ID = s.post_id WHERE s.type = 'post'", Db::table( 'chatbot_chunks' ), $sources, $wpdb->posts ) . " AND NOT {$eligible}" );
+		Db::query( $wpdb->prepare( 'DELETE l FROM %i l JOIN %i s ON s.id = l.source_id JOIN %i p ON p.ID = s.post_id', Db::table( 'chatbot_links' ), $sources, $wpdb->posts ) . " WHERE NOT {$eligible}" );
+		Db::query( $wpdb->prepare( "UPDATE %i s JOIN %i p ON p.ID = s.post_id SET s.hash = NULL WHERE s.type = 'post' AND s.hash IS NOT NULL", $sources, $wpdb->posts ) . " AND NOT {$eligible}" );
 		Db::query( $wpdb->prepare( "INSERT INTO %i (type, post_id, lang, created_at, updated_at) SELECT 'post', p.ID, %s, %s, %s FROM %i p LEFT JOIN %i s ON s.post_id = p.ID WHERE s.id IS NULL", $sources, $lang, $now, $now, $wpdb->posts, $sources ) . " AND {$eligible}" );
 	}
 
 	/**
-	 * Fino a $limit fonti accese da indicizzare: senza hash, o contenuti modificati in WordPress dopo l'ultimo confronto.
-	 * Lo stesso secondo vale come dopo: un confronto di troppo costa the_content, uno perso lascerebbe il testo vecchio.
+	 * Elimina i documenti collegati che nessun contenuto linka più, o tutti con l'interruttore spento, con i loro pezzi;
+	 * la lingua degli altri è quella dei contenuti che li linkano, se è una sola, altrimenti NULL (tutte).
+	 */
+	public static function sync_links( bool $linked ): void {
+		global $wpdb;
+		$sources = Db::table( 'chatbot_sources' );
+		$links   = Db::table( 'chatbot_links' );
+		if ( ! $linked ) {
+			Db::query( $wpdb->prepare( "DELETE FROM %i WHERE type = 'link'", $sources ) );
+			return;
+		}
+		Db::query( $wpdb->prepare( "DELETE s FROM %i s LEFT JOIN %i l ON l.link_id = s.id WHERE s.type = 'link' AND l.link_id IS NULL", $sources, $links ) );
+		Db::query( $wpdb->prepare( 'UPDATE %i s JOIN (SELECT l.link_id, IF(COUNT(DISTINCT c.lang) = 1, MIN(c.lang), NULL) AS lang FROM %i l JOIN %i c ON c.id = l.source_id GROUP BY l.link_id) x ON x.link_id = s.id SET s.lang = x.lang WHERE NOT (s.lang <=> x.lang)', $sources, $links, $sources ) );
+	}
+
+	/**
+	 * I documenti collegati del contenuto $source al posto dei suoi di prima: i file nuovi diventano fonti da estrarre
+	 * dalla prima pagina, quelli che nessuno linka più li toglie sync_links(). Solo da un contenuto a un file: un CHECK
+	 * non vede l'altra riga, e l'ID di un contenuto che è una fonte non diventa un file.
+	 *
+	 * @param list<int> $attachments
+	 */
+	public static function link( int $source, array $attachments ): void {
+		global $wpdb;
+		$sources = Db::table( 'chatbot_sources' );
+		$links   = Db::table( 'chatbot_links' );
+		Db::transaction(
+			static function () use ( $wpdb, $sources, $links, $source, $attachments ): void {
+				if ( SourceType::Post->value !== Db::var( $wpdb->prepare( 'SELECT type FROM %i WHERE id = %d FOR UPDATE', $sources, $source ) ) ) {
+					return;
+				}
+				$now = gmdate( 'Y-m-d H:i:s' );
+				foreach ( $attachments as $attachment ) {
+					// Non INSERT IGNORE, che farebbe di un CHECK violato un avviso.
+					Db::query( $wpdb->prepare( "INSERT INTO %i (type, post_id, page, created_at, updated_at) VALUES ('link', %d, 1, %s, %s) ON DUPLICATE KEY UPDATE id = id", $sources, $attachment, $now, $now ) );
+				}
+				Db::query( $wpdb->prepare( 'DELETE FROM %i WHERE source_id = %d', $links, $source ) );
+				if ( $attachments ) {
+					// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- un %d per ogni allegato.
+					Db::query( $wpdb->prepare( "INSERT INTO %i (source_id, link_id) SELECT %d, id FROM %i WHERE type = 'link' AND post_id IN (" . implode( ', ', array_fill( 0, count( $attachments ), '%d' ) ) . ')', $links, $source, $sources, ...$attachments ) );
+				}
+			}
+		);
+	}
+
+	/**
+	 * Fino a $limit fonti accese da indicizzare: senza hash, o contenuti da confrontare di nuovo con WordPress (stale()).
 	 *
 	 * @param list<string> $types
-	 * @return list<array{id: int, post_id: int|null}>
+	 * @return list<array{id: int, type: string, post_id: int|null}>
 	 */
 	public static function pending( array $types, int $limit ): array {
 		global $wpdb;
 		$eligible = self::eligible( $types );
 		$rows     = Db::rows(
-			$wpdb->prepare( 'SELECT s.id, s.post_id FROM %i s LEFT JOIN %i p ON p.ID = s.post_id', Db::table( 'chatbot_sources' ), $wpdb->posts )
-			. " WHERE s.is_enabled = 1 AND ((s.type = 'post' AND {$eligible} AND (s.hash IS NULL OR s.updated_at <= p.post_modified_gmt))"
-			. " OR (s.type <> 'post' AND s.hash IS NULL AND s.content IS NOT NULL AND s.file IS NULL))"
+			$wpdb->prepare( 'SELECT s.id, s.type, s.post_id FROM %i s LEFT JOIN %i p ON p.ID = s.post_id', Db::table( 'chatbot_sources' ), $wpdb->posts )
+			. " WHERE s.is_enabled = 1 AND ((s.type = 'post' AND {$eligible} AND (s.hash IS NULL OR " . self::stale() . '))'
+			. " OR (s.type <> 'post' AND s.hash IS NULL AND s.content IS NOT NULL AND s.page IS NULL))"
 			. $wpdb->prepare( ' ORDER BY s.error IS NOT NULL, s.id LIMIT %d', $limit )
 		);
 		return array_map(
 			static fn( array $row ): array => [
 				'id'      => (int) $row['id'],
+				'type'    => (string) $row['type'],
 				'post_id' => null === $row['post_id'] ? null : (int) $row['post_id'],
 			],
 			$rows
@@ -96,10 +147,11 @@ final class SourceRepository {
 
 	/**
 	 * Indicizza una fonte: se il suo titolo o il suo testo sono cambiati, i pezzi nuovi prendono il posto dei vecchi,
-	 * senza vettore. Titolo, testo e lingua di un contenuto li dà WordPress ($post), e la riga segna l'ora del confronto;
-	 * di documenti e testi sono quelli salvati.
+	 * senza vettore. Titolo, testo, lingua e documenti collegati di un contenuto li dà WordPress ($post), e la riga segna
+	 * l'ora del confronto; di documenti e testi sono quelli salvati. I link si scrivono anche se il testo è lo stesso:
+	 * possono cambiare senza di lui.
 	 *
-	 * @param array{title: string, text: string, lang: string}|null $post
+	 * @param array{title: string, text: string, lang: string, files: list<int>}|null $post
 	 * @return bool Se i pezzi sono cambiati.
 	 */
 	public static function write( int $id, ?array $post = null ): bool {
@@ -146,6 +198,9 @@ final class SourceRepository {
 					];
 				}
 				Db::update( $sources, $update, [ 'id' => $id ] );
+				if ( null !== $post ) {
+					self::link( $id, $post['files'] );
+				}
 				return $changed;
 			}
 		);
@@ -153,7 +208,7 @@ final class SourceRepository {
 
 	/**
 	 * Fino a $limit pezzi delle fonti accese senza il vettore del modello $model, con il titolo della loro fonte (di un
-	 * contenuto lo dà WordPress).
+	 * contenuto e di un documento collegato lo dà WordPress).
 	 *
 	 * @return list<array{id: int, source_id: int, text: string, post_id: int|null, title: string}>
 	 */
@@ -191,31 +246,38 @@ final class SourceRepository {
 
 	/**
 	 * Il primo documento acceso che aspetta l'estrazione, con i caratteri già estratti. Quelli con un errore per ultimi:
-	 * riprovano quando gli altri hanno finito.
+	 * riprovano quando gli altri hanno finito. Prima di quelli collegati i documenti caricati, che non aspettano dietro
+	 * centinaia di PDF del sito.
 	 *
-	 * @return array{id: int, file: string, page: int, length: int}|null
+	 * @return array{id: int, type: string, post_id: int|null, file: string|null, page: int, checksum: string|null, length: int}|null
 	 */
 	public static function waiting(): ?array {
 		global $wpdb;
-		$row = Db::rows( $wpdb->prepare( 'SELECT id, file, page, COALESCE(CHAR_LENGTH(content), 0) AS length FROM %i WHERE file IS NOT NULL AND is_enabled = 1 ORDER BY error IS NOT NULL, id LIMIT 1', Db::table( 'chatbot_sources' ) ) )[0] ?? null;
+		$row = Db::rows( $wpdb->prepare( "SELECT id, type, post_id, file, page, checksum, COALESCE(CHAR_LENGTH(content), 0) AS length FROM %i WHERE page IS NOT NULL AND is_enabled = 1 ORDER BY error IS NOT NULL, type <> 'file', id LIMIT 1", Db::table( 'chatbot_sources' ) ) )[0] ?? null;
 		return null === $row ? null : [
-			'id'     => (int) $row['id'],
-			'file'   => (string) $row['file'],
-			'page'   => (int) $row['page'],
-			'length' => (int) $row['length'],
+			'id'       => (int) $row['id'],
+			'type'     => (string) $row['type'],
+			'post_id'  => null === $row['post_id'] ? null : (int) $row['post_id'],
+			'file'     => $row['file'],
+			'page'     => (int) $row['page'],
+			'checksum' => $row['checksum'],
+			'length'   => (int) $row['length'],
 		];
 	}
 
 	/**
 	 * Aggiunge il testo di un passo dell'estrazione, solo se il documento è ancora alla pagina $page: due giri di WP-Cron
 	 * insieme non lo aggiungono due volte. Il Contesto solo se non c'è. $next null: il testo è finito, il documento va
-	 * indicizzato e il suo file si può eliminare.
+	 * indicizzato e il suo file caricato si può eliminare.
 	 *
 	 * @return bool Se il documento era alla pagina $page.
 	 */
-	public static function extracted( int $id, int $page, string $text, ?string $context, ?int $next ): bool {
+	public static function extracted( int $id, int $page, string $text, ?string $context, ?int $next, ?string $checksum ): bool {
 		global $wpdb;
 		$set = [ 'error = NULL' ];
+		if ( null !== $checksum ) {
+			$set[] = $wpdb->prepare( 'checksum = %s', $checksum );
+		}
 		if ( '' !== $text ) {
 			$set[] = $wpdb->prepare( 'content = IF(content IS NULL, %s, CONCAT(content, %s))', $text, "\n{$text}" );
 		}
@@ -226,42 +288,98 @@ final class SourceRepository {
 		return 1 === Db::query( $wpdb->prepare( 'UPDATE %i SET ', Db::table( 'chatbot_sources' ) ) . implode( ', ', $set ) . $wpdb->prepare( ' WHERE id = %d AND page = %d', $id, $page ) );
 	}
 
-	// Un documento da cui non si estrae niente: resta l'errore, senza il file e senza il testo estratto fin lì.
-	public static function unreadable( int $id, string $error ): void {
+	// Un documento da cui non si estrae niente: resta l'errore, senza il file e senza il testo estratto fin lì. Di uno
+	// collegato l'MD5 del file, che si rilegge solo se cambia.
+	public static function unreadable( int $id, string $error, ?string $checksum ): void {
 		Db::update(
 			Db::table( 'chatbot_sources' ),
 			[
-				'file'    => null,
-				'page'    => null,
-				'content' => null,
-				'hash'    => null,
-				'error'   => $error,
+				'file'     => null,
+				'page'     => null,
+				'content'  => null,
+				'hash'     => null,
+				'checksum' => $checksum,
+				'error'    => $error,
 			],
 			[ 'id' => $id ]
 		);
 	}
 
 	/**
+	 * I contenuti che sono fonti e linkano il documento collegato $link, per titolo.
+	 *
+	 * @param list<string> $types
+	 * @return list<int>
+	 */
+	public static function linking( int $link, array $types ): array {
+		global $wpdb;
+		return array_map( 'intval', Db::col( $wpdb->prepare( 'SELECT p.ID FROM %i l JOIN %i s ON s.id = l.source_id JOIN %i p ON p.ID = s.post_id WHERE l.link_id = %d AND ', Db::table( 'chatbot_links' ), Db::table( 'chatbot_sources' ), $wpdb->posts, $link ) . self::eligible( $types ) . ' ORDER BY p.post_title, p.ID' ) );
+	}
+
+	/** @return list<array{id: int, post_id: int, checksum: string|null}> I documenti collegati dell'allegato $attachment, o tutti. */
+	public static function links( int $attachment = 0 ): array {
+		global $wpdb;
+		$rows = Db::rows( $wpdb->prepare( "SELECT id, post_id, checksum FROM %i WHERE type = 'link'", Db::table( 'chatbot_sources' ) ) . ( $attachment ? $wpdb->prepare( ' AND post_id = %d', $attachment ) : '' ) );
+		return array_map(
+			static fn( array $row ): array => [
+				'id'       => (int) $row['id'],
+				'post_id'  => (int) $row['post_id'],
+				'checksum' => $row['checksum'],
+			],
+			$rows
+		);
+	}
+
+	// Un documento collegato si legge di nuovo dalla prima pagina, perché il suo file è cambiato o con Leggi di nuovo, e
+	// i pezzi vecchi escono subito. false se $id non è un documento collegato: i suoi pezzi restano.
+	public static function reset( int $id ): bool {
+		global $wpdb;
+		return Db::transaction(
+			static function () use ( $wpdb, $id ): bool {
+				$sources = Db::table( 'chatbot_sources' );
+				if ( SourceType::Link->value !== Db::var( $wpdb->prepare( 'SELECT type FROM %i WHERE id = %d FOR UPDATE', $sources, $id ) ) ) {
+					return false;
+				}
+				Db::update(
+					$sources,
+					[
+						'content'  => null,
+						'context'  => null,
+						'hash'     => null,
+						'error'    => null,
+						'checksum' => null,
+						'page'     => 1,
+					],
+					[ 'id' => $id ]
+				);
+				Db::query( $wpdb->prepare( 'DELETE FROM %i WHERE source_id = %d', Db::table( 'chatbot_chunks' ), $id ) );
+				return true;
+			}
+		);
+	}
+
+	/**
 	 * I pezzi accesi delle lingue $langs e di tutte le lingue con il coseno con $query di almeno $min, dal più vicino. Un
-	 * contenuto si controlla qui, non solo in WP-Cron: cestinato o chiuso da una password non si trova più da subito.
+	 * contenuto si controlla qui, non solo in WP-Cron: cestinato o chiuso da una password non si trova più da subito, e
+	 * con lui i documenti che solo lui linka.
 	 *
 	 * @param list<string> $langs
 	 * @param list<string> $types
 	 * @return list<array{chunk: int, lang: string|null, score: float}>
 	 */
-	public static function closest( string $query, string $model, array $langs, array $types, float $min ): array {
+	public static function closest( string $query, string $model, array $langs, array $types, bool $linked, float $min ): array {
 		global $wpdb;
-		$wanted   = (array) unpack( 'c*', $query );
-		$eligible = self::eligible( $types );
-		$hits     = [];
-		$last     = 0;
+		$wanted = (array) unpack( 'c*', $query );
+		$valid  = self::valid( $types, $linked, true );
+		$hits   = [];
+		$last   = 0;
 		// ponytail: il coseno con ogni pezzo in PHP, a blocchi di 1000 righe, regge fino a circa 20.000 pezzi. Oltre, un
 		// indice vettoriale (il tipo VECTOR di MariaDB 11.7, che oggi non è tra i requisiti).
 		do {
 			$rows = Db::rows(
 				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- un %s per ogni lingua.
 				$wpdb->prepare( 'SELECT c.id, s.lang, c.embedding FROM %i c JOIN %i s ON s.id = c.source_id LEFT JOIN %i p ON p.ID = s.post_id WHERE c.model = %s AND c.id > %d AND s.is_enabled = 1 AND (s.lang IS NULL OR s.lang IN (' . implode( ', ', array_fill( 0, count( $langs ), '%s' ) ) . '))', Db::table( 'chatbot_chunks' ), Db::table( 'chatbot_sources' ), $wpdb->posts, $model, $last, ...$langs )
-				. " AND (s.type <> 'post' OR {$eligible}) ORDER BY c.id LIMIT 1000"
+				. " AND {$valid} ORDER BY c.id LIMIT 1000"
 			);
 			$read = count( $rows );
 			foreach ( $rows as $row ) {
@@ -284,7 +402,7 @@ final class SourceRepository {
 	 * I pezzi $ids con la loro fonte.
 	 *
 	 * @param list<int> $ids
-	 * @return array<int, array{text: string, source_id: int, post_id: int|null, title: string, context: string|null, updated_at: string}>
+	 * @return array<int, array{text: string, source_id: int, type: string, post_id: int|null, title: string, context: string|null, updated_at: string}>
 	 */
 	public static function chunks( array $ids ): array {
 		global $wpdb;
@@ -293,10 +411,11 @@ final class SourceRepository {
 		}
 		$chunks = [];
 		// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- un %d per ogni pezzo.
-		foreach ( Db::rows( $wpdb->prepare( 'SELECT c.id, c.text, s.id AS source_id, s.post_id, s.title, s.context, s.updated_at FROM %i c JOIN %i s ON s.id = c.source_id WHERE c.id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')', Db::table( 'chatbot_chunks' ), Db::table( 'chatbot_sources' ), ...$ids ) ) as $row ) {
+		foreach ( Db::rows( $wpdb->prepare( 'SELECT c.id, c.text, s.id AS source_id, s.type, s.post_id, s.title, s.context, s.updated_at FROM %i c JOIN %i s ON s.id = c.source_id WHERE c.id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')', Db::table( 'chatbot_chunks' ), Db::table( 'chatbot_sources' ), ...$ids ) ) as $row ) {
 			$chunks[ (int) $row['id'] ] = [
 				'text'       => (string) $row['text'],
 				'source_id'  => (int) $row['source_id'],
+				'type'       => (string) $row['type'],
 				'post_id'    => null === $row['post_id'] ? null : (int) $row['post_id'],
 				'title'      => (string) $row['title'],
 				'context'    => $row['context'],
@@ -307,17 +426,19 @@ final class SourceRepository {
 	}
 
 	/**
-	 * Le fonti, dalla più recente: documenti, testi e i contenuti che oggi sono fonti. pending: da indicizzare, o con
-	 * pezzi senza il vettore del modello $model.
+	 * Le fonti, dalla più recente: documenti, testi, i contenuti che oggi sono fonti e i documenti che linkano. pending:
+	 * da indicizzare, o con pezzi senza il vettore del modello $model. updated_at: di un contenuto la modifica in
+	 * WordPress, di un documento collegato la fine dell'estrazione, come nella ricerca.
 	 *
 	 * @param list<string> $types
 	 * @return list<Row>
 	 */
-	public static function all( array $types, string $model ): array {
+	public static function all( array $types, bool $linked, string $model ): array {
 		global $wpdb;
 		$rows = Db::rows(
-			$wpdb->prepare( "SELECT s.id, s.type, s.post_id, p.post_type, s.lang, COALESCE(s.title, p.post_title) AS title, s.is_enabled, s.error, s.page, COALESCE(p.post_modified_gmt, s.updated_at) AS updated_at, s.hash IS NULL OR (s.type = 'post' AND s.updated_at <= p.post_modified_gmt) OR EXISTS (SELECT 1 FROM %i c WHERE c.source_id = s.id AND (c.model IS NULL OR c.model <> %s)) AS pending, (SELECT COUNT(*) FROM %i c WHERE c.source_id = s.id) AS chunks FROM %i s LEFT JOIN %i p ON p.ID = s.post_id", Db::table( 'chatbot_chunks' ), $model, Db::table( 'chatbot_chunks' ), Db::table( 'chatbot_sources' ), $wpdb->posts )
-			. " WHERE s.type <> 'post' OR " . self::eligible( $types ) . ' ORDER BY s.id DESC'
+			"SELECT s.id, s.type, s.post_id, p.post_type, s.lang, COALESCE(s.title, p.post_title) AS title, s.is_enabled, s.error, s.page, IF(s.type = 'post', p.post_modified_gmt, s.updated_at) AS updated_at, s.hash IS NULL OR (s.type = 'post' AND " . self::stale() . ')'
+			. $wpdb->prepare( ' OR EXISTS (SELECT 1 FROM %i c WHERE c.source_id = s.id AND (c.model IS NULL OR c.model <> %s)) AS pending, (SELECT COUNT(*) FROM %i c WHERE c.source_id = s.id) AS chunks FROM %i s LEFT JOIN %i p ON p.ID = s.post_id', Db::table( 'chatbot_chunks' ), $model, Db::table( 'chatbot_chunks' ), Db::table( 'chatbot_sources' ), $wpdb->posts )
+			. ' WHERE ' . self::valid( $types, $linked, false ) . ' ORDER BY s.id DESC'
 		);
 		return array_map(
 			static fn( array $row ): array => [
@@ -359,8 +480,9 @@ final class SourceRepository {
 
 	/**
 	 * Crea un testo ($id null), o un documento da estrarre con $file, o cambia una fonte: di un contenuto del sito solo
-	 * is_enabled, di documenti e testi anche titolo, testo, Contesto e lingua, ma non testo e Contesto di un documento
-	 * che Google sta ancora leggendo. Ciò che manca resta com'è. Un titolo o un testo nuovi vanno indicizzati.
+	 * is_enabled, di un documento collegato anche il Contesto, di documenti e testi anche titolo, testo, Contesto e
+	 * lingua, ma non testo e Contesto di un documento che Google sta ancora leggendo. Ciò che manca resta com'è, e così
+	 * il resto: Annulla degli Agenti AI rimanda tutto il record. Un titolo o un testo nuovi vanno indicizzati.
 	 *
 	 * @param array<string, mixed> $input
 	 * @param string               $file  Il nome del file nella cartella dei documenti.
@@ -381,6 +503,8 @@ final class SourceRepository {
 		$post   = SourceType::Post->value === $current['type'];
 		$fields = match ( true ) {
 			$post                     => [ 'is_enabled' ],
+			// Titolo e testo vengono dal file, la lingua dai contenuti che lo linkano.
+			SourceType::Link->value === $current['type'] => null === $current['page'] ? [ 'context', 'is_enabled' ] : [ 'is_enabled' ],
 			null !== $current['page'] => [ 'title', 'lang', 'is_enabled' ],
 			default                   => self::FIELDS,
 		};
@@ -426,7 +550,7 @@ final class SourceRepository {
 	}
 
 	// Solo documenti e testi, con il file di un documento ancora da estrarre: un contenuto del sito esce dalla conoscenza
-	// spento, o quando non è più pubblicato.
+	// spento, o quando non è più pubblicato, un documento collegato quando nessuno lo linka.
 	public static function delete( int ...$ids ): int {
 		global $wpdb;
 		if ( ! $ids ) {
@@ -435,7 +559,7 @@ final class SourceRepository {
 		// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- un %d per ogni id.
 		$files = Db::col( $wpdb->prepare( 'SELECT file FROM %i WHERE file IS NOT NULL AND id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')', Db::table( 'chatbot_sources' ), ...$ids ) );
 		// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- come sopra.
-		$count = Db::query( $wpdb->prepare( "DELETE FROM %i WHERE type <> 'post' AND id IN (" . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')', Db::table( 'chatbot_sources' ), ...$ids ) );
+		$count = Db::query( $wpdb->prepare( "DELETE FROM %i WHERE type IN ('file', 'text') AND id IN (" . implode( ', ', array_fill( 0, count( $ids ), '%d' ) ) . ')', Db::table( 'chatbot_sources' ), ...$ids ) );
 		foreach ( $files as $file ) {
 			wp_delete_file( Documents::dir() . "/{$file}" );
 		}
@@ -465,6 +589,28 @@ final class SourceRepository {
 			$input[ $key ] = '' === $value && in_array( $key, [ 'context', 'lang' ], true ) ? null : $value;
 		}
 		return $input;
+	}
+
+	/**
+	 * Le condizioni su s di una fonte che vale: un documento o un testo, un contenuto che è una fonte e, con $linked, un
+	 * documento collegato che uno di loro linka, per la ricerca ($enabled) acceso. Dentro EXISTS p è il contenuto che
+	 * linka, non l'allegato della riga di fuori.
+	 *
+	 * @param list<string> $types
+	 */
+	private static function valid( array $types, bool $linked, bool $enabled ): string {
+		global $wpdb;
+		$eligible = self::eligible( $types );
+		return "(s.type IN ('file', 'text') OR (s.type = 'post' AND {$eligible})" . ( $linked ? $wpdb->prepare( " OR (s.type = 'link' AND EXISTS (SELECT 1 FROM %i l JOIN %i ls ON ls.id = l.source_id JOIN %i p ON p.ID = ls.post_id WHERE l.link_id = s.id", Db::table( 'chatbot_links' ), Db::table( 'chatbot_sources' ), $wpdb->posts ) . ( $enabled ? ' AND ls.is_enabled = 1' : '' ) . " AND {$eligible}))" : '' ) . ')';
+	}
+
+	// Le condizioni su s e p di un contenuto da confrontare di nuovo con WordPress: modificato dopo l'ultimo confronto, o
+	// confrontato prima di RELINK. Lo stesso secondo vale come dopo: un confronto di troppo costa the_content, uno perso
+	// lascerebbe il testo vecchio.
+	private static function stale(): string {
+		global $wpdb;
+		$relink = (string) get_option( self::RELINK, '' );
+		return '(s.updated_at <= p.post_modified_gmt' . ( '' === $relink ? '' : $wpdb->prepare( ' OR s.updated_at <= %s', $relink ) ) . ')';
 	}
 
 	/**

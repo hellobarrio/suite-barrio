@@ -785,6 +785,73 @@ final class AcfTest extends WP_UnitTestCase {
 		$this->assertSame( 'Question: Avete il Wi-Fi?', $this->chunks( $other ), 'Not the values of the block of another content.' );
 	}
 
+	public function test_the_documents_of_the_file_fields_and_those_linked_in_the_text_fields_enter_the_knowledge(): void {
+		update_option( 'barrio_chatbot', [ 'post_types' => [ 'page' => true ] ] );
+		$gallery = (bool) acf_get_field_type( 'gallery' );
+		$fields  = [
+			'brochure' => [ 'type' => 'file' ],
+			'photo'    => [ 'type' => 'file' ],
+			'prices'   => [
+				'type'          => 'file',
+				'return_format' => 'url',
+			],
+			'intro'    => [ 'type' => 'wysiwyg' ],
+			'menu'     => [ 'type' => 'link' ],
+			'rules'    => [ 'type' => 'url' ],
+		];
+		if ( $gallery ) {
+			$fields['archive'] = [
+				'type'          => 'gallery',
+				'return_format' => 'id',
+			];
+		}
+		$this->group( 'page', [ 'post_type', '==', 'page' ], $fields );
+		$file  = static fn( string $name, string $type ): int => self::factory()->attachment->create_object(
+			[
+				'file'           => $name,
+				'post_mime_type' => $type,
+			]
+		);
+		$pdf   = $file( 'brochure.pdf', 'application/pdf' );
+		$jpg   = $file( 'sala.jpg', 'image/jpeg' );
+		$docx  = $file( 'listino.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' );
+		$txt   = $file( 'orari.txt', 'text/plain' );
+		$md    = $file( 'note.md', 'text/plain' );
+		$rules = $file( 'regole.pdf', 'application/pdf' );
+		$old   = $file( 'archivio.pdf', 'application/pdf' );
+		$page  = self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_content' => '<p>Chi siamo.</p>',
+			]
+		);
+		update_field( 'field_page_brochure', $pdf, $page );
+		update_field( 'field_page_photo', $jpg, $page );
+		update_field( 'field_page_prices', $docx, $page );
+		update_field( 'field_page_intro', '<p>Gli <a href="' . wp_get_attachment_url( $txt ) . '">orari</a> e <a href="https://altro.example/menu.pdf">un altro</a>.</p>', $page );
+		update_field(
+			'field_page_menu',
+			[
+				'title'  => 'Note',
+				'url'    => get_attachment_link( $md ),
+				'target' => '',
+			],
+			$page
+		);
+		update_field( 'field_page_rules', wp_get_attachment_url( $rules ), $page );
+		if ( $gallery ) {
+			update_field( 'field_page_archive', [ $old, $jpg ], $page );
+		}
+		do_action( 'barrio_chatbot_index' );
+
+		$this->assertSame(
+			$gallery ? [ $pdf, $docx, $txt, $md, $rules, $old ] : [ $pdf, $docx, $txt, $md, $rules ],
+			array_map( 'intval', Db::col( 'SELECT post_id FROM ' . Db::table( 'chatbot_sources' ) . " WHERE type = 'link' ORDER BY post_id" ) ),
+			'File (array or address) and Gallery, links in WYSIWYG, Link and URL; not an image or another site.'
+		);
+		$this->assertSame( $gallery ? '6' : '5', Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'chatbot_links' ) ) );
+	}
+
 	public function test_the_ai_creates_changes_trashes_and_undoes_the_acf_structure(): void {
 		$this->agents();
 		$keys   = static fn( array $fields ): array => array_column( $fields, 'key', 'name' );

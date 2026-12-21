@@ -11,7 +11,8 @@ use ZipArchive;
 
 /**
  * I documenti della conoscenza: il file aspetta nella cartella protetta finché WP-Cron non ne ha estratto il testo, poi
- * si elimina. PDF e immagini li trascrive Gemini, che fa anche da OCR; DOCX, TXT e MD si leggono qui. Il Contesto lo
+ * si elimina. Un documento collegato si legge dove sta, in uploads, e il file resta: si rilegge quando cambia
+ * (compare()). PDF e immagini li trascrive Gemini, che fa anche da OCR; DOCX, TXT e MD si leggono qui. Il Contesto lo
  * scrive Gemini dal documento intero, una volta sola: poi è di chi lo corregge.
  *
  * @phpstan-type Read array{text: string, context: string|null, next: int|null}
@@ -44,6 +45,11 @@ final class Documents {
 
 	public static function max(): int {
 		return min( self::BYTES, wp_max_upload_size() );
+	}
+
+	/** @return array<string, string> Estensione e tipo dei documenti collegati: le immagini linkate sono quasi sempre ingrandimenti di foto. */
+	public static function linkable(): array {
+		return array_filter( self::TYPES, static fn( string $type ): bool => ! str_starts_with( $type, 'image/' ) );
 	}
 
 	public static function dir(): string {
@@ -81,7 +87,7 @@ final class Documents {
 	/**
 	 * Un passo dell'estrazione del primo documento che aspetta: un gruppo di pagine di un PDF, un'immagine, o un file da
 	 * leggere qui con il suo Contesto. Ciò che non si legge (il file manca, non ha testo, è troppo lungo) lascia l'errore
-	 * ed elimina il file; dopo un errore di Google il file resta, e si riprova dalla stessa pagina.
+	 * ed elimina il file caricato; dopo un errore di Google il file resta, e si riprova dalla stessa pagina.
 	 *
 	 * @return bool|WP_Error Se ne possono restare altri.
 	 */
@@ -90,12 +96,24 @@ final class Documents {
 		if ( null === $source ) {
 			return false;
 		}
-		$path = self::dir() . "/{$source['file']}";
-		$ext  = pathinfo( $source['file'], PATHINFO_EXTENSION );
+		$link = SourceType::Link->value === $source['type'];
+		$path = $link ? (string) get_attached_file( (int) $source['post_id'] ) : self::dir() . "/{$source['file']}";
+		$md5  = $link && is_file( $path ) ? ( md5_file( $path ) ?: null ) : null;
+		// Sostituito a metà da chi non passa dagli hook di WordPress: si ricomincia dalla prima pagina.
+		if ( null !== $md5 && $source['page'] > 1 && $md5 !== $source['checksum'] ) {
+			SourceRepository::reset( $source['id'] );
+			return true;
+		}
+		$file = match ( true ) {
+			! is_file( $path ) => $link ? __( 'The file is missing.', 'barrio-suite' ) : __( 'The file is missing: upload it again.', 'barrio-suite' ),
+			// Senza il limite degli upload: il file è già sul sito.
+			$link => self::verify( $path, $path, self::BYTES, false ),
+			default => [ 'ext' => pathinfo( (string) $source['file'], PATHINFO_EXTENSION ) ],
+		};
 		$read = match ( true ) {
-			! is_file( $path ) => __( 'The file is missing: upload it again.', 'barrio-suite' ),
-			in_array( $ext, [ 'docx', 'txt', 'md' ], true ) => self::read( $path, $ext ),
-			default => self::transcribe( $path, $ext, $source['page'] ),
+			is_string( $file ) => $file,
+			in_array( $file['ext'], [ 'docx', 'txt', 'md' ], true ) => self::read( $path, $file['ext'] ),
+			default => self::transcribe( $path, $file['ext'], $source['page'] ),
 		};
 		if ( is_array( $read ) && $source['length'] + mb_strlen( $read['text'] ) > SourceRepository::LENGTH ) {
 			$read = self::too_long();
@@ -105,12 +123,45 @@ final class Documents {
 			return $read;
 		}
 		if ( is_string( $read ) ) {
-			SourceRepository::unreadable( $source['id'], $read );
-			wp_delete_file( $path );
-		} elseif ( SourceRepository::extracted( $source['id'], $source['page'], $read['text'], $read['context'], $read['next'] ) && null === $read['next'] ) {
+			SourceRepository::unreadable( $source['id'], $read, $md5 );
+		} elseif ( ! SourceRepository::extracted( $source['id'], $source['page'], $read['text'], $read['context'], $read['next'], $md5 ) || null !== $read['next'] ) {
+			return true;
+		}
+		// Il file di un documento collegato è della Libreria media.
+		if ( ! $link ) {
 			wp_delete_file( $path );
 		}
 		return true;
+	}
+
+	/**
+	 * I documenti collegati di $attachment, o tutti, il cui file non è più quello letto: si leggono di nuovo dalla prima
+	 * pagina. Con l'MD5 e non con data e peso, che cambiano quando si sposta il sito e farebbero rileggere (e ripagare)
+	 * tutto. Un file che manca non si confronta: lo dice la riga quando si legge.
+	 */
+	public static function compare( int $attachment = 0 ): void {
+		$changed = false;
+		foreach ( SourceRepository::links( $attachment ) as $link ) {
+			$path = (string) get_attached_file( $link['post_id'] );
+			$md5  = is_file( $path ) ? md5_file( $path ) : false;
+			if ( false !== $md5 && $md5 !== $link['checksum'] ) {
+				SourceRepository::reset( $link['id'] );
+				$changed = true;
+			}
+		}
+		if ( $changed ) {
+			Knowledge::schedule();
+		}
+	}
+
+	/**
+	 * update_attached_file e wp_update_attachment_metadata, che Sostituisci degli Agenti AI ed Enable Media Replace
+	 * chiamano con il file nuovo già al suo posto. Con un percorso nuovo il primo vede ancora il vecchio: lo trova il
+	 * secondo.
+	 */
+	public static function attached( mixed $value, int $attachment ): mixed {
+		self::compare( $attachment );
+		return $value;
 	}
 
 	/**
@@ -119,7 +170,7 @@ final class Documents {
 	 * @return Read|string|WP_Error
 	 */
 	private static function read( string $path, string $ext ): array|string|WP_Error {
-		$text = 'docx' === $ext ? self::docx( $path ) : (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- un file della cartella protetta.
+		$text = 'docx' === $ext ? self::docx( $path ) : (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- un file della cartella protetta o della Libreria media.
 		if ( null === $text ) {
 			return __( 'This DOCX file cannot be read.', 'barrio-suite' );
 		}
@@ -175,7 +226,7 @@ final class Documents {
 				[
 					'inlineData' => [
 						'mimeType' => self::TYPES[ 'jpg' === $ext ? 'jpg|jpeg' : $ext ],
-						// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- un file della cartella protetta, nel formato di inlineData.
+						// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- un file della cartella protetta o della Libreria media, nel formato di inlineData.
 						'data'     => base64_encode( (string) file_get_contents( $path ) ),
 					],
 				],
@@ -220,33 +271,47 @@ final class Documents {
 	}
 
 	/**
-	 * Controlla un file caricato come i file dei form: peso, tipo dal contenuto e dall'estensione. Un DOCX solo se il
-	 * server ha ZipArchive, un PDF solo con l'intestazione dei PDF.
+	 * Un file caricato, controllato come i file dei form.
 	 *
 	 * @param mixed $upload Un elemento di $_FILES.
 	 * @return array{tmp_name: string, name: string, ext: string}|string Il file controllato, o il messaggio di errore.
 	 */
 	private static function check( mixed $upload ): array|string {
-		$types = class_exists( ZipArchive::class ) ? self::TYPES : array_diff_key( self::TYPES, [ 'docx' => true ] );
-		$max   = self::max();
 		$error = is_array( $upload ) ? ( $upload['error'] ?? null ) : null;
-		$file  = is_array( $upload ) && is_string( $upload['tmp_name'] ?? null ) && is_file( $upload['tmp_name'] ) ? $upload['tmp_name'] : '';
-		$size  = '' === $file ? 0 : (int) filesize( $file );
-		if ( in_array( $error, [ UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ], true ) || $size > $max ) {
-			/* translators: %s: maximum size, for example "5 MB". */
-			return sprintf( __( 'The file is too large. Maximum size: %s.', 'barrio-suite' ), size_format( $max ) );
+		if ( in_array( $error, [ UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ], true ) ) {
+			return self::too_large( self::max() );
 		}
+		$file = is_array( $upload ) && is_string( $upload['tmp_name'] ?? null ) && is_file( $upload['tmp_name'] ) ? $upload['tmp_name'] : '';
 		if ( UPLOAD_ERR_OK !== $error || '' === $file || ! is_string( $upload['name'] ?? null ) ) {
 			return __( 'The file could not be uploaded. Please try again.', 'barrio-suite' );
+		}
+		$name    = wp_basename( $upload['name'] );
+		$checked = self::verify( $file, $name, self::max(), true );
+		return is_string( $checked ) ? $checked : [
+			'tmp_name' => $file,
+			'name'     => $name,
+		] + $checked;
+	}
+
+	/**
+	 * L'estensione del file $path di nome $name, dal contenuto e dal nome: al più $max byte, non vuoto, di uno dei tipi
+	 * (le immagini solo con $images). Un DOCX solo se il server ha ZipArchive, un PDF solo con l'intestazione dei PDF.
+	 *
+	 * @return array{ext: string}|string L'estensione, o il messaggio di errore.
+	 */
+	private static function verify( string $path, string $name, int $max, bool $images ): array|string {
+		$types = array_filter( class_exists( ZipArchive::class ) ? self::TYPES : array_diff_key( self::TYPES, [ 'docx' => true ] ), static fn( string $type ): bool => $images || ! str_starts_with( $type, 'image/' ) );
+		$size  = (int) filesize( $path );
+		if ( $size > $max ) {
+			return self::too_large( $max );
 		}
 		if ( 0 === $size ) {
 			return __( 'The file is empty.', 'barrio-suite' );
 		}
-		$name    = wp_basename( $upload['name'] );
-		$checked = wp_check_filetype_and_ext( $file, sanitize_file_name( $name ), $types );
+		$checked = wp_check_filetype_and_ext( $path, sanitize_file_name( wp_basename( $name ) ), $types );
 		$ext     = strtolower( (string) $checked['ext'] );
 		// WordPress accetta come PDF un file che non riconosce: Gemini lo rifiuterebbe a ogni tentativo.
-		$pdf = 'pdf' !== $ext || str_contains( (string) file_get_contents( $file, false, null, 0, 1024 ), '%PDF-' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- il file appena caricato.
+		$pdf = 'pdf' !== $ext || str_contains( (string) file_get_contents( $path, false, null, 0, 1024 ), '%PDF-' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- l'inizio del file.
 		if ( ! $checked['type'] || '' === $ext || ! $pdf ) {
 			return sprintf(
 				/* translators: %s: allowed file extensions, for example "PDF, DOCX". */
@@ -254,11 +319,7 @@ final class Documents {
 				strtoupper( str_replace( '|', ', ', implode( ', ', array_keys( $types ) ) ) )
 			);
 		}
-		return [
-			'tmp_name' => $file,
-			'name'     => $name,
-			'ext'      => 'jpeg' === $ext ? 'jpg' : $ext,
-		];
+		return [ 'ext' => 'jpeg' === $ext ? 'jpg' : $ext ];
 	}
 
 	/**
@@ -295,6 +356,11 @@ final class Documents {
 	private static function context( mixed $context ): ?string {
 		$context = trim( mb_substr( self::clean( is_string( $context ) ? $context : '' ), 0, 500 ) );
 		return '' === $context ? null : $context;
+	}
+
+	private static function too_large( int $max ): string {
+		/* translators: %s: maximum size, for example "5 MB". */
+		return sprintf( __( 'The file is too large. Maximum size: %s.', 'barrio-suite' ), size_format( $max ) );
 	}
 
 	private static function too_long(): string {

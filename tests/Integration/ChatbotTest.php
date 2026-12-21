@@ -41,6 +41,7 @@ final class ChatbotTest extends WP_UnitTestCase {
 			],
 			Module::settings()['post_types']
 		);
+		$this->assertTrue( Module::settings()['linked'], 'The linked documents too.' );
 		$this->assertTrue( rest_validate_value_from_schema( Module::settings(), Module::schema() ), 'What the page reads, it saves.' );
 	}
 
@@ -132,7 +133,7 @@ final class ChatbotTest extends WP_UnitTestCase {
 		$data = $this->rest( 'GET', '/barrio/v1/chatbot' )->get_data();
 		$keys = array_keys( $data['settings'] );
 		sort( $keys );
-		$this->assertSame( [ 'company', 'enabled', 'floating', 'hours', 'new_tab', 'post_types', 'texts' ], $keys, 'Not the model, the rules, the limits or the conversations.' );
+		$this->assertSame( [ 'company', 'enabled', 'floating', 'hours', 'linked', 'new_tab', 'post_types', 'texts' ], $keys, 'Not the model, the rules, the limits or the conversations.' );
 		$this->assertArrayNotHasKey( 'model', $data, 'Not the model of the site either.' );
 
 		$this->assertSame( 403, $this->rest( 'PUT', '/barrio/v1/chatbot', [ 'visitor_messages' => 50 ] )->get_status() );
@@ -256,6 +257,39 @@ final class ChatbotTest extends WP_UnitTestCase {
 		$wpdb->query( "SELECT 1 FROM {$old}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$wpdb->suppress_errors( $suppress );
 		$this->assertStringContainsString( "doesn't exist", $wpdb->last_error );
+	}
+
+	// La 0005 su un sito con le fonti di prima: le righe restano e lo schema diventa quello di un sito nuovo, anche se la
+	// migrazione si ripete. Tabelle vere con un altro prefisso: delle temporanee information_schema non vede le colonne.
+	public function test_the_linked_documents_arrive_on_a_site_with_the_old_schema(): void {
+		global $wpdb;
+		remove_filter( 'query', [ $this, '_create_temporary_tables' ] );
+		remove_filter( 'query', [ $this, '_drop_temporary_tables' ] );
+		$prefix       = $wpdb->prefix;
+		$old          = "{$prefix}old_";
+		$dir          = dirname( __DIR__, 2 );
+		$wpdb->prefix = $old;
+		try {
+			( require "{$dir}/migrations/0001_ai_usage.php" )( $wpdb );
+			foreach ( glob( "{$dir}/modules/chatbot/migrations/000[1-4]_*.php" ) ?: [] as $file ) {
+				( require $file )( $wpdb );
+			}
+			$sources = Db::table( 'chatbot_sources' );
+			Db::query( "INSERT INTO {$sources} (type, post_id, lang, title, content, file, page, error, created_at, updated_at) VALUES ('post', 12, 'it', NULL, NULL, NULL, NULL, NULL, '2026-01-01', '2026-01-01'), ('file', NULL, NULL, 'Listino', 'Pagine 1-5', CONCAT(MD5('listino'), '.pdf'), 6, NULL, '2026-01-01', '2026-01-01'), ('file', NULL, 'it', 'Menu', 'Pizza 8 €', NULL, NULL, NULL, '2026-01-01', '2026-01-01'), ('file', NULL, NULL, 'Rotto', NULL, NULL, NULL, 'Not a PDF.', '2026-01-01', '2026-01-01'), ('text', NULL, NULL, 'Resi', 'Entro 30 giorni.', NULL, NULL, NULL, '2026-01-01', '2026-01-01')" );
+			$before = Db::rows( "SELECT * FROM {$sources} ORDER BY id" );
+
+			$migration = require "{$dir}/modules/chatbot/migrations/0005_linked.php";
+			$migration( $wpdb );
+			$migration( $wpdb );
+
+			$this->assertEquals( array_map( static fn( array $row ): array => $row + [ 'checksum' => null ], $before ), Db::rows( "SELECT * FROM {$sources} ORDER BY id" ) );
+			foreach ( [ 'chatbot_sources', 'chatbot_links' ] as $table ) {
+				$this->assertSame( $this->definition( $prefix, $table ), $this->definition( $old, $table ) );
+			}
+		} finally {
+			$wpdb->prefix = $prefix;
+			Db::query( "DROP TABLE IF EXISTS {$old}barrio_chatbot_links, {$old}barrio_chatbot_chunks, {$old}barrio_chatbot_conversations, {$old}barrio_chatbot_usage, {$old}barrio_chatbot_sources, {$old}barrio_ai_usage" );
+		}
 	}
 
 	public function test_the_saved_conversations_are_listed_searched_filtered_opened_and_deleted(): void {
@@ -511,6 +545,15 @@ final class ChatbotTest extends WP_UnitTestCase {
 		( new ReflectionProperty( WP_Script_Modules::class, 'done' ) )->setValue( wp_script_modules(), [] );
 		$modules = get_echo( [ wp_script_modules(), 'print_enqueued_script_modules' ] );
 		return [ wp_style_is( 'barrio-chatbot' ), str_contains( $modules, 'modules/chatbot/assets/frontend/chatbot.js' ) ? 'chatbot.js' : '' ];
+	}
+
+	// SHOW CREATE TABLE senza prefisso e contatore, una riga per colonna, chiave o vincolo, in ordine alfabetico.
+	/** @return list<string> */
+	private function definition( string $prefix, string $table ): array {
+		$create = (string) preg_replace( '/ AUTO_INCREMENT=\d+/', '', (string) ( Db::rows( "SHOW CREATE TABLE {$prefix}barrio_{$table}" )[0]['Create Table'] ?? '' ) );
+		$lines  = array_map( static fn( string $line ): string => rtrim( trim( $line ), ',' ), explode( "\n", str_replace( $prefix, '{p}', $create ) ) );
+		sort( $lines );
+		return $lines;
 	}
 
 	/** @param array<string, mixed> $body */

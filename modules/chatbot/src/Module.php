@@ -17,7 +17,7 @@ use WP_REST_Response;
  * scritti a mano), con l'AI del core. Se la risposta non è lì, lo dice e dà il contatto dell'assistenza.
  *
  * @phpstan-type Texts array{name: string, welcome: string, unknown: string, unavailable: string, notice: string, link_label: string, link_url: string}
- * @phpstan-type Settings array{enabled: bool, floating: bool, model: string, post_types: array<string, bool>, hours: bool, company: bool, rules: string, new_tab: bool, visitor_messages: int, save_conversations: bool, retention_days: int, texts: array<string, Texts>}
+ * @phpstan-type Settings array{enabled: bool, floating: bool, model: string, post_types: array<string, bool>, linked: bool, hours: bool, company: bool, rules: string, new_tab: bool, visitor_messages: int, save_conversations: bool, retention_days: int, texts: array<string, Texts>}
  */
 final class Module {
 
@@ -41,6 +41,8 @@ final class Module {
 			'page' => true,
 			'post' => true,
 		],
+		// I documenti della Libreria media linkati nei contenuti che sono fonti.
+		'linked'             => true,
 		'hours'              => true,
 		'company'            => true,
 		'rules'              => '',
@@ -57,8 +59,11 @@ final class Module {
 	public static function boot(): void {
 		add_action( 'save_post', [ Knowledge::class, 'saved' ], 10, 2 );
 		add_action( 'deleted_post', [ SourceRepository::class, 'delete_post' ] );
+		add_filter( 'update_attached_file', [ Documents::class, 'attached' ], 10, 2 );
+		add_filter( 'wp_update_attachment_metadata', [ Documents::class, 'attached' ], 10, 2 );
 		// I tipi di contenuto, il primo salvataggio, il modello degli embedding: WP-Cron ricontrolla tutto.
 		add_action( 'update_option_' . self::OPTION, [ Knowledge::class, 'schedule' ], 10, 0 );
+		add_action( 'update_option_' . self::OPTION, [ self::class, 'updated' ], 10, 2 );
 		add_action( 'update_option_' . Ai::OPTION, [ Knowledge::class, 'schedule' ], 10, 0 );
 		add_action( Knowledge::CRON, [ Knowledge::class, 'cron' ] );
 		add_action( 'rest_api_init', [ Knowledge::class, 'register' ] );
@@ -72,6 +77,8 @@ final class Module {
 		add_filter( 'barrio_admin_data', [ self::class, 'admin_data' ] );
 		add_action( 'init', [ Usage::class, 'schedule' ] );
 		add_action( Usage::CRON, [ Conversations::class, 'purge' ] );
+		// Un documento collegato sovrascritto via FTP, o da un plugin che non chiama quei due filtri.
+		add_action( Usage::CRON, [ Documents::class, 'compare' ], 10, 0 );
 		// Un giro fermato da un errore di Google riparte da solo, il giorno dopo.
 		add_action( Usage::CRON, [ Knowledge::class, 'schedule' ], 10, 0 );
 		// Le estensioni del modulo (ACF) si collegano qui, come a barrio_company_loaded.
@@ -183,6 +190,14 @@ final class Module {
 		return self::get();
 	}
 
+	// Riaccesi i documenti collegati, i contenuti già indicizzati si confrontano di nuovo per trovare i loro link: senza,
+	// tornerebbero solo modificandoli.
+	public static function updated( mixed $before, mixed $after ): void {
+		if ( ! ( ( (array) $before )['linked'] ?? true ) && ( ( (array) $after )['linked'] ?? true ) ) {
+			update_option( SourceRepository::RELINK, gmdate( 'Y-m-d H:i:s' ), false );
+		}
+	}
+
 	// Dal primo salvataggio delle impostazioni: prima i contenuti del sito non diventano fonti, e niente va a Google.
 	public static function configured(): bool {
 		return [] !== get_option( self::OPTION, [] );
@@ -255,6 +270,7 @@ final class Module {
 					'patternProperties'    => [ '^[a-z0-9_-]{1,20}$' => $switch ],
 					'additionalProperties' => false,
 				],
+				'linked'             => $switch,
 				'hours'              => $switch,
 				'company'            => $switch,
 				// Va nelle istruzioni di ogni messaggio, e si paga a ogni domanda.

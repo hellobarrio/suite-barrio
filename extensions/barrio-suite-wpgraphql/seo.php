@@ -211,8 +211,9 @@ function barrio_wpgraphql_register_seo(): void {
 }
 
 /**
- * Nelle risposte GraphQL gli URL delle pagine (barrio_seo_url) sono sull'indirizzo del frontend, se è impostato.
- * Con http o https: home_url() passa a https nelle richieste sicure anche se l'opzione dice http.
+ * Nelle risposte GraphQL gli URL delle pagine (barrio_seo_url) sono sull'indirizzo del frontend, se è impostato; i file
+ * di uploads (un documento collegato citato dal chatbot) restano su WordPress, come le immagini. Con http o https:
+ * home_url() passa a https nelle richieste sicure anche se l'opzione dice http.
  */
 function barrio_wpgraphql_frontend_url( string $url ): string {
 	// Prima di leggere l'opzione, che finché nessuno la salva costa una query.
@@ -220,7 +221,11 @@ function barrio_wpgraphql_frontend_url( string $url ): string {
 	if ( '' === $frontend ) {
 		return $url;
 	}
-	$home = (string) preg_replace( '#^https?:#i', '', untrailingslashit( (string) get_option( 'home' ) ) );
+	$bare = static fn( string $address ): string => (string) preg_replace( '#^https?:#i', '', $address );
+	if ( str_starts_with( $bare( $url ), $bare( wp_get_upload_dir()['baseurl'] ) . '/' ) ) {
+		return $url;
+	}
+	$home = $bare( untrailingslashit( (string) get_option( 'home' ) ) );
 	return preg_match( '#^https?:' . preg_quote( $home, '#' ) . '(?=$|[/?\#])#i', $url, $match ) ? $frontend . substr( $url, strlen( $match[0] ) ) : $url;
 }
 
