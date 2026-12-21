@@ -469,6 +469,7 @@ final class Changes {
 			'legal_name'              => __( 'Company name', 'barrio-suite' ),
 			'text'                    => __( 'Text', 'barrio-suite' ),
 			'content'                 => __( 'Text', 'barrio-suite' ),
+			'context'                 => __( 'Context', 'barrio-suite' ),
 			'replace'                 => __( 'Change in the text', 'barrio-suite' ),
 			'excerpt'                 => __( 'Excerpt', 'barrio-suite' ),
 			'button_label'            => __( 'Button text', 'barrio-suite' ),

@@ -611,10 +611,10 @@ altrimenti va via con la pulizia giornaliera dopo 90 giorni, come la riga, e con
 
 L'opzione `barrio_agents` (non in autoload: la leggono l'admin, il server MCP e la chat) ha una serie di interruttori
 per canale, `mcp` e `chat` (WhatsApp ha quelli della chat): per gruppo di strumenti (`content`, `media`, `menus`,
-`appearance`, `seo`, `forms`, `popups`, `banners`, `hours`, `company`, `analytics`, `site`) `read` e `write`,
-più `publish` per `content`; `analytics` e `site` hanno solo `read`. Sono tutti spenti finché non si accendono, tranne
-`web` con `search`, solo della chat: Cerca sul web e Cerca foto libere, funzioni della chat, acceso anche nei siti che
-hanno salvato gli interruttori prima che ci fosse. Lo schema è quello di `Agents\Module::schema()`.
+`appearance`, `seo`, `forms`, `popups`, `banners`, `hours`, `company`, `chatbot`, `analytics`, `site`) `read` e
+`write`, più `publish` per `content`; `analytics` e `site` hanno solo `read`. Sono tutti spenti finché non si
+accendono, tranne `web` con `search`, solo della chat: Cerca sul web e Cerca foto libere, funzioni della chat, acceso
+anche nei siti che hanno salvato gli interruttori prima che ci fosse. Lo schema è quello di `Agents\Module::schema()`.
 
 ## Modulo Chatbot
 

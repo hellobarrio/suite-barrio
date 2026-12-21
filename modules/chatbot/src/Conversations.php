@@ -22,6 +22,9 @@ final class Conversations {
 
 	private const PER_PAGE = 20;
 
+	// Le domande senza risposta date agli agenti AI, sotto il limite di claude.ai per il risultato di uno strumento.
+	private const QUESTIONS = 100;
+
 	public static function register(): void {
 		register_rest_route(
 			'barrio/v1',
@@ -85,6 +88,62 @@ final class Conversations {
 				'callback'            => [ self::class, 'get' ],
 				'permission_callback' => [ Module::class, 'can' ],
 				'args'                => [ 'id' => [ 'type' => 'integer' ] ],
+			]
+		);
+		$day = [
+			'type'    => 'string',
+			'pattern' => '^\d{4}-\d{2}-\d{2}$',
+		];
+		// Per gli agenti AI (Abilities), che non leggono le conversazioni una a una.
+		register_rest_route(
+			'barrio/v1',
+			'/chatbot/unanswered',
+			[
+				'methods'             => 'GET',
+				'callback'            => [ self::class, 'unanswered' ],
+				'permission_callback' => [ Module::class, 'can' ],
+				'args'                => [
+					'from' => $day + [ 'description' => __( 'The first day, like 2026-11-01, in the time zone of the site. Without it, the first day of this month.', 'barrio-suite' ) ],
+					'to'   => $day + [ 'description' => __( 'The last day, like 2026-11-30. Without it, today.', 'barrio-suite' ) ],
+				],
+			]
+		);
+	}
+
+	/**
+	 * Le domande senza risposta di un periodo, le più recenti per prime, ognuna con quella prima, che può spiegarla
+	 * ("e il sabato?"), e i contatori dei giorni del periodo, che ci sono anche senza Salva le conversazioni. Il giorno
+	 * è quello dell'ultimo messaggio della conversazione: i messaggi non hanno una data loro.
+	 */
+	public static function unanswered( WP_REST_Request $request ): WP_REST_Response {
+		global $wpdb;
+		$from      = (string) ( $request['from'] ?? wp_date( 'Y-m-01' ) );
+		$to        = (string) ( $request['to'] ?? wp_date( 'Y-m-d' ) );
+		$counts    = Db::rows( $wpdb->prepare( 'SELECT COALESCE(SUM(messages), 0) AS messages, COALESCE(SUM(unanswered), 0) AS unanswered FROM %i WHERE day BETWEEN %s AND %s', Db::table( 'chatbot_usage' ), $from, $to ) )[0];
+		$rows      = Db::rows( $wpdb->prepare( 'SELECT id, lang, messages, updated_at FROM %i WHERE unanswered > 0 AND updated_at BETWEEN %s AND %s ORDER BY updated_at DESC, id DESC', Db::table( 'chatbot_conversations' ), get_gmt_from_date( "{$from} 00:00:00" ), get_gmt_from_date( "{$to} 23:59:59" ) ) );
+		$questions = [];
+		foreach ( $rows as $row ) {
+			$messages = (array) json_decode( (string) $row['messages'], true );
+			// Domanda e risposta si alternano: prima di una risposta c'è la sua domanda, e due prima quella di prima.
+			foreach ( $messages as $i => $message ) {
+				if ( 'unknown' === ( $message['type'] ?? '' ) ) {
+					$questions[] = [
+						'conversation' => (int) $row['id'],
+						'date'         => self::date( (string) $row['updated_at'] ),
+						'lang'         => (string) $row['lang'],
+						'question'     => (string) ( $messages[ $i - 1 ]['text'] ?? '' ),
+						'before'       => (string) ( $messages[ $i - 3 ]['text'] ?? '' ),
+					];
+				}
+			}
+		}
+		return new WP_REST_Response(
+			[
+				'messages'   => (int) $counts['messages'],
+				'unanswered' => (int) $counts['unanswered'],
+				'saving'     => Module::settings()['save_conversations'],
+				'total'      => count( $questions ),
+				'questions'  => array_slice( $questions, 0, self::QUESTIONS ),
 			]
 		);
 	}
