@@ -12,7 +12,7 @@ use WP_Error;
  * pubblicato, senza password e di un tipo acceso (eligible()). Quando non lo è più perde i pezzi, ma la riga resta, con
  * la scelta di Accesa o Spenta, finché il contenuto non si elimina.
  *
- * @phpstan-type Row array{id: int, type: string, post_id: int|null, post_type: string|null, lang: string|null, title: string, is_enabled: bool, error: string|null, page: int|null, pending: bool, updated_at: string}
+ * @phpstan-type Row array{id: int, type: string, post_id: int|null, post_type: string|null, lang: string|null, title: string, is_enabled: bool, error: string|null, page: int|null, pending: bool, chunks: int, updated_at: string}
  * @phpstan-type Source array{id: int, type: string, post_id: int|null, lang: string|null, title: string, content: string|null, context: string|null, is_enabled: bool, page: int|null}
  */
 final class SourceRepository {
@@ -316,7 +316,7 @@ final class SourceRepository {
 	public static function all( array $types, string $model ): array {
 		global $wpdb;
 		$rows = Db::rows(
-			$wpdb->prepare( "SELECT s.id, s.type, s.post_id, p.post_type, s.lang, COALESCE(s.title, p.post_title) AS title, s.is_enabled, s.error, s.page, COALESCE(p.post_modified_gmt, s.updated_at) AS updated_at, s.hash IS NULL OR (s.type = 'post' AND s.updated_at <= p.post_modified_gmt) OR EXISTS (SELECT 1 FROM %i c WHERE c.source_id = s.id AND (c.model IS NULL OR c.model <> %s)) AS pending FROM %i s LEFT JOIN %i p ON p.ID = s.post_id", Db::table( 'chatbot_chunks' ), $model, Db::table( 'chatbot_sources' ), $wpdb->posts )
+			$wpdb->prepare( "SELECT s.id, s.type, s.post_id, p.post_type, s.lang, COALESCE(s.title, p.post_title) AS title, s.is_enabled, s.error, s.page, COALESCE(p.post_modified_gmt, s.updated_at) AS updated_at, s.hash IS NULL OR (s.type = 'post' AND s.updated_at <= p.post_modified_gmt) OR EXISTS (SELECT 1 FROM %i c WHERE c.source_id = s.id AND (c.model IS NULL OR c.model <> %s)) AS pending, (SELECT COUNT(*) FROM %i c WHERE c.source_id = s.id) AS chunks FROM %i s LEFT JOIN %i p ON p.ID = s.post_id", Db::table( 'chatbot_chunks' ), $model, Db::table( 'chatbot_chunks' ), Db::table( 'chatbot_sources' ), $wpdb->posts )
 			. " WHERE s.type <> 'post' OR " . self::eligible( $types ) . ' ORDER BY s.id DESC'
 		);
 		return array_map(
@@ -332,6 +332,8 @@ final class SourceRepository {
 				// La prossima pagina di un documento da estrarre.
 				'page'       => null === $row['page'] ? null : (int) $row['page'],
 				'pending'    => (bool) $row['pending'],
+				// Zero su una fonte pronta: il suo testo è vuoto, e il chatbot non la trova.
+				'chunks'     => (int) $row['chunks'],
 				'updated_at' => (string) $row['updated_at'],
 			],
 			$rows

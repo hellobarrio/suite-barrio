@@ -10,6 +10,7 @@ import {
 	Card,
 	Details,
 	Icon,
+	Notice,
 	SECRET_HELP,
 	Select,
 	Text,
@@ -330,30 +331,47 @@ export const aiSection = {
 			apiFetch( { path: '/barrio/v1/ai', method: 'PUT', data: draft } ),
 		] ).then( ( [ google, ai ] ) => ( { google, ai } ) ),
 	Cards: ( { data, draft, set, onNotice } ) => (
-		<Card
-			className="barrio-wide"
-			icon="lightbulb"
-			title={ __( 'Google AI', 'barrio-suite' ) }
-			description={
-				'saved' === data.google.status
-					? __(
-							'Gemini, on Vertex AI, for the features on this page and for SEO. Google bills the use to the project of the service account.',
-							'barrio-suite'
-						)
-					: __(
+		<>
+			{ 'saved' !== data.google.status && (
+				<Notice
+					notice={ {
+						status: 'info',
+						message: __(
 							'To use the AI, connect the Google service account in Barrio → Settings first.',
 							'barrio-suite'
-						)
-			}
-		>
-			<AiFields
-				google={ data.google }
-				ai={ draft }
-				setAi={ ( key ) => ( value ) =>
-					set( { ...draft, [ key ]: value } )
-				}
-				onNotice={ onNotice }
-			/>
-		</Card>
+						),
+						action: (
+							<a
+								className="barrio-button"
+								href="?page=barrio-settings"
+							>
+								<Icon name="admin-generic" />
+								<span className="barrio-button__text">
+									{ __( 'Open Settings', 'barrio-suite' ) }
+								</span>
+							</a>
+						),
+					} }
+				/>
+			) }
+			<Card
+				className="barrio-wide"
+				icon="lightbulb"
+				title={ __( 'Google AI', 'barrio-suite' ) }
+				description={ __(
+					'Gemini, on Vertex AI, for the features on this page and for SEO. Google bills the use to the project of the service account.',
+					'barrio-suite'
+				) }
+			>
+				<AiFields
+					google={ data.google }
+					ai={ draft }
+					setAi={ ( key ) => ( value ) =>
+						set( { ...draft, [ key ]: value } )
+					}
+					onNotice={ onNotice }
+				/>
+			</Card>
+		</>
 	),
 };
