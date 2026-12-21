@@ -4,7 +4,7 @@ Tags: migration, import, forms, seo, popups
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.6
+Stable tag: 0.1.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +21,10 @@ Until a module of Suite Barrio is migrated, the extension keeps the same module 
 It needs Barrio Suite.
 
 == Changelog ==
+
+= 0.1.7 =
+* Blocks: Page Break is turned off for the roles the prototype did not allow it to, like the other blocks.
+* The warnings name the new Barrio → AI → Settings page.
 
 = 0.1.6 =
 * Opening hours and ordering copied from the prototype tell a headless frontend, like a change made in their pages.

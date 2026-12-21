@@ -4,7 +4,7 @@ Tags: wpml, multilingual, translation, forms, seo
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.6
+Stable tag: 0.1.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,9 @@ Without WPML the extension does nothing; translations already saved stay in the 
 It needs Barrio Suite.
 
 == Changelog ==
+
+= 0.1.7 =
+* Chatbot: each content is read in its own language and answers the visitors of the pages of that language.
 
 = 0.1.6 =
 * No changes: released with Barrio Suite 0.1.6.
