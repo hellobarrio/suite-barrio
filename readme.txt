@@ -4,7 +4,7 @@ Tags: seo, contact form, form builder, schema, multilingual
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.6
+Stable tag: 0.1.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -112,6 +112,15 @@ The Analytics module (analyticsdata.googleapis.com, analyticsadmin.googleapis.co
 This plugin installs and updates itself and its extensions from GitHub. When WordPress checks for plugin updates, when an administrator opens Barrio → Extensions or Barrio → Settings, and at night if automatic updates are on, the site downloads `catalog.json` from the latest release of https://github.com/hellobarrio/suite-barrio (at most once an hour); installing or updating downloads the zip files of that release. No data about the site or its users is sent, apart from what any HTTP request carries (the site's IP address and the WordPress user agent). GitHub terms: https://docs.github.com/site-policy/github-terms/github-terms-of-service — privacy: https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
 
 == Changelog ==
+
+= 0.1.7 =
+* Chatbot: a new module that answers the visitors from the contents of the site, the documents (PDF, DOCX, TXT, MD and images) and the texts you give it, through Google AI; when it does not know, it says so and gives the contact. On the site it is a floating button, a block or the [barrio_chatbot] shortcode. Knowledge lists the sources, Conversations the questions without an answer, and Try shows the pieces given to the AI. It does nothing until you set it up.
+* Chatbot: who has only its permission manages the knowledge, the conversations and the texts; the model, the rules, the limits and saving the conversations are for administrators.
+* AI: a new Barrio → AI page gathers Chat, Chatbot, Agents, Alt text and their settings, in place of the AI agents, Chatbot and Alt text pages. Model, region, instructions and embedding model move there from the Google card of Barrio → Settings, where the service account stays.
+* AI: the Overview shows the requests and the tokens of each feature over time. A limit of the month for all the features, and one for each, stop the requests; what starts by itself is only counted. A notice says which features a limit has stopped.
+* AI agents: a new group of tools, Chatbot, off until you turn it on: the questions the chatbot could not answer, and its documents and texts, to add or change a text.
+* Blocks: Page Break is among the blocks a role can turn off.
+* Fixes: the text of a content is read for the chatbot as a visitor would see it; a content that fails no longer stops the others from being indexed; a role with Generate alt text but without Upload files no longer opens an empty page.
 
 = 0.1.6 =
 * Roles: a new tab in Barrio → Settings adds, renames and deletes the roles of the site and chooses what each one does: a level for each content type, a few WordPress permissions and those of every module. A content type that shares the permissions of Posts can get its own, so a role can write it and not the posts.

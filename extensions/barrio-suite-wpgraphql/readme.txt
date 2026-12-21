@@ -4,7 +4,7 @@ Tags: graphql, headless, forms, seo, popup
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.6
+Stable tag: 0.1.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,9 @@ It needs Barrio Suite.
 This extension uses no third-party service. When an administrator writes the address of the headless frontend in Barrio → Settings, the server calls that address at `/api/revalidate/` each time something the frontend shows changes, and sends the cache tags of what changed (such as `wp:uri:about`, `wp:menu`, `form_3`) and, in the `Authorization` header, the revalidation token written in the same card. No data of visitors is sent. Without an address no request leaves the site.
 
 == Changelog ==
+
+= 0.1.7 =
+* Chatbot: `hbChatbot`, the texts of the chat, and the `hbAskChatbot` mutation, with the same answers and limits as the chatbot on WordPress. The links of the answers point to the frontend, and a change of the chatbot revalidates the `wp:chatbot` tag.
 
 = 0.1.6 =
 * Forms: `HbForm` has `versionId` and `hbSubmitForm` takes it, optional, so the entry records the version the visitor read.
