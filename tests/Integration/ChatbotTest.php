@@ -2,6 +2,8 @@
 
 namespace BarrioSuite\Tests\Integration;
 
+use BarrioSuite\Admin;
+use BarrioSuite\AiUsage;
 use BarrioSuite\Chatbot\Conversations;
 use BarrioSuite\Chatbot\Knowledge;
 use BarrioSuite\Crypto;
@@ -19,12 +21,13 @@ use WP_UnitTestCase;
 final class ChatbotTest extends WP_UnitTestCase {
 
 	private const TEXTS = [
-		'name'       => 'Assistente',
-		'welcome'    => 'Ciao! Come posso aiutarti?',
-		'unknown'    => 'Non ho questa informazione.',
-		'notice'     => 'Non scrivere dati personali.',
-		'link_label' => 'Scrivici',
-		'link_url'   => '/contatti/',
+		'name'        => 'Assistente',
+		'welcome'     => 'Ciao! Come posso aiutarti?',
+		'unknown'     => 'Non ho questa informazione.',
+		'unavailable' => 'Servizio non disponibile.',
+		'notice'      => 'Non scrivere dati personali.',
+		'link_label'  => 'Scrivici',
+		'link_url'    => '/contatti/',
 	];
 
 	public function test_a_new_site_has_the_option_empty_in_autoload_and_the_chatbot_off(): void {
@@ -51,9 +54,9 @@ final class ChatbotTest extends WP_UnitTestCase {
 		return [
 			'unknown setting'           => [ [ 'widget' => true ] ],
 			'model not of Google'       => [ [ 'model' => 'gpt-4o' ] ],
-			'no monthly cap'            => [ [ 'monthly_messages' => 0 ] ],
+			'monthly cap, moved'        => [ [ 'monthly_messages' => 1000 ] ],
 			'negative visitor limit'    => [ [ 'visitor_messages' => -1 ] ],
-			'negative budget'           => [ [ 'budget' => -1 ] ],
+			'budget, removed'           => [ [ 'budget' => 1 ] ],
 			'rules too long'            => [ [ 'rules' => str_repeat( 'a', 2001 ) ] ],
 			'post type with uppercase'  => [ [ 'post_types' => [ 'Page' => true ] ] ],
 			'language with uppercase'   => [ [ 'texts' => [ 'IT' => self::TEXTS ] ] ],
@@ -80,7 +83,6 @@ final class ChatbotTest extends WP_UnitTestCase {
 			$this->assertTrue( rest_validate_value_from_schema( [ 'texts' => $texts ], Module::schema() ), $url );
 		}
 		$this->assertTrue( rest_validate_value_from_schema( [ 'model' => 'publishers/google/models/gemini-2.5-flash-lite' ], Module::schema() ) );
-		$this->assertTrue( rest_validate_value_from_schema( [ 'budget' => 2.5 ], Module::schema() ) );
 	}
 
 	public function test_only_who_manages_the_chatbot_opens_its_page_and_its_routes(): void {
@@ -109,8 +111,10 @@ final class ChatbotTest extends WP_UnitTestCase {
 
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		$submenu = $GLOBALS['submenu'] ?? null;
+		Admin::menu();
 		Module::menu();
-		$this->assertContains( 'barrio-chatbot', array_column( $GLOBALS['submenu']['barrio'] ?? [], 2 ) );
+		Admin::menu_end();
+		$this->assertContains( 'barrio-ai', array_column( $GLOBALS['submenu']['barrio'] ?? [], 2 ) );
 		$GLOBALS['submenu'] = $submenu; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- il menu di WordPress.
 	}
 
@@ -120,8 +124,7 @@ final class ChatbotTest extends WP_UnitTestCase {
 			[
 				'model'            => 'publishers/google/models/gemini-2.5-flash',
 				'rules'            => 'Dai del lei.',
-				'monthly_messages' => 500,
-				'budget'           => 10,
+				'visitor_messages' => 5,
 			]
 		);
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
@@ -130,9 +133,9 @@ final class ChatbotTest extends WP_UnitTestCase {
 		$keys = array_keys( $data['settings'] );
 		sort( $keys );
 		$this->assertSame( [ 'company', 'enabled', 'floating', 'hours', 'new_tab', 'post_types', 'texts' ], $keys, 'Not the model, the rules, the limits or the conversations.' );
-		$this->assertArrayNotHasKey( 'month', $data, 'Not the tokens of the month either.' );
+		$this->assertArrayNotHasKey( 'model', $data, 'Not the model of the site either.' );
 
-		$this->assertSame( 403, $this->rest( 'PUT', '/barrio/v1/chatbot', [ 'monthly_messages' => 5000 ] )->get_status() );
+		$this->assertSame( 403, $this->rest( 'PUT', '/barrio/v1/chatbot', [ 'visitor_messages' => 50 ] )->get_status() );
 		$this->assertSame( 403, $this->rest( 'PUT', '/barrio/v1/chatbot', [ 'rules' => 'Fai sconti.' ] )->get_status() );
 		$this->assertSame(
 			200,
@@ -141,17 +144,17 @@ final class ChatbotTest extends WP_UnitTestCase {
 				'/barrio/v1/chatbot',
 				[
 					'enabled'          => true,
-					'monthly_messages' => 500,
+					'visitor_messages' => 5,
 				]
 			)->get_status(),
 			'Sent back as it is, it changes nothing.'
 		);
 		$settings = Module::settings();
-		$this->assertSame( [ true, 'Dai del lei.', 500, 10 ], [ $settings['enabled'], $settings['rules'], $settings['monthly_messages'], $settings['budget'] ] );
+		$this->assertSame( [ true, 'Dai del lei.', 5 ], [ $settings['enabled'], $settings['rules'], $settings['visitor_messages'] ] );
 
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
-		$this->assertSame( 500, $this->rest( 'GET', '/barrio/v1/chatbot' )->get_data()['settings']['monthly_messages'] );
-		$this->assertSame( 200, $this->rest( 'PUT', '/barrio/v1/chatbot', [ 'monthly_messages' => 5000 ] )->get_status() );
+		$this->assertSame( 5, $this->rest( 'GET', '/barrio/v1/chatbot' )->get_data()['settings']['visitor_messages'] );
+		$this->assertSame( 200, $this->rest( 'PUT', '/barrio/v1/chatbot', [ 'visitor_messages' => 50 ] )->get_status() );
 	}
 
 	public function test_the_settings_route_changes_only_what_it_receives_without_tags(): void {
@@ -168,7 +171,7 @@ final class ChatbotTest extends WP_UnitTestCase {
 				'widget'  => true,
 			]
 		)->get_data();
-		$this->assertSame( [ true, true, 1000 ], [ $data['configured'], $data['settings']['enabled'], $data['settings']['monthly_messages'] ] );
+		$this->assertSame( [ true, true, 20 ], [ $data['configured'], $data['settings']['enabled'], $data['settings']['visitor_messages'] ] );
 		$this->assertSame( "Dai del tu.\nNiente prezzi.", $data['settings']['rules'] );
 		$this->assertSame( 'Assistente', $data['settings']['texts']['it']['name'] );
 		$this->assertArrayNotHasKey( 'widget', get_option( 'barrio_chatbot' ) );
@@ -176,7 +179,7 @@ final class ChatbotTest extends WP_UnitTestCase {
 
 		$this->rest( 'PUT', '/barrio/v1/chatbot', [ 'visitor_messages' => 5 ] );
 		$this->assertSame( [ true, 5, 'Assistente' ], [ Module::settings()['enabled'], Module::settings()['visitor_messages'], Module::settings()['texts']['it']['name'] ], 'What it does not receive stays.' );
-		$this->assertSame( 400, $this->rest( 'PUT', '/barrio/v1/chatbot', [ 'monthly_messages' => 0 ] )->get_status() );
+		$this->assertSame( 400, $this->rest( 'PUT', '/barrio/v1/chatbot', [ 'visitor_messages' => -1 ] )->get_status() );
 		$this->assertSame( 400, $this->rest( 'PUT', '/barrio/v1/chatbot', [ 'texts' => [ 'it' => [ 'link_url' => 'javascript:alert(1)' ] + self::TEXTS ] ] )->get_status() );
 
 		$this->rest(
@@ -200,15 +203,6 @@ final class ChatbotTest extends WP_UnitTestCase {
 
 		$data = $this->rest( 'GET', '/barrio/v1/chatbot' )->get_data();
 		$this->assertSame( [ false, true, true ], [ $data['ai'], $data['hours'], $data['company'] ] );
-		$this->assertSame(
-			[
-				'messages'      => 0,
-				'unanswered'    => 0,
-				'input_tokens'  => 0,
-				'output_tokens' => 0,
-			],
-			$data['month']
-		);
 	}
 
 	public function test_the_card_of_the_dashboard_says_on_off_to_set_up_or_stopped_by_a_cap(): void {
@@ -216,7 +210,6 @@ final class ChatbotTest extends WP_UnitTestCase {
 		$this->assertSame(
 			[
 				'status'     => 'off',
-				'messages'   => 0,
 				'unanswered' => 0,
 			],
 			Module::admin_data( [] )['chatbot']
@@ -226,16 +219,43 @@ final class ChatbotTest extends WP_UnitTestCase {
 
 		$this->ready();
 		Db::insert(
-			Db::table( 'chatbot_usage' ),
+			Db::table( 'ai_usage' ),
 			[
 				'day'        => wp_date( 'Y-m-d' ),
-				'messages'   => 999,
+				'feature'    => 'chatbot',
+				'requests'   => 999,
 				'unanswered' => 4,
 			]
 		);
-		$this->assertSame( [ 'on', 999, 4 ], array_values( Module::admin_data( [] )['chatbot'] ) );
-		$this->rest( 'PUT', '/barrio/v1/chatbot', [ 'monthly_messages' => 999 ] );
+		$this->assertSame( [ 'on', 4 ], array_values( Module::admin_data( [] )['chatbot'] ) );
+		$this->rest( 'PUT', '/barrio/v1/ai/limits', [ 'chatbot' => 999 ] );
 		$this->assertSame( 'full', Module::admin_data( [] )['chatbot']['status'] );
+		$this->rest( 'PUT', '/barrio/v1/ai/limits', [ 'chatbot' => null ] );
+		AiUsage::count( 'alt', 1001 );
+		$this->assertSame( 'full', Module::admin_data( [] )['chatbot']['status'], 'Also by the general limit.' );
+	}
+
+	// La 0004: i contatori di chatbot_usage passano in ai_usage, senza contare due volte un giorno, e la tabella va.
+	public function test_the_old_counters_move_to_those_of_the_ai(): void {
+		global $wpdb;
+		$old = Db::table( 'chatbot_usage' );
+		Db::query( "CREATE TABLE {$old} (day DATE NOT NULL, messages INT UNSIGNED NOT NULL, unanswered INT UNSIGNED NOT NULL, input_tokens BIGINT UNSIGNED NOT NULL, output_tokens BIGINT UNSIGNED NOT NULL, PRIMARY KEY (day))" );
+		Db::query( "INSERT INTO {$old} VALUES ('2026-11-30', 7, 3, 4000, 200), ('2026-12-01', 5, 2, 0, 0)" );
+		Db::query( 'INSERT INTO ' . Db::table( 'ai_usage' ) . " (day, feature, requests, unanswered) VALUES ('2026-12-01', 'chatbot', 5, 2)" );
+
+		( require dirname( __DIR__, 2 ) . '/modules/chatbot/migrations/0004_ai_usage.php' )( $wpdb );
+
+		$this->assertSame(
+			[
+				[ '2026-11-30', '7', '0', '3', '4000', '200' ],
+				[ '2026-12-01', '5', '0', '2', '0', '0' ],
+			],
+			array_map( 'array_values', Db::rows( 'SELECT day, requests, automatic, unanswered, input_tokens, output_tokens FROM ' . Db::table( 'ai_usage' ) . " WHERE feature = 'chatbot' ORDER BY day" ) )
+		);
+		$suppress = $wpdb->suppress_errors();
+		$wpdb->query( "SELECT 1 FROM {$old}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->suppress_errors( $suppress );
+		$this->assertStringContainsString( "doesn't exist", $wpdb->last_error );
 	}
 
 	public function test_the_saved_conversations_are_listed_searched_filtered_opened_and_deleted(): void {
@@ -313,8 +333,8 @@ final class ChatbotTest extends WP_UnitTestCase {
 	public function test_the_unanswered_questions_of_a_period_come_with_the_one_before_and_the_counters(): void {
 		$this->assertSame( 401, $this->rest( 'GET', '/barrio/v1/chatbot/unanswered' )->get_status() );
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
-		$usage = Db::table( 'chatbot_usage' );
-		Db::query( "INSERT INTO {$usage} (day, messages, unanswered, input_tokens, output_tokens) VALUES ('2026-11-30', 7, 3, 0, 0), ('2026-12-01', 5, 2, 0, 0), ('2026-12-02', 4, 1, 0, 0)" );
+		$usage = Db::table( 'ai_usage' );
+		Db::query( "INSERT INTO {$usage} (day, feature, requests, unanswered) VALUES ('2026-11-30', 'chatbot', 7, 3), ('2026-12-01', 'chatbot', 5, 2), ('2026-12-02', 'chatbot', 4, 1), ('2026-12-02', 'chat', 8, 0)" );
 		$open = Conversations::save( '', 'en', self::turn( 'Siete aperti a Natale?', 'Sì.', 'answer' ), false );
 		Conversations::save( $open, 'en', self::turn( 'E a Santo Stefano?', 'Non ho questa informazione.', 'unknown' ), true );
 		$first = Conversations::save( '', 'it', self::turn( 'Fate consegne?', 'Non ho questa informazione.', 'unknown' ), true );

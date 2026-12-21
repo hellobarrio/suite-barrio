@@ -15,7 +15,7 @@
 						label: __( 'Chatbot', 'barrio-suite' ),
 					},
 					__(
-						'The chatbot shows up here on the site, when it is on in Barrio → Chatbot.',
+						'The chatbot shows up here on the site, when it is on in Barrio → AI → Chatbot.',
 						'barrio-suite'
 					)
 				)

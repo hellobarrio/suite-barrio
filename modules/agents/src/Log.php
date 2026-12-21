@@ -8,7 +8,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 
 /**
- * Il registro delle chiamate (docs/database.md), tenuto 90 giorni, la sua tabella in Barrio → Agenti AI e Annulla.
+ * Il registro delle chiamate (docs/database.md), tenuto 90 giorni, la sua tabella in Barrio → AI → Agenti e Annulla.
  *
  * @phpstan-import-type Revert from Undo
  */
@@ -296,12 +296,6 @@ final class Log {
 				'change' => $change,
 			]
 		);
-	}
-
-	// L'ultima chiamata, per la Bacheca.
-	public static function last(): ?string {
-		global $wpdb;
-		return Db::var( $wpdb->prepare( 'SELECT MAX(created_at) FROM %i', Db::table( 'agents_log' ) ) );
 	}
 
 	// Una data UTC del database nel formato e nel fuso del sito.

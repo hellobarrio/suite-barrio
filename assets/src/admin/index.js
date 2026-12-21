@@ -5,30 +5,10 @@ import { createRoot, useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import {
-	AGENTS,
-	AgentsChat,
-	AgentsLog,
-	agentsData,
-	agentsSection,
-} from '../../../modules/agents/assets/src/Agents.js';
-import { whatsappSection } from '../../../modules/agents/assets/src/Whatsapp.js';
-import {
-	ALT,
-	AltText,
-	altSection,
-} from '../../../modules/alt/assets/src/Alt.js';
-import {
 	ANALYTICS,
 	Overview,
 	analyticsSection,
 } from '../../../modules/analytics/assets/src/Analytics.js';
-import {
-	CHATBOT,
-	ChatbotConversations,
-	chatbotSection,
-	usageSection,
-} from '../../../modules/chatbot/assets/src/Chatbot.js';
-import { ChatbotKnowledge } from '../../../modules/chatbot/assets/src/Knowledge.js';
 import {
 	BANNERS,
 	BannersTab,
@@ -52,6 +32,7 @@ import {
 	PopupsTab,
 } from '../../../modules/popups/assets/src/Popups.js';
 import { seoPage } from '../../../modules/seo/assets/src/seo/Seo.js';
+import { aiPage } from '../ai/Ai.js';
 import { contentsPage } from '../contents/Contents.js';
 import { Dashboard } from '../dashboard/Dashboard.js';
 import { Extensions } from '../extensions/Extensions.js';
@@ -69,12 +50,6 @@ const params = new URLSearchParams( window.location.search );
 const HOURS_SECTIONS = [ hoursSection ];
 const COMPANY_SECTIONS = [ companySection ];
 const PERFORMANCE_SECTIONS = [ performanceSection ];
-const CHATBOT_SECTIONS = [ chatbotSection ];
-const USAGE_SECTIONS = [ usageSection ];
-const AGENTS_SECTIONS = [
-	agentsSection,
-	...( window.barrioAdmin.whatsapp ? [ whatsappSection ] : [] ),
-];
 
 // La scheda Impostazioni di un modulo. Si chiama una volta per pagina, qui sotto: le sezioni restano lo stesso array.
 const settingsTab = ( ...sections ) =>
@@ -112,6 +87,7 @@ const PAGES = {
 	},
 	'barrio-forms': formsPage,
 	'barrio-seo': seoPage,
+	'barrio-ai': aiPage,
 	'barrio-contents': contentsPage,
 	'barrio-performance': {
 		title: PERFORMANCE.title,
@@ -155,22 +131,6 @@ const PAGES = {
 					[ '', __( 'General', 'barrio-suite' ), General ],
 					[ 'roles', __( 'Roles', 'barrio-suite' ), Roles ],
 				] }
-			/>
-		),
-	},
-	'barrio-alt': {
-		title: ALT.title,
-		description: __(
-			'The alternative text of the images, written by Google AI looking at each image: from the image details, in bulk or after the upload.',
-			'barrio-suite'
-		),
-		page: (
-			<Tabs
-				page="barrio-alt"
-				tabs={ [
-					[ '', __( 'Images', 'barrio-suite' ), AltText ],
-					settingsTab( altSection ),
-				].filter( Boolean ) }
 			/>
 		),
 	},
@@ -223,87 +183,6 @@ const PAGES = {
 		),
 		page: <General title={ COMPANY.title } sections={ COMPANY_SECTIONS } />,
 	},
-	'barrio-agents': {
-		title: AGENTS.title,
-		description: __(
-			'An AI client through MCP, such as Claude Code, or Gemini in the chat, reads and changes the site with the permissions of its user and only with the tools turned on.',
-			'barrio-suite'
-		),
-		// Chi ha solo la chat non ha schede.
-		page: agentsData?.manage ? (
-			<Tabs
-				page="barrio-agents"
-				tabs={ [
-					[
-						'',
-						AGENTS.title,
-						() => (
-							<General
-								title={ AGENTS.title }
-								sections={ AGENTS_SECTIONS }
-							/>
-						),
-					],
-					agentsData.chat && [
-						'chat',
-						__( 'Chat', 'barrio-suite' ),
-						AgentsChat,
-					],
-					[ 'log', __( 'Log', 'barrio-suite' ), AgentsLog ],
-				].filter( Boolean ) }
-			/>
-		) : (
-			<AgentsChat />
-		),
-	},
-	'barrio-chatbot': {
-		title: CHATBOT.title,
-		description: __(
-			'Answers the visitors of the site only with its contents, the documents and the texts you give it; when it does not know, it says so and gives your contact. The questions of the visitors go to Google AI.',
-			'barrio-suite'
-		),
-		page: (
-			<Tabs
-				page="barrio-chatbot"
-				tabs={ [
-					[
-						'',
-						CHATBOT.title,
-						() => (
-							<General
-								title={ CHATBOT.title }
-								sections={ CHATBOT_SECTIONS }
-							/>
-						),
-					],
-					[
-						'knowledge',
-						__( 'Knowledge', 'barrio-suite' ),
-						ChatbotKnowledge,
-					],
-					[
-						'conversations',
-						__( 'Conversations', 'barrio-suite' ),
-						ChatbotConversations,
-					],
-					// Costi e privacy: come le Impostazioni degli altri moduli.
-					window.barrioAdmin.canManageOptions && [
-						'usage',
-						__( 'Limits and usage', 'barrio-suite' ),
-						() => (
-							<General
-								title={ __(
-									'Limits and usage',
-									'barrio-suite'
-								) }
-								sections={ USAGE_SECTIONS }
-							/>
-						),
-					],
-				].filter( Boolean ) }
-			/>
-		),
-	},
 };
 // La messa online è una vista della Bacheca: niente voce di menu.
 if ( params.has( 'launch' ) ) {
@@ -332,7 +211,7 @@ const base = document.title;
 // è, o Barrio Suite nella Bacheca, con la versione. Anche la scheda del browser dice la scheda o l'elemento aperto.
 function Admin() {
 	const [ trail, setTrail ] = useState( {} );
-	const last = ( trail.item ?? trail.tab )?.label;
+	const last = ( trail.item ?? trail.view ?? trail.tab )?.label;
 	useEffect( () => {
 		document.title = last ? `${ last } ‹ ${ base }` : base;
 	}, [ last ] );

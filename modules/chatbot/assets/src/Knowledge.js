@@ -1,6 +1,6 @@
-// La scheda Conoscenza di Barrio → Chatbot: le fonti (contenuti del sito, documenti, testi) con GET /chatbot/sources,
-// i documenti e i testi in una modale, e sotto i tipi di contenuto, Orari e Dati aziendali, che si salvano subito come
-// Accendi e Spegni delle fonti.
+// La scheda Conoscenza di Barrio → AI → Chatbot: le fonti (contenuti del sito, documenti, testi) con GET
+// /chatbot/sources, i documenti e i testi in una modale, e sotto i tipi di contenuto, Orari e Dati aziendali, che si
+// salvano subito come Accendi e Spegni delle fonti.
 import apiFetch from '@wordpress/api-fetch';
 import { getSettings, gmdateI18n } from '@wordpress/date';
 import { useEffect, useId, useRef, useState } from '@wordpress/element';
@@ -455,7 +455,7 @@ const INITIAL = {
 	lang: '',
 };
 
-// Aggiungi un testo, dalle Conversazioni: ?tab=knowledge&text=<la domanda senza risposta>.
+// Aggiungi un testo, dalle Conversazioni: &view=knowledge&text=<la domanda senza risposta>.
 const asked = () => {
 	const params = new URLSearchParams( window.location.search );
 	const title = params.get( 'text' );
@@ -752,7 +752,7 @@ export function ChatbotKnowledge() {
 					notice={ {
 						status: 'info',
 						message: __(
-							'To use the chatbot, set up Google AI in Barrio → Settings.',
+							'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.',
 							'barrio-suite'
 						),
 					} }

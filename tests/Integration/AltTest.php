@@ -4,6 +4,7 @@ namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Alt\Module;
 use BarrioSuite\Crypto;
+use BarrioSuite\Database\Db;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_UnitTestCase;
@@ -56,7 +57,13 @@ final class AltTest extends WP_UnitTestCase {
 		if ( 'https://oauth2.googleapis.com/token' !== $url ) {
 			$this->requests[] = json_decode( $args['body'], true );
 			$text             = array_shift( $this->answers ) ?? '{"alt":"Un lago tra le montagne"}';
-			$body             = [ 'candidates' => [ [ 'content' => [ 'parts' => [ [ 'text' => $text ] ] ] ] ] ];
+			$body             = [
+				'candidates'    => [ [ 'content' => [ 'parts' => [ [ 'text' => $text ] ] ] ] ],
+				'usageMetadata' => [
+					'promptTokenCount'     => 300,
+					'candidatesTokenCount' => 10,
+				],
+			];
 		}
 		return [
 			'headers'  => [],
@@ -106,6 +113,21 @@ final class AltTest extends WP_UnitTestCase {
 		// Il pulsante genera anche sopra un alt scritto: si vede prima di salvare.
 		$this->request( 'POST', "/barrio/v1/alt/{$typed}" );
 		$this->assertCount( 2, $this->requests );
+		$this->assertSame( [ '2', '0', '600', '20' ], $this->counted(), 'Without Google, not counted.' );
+	}
+
+	public function test_a_limit_stops_the_button_and_the_bulk_but_not_the_upload(): void {
+		update_option( 'barrio_ai_limits', [ 'alt' => 1 ] );
+		update_option( 'barrio_alt', [ 'on_upload' => true ] );
+		$image = $this->image( 'canola.jpg' );
+		$this->assertSame( 200, $this->request( 'POST', "/barrio/v1/alt/{$image}" )->get_status() );
+
+		$error = $this->request( 'POST', "/barrio/v1/alt/{$image}", [ 'save' => true ] );
+		$this->assertSame( [ 429, 'barrio_ai_limit' ], [ $error->get_status(), $error->as_error()->get_error_code() ] );
+		$this->assertCount( 1, $this->requests );
+		do_action( 'barrio_alt_generate', $image );
+		$this->assertSame( 'Un lago tra le montagne', get_post_meta( $image, '_wp_attachment_image_alt', true ) );
+		$this->assertSame( [ '1', '1', '600', '20' ], $this->counted(), 'After the upload, outside the limits.' );
 	}
 
 	public function test_an_image_in_a_content_with_an_empty_alt_takes_the_one_of_the_library(): void {
@@ -379,7 +401,7 @@ final class AltTest extends WP_UnitTestCase {
 		delete_option( 'barrio_ai' );
 
 		$this->assertStringContainsString( "disabled='disabled'", $this->button( $image ) );
-		$this->assertStringContainsString( 'Barrio → Settings', $this->button( $image ) );
+		$this->assertStringContainsString( 'Barrio → AI → Settings', $this->button( $image ) );
 		$this->assertTrue( wp_script_is( 'barrio-alt' ) );
 		$this->assertSame( 'barrio_ai_setup', $this->request( 'POST', "/barrio/v1/alt/{$image}" )->as_error()->get_error_code() );
 	}
@@ -391,6 +413,11 @@ final class AltTest extends WP_UnitTestCase {
 	// Il campo "Genera con AI" nei dettagli dell'immagine, come lo stampa la finestra dei media.
 	private function button( int $image ): string {
 		return (string) ( get_compat_media_markup( $image, [ 'in_modal' => true ] )['item'] ?? '' );
+	}
+
+	/** @return list<string> Richieste, automatiche e token di oggi. */
+	private function counted(): array {
+		return array_values( Db::rows( 'SELECT requests, automatic, input_tokens, output_tokens FROM ' . Db::table( 'ai_usage' ) )[0] ?? [] );
 	}
 
 	/** @param array<string, mixed> $params */

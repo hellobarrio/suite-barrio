@@ -181,17 +181,17 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
 
 - **Backup e ripristino**: `mysqldump` (e `wp db export`) salva FK e CHECK; nel ripristino i controlli FK sono
   disattivati, quindi l'ordine delle tabelle non conta. Provato su MySQL 8.0 e MariaDB 10.5 ripristinando il dump di
-  tutte le 26 tabelle, con i dati, con il prefisso cambiato (`wp_` → `nx_`) nello stesso database: 18 FK e 98 CHECK per
-  prefisso (form 14 e 24, popup 1 e 8, banner 1 e 6, redirect 5 CHECK, colonne 9 CHECK, agenti AI 1 e 20, chatbot 1 e
-  26), senza conflitti di nomi e funzionanti, con le FK ripristinate che puntano alle tabelle ripristinate. I vettori di
-  `agents_embeddings` e `chatbot_chunks`, binari, tornano uguali byte per byte. MariaDB conta 12 CHECK
-  in più per prefisso: i `JSON_VALID` che aggiunge da sola alle colonne JSON, con il nome della colonna, che lì è unico
+  tutte le 26 tabelle, con i dati, con il prefisso cambiato (`wp_` → `nx_`) nello stesso database: 18 FK e 100 CHECK
+  per prefisso (form 14 e 24, popup 1 e 8, banner 1 e 6, redirect 5 CHECK, colonne 9 CHECK, agenti AI 1 e 20, chatbot 1
+  e 25, `ai_usage` del core 3 CHECK), senza conflitti di nomi e funzionanti, con le FK ripristinate che puntano alle
+  tabelle ripristinate. I vettori di `agents_embeddings` e `chatbot_chunks`, binari, tornano uguali byte per byte.
+  MariaDB conta 12 CHECK in più per prefisso: i `JSON_VALID` che aggiunge da sola alle colonne JSON, con il nome della colonna, che lì è unico
   per tabella.
 - **Cambio di prefisso con `RENAME TABLE`** (lo fanno alcuni plugin): InnoDB aggiorna da solo i riferimenti delle FK,
   ma i nomi dei vincoli restano con il prefisso vecchio. Funziona; crea problemi solo se nello stesso database si
   installa un altro WordPress con il prefisso vecchio, perché i nomi dei vincoli andrebbero in conflitto.
 - **Da MySQL a MariaDB e ritorno**: il dump delle 26 tabelle con i dati fatto su MySQL 8.0 si importa su MariaDB 10.5
-  senza errori, e quello di MariaDB 10.5 su MySQL 8.0: 18 FK e 98 CHECK da tutte e due le parti (su MySQL, dal dump di
+  senza errori, e quello di MariaDB 10.5 su MySQL 8.0: 18 FK e 100 CHECK da tutte e due le parti (su MySQL, dal dump di
   MariaDB, anche i suoi 12 `JSON_VALID`), stesse righe, vincoli funzionanti. Così passano anche i plugin di migrazione
   (Duplicator, WP Migrate), che copiano lo schema com'è. Anche un modulo spento migra il suo database
   (`Plugin::boot()`): le sue tabelle restano nel dump, e con i CHECK `REGEXP` di prima il dump non si importava. Il
@@ -584,8 +584,8 @@ in `CASCADE` (`bae_chat_fk`): i pezzi vanno via con la conversazione, che la pag
   lungo un multiplo di 4 byte come le dimensioni dei modelli (`bae_bytes_chk`). Una riga occupa poco più di 1 KB: sul
   sito di prova, dopo `OPTIMIZE TABLE`, 71 pezzi stanno in 80 KB di dati e 32 KB di indici. Tutti e due o nessuno
   (`bae_embedded_chk`): senza, il vettore manca ancora. Un vettore di un altro modello si ricalcola come uno che manca,
-  così cambiare il modello in Barrio → Impostazioni (`Ai::embedding()`, `gemini-embedding-2` se non se ne sceglie uno)
-  non mescola vettori diversi.
+  così cambiare il modello in Barrio → AI → Impostazioni (`Ai::embedding()`, `gemini-embedding-2` se non se ne sceglie
+  uno) non mescola vettori diversi.
 - **`created_at`**: il passo della chat che ha scritto il messaggio. Le conversazioni che c'erano prima della `0006`
   hanno i loro pezzi con l'ultimo passo (`updated_at`): la data dei messaggi non c'è. La `0006` li scrive con
   `Embeddings::add()`, con la stessa regola dei messaggi corti.
@@ -601,6 +601,9 @@ per giro, e intanto la ricerca trova solo quelli del modello nuovo. La ricerca l
 scelto nel periodo chiesto, a blocchi di 1000 righe per `id`, tranne quelli della conversazione in corso, e fa il
 prodotto scalare in PHP, tra interi, confrontandolo con la soglia per 127²: il costo cresce con i pezzi dei 90 giorni
 di un utente, e oltre le decine di migliaia servirà un database con i vettori.
+
+I messaggi della chat e i loro token sono in `ai_usage` del core, con `feature` `chat` ([Core ed
+estensioni](#core-ed-estensioni)).
 
 Fuori dal database, le copie dei media: prima di sostituire o eliminare un file dei media `Agents\Library` lo copia in
 `uploads/barrio-suite/agents/{nome}`, con un nome casuale di 32 caratteri esadecimali, protetta come la cartella dei
@@ -618,8 +621,9 @@ anche nei siti che hanno salvato gli interruttori prima che ci fosse. Lo schema 
 
 ## Modulo Chatbot
 
-Quattro tabelle ([`modules/chatbot/migrations/0001_tables.php`](../modules/chatbot/migrations/0001_tables.php); la
-`0002` assegna `barrio_manage_chatbot` ai soli amministratori, la `0003` crea l'opzione vuota), con le regole sopra. I
+Tre tabelle ([`modules/chatbot/migrations/0001_tables.php`](../modules/chatbot/migrations/0001_tables.php); la `0002`
+assegna `barrio_manage_chatbot` ai soli amministratori, la `0003` crea l'opzione vuota, la `0004` copia i contatori di
+`chatbot_usage`, che la `0001` crea ancora, in `ai_usage` del core ed elimina la tabella), con le regole sopra. I
 vincoli sono in `SchemaTest`. Un NULL non fa fallire un CHECK: ciò che un tipo di fonte deve avere è scritto
 `IS NOT NULL`.
 
@@ -668,13 +672,10 @@ costerebbe troppo.
   modello che ha calcolato il vettore e il vettore in int8, tutti e due o nessuno; un vettore di un altro modello si
   ricalcola. L'indice `model` serve a trovare i pezzi da calcolare.
 
-`chatbot_usage` ha una riga per giorno nel fuso del sito (`day`, la chiave), con i messaggi, quelli senza risposta, mai
-più dei messaggi (`bcu_unanswered_chk`), e i token di ingresso e di uscita. Si scrive con
-`INSERT … ON DUPLICATE KEY UPDATE`, atomico: due risposte insieme non perdono un messaggio. Conta ogni domanda arrivata
-a Google, anche quando Google risponde con un errore (senza risposta e senza token); quelle fermate da un controllo non
-contano. I token di uscita comprendono i pensieri dei modelli che ragionano, che si pagano come la risposta. I tetti
-del mese sono la somma dei suoi giorni; le righe oltre 13 mesi le toglie la pulizia giornaliera
-(`barrio_chatbot_purge`).
+Le domande e i loro token sono in `ai_usage` del core, con `feature` `chatbot` ([Core ed
+estensioni](#core-ed-estensioni)): ogni domanda arrivata a Google, anche quando Google risponde con un errore (senza
+risposta e senza token), e Prova; quelle fermate da un controllo non contano. Trascrizione e Contesto dei documenti sono
+richieste automatiche.
 
 `chatbot_conversations` ha le conversazioni dei visitatori, solo con Salva le conversazioni acceso. Nessuna colonna dice
 chi ha scritto: niente IP, user agent o pagina.
@@ -692,26 +693,48 @@ chi ha scritto: niente IP, user agent o pagina.
   all'elenco e alla pulizia giornaliera, che toglie una conversazione dopo i giorni scelti dall'ultimo messaggio.
 
 L'opzione `barrio_chatbot` (in autoload: la legge ogni pagina per il pulsante) ha `enabled` (spento), `floating`,
-`model` (vuoto: quello di Barrio → Impostazioni), `post_types` (`{tipo: acceso}`; senza scelta accesi pagine e
-articoli, e un tipo assente è spento, perché può essere riservato), `hours` e `company`, `rules`, `new_tab`, i limiti
-`visitor_messages` (al giorno per visitatore, 20; 0 nessuno) e `monthly_messages` (1.000, almeno 1: un tetto c'è
-sempre), il budget del mese in euro `budget` con i prezzi per milione di token `price_input` e `price_output` (0:
-nessun budget), `save_conversations` (spento), `retention_days` (90; 0 finché non si eliminano) e `texts`, i testi per
-lingua (`{lingua: {name, welcome, unknown, notice, link_label, link_url}}`, `link_url` anche `mailto:` e `tel:`). Lo
-schema è quello di `Chatbot\Module::schema()`.
+`model` (vuoto: quello di Barrio → AI → Impostazioni), `post_types` (`{tipo: acceso}`; senza scelta accesi pagine e
+articoli, e un tipo assente è spento, perché può essere riservato), `hours` e `company`, `rules`, `new_tab`, il limite
+`visitor_messages` (al giorno per visitatore, 20; 0 nessuno), `save_conversations` (spento), `retention_days` (90; 0
+finché non si eliminano) e `texts`, i testi per lingua (`{lingua: {name, welcome, unknown, unavailable, notice,
+link_label, link_url}}`, `unavailable` quando lo ferma un limite o un errore di Google, `link_url` anche `mailto:` e
+`tel:`). Lo schema è quello di `Chatbot\Module::schema()`.
 
 ## Core ed estensioni
 
-Nessuna tabella. Le opzioni hanno tutte il prefisso `barrio_`, così la disinstallazione con i dati le trova insieme
+Una tabella, `ai_usage` ([`migrations/0001_ai_usage.php`](../migrations/0001_ai_usage.php)): le migrazioni del core
+sono nella cartella `migrations/` del plugin, con il `Migrator` dei moduli (`barrio_core_db_version`), e girano prima
+di quelle dei moduli: finché non sono fatte, i moduli restano spenti. I vincoli sono in `SchemaTest`.
+
+`ai_usage` ha le richieste a Google AI e i loro token (`AiUsage`), una riga per giorno nel fuso del sito e funzione
+(`day` e `feature`, la chiave). Si scrive con `INSERT … ON DUPLICATE KEY UPDATE`, atomico: due richieste insieme non
+perdono niente.
+
+- **`feature`**: `chatbot`, `chat` (degli Agenti AI, anche da WhatsApp), `alt` (Testi alternativi) o `seo` (Genera di
+  SEO) (`bau_feature_chk`, un CHECK con `IN`, come gli altri senza REGEXP).
+- **`requests`**: le richieste che contano nei limiti: una domanda al chatbot, un messaggio nuovo della chat,
+  un'immagine dal pulsante, dalla massa o dallo strumento degli agenti, un Genera.
+- **`automatic`**: le richieste partite da sole, fuori dai limiti: il testo alternativo dopo il caricamento, la
+  trascrizione e il Contesto dei documenti del chatbot.
+- **`unanswered`**: le domande del chatbot senza risposta, mai più di `requests` (`bau_unanswered_chk`), solo del
+  chatbot (`bau_chatbot_chk`).
+- **`input_tokens` e `output_tokens`**: quelli che Google fa pagare, di tutte le richieste; i token di uscita
+  comprendono i pensieri dei modelli che ragionano. Della chat anche Cerca sul web. Gli embedding non si contano.
+
+I limiti del mese si confrontano con la somma di `requests` dei suoi giorni. Le righe oltre 13 mesi le toglie la
+pulizia giornaliera del core (`barrio_ai_purge`), che la disattivazione del plugin toglie.
+
+Le opzioni hanno tutte il prefisso `barrio_`, così la disinstallazione con i dati le trova insieme
 alle tabelle, e così i meta degli utenti per sito (`update_user_option()`, `{prefix}barrio_*`); i segreti sono cifrati
 con `Crypto` e la REST non li restituisce.
 
 | Opzione | Autoload | Cosa contiene |
 |---|---|---|
 | `barrio_disabled_modules` | Sì | I moduli spenti (`Modules`), letti a ogni richiesta. La crea vuota `Plugin::boot()`, non l'attivazione, che in una rete gira su un sito solo |
-| `barrio_{modulo}_db_version` | Sì | La versione del database di ogni modulo, scritta dal `Migrator` dopo ogni migrazione |
+| `barrio_core_db_version`, `barrio_{modulo}_db_version` | Sì | La versione del database del core e di ogni modulo, scritta dal `Migrator` dopo ogni migrazione |
 | `barrio_google` | No | Il service account, cifrato. Il token d'accesso è un transient cifrato (`barrio_google_token_{md5}`) |
-| `barrio_ai` | No | Modello, regione e istruzioni dell'AI, e il modello degli embedding |
+| `barrio_ai` | No | Modello, regione e istruzioni dell'AI, e il modello degli embedding (Barrio → AI → Impostazioni) |
+| `barrio_ai_limits` | No | I limiti delle richieste del mese per tutto il sito (`AiUsage`, Barrio → AI → Impostazioni): `general`, da 1 a 1.000.000, e uno per funzione, `chatbot`, `chat`, `alt` e `seo`, lo stesso o `null`, che lascia solo il generale; senza scelta generale 2.000, chatbot 1.000, gli altri `null`. Nessun limite sui token, che si contano soltanto |
 | `barrio_smtp`, `barrio_smtp_password` | No | L'SMTP di tutte le email del sito; la password in un'opzione a parte, cifrata |
 | `barrio_launch_skipped` | No | I passaggi saltati della messa online |
 | `barrio_delete_data` | No | Se la disinstallazione elimina i dati: la legge solo `uninstall.php` |

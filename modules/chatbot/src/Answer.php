@@ -3,6 +3,7 @@
 namespace BarrioSuite\Chatbot;
 
 use BarrioSuite\Ai;
+use BarrioSuite\AiUsage;
 use BarrioSuite\Company;
 use BarrioSuite\Hours;
 use BarrioSuite\I18n;
@@ -112,14 +113,15 @@ final class Answer {
 	}
 
 	/**
-	 * Una domanda nella lingua $lang della pagina. Con un controllo che ferma, o un errore di Google, risponde il messaggio
-	 * fisso con il contatto; si contano solo i messaggi arrivati a Google.
+	 * Una domanda nella lingua $lang della pagina. Con il chatbot spento o senza l'AI risponde il messaggio fisso con il
+	 * contatto; fermata da un limite o da un errore di Google, il testo di non disponibile, anche lui con il contatto. Si
+	 * contano solo i messaggi arrivati a Google.
 	 *
 	 * @param list<Message> $history Dal browser, che potrebbe inventarla: riguarda solo la conversazione di chi la inventa.
 	 * @param string        $token   La conversazione salvata, se c'è.
 	 * @param string|null   $ip      Per il limite per visitatore; null: nessun limite.
-	 * @param bool          $test    Prova, nell'admin: anche con il chatbot spento e senza conversazioni salvate, ma nei
-	 *                               tetti del mese, che conta come le domande dei visitatori (non tra quelle senza
+	 * @param bool          $test    Prova, nell'admin: anche con il chatbot spento e senza conversazioni salvate, ma nel
+	 *                               tetto del mese, che conta come le domande dei visitatori (non tra quelle senza
 	 *                               risposta); in più i pezzi dati al modello, con il punteggio e se li ha citati, e
 	 *                               l'errore di Google.
 	 * @return Reply|Tested|WP_Error
@@ -132,13 +134,16 @@ final class Answer {
 		}
 		$settings = Module::settings();
 		$texts    = Module::texts( $lang );
-		if ( ! $test && ( ! $settings['enabled'] || ! Ai::is_ready() || Visitor::limited( 'chatbot', $ip, $settings['visitor_messages'], DAY_IN_SECONDS ) || Usage::full( $settings ) ) ) {
+		if ( ! $test && ( ! $settings['enabled'] || ! Ai::is_ready() ) ) {
 			return self::reply( 'unknown', $texts );
 		}
-		if ( $test && Usage::full( $settings ) ) {
-			return self::reply( 'unknown', $texts ) + [
+		if ( ! $test && ( Visitor::limited( 'chatbot', $ip, $settings['visitor_messages'], DAY_IN_SECONDS ) || AiUsage::full( 'chatbot' ) ) ) {
+			return self::reply( 'unknown', $texts, $texts['unavailable'] );
+		}
+		if ( $test && AiUsage::full( 'chatbot' ) ) {
+			return self::reply( 'unknown', $texts, $texts['unavailable'] ) + [
 				'pieces' => [],
-				'error'  => __( 'A limit of the month is reached, and Try counts in it like the visitors.', 'barrio-suite' ),
+				'error'  => __( 'The AI requests of this month are used up, and Try counts in them like the visitors: an administrator can raise the limits in Barrio → AI → Settings.', 'barrio-suite' ),
 			];
 		}
 		// Con il limite spento non si tiene neanche l'hash dell'IP.
@@ -176,8 +181,17 @@ final class Answer {
 		$language = is_string( $json['language'] ?? null ) ? strtolower( substr( $json['language'], 0, 2 ) ) : '';
 		$foreign  = 'unknown' === $said && '' !== $language && ! str_starts_with( $lang, $language ) && mb_strlen( $text ) <= 2 * mb_strlen( $texts['unknown'] );
 		$used     = 'answer' === $type ? array_values( $cited ) : [];
-		$reply    = self::reply( $type, $texts, 'unknown' !== $type || $foreign ? $text : '', $used );
-		Usage::count( ! $test && 'unknown' === $type, is_wp_error( $answer ) ? 0 : $answer['input'], is_wp_error( $answer ) ? 0 : $answer['output'] );
+		$reply    = self::reply(
+			$type,
+			$texts,
+			match ( true ) {
+				is_wp_error( $answer ) => $texts['unavailable'],
+				'unknown' !== $type || $foreign => $text,
+				default => '',
+			},
+			$used
+		);
+		AiUsage::count( 'chatbot', 1, is_wp_error( $answer ) ? 0 : $answer['input'], is_wp_error( $answer ) ? 0 : $answer['output'], unanswered: ! $test && 'unknown' === $type );
 		if ( $test ) {
 			$found = [];
 			foreach ( $pieces as $i => $piece ) {

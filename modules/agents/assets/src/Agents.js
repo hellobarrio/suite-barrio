@@ -1,6 +1,6 @@
-// La pagina Barrio → Agenti AI (modules/agents/src/Module.php): il collegamento di un client MCP e gli interruttori
-// degli strumenti, con un solo Salva; la chat con Gemini, che è tutta la pagina per chi ha solo quella; il registro
-// delle chiamate. E la card della Bacheca.
+// Le schede Agenti e Chat di Barrio → AI (modules/agents/src/Module.php): il collegamento di un client MCP e gli
+// interruttori degli strumenti, con un solo Salva; la chat con Gemini, che è tutta la pagina per chi ha solo quella; il
+// registro delle chiamate.
 import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 import {
@@ -24,7 +24,6 @@ import {
 	Icon,
 	Loading,
 	Menu,
-	ModuleCard,
 	Notice,
 	RemoveButton,
 	SectionHead,
@@ -37,13 +36,11 @@ import { WhatsappChat } from './Whatsapp.js';
 
 // Anche nella card Moduli di Barrio → Impostazioni.
 export const AGENTS = {
-	icon: 'superhero-alt',
 	title: __( 'AI agents', 'barrio-suite' ),
 	description: __(
 		'An AI client through MCP, such as Claude Code, or Gemini in a chat, reads and changes the site',
 		'barrio-suite'
 	),
-	color: 'linear-gradient(135deg, #312e81, #6d28d9)',
 };
 
 // Module::admin_data(), a chi gestisce gli agenti o usa la chat, con il modulo acceso. mcp lo aggiunge
@@ -1074,7 +1071,7 @@ export function AgentsChat() {
 					notice={ {
 						status: 'info',
 						message: __(
-							'To use the chat, set up Google AI in Barrio → Settings.',
+							'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.',
 							'barrio-suite'
 						),
 					} }
@@ -1096,7 +1093,7 @@ export function AgentsChat() {
 						action: agentsData.manage && (
 							<a
 								className="barrio-button"
-								href="?page=barrio-agents"
+								href="?page=barrio-ai&tab=agents"
 							>
 								<Icon name="admin-tools" />
 								<span className="barrio-button__text">
@@ -1861,47 +1858,5 @@ export function AgentsLog() {
 				] }
 			/>
 		</div>
-	);
-}
-
-// Nella Bacheca: il server (a chi ha solo la chat, la chat), i gruppi accesi e l'ultima chiamata. Il registro è una
-// scheda della pagina.
-export function AgentsCard() {
-	if ( ! agentsData ) {
-		return null;
-	}
-	return (
-		<ModuleCard
-			module={ AGENTS }
-			stats={ [
-				agentsData.manage
-					? [
-							__( 'Server', 'barrio-suite' ),
-							mcp?.adapter
-								? __( 'Ready', 'barrio-suite' )
-								: __( 'To install', 'barrio-suite' ),
-						]
-					: [
-							__( 'Chat', 'barrio-suite' ),
-							agentsData.chat.ai
-								? __( 'Ready', 'barrio-suite' )
-								: __( 'To set up', 'barrio-suite' ),
-						],
-				[
-					__( 'Groups on', 'barrio-suite' ),
-					sprintf(
-						/* translators: 1: tool groups turned on; 2: all the tool groups. */
-						__( '%1$d of %2$d', 'barrio-suite' ),
-						agentsData.on,
-						agentsData.groups
-					),
-				],
-				[
-					__( 'Last activity', 'barrio-suite' ),
-					agentsData.last || '—',
-				],
-			] }
-			actions={ [ [ AGENTS.title, '?page=barrio-agents', AGENTS.icon ] ] }
-		/>
 	);
 }

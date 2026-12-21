@@ -3,6 +3,7 @@
 namespace BarrioSuite\Seo\Api;
 
 use BarrioSuite\Ai;
+use BarrioSuite\AiUsage;
 use BarrioSuite\I18n;
 use BarrioSuite\Seo\Llms;
 use BarrioSuite\Seo\Meta;
@@ -52,6 +53,10 @@ final class RestGenerate {
 
 	// Dal testo che manda il pannello, anche non salvato.
 	public static function meta( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$limited = AiUsage::limited( 'seo' );
+		if ( $limited ) {
+			return $limited;
+		}
 		$lang = I18n::resolve( $request['lang'] );
 		$site = I18n::in( $lang, static fn(): string => Meta::text( get_bloginfo( 'name' ) ) );
 		// Il <title> completo, con il separatore e il nome del sito, sta in 60 caratteri.
@@ -79,7 +84,7 @@ final class RestGenerate {
 				],
 			]
 		);
-		$json = is_wp_error( $json ) ? $json : json_decode( $json, true );
+		$json = is_wp_error( $json ) ? $json : json_decode( self::counted( $json ), true );
 		if ( ! is_array( $json ) ) {
 			return $json instanceof WP_Error ? $json : new WP_Error( 'barrio_ai_json', __( 'The answer of Google is not valid. Try again, or choose another model.', 'barrio-suite' ), [ 'status' => 502 ] );
 		}
@@ -103,11 +108,21 @@ final class RestGenerate {
 
 	// L'introduzione in una lingua, da ciò che llms.txt contiene già.
 	public static function llms( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$limited = AiUsage::limited( 'seo' );
+		if ( $limited ) {
+			return $limited;
+		}
 		$text = Ai::generate(
 			'Write the introduction of the llms.txt file of this website, in the language of the locale ' . I18n::locale( I18n::resolve( $request['lang'] ) ) . ': '
 			. 'two to four sentences that say what the site is, who it is for and what it offers, so that AI assistants such as ChatGPT, Gemini and Claude understand the site and cite it. '
 			. "Plain text only: no headings, lists, links or Markdown.\n\nThe llms.txt file now:\n" . Llms::get( false )['text']
 		);
-		return is_wp_error( $text ) ? $text : new WP_REST_Response( [ 'text' => sanitize_textarea_field( $text ) ] );
+		return is_wp_error( $text ) ? $text : new WP_REST_Response( [ 'text' => sanitize_textarea_field( self::counted( $text ) ) ] );
+	}
+
+	/** @param array{text: string, input: int, output: int} $answer */
+	private static function counted( array $answer ): string {
+		AiUsage::count( 'seo', 1, $answer['input'], $answer['output'] );
+		return $answer['text'];
 	}
 }

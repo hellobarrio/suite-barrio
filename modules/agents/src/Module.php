@@ -103,15 +103,13 @@ final class Module {
 		return current_user_can( self::CAP );
 	}
 
-	// Si apre anche con la sola chat, che allora è la sola scheda (Agents.js).
 	public static function menu(): void {
-		Admin::add_page( 'barrio-agents', __( 'AI agents', 'barrio-suite' ), current_user_can( self::CAP ) ? self::CAP : self::CHAT_CAP );
+		Admin::ai_tab( self::CAP, self::CHAT_CAP );
 	}
 
 	/**
-	 * In window.barrioAdmin.agents, per la pagina e la card della Bacheca: i gruppi accesi per almeno un canale su
-	 * quelli dei moduli accesi, l'ultima chiamata, se l'utente gestisce gli agenti e, se usa la chat, se l'AI è pronta e
-	 * quanto pesano al più i file che allega (0: non può allegarne).
+	 * In window.barrioAdmin.agents, per la pagina e la card AI della Bacheca: se l'utente gestisce gli agenti e, se usa
+	 * la chat, se l'AI è pronta e quanto pesano al più i file che allega (0: non può allegarne).
 	 * Senza, il JavaScript sa che il modulo è spento.
 	 *
 	 * @param array<string, mixed> $data
@@ -122,22 +120,15 @@ final class Module {
 		if ( ! self::can() && ! $chat ) {
 			return $data;
 		}
-		$groups   = array_keys( Abilities::tools() );
-		$settings = self::settings();
-		$on       = array_filter( $groups, static fn( string $group ): bool => (bool) array_filter( $settings, static fn( array $channel ): bool => in_array( true, $channel[ $group ], true ) ) );
-		$last     = Log::last();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- solo quale pagina si carica.
-		$here = 'barrio-agents' === sanitize_key( wp_unslash( $_GET['page'] ?? '' ) );
+		$here = 'barrio-ai' === sanitize_key( wp_unslash( $_GET['page'] ?? '' ) );
 		return $data + [
 			'agents' => [
-				'on'     => count( $on ),
-				'groups' => count( $groups ),
-				'last'   => $last ? Log::date( $last ) : '',
 				'manage' => self::can(),
 				'chat'   => $chat ? [
 					'ai'     => Ai::is_ready(),
 					'files'  => Chat::attachable() ? wp_max_upload_size() : 0,
-					// Solo nella pagina della chat: chiederlo alle rotte costa a ogni pagina Barrio.
+					// Solo nella pagina AI: chiederlo alle rotte costa a ogni pagina Barrio.
 					'groups' => $here ? Chat::groups() : [],
 				] : null,
 			],

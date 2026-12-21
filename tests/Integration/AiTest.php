@@ -3,6 +3,7 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Ai;
+use BarrioSuite\AiUsage;
 use BarrioSuite\Google;
 use BarrioSuite\Seo\Admin;
 use BarrioSuite\Seo\Editor;
@@ -473,6 +474,21 @@ final class AiTest extends WP_UnitTestCase {
 		$this->assertSame( 'Google answered with error 403. Vertex AI API has not been used in project hotel-lago.', $disabled->as_error()->get_error_message() );
 		$this->assertStringContainsString( '(SAFETY)', $this->request( 'POST', '/barrio/v1/seo/generate' )->as_error()->get_error_message() );
 		$this->assertSame( 'barrio_ai_json', $this->request( 'POST', '/barrio/v1/seo/generate' )->as_error()->get_error_code() );
+		$this->assertSame( 1, AiUsage::month()['seo'], 'Only an answer of Google, even one not valid.' );
+	}
+
+	public function test_a_limit_stops_generate_before_google(): void {
+		$this->configure();
+		update_option( 'barrio_ai_limits', [ 'seo' => 1 ] );
+		$this->responses[] = $this->answer( '{"title":"x","description":"","keywords":[]}' );
+		$this->assertSame( 200, $this->request( 'POST', '/barrio/v1/seo/generate' )->get_status() );
+
+		$calls = count( $this->requests );
+		foreach ( [ '/barrio/v1/seo/generate', '/barrio/v1/seo/generate/llms' ] as $route ) {
+			$error = $this->request( 'POST', $route );
+			$this->assertSame( [ 429, 'barrio_ai_limit' ], [ $error->get_status(), $error->as_error()->get_error_code() ], $route );
+		}
+		$this->assertCount( $calls, $this->requests );
 	}
 
 	public function test_the_llms_introduction_is_written_from_the_llms_file(): void {

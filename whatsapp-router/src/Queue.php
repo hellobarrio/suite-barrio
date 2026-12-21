@@ -461,7 +461,7 @@ final class Queue {
 			$waiting
 				/* translators: Link is the first button of the link template, as WhatsApp shows it */
 				? __( 'Just one step left: tap Link in the message above.', 'barrio-whatsapp-router' )
-				: __( 'Hi! Your number is not linked to any site yet. Link it from your site, in Barrio → AI agents → Chat, then write to me here.', 'barrio-whatsapp-router' )
+				: __( 'Hi! Your number is not linked to any site yet. Link it from your site, in Barrio → AI → Chat, then write to me here.', 'barrio-whatsapp-router' )
 		);
 	}
 

@@ -188,19 +188,20 @@ final class Ai {
 	}
 
 	/**
-	 * Il testo che il modello scelto scrive per $prompt, con la descrizione del sito in fondo. $config va in
-	 * generationConfig: per esempio la risposta in JSON con il suo schema. $parts va prima del testo: per esempio
-	 * un'immagine, [ 'inlineData' => [ 'mimeType' => 'image/jpeg', 'data' => base64 ] ].
+	 * Il testo che il modello scelto scrive per $prompt, con la descrizione del sito in fondo, e i token che Google fa
+	 * pagare. $config va in generationConfig: per esempio la risposta in JSON con il suo schema. $parts va prima del
+	 * testo: per esempio un'immagine, [ 'inlineData' => [ 'mimeType' => 'image/jpeg', 'data' => base64 ] ].
 	 *
 	 * @param array<string, mixed>       $config
 	 * @param list<array<string, mixed>> $parts
+	 * @return array{text: string, input: int, output: int}|WP_Error
 	 */
-	public static function generate( string $prompt, array $config = [], array $parts = [] ): string|WP_Error {
+	public static function generate( string $prompt, array $config = [], array $parts = [] ): array|WP_Error {
 		$instructions = self::settings()['instructions'];
 		if ( '' !== $instructions ) {
 			$prompt .= "\n\n" . self::ABOUT . $instructions;
 		}
-		$body = self::content(
+		return self::ask(
 			[
 				'contents' => [
 					[
@@ -210,15 +211,15 @@ final class Ai {
 				],
 			] + ( $config ? [ 'generationConfig' => $config ] : [] )
 		);
-		return is_wp_error( $body ) ? $body : self::text( $body );
 	}
 
 	/**
 	 * Una ricerca con Google Search (Grounding with Google Search): la risposta del modello scelto e le sue fonti, una
-	 * per sito, con il dominio come titolo e l'indirizzo, un rimando di Google. Vertex AI non mette googleSearch insieme
-	 * alle funzioni, quindi per la chat è una richiesta a parte, senza la conversazione né la descrizione del sito.
+	 * per sito, con il dominio come titolo e l'indirizzo, un rimando di Google, e i token che Google fa pagare. Vertex AI
+	 * non mette googleSearch insieme alle funzioni, quindi per la chat è una richiesta a parte, senza la conversazione né
+	 * la descrizione del sito.
 	 *
-	 * @return array{text: string, sources: list<array{title: string, url: string}>}|WP_Error
+	 * @return array{text: string, sources: list<array{title: string, url: string}>, input: int, output: int}|WP_Error
 	 */
 	public static function search( string $query ): array|WP_Error {
 		$body = self::content(
@@ -254,7 +255,7 @@ final class Ai {
 		return [
 			'text'    => $text,
 			'sources' => array_values( $sources ),
-		];
+		] + self::tokens( $body );
 	}
 
 	/**
@@ -273,8 +274,7 @@ final class Ai {
 
 	/**
 	 * Una richiesta di generateContent così com'è, senza la descrizione del sito, al modello $model (vuoto: quello
-	 * scelto), che aspetta al più $timeout secondi: il testo della risposta e i token che Google fa pagare. I pensieri
-	 * dei modelli che ragionano si pagano come la risposta.
+	 * scelto), che aspetta al più $timeout secondi: il testo della risposta e i token che Google fa pagare.
 	 *
 	 * @param array<string, mixed> $body
 	 * @return array{text: string, input: int, output: int}|WP_Error
@@ -288,9 +288,18 @@ final class Ai {
 		if ( is_wp_error( $text ) ) {
 			return $text;
 		}
+		return [ 'text' => $text ] + self::tokens( $response );
+	}
+
+	/**
+	 * I token che Google fa pagare per una risposta: i pensieri dei modelli che ragionano si pagano come la risposta.
+	 *
+	 * @param array<string, mixed> $response
+	 * @return array{input: int, output: int}
+	 */
+	private static function tokens( array $response ): array {
 		$usage = (array) ( $response['usageMetadata'] ?? [] );
 		return [
-			'text'   => $text,
 			'input'  => (int) ( $usage['promptTokenCount'] ?? 0 ),
 			'output' => (int) ( $usage['candidatesTokenCount'] ?? 0 ) + (int) ( $usage['thoughtsTokenCount'] ?? 0 ),
 		];
@@ -316,11 +325,11 @@ final class Ai {
 
 	/**
 	 * Un turno di una conversazione: $body è la richiesta di generateContent (contents, tools, systemInstruction…),
-	 * con la descrizione del sito in fondo alle istruzioni. Le parti del modello vanno rimandate come sono arrivate:
-	 * i modelli che ragionano vogliono indietro le firme dei loro pensieri.
+	 * con la descrizione del sito in fondo alle istruzioni: il turno del modello e i token che Google fa pagare. Le parti
+	 * del modello vanno rimandate come sono arrivate: i modelli che ragionano vogliono indietro le firme dei loro pensieri.
 	 *
 	 * @param array<string, mixed> $body
-	 * @return array{role: 'model', parts: list<array<string, mixed>>}|WP_Error
+	 * @return array{content: array{role: 'model', parts: list<array<string, mixed>>}, input: int, output: int}|WP_Error
 	 */
 	public static function turn( array $body ): array|WP_Error {
 		$instructions = self::settings()['instructions'];
@@ -340,9 +349,11 @@ final class Ai {
 			}
 		}
 		return $parts ? [
-			'role'  => 'model',
-			'parts' => $parts,
-		] : self::empty( $response );
+			'content' => [
+				'role'  => 'model',
+				'parts' => $parts,
+			],
+		] + self::tokens( $response ) : self::empty( $response );
 	}
 
 	/**
@@ -356,7 +367,7 @@ final class Ai {
 	public static function embed( string $text, bool $query = false, string $title = '' ): array|WP_Error {
 		$account = Google::account();
 		if ( null === $account ) {
-			return new WP_Error( 'barrio_ai_setup', __( 'Set up Google AI in Barrio → Settings: the service account and the model.', 'barrio-suite' ), [ 'status' => 400 ] );
+			return new WP_Error( 'barrio_ai_setup', __( 'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.', 'barrio-suite' ), [ 'status' => 400 ] );
 		}
 		$region   = self::settings()['location'];
 		$location = match ( true ) {
@@ -455,7 +466,7 @@ final class Ai {
 		$account  = Google::account();
 		$model    = $model ?: $settings['model'];
 		if ( null === $account || '' === $model ) {
-			return new WP_Error( 'barrio_ai_setup', __( 'Set up Google AI in Barrio → Settings: the service account and the model.', 'barrio-suite' ), [ 'status' => 400 ] );
+			return new WP_Error( 'barrio_ai_setup', __( 'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.', 'barrio-suite' ), [ 'status' => 400 ] );
 		}
 		// Senza una regione, l'endpoint globale: Google sceglie quella con capacità libera.
 		$location = $settings['location'] ?: 'global';

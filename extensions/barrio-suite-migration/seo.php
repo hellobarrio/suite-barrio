@@ -152,7 +152,7 @@ function barrio_migration_seo_unknown( array &$warnings ): void {
  */
 function barrio_migration_seo_ai( array &$report ): ?string {
 	if ( array_filter( array_map( 'get_option', [ 'suite_barrio_advisor_api_key', 'suite_barrio_advisor_gemini_key', 'suite_barrio_llms_api_key', 'suite_barrio_llms_gemini_key' ] ) ) ) {
-		$report['warnings'][] = 'AI: the API keys of Suite Barrio are not migrated. Barrio Suite connects to Google with a service account: add it in Barrio → Settings and choose the model.';
+		$report['warnings'][] = 'AI: the API keys of Suite Barrio are not migrated. Barrio Suite connects to Google with a service account: add it in Barrio → Settings and choose the model in Barrio → AI → Settings.';
 	}
 	$keywords     = trim( (string) get_option( 'suite_barrio_advisor_keywords' ) );
 	$instructions = implode(

@@ -896,7 +896,7 @@ final class QueueTest extends WP_UnitTestCase {
 			}
 		);
 
-		$this->assertSame( [ 'Hi! Your number is not linked to any site yet. Link it from your site, in Barrio → AI agents → Chat, then write to me here.' ], $this->texts() );
+		$this->assertSame( [ 'Hi! Your number is not linked to any site yet. Link it from your site, in Barrio → AI → Chat, then write to me here.' ], $this->texts() );
 		$this->assertSame( [], $this->typings() );
 		$this->assertSame( array_fill( 0, 6, 'done' ), $GLOBALS['wpdb']->get_col( $GLOBALS['wpdb']->prepare( 'SELECT status FROM %i', Schema::table( 'messages' ) ) ) );
 		$this->assertSame( 1, substr_count( $log, 'got the answer' ) );

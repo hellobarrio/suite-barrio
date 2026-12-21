@@ -41,3 +41,13 @@ test( 'an item in the first tab follows the page', () => {
 		[ 'Barrio Suite', 'Form', 'Contatti' ]
 	);
 } );
+
+test( 'the tab of the second level follows the one of the first', () => {
+	assert.deepEqual(
+		crumbs( 'barrio-ai', 'AI', {
+			view: { label: 'Conoscenza', href: 'ignored' },
+			tab: { label: 'Chatbot', href: '?page=barrio-ai&tab=chatbot' },
+		} ).map( ( crumb ) => crumb.label ),
+		[ 'Barrio Suite', 'AI', 'Chatbot', 'Conoscenza' ]
+	);
+} );

@@ -3064,8 +3064,8 @@ a.barrio-badge {
 
 /*
  * Statistiche (modules/analytics): i 5 numeri, l'andamento e gli elenchi con le
- * barre. Visualizzazioni in blu e utenti in arancio, distinguibili anche da chi
- * non vede il rosso e il verde.
+ * barre. La prima curva in blu e la seconda in arancio, distinguibili anche da
+ * chi non vede il rosso e il verde.
  */
 .barrio-numbers {
 	display: grid;
@@ -3123,12 +3123,20 @@ a.barrio-badge {
 	position: relative;
 }
 
-.barrio-chart .is-views {
+.barrio-chart .is-series-0 {
 	--barrio-series: var(--barrio-accent);
 }
 
-.barrio-chart .is-users {
+.barrio-chart .is-series-1 {
 	--barrio-series: #b45309;
+}
+
+.barrio-chart .is-series-2 {
+	--barrio-series: #008a5e;
+}
+
+.barrio-chart .is-series-3 {
+	--barrio-series: #b8629a;
 }
 
 .barrio-chart__legend {
@@ -3156,7 +3164,7 @@ a.barrio-badge {
 	content: "";
 }
 
-.barrio-chart .is-users::before {
+.barrio-chart .is-series-1::before {
 	background: repeating-linear-gradient(90deg, var(--barrio-series) 0 4px, transparent 4px 8px);
 }
 
@@ -3192,7 +3200,7 @@ a.barrio-badge {
 	stroke-linejoin: round;
 }
 
-.barrio-chart__line.is-users {
+.barrio-chart__line.is-series-1 {
 	stroke-dasharray: 4 6;
 }
 

@@ -3,6 +3,7 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Admin;
+use BarrioSuite\Alt\Module as Alt;
 use BarrioSuite\Forms\Module;
 use BarrioSuite\Plugin;
 use BarrioSuite\Popups\Module as Popups;
@@ -59,6 +60,31 @@ final class PluginTest extends WP_UnitTestCase {
 			],
 			$shown
 		);
+	}
+
+	// Barrio → AI: a chi apre la scheda di un modulo dell'AI acceso, e sempre agli amministratori.
+	public function test_the_ai_page_is_for_who_opens_one_of_its_tabs(): void {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		$names = [ 'menu', 'submenu', '_registered_pages', '_parent_pages', 'admin_page_hooks', '_wp_submenu_nopriv' ];
+		$saved = array_map( static fn( string $name ): mixed => $GLOBALS[ $name ] ?? null, $names );
+		$shown = function ( string $role, bool $alt ) use ( $names ): bool {
+			foreach ( $names as $name ) {
+				$GLOBALS[ $name ] = []; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- i menu di WordPress.
+			}
+			wp_set_current_user( self::factory()->user->create( [ 'role' => $role ] ) );
+			Admin::menu();
+			if ( $alt ) {
+				Alt::menu();
+			}
+			Admin::menu_end();
+			return in_array( 'barrio-ai', array_column( $GLOBALS['submenu']['barrio'] ?? [], 2 ), true );
+		};
+
+		$this->assertSame( [ false, true, false, true ], [ $shown( 'contributor', true ), $shown( 'author', true ), $shown( 'author', false ), $shown( 'administrator', false ) ], 'Alt text off, the authors do not see it.' );
+
+		foreach ( $names as $index => $name ) {
+			$GLOBALS[ $name ] = $saved[ $index ]; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- i menu di WordPress.
+		}
 	}
 
 	// In CI gira su MySQL 8.0 e MariaDB 10.5, le versioni minime.

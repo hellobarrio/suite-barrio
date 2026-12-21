@@ -3,6 +3,7 @@
 namespace BarrioSuite\Agents;
 
 use BarrioSuite\Ai;
+use BarrioSuite\AiUsage;
 use BarrioSuite\Database\Db;
 use WP_Error;
 use WP_REST_Request;
@@ -188,6 +189,12 @@ final class Chat {
 			if ( $files && ! self::attachable() ) {
 				return new WP_Error( 'barrio_agents_chat_files', __( 'You cannot attach files: it takes the permission to upload files and the Write switch of Media turned on for the chat.', 'barrio-suite' ), [ 'status' => 403 ] );
 			}
+			// Solo i messaggi nuovi: la risposta a un messaggio già contato finisce anche oltre il limite.
+			$limited = AiUsage::limited( 'chat' );
+			if ( $limited ) {
+				return $limited;
+			}
+			AiUsage::count( 'chat', 1 );
 			$shown   = [];
 			$replies = [];
 			// Un messaggio al posto di Conferma (su WhatsApp i pulsanti non fermano la tastiera), se non è un sì, annulla le
@@ -266,10 +273,12 @@ final class Chat {
 				],
 			];
 		} elseif ( 'user' === ( $last['role'] ?? null ) ) {
-			$model = Ai::turn( self::body( self::undone( $contents, $chat['messages'] ?? [] ), $tools ) );
-			if ( is_wp_error( $model ) ) {
-				return $model;
+			$turn = Ai::turn( self::body( self::undone( $contents, $chat['messages'] ?? [] ), $tools ) );
+			if ( is_wp_error( $turn ) ) {
+				return $turn;
 			}
+			AiUsage::count( 'chat', 0, $turn['input'], $turn['output'] );
+			$model = $turn['content'];
 			$added = [ $model ];
 			$text  = trim( implode( '', array_column( array_filter( $model['parts'], static fn( array $part ): bool => empty( $part['thought'] ) ), 'text' ) ) );
 			$shown = '' === $text ? [] : [
@@ -974,6 +983,11 @@ final class Chat {
 			// "Riprova tra poco" farebbe riprovare il modello, e aspettare un altro minuto chi scrive.
 			if ( is_wp_error( $result ) && str_contains( $result->get_error_message(), 'timed out' ) ) {
 				$result = new WP_Error( 'barrio_agents_search_timeout', 'The web search timed out: tell the user, and do not search the web again in this conversation unless the user asks.' );
+			}
+			// I token nelle statistiche, non al modello.
+			if ( ! is_wp_error( $result ) ) {
+				AiUsage::count( 'chat', 0, $result['input'], $result['output'] );
+				unset( $result['input'], $result['output'] );
 			}
 			// Le fonti anche a chi ha chiesto, come vuole Google.
 			return [ $result, is_wp_error( $result ) || ! $result['sources'] ? null : [ 'sources' => $result['sources'] ] ];

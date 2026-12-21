@@ -7,6 +7,7 @@
 		"package.json",
 		"languages",
 		"src",
+		"migrations",
 		"assets/src",
 		"assets/icon.svg",
 		"build",

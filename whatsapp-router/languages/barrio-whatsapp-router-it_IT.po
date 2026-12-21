@@ -96,10 +96,6 @@ msgid "The tables of the router are missing: WordPress could not create them. Ch
 msgstr "Mancano le tabelle dell'instradatore: WordPress non le ha potute creare. Controlla che l'utente del database possa creare tabelle, poi ricarica questa pagina."
 
 #: src/Admin.php:397
-msgid "The connection key of the site, shown only now: paste it in the WhatsApp card of Barrio → AI agents, on that site."
-msgstr "La chiave di collegamento del sito, mostrata solo ora: incollala nella card WhatsApp di Barrio → Agenti AI, su quel sito."
-
-#: src/Admin.php:397
 #: src/Admin.php:400
 msgid "Connection key"
 msgstr "Chiave di collegamento"
@@ -492,10 +488,6 @@ msgstr "Mi spiace, vocali, posizioni, contatti e sticker non arrivano al sito. S
 msgid "Just one step left: tap Link in the message above."
 msgstr "Manca solo un passo: tocca Collega nel messaggio qui sopra."
 
-#: src/Queue.php:464
-msgid "Hi! Your number is not linked to any site yet. Link it from your site, in Barrio → AI agents → Chat, then write to me here."
-msgstr "Ciao! Il tuo numero non è ancora collegato a nessun sito. Collegalo dal tuo sito, in Barrio → Agenti AI → Chat, e poi scrivimi pure qui."
-
 #: src/Reply.php:228
 msgid "and more"
 msgstr "e altro"
@@ -533,3 +525,11 @@ msgstr "Nessun messaggio ricevuto nelle ultime 24 ore."
 #: src/Admin.php:388
 msgid "WhatsApp is not set up yet: no message arrives or leaves until the Settings tab has the phone number ID, the access token, the app secret and the link template."
 msgstr "WhatsApp non è ancora configurato: nessun messaggio arriva o parte finché nella scheda Impostazioni mancano l'ID del numero di telefono, il token d'accesso, la chiave segreta dell'app o il modello del collegamento."
+
+#: src/Admin.php:397
+msgid "The connection key of the site, shown only now: paste it in the WhatsApp card of Barrio → AI → Agents, on that site."
+msgstr "La chiave di collegamento del sito, mostrata solo ora: incollala nella card WhatsApp di Barrio → AI → Agenti, su quel sito."
+
+#: src/Queue.php:464
+msgid "Hi! Your number is not linked to any site yet. Link it from your site, in Barrio → AI → Chat, then write to me here."
+msgstr "Ciao! Il tuo numero non è ancora collegato a nessun sito. Collegalo dal tuo sito, in Barrio → AI → Chat, e poi scrivimi pure qui."

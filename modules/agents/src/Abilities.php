@@ -664,11 +664,11 @@ final class Abilities {
 				'group'       => 'chatbot',
 				'module'      => 'chatbot',
 				'label'       => __( 'Update a chatbot text', 'barrio-suite' ),
-				'description' => __( 'Changes the title, text or context given of one text of the chatbot, the others stay as they are. The text goes whole. Documents change only from Barrio → Chatbot.', 'barrio-suite' ),
+				'description' => __( 'Changes the title, text or context given of one text of the chatbot, the others stay as they are. The text goes whole. Documents change only from Barrio → AI → Chatbot.', 'barrio-suite' ),
 				'route'       => '/barrio/v1/chatbot/sources/(?P<id>\d+)',
 				'method'      => 'PUT',
 				'schema'      => static fn(): array => self::text( false ),
-				'check'       => static fn( array $input ): ?WP_Error => in_array( SourceRepository::get( (int) $input['id'] )['type'] ?? null, [ SourceType::Text->value, null ], true ) ? null : new WP_Error( 'barrio_agents_not_text', __( 'This is not a text: documents change only from Barrio → Chatbot, the contents of the site with the tools of the contents.', 'barrio-suite' ), [ 'status' => 400 ] ),
+				'check'       => static fn( array $input ): ?WP_Error => in_array( SourceRepository::get( (int) $input['id'] )['type'] ?? null, [ SourceType::Text->value, null ], true ) ? null : new WP_Error( 'barrio_agents_not_text', __( 'This is not a text: documents change only from Barrio → AI → Chatbot, the contents of the site with the tools of the contents.', 'barrio-suite' ), [ 'status' => 400 ] ),
 				'destructive' => true,
 			],
 			'analytics-get'        => [

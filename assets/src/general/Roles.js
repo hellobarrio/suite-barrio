@@ -81,7 +81,7 @@ const MODULE_CAPS = {
 	barrio_generate_alt: [
 		__( 'Generate alt text', 'barrio-suite' ),
 		__(
-			'Write the alt text of the images they can edit with Google AI, in Barrio → Alt text and in the image details. They also need Upload files.',
+			'Write the alt text of the images they can edit with Google AI, in Barrio → AI → Alt text and in the image details. They also need Upload files.',
 			'barrio-suite'
 		),
 	],
@@ -144,21 +144,21 @@ const MODULE_CAPS = {
 	barrio_manage_agents: [
 		__( 'Manage AI agents', 'barrio-suite' ),
 		__(
-			'In Barrio → AI agents, the tools that MCP and the chat may use, and the log of every call.',
+			'In Barrio → AI → Agents, the tools that MCP and the chat may use, and the log of every call.',
 			'barrio-suite'
 		),
 	],
 	barrio_use_chat: [
 		__( 'Use the AI chat', 'barrio-suite' ),
 		__(
-			'The chat in Barrio → AI agents, and nothing else of that page. The AI can only do what the user can.',
+			'The chat in Barrio → AI → Chat, and nothing else of that page. The AI can only do what the user can.',
 			'barrio-suite'
 		),
 	],
 	barrio_manage_chatbot: [
 		__( 'Manage the chatbot', 'barrio-suite' ),
 		__(
-			'In Barrio → Chatbot, its knowledge, its texts, the conversations it saves and Try. The model, the rules, the limits and the usage stay with administrators.',
+			'In Barrio → AI → Chatbot, its knowledge, its texts, the conversations it saves and Try. The model, the rules, the limits and the usage stay with administrators.',
 			'barrio-suite'
 		),
 	],

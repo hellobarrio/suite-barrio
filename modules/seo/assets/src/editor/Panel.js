@@ -128,7 +128,7 @@ function Generate( { ready, page, lang, onChange } ) {
 
 // Accanto ai "Genera" spenti, anche nella tabella Contenuti e per llms.txt.
 export const AI_SETUP = __(
-	'To use it, set up Google AI in Barrio → Settings.',
+	'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.',
 	'barrio-suite'
 );
 

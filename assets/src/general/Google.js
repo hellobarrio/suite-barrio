@@ -1,6 +1,5 @@
-// Il service account di Google (src/Google.php) e l'AI (src/Ai.php), in Barrio → Impostazioni. Una sezione sola,
-// così dopo aver salvato il service account la card dell'AI si accende senza ricaricare la pagina. La chiave del
-// service account non torna mai dal server: se ne conoscono solo email e progetto.
+// Il service account di Google (src/Google.php), in Barrio → Impostazioni, e l'AI (src/Ai.php), in Barrio → AI →
+// Impostazioni. La chiave del service account non torna mai dal server: se ne conoscono solo email e progetto.
 import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
@@ -247,33 +246,15 @@ function AiFields( { google, ai, setAi, onNotice } ) {
 
 export const googleSection = {
 	id: 'google',
-	load: () =>
-		Promise.all( [
-			apiFetch( { path: '/barrio/v1/google' } ),
-			apiFetch( { path: '/barrio/v1/ai' } ),
-		] ).then( ( [ google, ai ] ) => ( { google, ai } ) ),
-	value: ( data ) => ( { service_account: '', ai: data.ai } ),
-	// Prima il service account, poi l'AI; la risposta ha la forma di load().
-	save: async ( draft ) => ( {
-		google: await apiFetch(
-			draft.service_account
-				? {
-						path: '/barrio/v1/google',
-						method: 'PUT',
-						data: { service_account: draft.service_account },
-					}
-				: { path: '/barrio/v1/google' }
-		),
-		ai: await apiFetch( {
-			path: '/barrio/v1/ai',
+	load: () => apiFetch( { path: '/barrio/v1/google' } ),
+	value: () => '',
+	save: ( serviceAccount ) =>
+		apiFetch( {
+			path: '/barrio/v1/google',
 			method: 'PUT',
-			data: draft.ai,
+			data: { service_account: serviceAccount },
 		} ),
-	} ),
 	Cards: ( { data, draft, set, onData, onNotice } ) => {
-		const connected = 'saved' === data.google.status;
-		const setAi = ( key ) => ( value ) =>
-			set( { ...draft, ai: { ...draft.ai, [ key ]: value } } );
 		// Subito e non con Salva: la chiave lascia il database anche con altre modifiche in sospeso.
 		const remove = () =>
 			// eslint-disable-next-line no-alert -- conferma prima di un'azione che non si annulla.
@@ -284,7 +265,7 @@ export const googleSection = {
 				)
 			) &&
 			apiFetch( { path: '/barrio/v1/google', method: 'DELETE' } )
-				.then( ( google ) => onData( { ...data, google } ) )
+				.then( onData )
 				.catch( ( error ) =>
 					onNotice( {
 						status: 'error',
@@ -292,71 +273,87 @@ export const googleSection = {
 					} )
 				);
 		return (
-			<>
-				<Card
-					className="barrio-wide"
-					icon="google"
-					title="Google"
-					description={ __(
-						'The Google Cloud service account the site uses for the services of Google: the AI, Analytics and the opening hours from Google.',
-						'barrio-suite'
-					) }
-				>
-					<Account
-						google={ data.google }
-						value={ draft.service_account }
-						onChange={ ( value ) =>
-							set( { ...draft, service_account: value } )
-						}
-						onRemove={ remove }
-					/>
-					<Details title={ __( 'How to create it', 'barrio-suite' ) }>
-						<ol className="barrio-howto">
-							<li>
-								{ __(
-									'In the Google Cloud console, choose or create a project with billing and turn on the Vertex AI API.',
-									'barrio-suite'
-								) }
-							</li>
-							<li>
-								{ __(
-									'In IAM → Service accounts, create a service account with the Vertex AI User role.',
-									'barrio-suite'
-								) }
-							</li>
-							<li>
-								{ __(
-									'In the service account, open Keys → Add key → Create new key → JSON, and upload the file here.',
-									'barrio-suite'
-								) }
-							</li>
-						</ol>
-					</Details>
-				</Card>
-				<Card
-					className="barrio-wide"
-					icon="lightbulb"
-					title={ __( 'AI', 'barrio-suite' ) }
-					description={
-						connected
-							? __(
-									'Gemini, on Vertex AI, writes the SEO titles, descriptions and keywords and the introduction of llms.txt. Google bills the use to the project of the service account.',
-									'barrio-suite'
-								)
-							: __(
-									'To use the AI, connect the Google service account first.',
-									'barrio-suite'
-								)
-					}
-				>
-					<AiFields
-						google={ data.google }
-						ai={ draft.ai }
-						setAi={ setAi }
-						onNotice={ onNotice }
-					/>
-				</Card>
-			</>
+			<Card
+				className="barrio-wide"
+				icon="google"
+				title="Google"
+				description={ __(
+					'The Google Cloud service account the site uses for the services of Google: the AI, Analytics and the opening hours from Google. Model and instructions of the AI are in Barrio → AI → Settings.',
+					'barrio-suite'
+				) }
+			>
+				<Account
+					google={ data }
+					value={ draft }
+					onChange={ set }
+					onRemove={ remove }
+				/>
+				<Details title={ __( 'How to create it', 'barrio-suite' ) }>
+					<ol className="barrio-howto">
+						<li>
+							{ __(
+								'In the Google Cloud console, choose or create a project with billing and turn on the Vertex AI API.',
+								'barrio-suite'
+							) }
+						</li>
+						<li>
+							{ __(
+								'In IAM → Service accounts, create a service account with the Vertex AI User role.',
+								'barrio-suite'
+							) }
+						</li>
+						<li>
+							{ __(
+								'In the service account, open Keys → Add key → Create new key → JSON, and upload the file here.',
+								'barrio-suite'
+							) }
+						</li>
+					</ol>
+				</Details>
+			</Card>
 		);
 	},
+};
+
+export const aiSection = {
+	id: 'ai',
+	load: () =>
+		Promise.all( [
+			apiFetch( { path: '/barrio/v1/google' } ),
+			apiFetch( { path: '/barrio/v1/ai' } ),
+		] ).then( ( [ google, ai ] ) => ( { google, ai } ) ),
+	value: ( data ) => data.ai,
+	// La risposta ha la forma di load().
+	save: ( draft ) =>
+		Promise.all( [
+			apiFetch( { path: '/barrio/v1/google' } ),
+			apiFetch( { path: '/barrio/v1/ai', method: 'PUT', data: draft } ),
+		] ).then( ( [ google, ai ] ) => ( { google, ai } ) ),
+	Cards: ( { data, draft, set, onNotice } ) => (
+		<Card
+			className="barrio-wide"
+			icon="lightbulb"
+			title={ __( 'Google AI', 'barrio-suite' ) }
+			description={
+				'saved' === data.google.status
+					? __(
+							'Gemini, on Vertex AI, for the features on this page and for SEO. Google bills the use to the project of the service account.',
+							'barrio-suite'
+						)
+					: __(
+							'To use the AI, connect the Google service account in Barrio → Settings first.',
+							'barrio-suite'
+						)
+			}
+		>
+			<AiFields
+				google={ data.google }
+				ai={ draft }
+				setAi={ ( key ) => ( value ) =>
+					set( { ...draft, [ key ]: value } )
+				}
+				onNotice={ onNotice }
+			/>
+		</Card>
+	),
 };
