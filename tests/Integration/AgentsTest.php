@@ -1111,6 +1111,29 @@ final class AgentsTest extends WP_UnitTestCase {
 		wp_delete_attachment( $photo, true );
 	}
 
+	public function test_a_document_is_replaced_and_put_back_without_warnings(): void {
+		$this->admin();
+		$pdf  = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/wordpress-gsoc-flyer.pdf' );
+		$new  = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/test-alpha.pdf' );
+		$file = (string) get_attached_file( $pdf );
+		$md5  = md5_file( $file );
+
+		$this->assertIsArray(
+			$this->run_ability(
+				'media-replace',
+				[
+					'id'  => $pdf,
+					'url' => wp_get_attachment_url( $new ),
+				]
+			)
+		);
+		$this->assertSame( md5_file( (string) get_attached_file( $new ) ), md5_file( $file ) );
+		$this->undo_last( 'media-replace' );
+		$this->assertSame( $md5, md5_file( $file ) );
+		wp_delete_attachment( $pdf, true );
+		wp_delete_attachment( $new, true );
+	}
+
 	public function test_images_without_alternative_text_are_listed_and_generated_with_the_permissions_of_alt_text(): void {
 		$this->google();
 		update_option( 'barrio_ai', [ 'model' => 'publishers/google/models/gemini-test' ] );
