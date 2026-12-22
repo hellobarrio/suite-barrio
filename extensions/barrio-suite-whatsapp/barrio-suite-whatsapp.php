@@ -26,6 +26,25 @@ use BarrioSuite\Outbound;
 
 defined( 'ABSPATH' ) || exit;
 
+// Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
+// file: Barrio Suite si carica dopo (ordine alfabetico).
+const BARRIO_WHATSAPP_CORE = '0.1.7';
+
+function barrio_whatsapp_core(): bool {
+	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_WHATSAPP_CORE, '>=' ) ) {
+		return true;
+	}
+	add_action( 'admin_notices', 'barrio_whatsapp_core_notice' );
+	return false;
+}
+
+function barrio_whatsapp_core_notice(): void {
+	if ( current_user_can( 'manage_options' ) ) {
+		/* translators: 1: name of the extension, 2: version number. */
+		wp_admin_notice( esc_html( sprintf( __( '%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later.', 'barrio-suite-whatsapp' ), 'Barrio Suite WhatsApp', BARRIO_WHATSAPP_CORE ) ), [ 'type' => 'error' ] );
+	}
+}
+
 load_plugin_textdomain( 'barrio-suite-whatsapp', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 
 // Impostazioni → Privacy: il testo suggerito per l'informativa del sito.
@@ -58,9 +77,14 @@ const BARRIO_WHATSAPP_WAITS = 100000;
 add_action(
 	'barrio_agents_loaded',
 	static function (): void {
+		if ( ! barrio_whatsapp_core() ) {
+			return;
+		}
 		add_action( 'rest_api_init', 'barrio_whatsapp_routes' );
 		add_action( 'delete_user', 'barrio_whatsapp_user_gone' );
 		add_action( 'remove_user_from_blog', 'barrio_whatsapp_user_gone' );
+		add_filter( 'wp_privacy_personal_data_exporters', 'barrio_whatsapp_exporters' );
+		add_filter( 'wp_privacy_personal_data_erasers', 'barrio_whatsapp_erasers' );
 		// Per la pagina degli Agenti AI: se il sito ha la chiave, così la Chat mostra la card WhatsApp.
 		add_filter(
 			'barrio_admin_data',
@@ -453,7 +477,103 @@ function barrio_whatsapp_linked( int $user, string $phone ): WP_REST_Response|WP
 	}
 	barrio_whatsapp_forget( $user );
 	update_user_option( $user, 'barrio_whatsapp_phone', $phone );
+	// Chi usa per poco la sessione di un altro può collegare il proprio telefono, e un cambio di password non lo scollega.
+	switch_to_user_locale( $user );
+	$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+	wp_mail(
+		( new WP_User( $user ) )->user_email,
+		/* translators: %s: name of the site. */
+		sprintf( __( '[%s] A WhatsApp number was linked to your user', 'barrio-suite-whatsapp' ), $site ),
+		sprintf(
+			/* translators: 1: phone number, 2: name of the site, 3: address of the page of the chat. */
+			__( "The number %1\$s now writes to the AI of %2\$s from WhatsApp, with your permissions.\n\nIf it is not yours, unlink it here, then change your password:\n%3\$s", 'barrio-suite-whatsapp' ),
+			$phone,
+			$site,
+			admin_url( 'admin.php?page=barrio-ai&tab=chat' )
+		)
+	);
+	restore_previous_locale();
 	return new WP_REST_Response( [ 'linked' => true ] );
+}
+
+/**
+ * Strumenti → Esporta e Cancella i dati personali: il numero dell'utente con quell'email. Le sue conversazioni sono fra
+ * quelle degli Agenti AI.
+ *
+ * @param mixed $exporters array<string, mixed>
+ * @return mixed array<string, mixed>
+ */
+function barrio_whatsapp_exporters( mixed $exporters ): mixed {
+	if ( ! is_array( $exporters ) ) {
+		return $exporters;
+	}
+	$exporters['barrio-whatsapp'] = [
+		'exporter_friendly_name' => 'Barrio Suite WhatsApp',
+		'callback'               => 'barrio_whatsapp_export',
+	];
+	return $exporters;
+}
+
+/**
+ * @param mixed $erasers array<string, mixed>
+ * @return mixed array<string, mixed>
+ */
+function barrio_whatsapp_erasers( mixed $erasers ): mixed {
+	if ( ! is_array( $erasers ) ) {
+		return $erasers;
+	}
+	$erasers['barrio-whatsapp'] = [
+		'eraser_friendly_name' => 'Barrio Suite WhatsApp',
+		'callback'             => 'barrio_whatsapp_erase',
+	];
+	return $erasers;
+}
+
+/** @return array{data: list<array{group_id: string, group_label: string, item_id: string, data: list<array{name: string, value: string}>}>, done: bool} */
+function barrio_whatsapp_export( string $email ): array {
+	$user    = get_user_by( 'email', $email );
+	$phone   = $user ? (string) get_user_option( 'barrio_whatsapp_phone', $user->ID ) : '';
+	$pending = $user ? (array) get_user_option( 'barrio_whatsapp_pending', $user->ID ) : [];
+	$data    = [];
+	if ( $phone ) {
+		$data[] = [
+			'name'  => __( 'Linked number', 'barrio-suite-whatsapp' ),
+			'value' => $phone,
+		];
+	}
+	// Anche scaduta: il numero resta scritto finché non ne parte un'altra.
+	if ( isset( $pending['phone'] ) ) {
+		$data[] = [
+			'name'  => __( 'Number waiting to be linked', 'barrio-suite-whatsapp' ),
+			'value' => (string) $pending['phone'],
+		];
+	}
+	return [
+		'data' => $data ? [
+			[
+				'group_id'    => 'barrio-whatsapp',
+				'group_label' => 'WhatsApp',
+				'item_id'     => 'barrio-whatsapp',
+				'data'        => $data,
+			],
+		] : [],
+		'done' => true,
+	];
+}
+
+/** @return array{items_removed: bool, items_retained: bool, messages: list<string>, done: bool} */
+function barrio_whatsapp_erase( string $email ): array {
+	$user = get_user_by( 'email', $email );
+	$had  = (bool) barrio_whatsapp_export( $email )['data'];
+	if ( $user && $had ) {
+		barrio_whatsapp_user_gone( $user->ID );
+	}
+	return [
+		'items_removed'  => $had,
+		'items_retained' => false,
+		'messages'       => [],
+		'done'           => true,
+	];
 }
 
 // Senza numero tutto; con un numero solo ciò che è di quel numero.
@@ -526,6 +646,9 @@ function barrio_whatsapp_link( WP_REST_Request $request ): WP_REST_Response|WP_E
 	if ( is_wp_error( $sent ) && 'hb_whatsapp_limit' === $sent->get_error_code() ) {
 		return new WP_Error( 'hb_whatsapp_limit', __( 'Too many messages to link a number today: try again tomorrow.', 'barrio-suite-whatsapp' ), [ 'status' => 429 ] );
 	}
+	if ( is_wp_error( $sent ) && 'hb_whatsapp_denied' === $sent->get_error_code() ) {
+		return new WP_Error( 'hb_whatsapp_denied', __( 'Who has this number tapped Not me: it can be asked again after 30 days.', 'barrio-suite-whatsapp' ), [ 'status' => 429 ] );
+	}
 	if ( is_wp_error( $sent ) ) {
 		return $sent;
 	}
@@ -567,6 +690,8 @@ function barrio_whatsapp_admin(): WP_REST_Response {
 		[
 			'router' => $settings['router'] ?? null,
 			'number' => $settings['number'] ?? '',
+			// Dietro un proxy che non passa HTTPS a PHP barrio_whatsapp_verify rifiuta ogni richiesta dell'instradatore.
+			'proxy'  => 'https' === wp_parse_url( home_url(), PHP_URL_SCHEME ) && ! is_ssl(),
 		]
 	);
 }

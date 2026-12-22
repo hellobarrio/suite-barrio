@@ -56,6 +56,7 @@ final class WpGraphqlTest extends WP_UnitTestCase {
 		if ( ! class_exists( 'WPGraphQL' ) ) {
 			$this->markTestSkipped( 'Needs WPGraphQL (WP_GRAPHQL=1).' );
 		}
+		\WPGraphQL::clear_schema();
 		$this->form = FormRepository::create(
 			'Contact',
 			[
@@ -523,8 +524,11 @@ final class WpGraphqlTest extends WP_UnitTestCase {
 		$this->assertSame( 'This form is no longer accepting submissions.', $this->submit( $valid, $a )['message'] );
 	}
 
-	public function test_a_closed_form_is_rejected_in_the_payload(): void {
+	public function test_a_closed_form_says_so_and_is_rejected_in_the_payload(): void {
+		$open = fn(): bool => graphql( [ 'query' => "{ hbForm(id: {$this->form->id}) { isOpen } }" ] )['data']['hbForm']['isOpen'];
+		$this->assertTrue( $open() );
 		FormRepository::set_status( $this->form->id, FormStatus::Closed );
+		$this->assertFalse( $open() );
 
 		$payload = $this->submit( [ 'name' => 'Ada' ] );
 
@@ -641,6 +645,8 @@ final class WpGraphqlTest extends WP_UnitTestCase {
 		'RootQuery'    => [ 'hbForm', 'hbForms' ],
 		'RootMutation' => [ 'hbSubmitForm' ],
 	] ): string {
+		// WPGraphQL tiene lo schema della prima query del processo, che può essere di un altro test, con i suoi hook.
+		\WPGraphQL::clear_schema();
 		$schema = \WPGraphQL::get_schema();
 		$args   = static fn( array $arguments ): string => $arguments ? '(' . implode( ', ', array_map( static fn( $arg ): string => "{$arg->name}: {$arg->getType()}", $arguments ) ) . ')' : '';
 		$lines  = [];

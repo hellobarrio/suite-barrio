@@ -28,7 +28,16 @@ spl_autoload_register(
 
 load_plugin_textdomain( 'barrio-whatsapp-router', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 
-register_activation_hook( __FILE__, [ Schema::class, 'boot' ] );
+// WordPress sostituisce solo una parte di mbstring.
+register_activation_hook(
+	__FILE__,
+	static function (): void {
+		if ( ! function_exists( 'mb_strimwidth' ) ) {
+			wp_die( esc_html__( 'Barrio WhatsApp Router needs the mbstring extension of PHP: turn it on, then activate the plugin again.', 'barrio-whatsapp-router' ), '', [ 'back_link' => true ] );
+		}
+		Schema::boot();
+	}
+);
 register_deactivation_hook(
 	__FILE__,
 	static function (): void {

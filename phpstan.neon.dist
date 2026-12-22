@@ -1,4 +1,7 @@
 parameters:
+	# Le estensioni la confrontano con la loro versione minima.
+	dynamicConstantNames:
+		- BARRIO_SUITE_VERSION
 	level: 8
 	paths:
 		- barrio-suite.php

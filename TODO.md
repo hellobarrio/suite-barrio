@@ -1,20 +1,23 @@
 # Barrio Suite: cosa resta aperto
 
-Aggiornato il 21 dicembre 2026. Tutte le fasi dei piani (Forms, SEO, gli otto moduli, lo schema GraphQL e Dati aziendali,
-le aggiunte dal primo sito, il modulo Colonne) sono nel codice, e gli audit sono chiusi con le loro scelte. Qui resta
-solo ciò che chiede un sito o un servizio vero, o un lavoro nuovo. Le regole del progetto sono in
+Aggiornato il 22 dicembre 2026, con la 1.0.0. Tutte le fasi dei piani (Forms, SEO, gli otto moduli, lo schema GraphQL e
+Dati aziendali, le aggiunte dal primo sito, il modulo Colonne) sono nel codice, e gli audit sono chiusi con le loro
+scelte. Qui resta solo ciò che chiede un sito o un servizio vero, o un lavoro nuovo. Le regole del progetto sono in
 [docs/development.md](docs/development.md).
 
 ## Da provare su un sito o un servizio vero
 
-Mai provati dagli audit: i servizi veri, WPML, WooCommerce e ACF attivi, un frontend headless reale, Nginx, Firefox,
-Safari e gli screen reader veri.
+Mai provati: i servizi veri, WPML e ACF PRO attivi, un frontend headless reale, Nginx, PHP-FPM, LiteSpeed e un proxy
+https veri, Firefox, Safari e gli screen reader veri. WooCommerce, Gutenberg, ACF gratuito, WPGraphQL, MCP Adapter e i
+plugin SEO più usati sì.
 
 - **Google**, con un service account vero:
   - Vertex AI: API attiva e ruolo Vertex AI User, l'endpoint `global`, la lista dei modelli, i tempi dei modelli che
     ragionano (timeout di 60 secondi, a volte oltre il `max_execution_time` di PHP), quali Gemini accettano immagini,
     i tempi per 500 immagini in massa;
-  - Places: un Place ID vero, con l'API abilitata nel progetto, e lo schema degli orari al Rich Results Test;
+  - Places: un Place ID vero, con l'API abilitata nel progetto, e lo schema degli orari al Rich Results Test. I termini
+    di Google limitano la copia dei dati di Places: gli orari si riscrivono ogni notte e nel sito hanno accanto "Google
+    Maps", ma restano salvati; chi non lo vuole li scrive a mano;
   - GA4: il ruolo Visualizzatore deve bastare per la Data API e per `accountSummaries`; i token di una pagina
     (`returnPropertyQuota`; quota di 200.000 al giorno e 40.000 l'ora per proprietà); con fusi diversi tra proprietà
     e sito il limite "ieri" di Personalizzato può spostarsi di un giorno; con Google Signals le righe nascoste;
@@ -28,8 +31,10 @@ Safari e gli screen reader veri.
   con i due pulsanti nell'ordine (Collega, Non sono io); pulsanti, liste, carosello e `typing_indicator` accettati da
   Meta; la versione `v27.0` della Graph API (`whatsapp-router/src/Meta.php`); la richiesta a sé stesso
   (`Queue::kick()`) e WP-Cron sull'hosting dell'instradatore; `is_ssl()` dietro un proxy (`Signature.php`), che
-  altrimenti rifiuta le richieste; un passo lungo della chat entro i 120 secondi (`Sites.php`); i messaggi che WhatsApp
-  non consegna (stato `failed`) nel log degli errori dell'instradatore; i limiti dei messaggi di collegamento.
+  altrimenti rifiuta le richieste (un avviso lo dice, nella pagina dell'instradatore e nella card del sito); un
+  messaggio senza numero di telefono, di chi ha uno username (`from_user_id`); un passo lungo della chat entro i 120
+  secondi (`Sites.php`); i messaggi che WhatsApp non consegna (stato `failed`) nel log degli errori dell'instradatore; i
+  limiti dei messaggi di collegamento.
 - **Updater da GitHub** (`main`): la prima release vera su un sito di prova, anche il giro notturno.
 - **Migrazione su un sito reale**: con WPML le lingue delle registrazioni e le etichette delle checkbox;
   con un frontend headless le chiavi dei campi rinominate (un nome scritto a mano nel codice va aggiornato); gli
@@ -41,9 +46,9 @@ Safari e gli screen reader veri.
   ha. Le tabelle `wpb_*` del prototipo hanno le registrazioni vecchie con IP e user agent: si eliminano a mano, a
   verifica fatta. Un form interrotto dal tempo massimo (si prova con `set_time_limit( 1 )`) non deve lasciare copie
   dei file nella cartella protetta, e al rilancio deve passare.
-- **Frontend headless**: su PHP-FPM chi salva un contenuto non deve aspettare la risposta del frontend
-  (`fastcgi_finish_request()`), e gli altri plugin collegati a `shutdown` devono continuare a funzionare; con un
-  token sbagliato la card deve mostrare l'errore 401 finché una chiamata non riesce.
+- **Frontend headless**: su PHP-FPM o LiteSpeed chi salva un contenuto non deve aspettare la risposta del frontend
+  (`fastcgi_finish_request()`, `litespeed_finish_request()`), e gli altri plugin collegati a `shutdown` devono
+  continuare a funzionare; con un token sbagliato la card deve mostrare l'errore 401 finché una chiamata non riesce.
 - **WPML vero**: Ordinamento (la modale elenca le voci di tutte le lingue; decidere se copiare l'ordine alle
   traduzioni); l'alt per lingua con la traduzione dei media; `seo` e `hbSeoSchema` usano i testi predefiniti nella
   lingua della richiesta, non del contenuto. Per gli ultimi due il filtro della lingua di un contenuto c'è
@@ -53,8 +58,9 @@ Safari e gli screen reader veri.
   `_icl_lang_duplicate_of` e senza toccare lingua, meta o legami dell'originale; solo se non è così, un aggancio
   nell'estensione WPML.
 - **Hosting dei clienti**: versione di MySQL o MariaDB e InnoDB all'attivazione; dietro un proxy che non riscrive
-  `REMOTE_ADDR` (Cloudflare senza `mod_remoteip`) il limite di invii per IP vale per tutto il sito (filtro
-  `barrio_forms_rate_limit`), e così quello dei messaggi del chatbot (`visitor_messages`); su Nginx la cartella
+  `REMOTE_ADDR` il limite dei messaggi del chatbot (`visitor_messages`) vale per tutto il sito. Quello dei form non c'è
+  se l'indirizzo è privato; con Cloudflare senza `mod_remoteip` vale ancora per tutti, e un avviso in Barrio lo dice con
+  il rimedio; su Nginx la cartella
   protetta dei file senza `.htaccess`; `llms-full.txt` deve stare in `max_allowed_packet`, altrimenti si rigenera a
   ogni richiesta. Lo staging di SiteGround: se imposta `WP_ENVIRONMENT_TYPE` (altrimenti va scritto in `wp-config.php`
   della copia) e se il push verso la produzione porta con sé `wp-config.php`: in quel caso la produzione smetterebbe
@@ -75,15 +81,25 @@ Safari e gli screen reader veri.
   salvataggio della lista; i tempi dell'elenco dei meta su un sito con molti contenuti, e di una lista da 100 righe con
   colonne ACF di relazioni e gallerie; la migrazione dal prototipo di una lista con un'altra colonna principale (i
   prodotti di WooCommerce hanno `name`: il `title` migrato lì non c'è, e `name` finirebbe in fondo).
+- **Agenti AI**: un'immagine con un indirizzo esterno in una bozza (`<img src="https://…">`) non chiede Conferma nella
+  chat: chi apre la bozza chiama quell'indirizzo. Con Secure Custom Fields il valore di un campo immagine torna agli
+  strumenti come oggetto invece che come ID.
+- **Contenuti riservati**: SEO e Chatbot usano solo ciò che vede un visitatore anonimo, provato con sette plugin di
+  iscrizioni. Una pagina protetta solo da un reindirizzamento (`template_redirect`) non la riconoscono: lì si
+  spegne "Mostra nei risultati di ricerca" nel pannello SEO, e per il chatbot si usa il filtro `barrio_chatbot_source`.
 - **Browser e accessibilità**: il `<dialog>` del popup su Safari e con VoiceOver; Firefox; il builder dei form dal
   telefono (sotto i 1100 px ogni tocco su un campo porta al pannello delle proprietà); a 360px, con una chiave Google
   collegata, "Sostituisci chiave" e "Rimuovi chiave" uno sotto l'altro dentro la card.
-- **Estensioni su WordPress.org**: si mandano dopo l'approvazione del core, con i nomi di oggi. Plugin Check segnala
-  il termine "wp" negli slug `barrio-suite-wpml` e `barrio-suite-wpgraphql` e `$barrio_module` nell'estensione
-  WPGraphQL, e la revisione può fermarsi sul marchio ACF di `barrio-suite-acf`: si rinominano solo se lo chiede.
+- **Estensioni su WordPress.org**: si mandano dopo l'approvazione del core, con i nomi di oggi, tutte tranne la
+  migrazione e WhatsApp, che restano zip da caricare a mano: per questo tengono `load_plugin_textdomain()`, le loro
+  traduzioni e `set_time_limit()`, e il termine "whatsapp" che Plugin Check segnala in `barrio-suite-whatsapp` non
+  conta. Nelle altre segnala il termine "wp" negli slug `barrio-suite-wpml` e `barrio-suite-wpgraphql` e
+  `$barrio_module` nell'estensione WPGraphQL, e la revisione può fermarsi sul marchio ACF di `barrio-suite-acf`: si
+  rinominano solo se lo chiede.
 - **Altro**: PageSpeed Insights su un sito pubblico con Prestazioni acceso; il CSV delle registrazioni con l'Excel dei
   clienti; `legalName` e `taxID` al validatore di schema.org e al Rich Results Test; le tre proprietà sperimentali di
-  `FormTokenField` nel blocco Dati aziendali, a ogni versione di WordPress.
+  `FormTokenField` nel blocco Dati aziendali, a ogni versione di WordPress, e `__experimentalShowHowTo` nel pannello SEO
+  (`modules/seo/assets/src/editor/Panel.js`), deprecata dalla 7.1: diventa `help=""` quando il minimo sarà 7.1.
 
 ## Da scrivere
 

@@ -5,6 +5,8 @@ namespace BarrioSuite\Tests\Integration;
 use BarrioSuite\Alt\Module;
 use BarrioSuite\Crypto;
 use BarrioSuite\Database\Db;
+use BarrioSuite\Modules;
+use Closure;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_UnitTestCase;
@@ -20,6 +22,8 @@ final class AltTest extends WP_UnitTestCase {
 
 	/** @var list<string> Le risposte del modello, in ordine; finite, la stessa. */
 	private array $answers = [];
+
+	private ?Closure $meanwhile = null;
 
 	public static function set_up_before_class(): void {
 		parent::set_up_before_class();
@@ -56,8 +60,9 @@ final class AltTest extends WP_UnitTestCase {
 		];
 		if ( 'https://oauth2.googleapis.com/token' !== $url ) {
 			$this->requests[] = json_decode( $args['body'], true );
-			$text             = array_shift( $this->answers ) ?? '{"alt":"Un lago tra le montagne"}';
-			$body             = [
+			$this->meanwhile && ( $this->meanwhile )();
+			$text = array_shift( $this->answers ) ?? '{"alt":"Un lago tra le montagne"}';
+			$body = [
 				'candidates'    => [ [ 'content' => [ 'parts' => [ [ 'text' => $text ] ] ] ] ],
 				'usageMetadata' => [
 					'promptTokenCount'     => 300,
@@ -116,6 +121,48 @@ final class AltTest extends WP_UnitTestCase {
 		$this->assertSame( [ '2', '0', '600', '20' ], $this->counted(), 'Without Google, not counted.' );
 	}
 
+	public function test_what_is_written_while_google_answers_stays(): void {
+		global $wpdb;
+		update_option( 'barrio_alt', [ 'title' => true ] );
+		$this->answers = [ '{"alt":"Alt della macchina","title":"Titolo della macchina"}' ];
+		$image         = $this->image( 'canola.jpg' );
+		wp_update_post(
+			[
+				'ID'         => $image,
+				'post_title' => 'canola',
+			]
+		);
+		// Con $wpdb: un'altra richiesta, che la cache di questa non vede.
+		$this->meanwhile = static function () use ( $wpdb, $image ): void {
+			$wpdb->insert(
+				$wpdb->postmeta,
+				[
+					'post_id'    => $image,
+					'meta_key'   => '_wp_attachment_image_alt', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- una riga da scrivere.
+					'meta_value' => 'Alt a mano', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				]
+			);
+			$wpdb->update( $wpdb->posts, [ 'post_title' => 'Titolo a mano' ], [ 'ID' => $image ] );
+		};
+
+		do_action( 'barrio_alt_generate', $image );
+
+		$this->assertCount( 1, $this->requests );
+		clean_post_cache( $image );
+		$this->assertSame( [ 'Alt a mano' ], get_post_meta( $image, '_wp_attachment_image_alt', false ) );
+		$this->assertSame( 'Titolo a mano', get_post( $image )->post_title );
+	}
+
+	public function test_an_answer_without_the_alt_is_an_error_that_the_bulk_skips(): void {
+		$this->answers = [ '{"alt":" "}', '{"title":"Un campo"}' ];
+		$image         = $this->image( 'canola.jpg' );
+
+		foreach ( [ true, false ] as $save ) {
+			$this->assertSame( 'barrio_ai_empty', $this->request( 'POST', "/barrio/v1/alt/{$image}", [ 'save' => $save ] )->as_error()?->get_error_code() );
+		}
+		$this->assertSame( '', get_post_meta( $image, '_wp_attachment_image_alt', true ) );
+	}
+
 	public function test_a_limit_stops_the_button_and_the_bulk_but_not_the_upload(): void {
 		update_option( 'barrio_ai_limits', [ 'alt' => 1 ] );
 		update_option( 'barrio_alt', [ 'on_upload' => true ] );
@@ -140,6 +187,8 @@ final class AltTest extends WP_UnitTestCase {
 		$bare = self::factory()->attachment->create( $file );
 		$img  = static fn( int $id, string $alt, string $src = 'a-300x200.jpg?ver=2' ): string => "<img src=\"https://example.org/{$src}\" {$alt} class=\"wp-image-{$id}\">";
 
+		$this->assertStringContainsString( 'alt=""', wp_filter_content_tags( $img( $image, 'alt=""' ) ), 'Off on a new site: an empty alt may be a decorative image.' );
+		$this->request( 'PUT', '/barrio/v1/alt/settings', [ 'in_content' => true ] );
 		$this->assertStringContainsString( 'alt="Un lago &quot;alpino&quot;"', wp_filter_content_tags( $img( $image, 'alt=""' ) ) );
 		$this->assertStringContainsString( 'alt="Un lago &quot;alpino&quot;"', wp_filter_content_tags( $img( $image, '' ) ) );
 		$this->assertStringContainsString( 'alt="Scritto nel contenuto"', wp_filter_content_tags( $img( $image, 'alt="Scritto nel contenuto"' ) ) );
@@ -148,6 +197,33 @@ final class AltTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'alt=""', wp_filter_content_tags( $img( $image, 'alt=""', 'tramonto.jpg' ) ) );
 		// Senza la classe wp-image-ID non si sa di quale allegato sia.
 		$this->assertStringContainsString( 'alt=""', wp_filter_content_tags( '<img src="https://example.org/a.jpg" alt="">' ) );
+	}
+
+	public function test_the_alt_of_the_library_in_the_contents_stays_on_only_where_the_module_was_already(): void {
+		$migrate = static function ( ?int $version, ?array $saved ): array {
+			delete_option( 'barrio_alt_db_version' );
+			delete_option( 'barrio_alt' );
+			if ( $version ) {
+				update_option( 'barrio_alt_db_version', $version );
+			}
+			if ( $saved ) {
+				add_option( 'barrio_alt', $saved, '', false );
+			}
+			Modules::migrator( 'alt' )->run();
+			return get_option( 'barrio_alt' );
+		};
+
+		$this->assertSame( [ 'in_content' => false ], $migrate( null, null ), 'A new site, or one from 0.1.0, which did not have the module.' );
+		$this->assertSame( [ 'in_content' => true ], $migrate( 1, null ) );
+		$this->assertSame(
+			[
+				'on_upload'  => true,
+				'in_content' => true,
+			],
+			$migrate( 1, [ 'on_upload' => true ] )
+		);
+		$this->assertArrayHasKey( 'barrio_alt', wp_load_alloptions( true ), 'The site reads it.' );
+		$this->assertFalse( $migrate( 1, [ 'in_content' => false ] )['in_content'], 'A choice already made stays.' );
 	}
 
 	public function test_a_small_image_goes_as_it_is_other_formats_as_jpeg_and_svg_not_at_all(): void {
@@ -326,7 +402,7 @@ final class AltTest extends WP_UnitTestCase {
 			0,
 			[
 				'post_mime_type' => 'image/jpeg',
-				'post_title'     => 'Bosco',
+				'post_title'     => 'Bosco &amp; prato',
 			]
 		);
 		$done   = self::factory()->attachment->create_object( 'fatto.jpg', 0, [ 'post_mime_type' => 'image/jpeg' ] );
@@ -347,6 +423,7 @@ final class AltTest extends WP_UnitTestCase {
 		)->get_data();
 
 		$this->assertEqualsCanonicalizing( [ $forest, $lake ], array_column( $missing['rows'], 'id' ) );
+		$this->assertSame( 'Bosco & prato', array_column( $missing['rows'], 'title', 'id' )[ $forest ], 'As text, not as WordPress saves it for who cannot write HTML.' );
 		$this->assertSame(
 			[
 				'all'     => 3,
@@ -374,10 +451,11 @@ final class AltTest extends WP_UnitTestCase {
 		wp_update_post(
 			[
 				'ID'          => $forest,
-				'post_parent' => self::factory()->post->create( [ 'post_title' => 'Zaini' ] ),
+				'post_parent' => self::factory()->post->create( [ 'post_title' => 'Zaini &amp; scarponi' ] ),
 			]
 		);
 		$this->assertSame( $forest, $sorted( 'parent' )[0] );
+		$this->assertContains( 'Zaini & scarponi', array_column( $this->request( 'GET', '/barrio/v1/alt/images' )->get_data()['rows'], 'parent' ) );
 	}
 
 	public function test_the_settings_are_validated_and_a_missing_value_stays_as_it_is(): void {
@@ -387,10 +465,11 @@ final class AltTest extends WP_UnitTestCase {
 
 		$this->assertSame(
 			[
-				'on_upload' => true,
-				'title'     => true,
+				'on_upload'  => true,
+				'title'      => true,
+				'in_content' => false,
 			],
-			array_intersect_key( $this->request( 'GET', '/barrio/v1/alt/settings' )->get_data(), array_flip( [ 'on_upload', 'title' ] ) )
+			$this->request( 'GET', '/barrio/v1/alt/settings' )->get_data()
 		);
 	}
 

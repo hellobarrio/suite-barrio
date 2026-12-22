@@ -3,15 +3,19 @@
 namespace BarrioSuite\Agents;
 
 use BarrioSuite\I18n;
+use Text_Diff;
+use Text_Diff_Op_copy;
 use WP_Term;
 
 /**
  * Ciò che una funzione in attesa di Conferma cambia, in parole, per la card della pagina e per il messaggio di
  * WhatsApp: righe {label, value} con le etichette dell'admin al posto delle chiavi più comuni (le altre come sono), i
- * nomi al posto degli id, i testi senza blocchi e per replace il prima e il dopo. Il modello ha sempre gli argomenti.
+ * nomi al posto degli id, i testi senza blocchi e per replace il prima e il dopo, con dopo i link e il codice che il
+ * testo semplice nasconde (Markup). Una riga whole non si accorcia né si toglie, una code è un file, da aprire. Il
+ * modello ha sempre gli argomenti.
  *
  * @phpstan-import-type Row from Abilities
- * @phpstan-type Line array{label: string, value: string}
+ * @phpstan-type Line array{label: string, value: string, whole?: true, code?: true}
  */
 final class Changes {
 
@@ -31,7 +35,8 @@ final class Changes {
 
 	/**
 	 * Le righe di una chiamata, senza i valori vuoti che non tolgono niente. Prima di tutte, se la modifica si vede
-	 * subito sul sito: un contenuto già pubblicato, o ciò che va online subito (live).
+	 * subito sul sito: un contenuto già pubblicato, o ciò che va online subito (live). In fondo i link e il codice che
+	 * aggiunge.
 	 *
 	 * @param Row                  $row
 	 * @param array<string, mixed> $args
@@ -44,19 +49,42 @@ final class Changes {
 			$term              = get_term( (int) $args['object_id'] );
 			$args['object_id'] = $term instanceof WP_Term ? $term->name : $args['object_id'];
 		}
-		// Com'è adesso ciò che la chiamata cambia, tutto in array (la REST dà anche oggetti, come i18n): niente per ciò
-		// che si crea, un POST senza id.
-		$before = ( str_contains( $row['route'] ?? '', '(?P<' ) || 'PUT' === ( $row['method'] ?? '' ) ) && ( '' === $typed || is_string( $args[ $typed ] ?? null ) )
-			? Abilities::current( Abilities::target( $row, $args ) )
-			: null;
-		$before = is_wp_error( $before ) ? null : json_decode( (string) wp_json_encode( $before ), true );
-		if ( 'code' === $row['group'] ) {
-			// Il codice di un file del tema si mostra com'è: plain() toglierebbe i tag PHP e l'HTML.
-			$args = map_deep( $args, static fn( mixed $value ): mixed => is_string( $value ) ? esc_html( $value ) : $value );
+		$before = self::before( $row, $args );
+		$after  = self::after( $args, $before );
+		$added  = [];
+		if ( 'code' !== $row['group'] ) {
+			$found = Markup::added( $after, $before );
+			foreach ( [
+				__( 'Link', 'barrio-suite' )          => $found['links'],
+				__( 'Contains code', 'barrio-suite' ) => $found['code'],
+			] as $label => $values ) {
+				foreach ( $values as $value ) {
+					$added[] = [
+						'label' => $label,
+						'value' => $value,
+						'whole' => true,
+					];
+				}
+			}
+		} elseif ( is_string( $after['content'] ?? null ) ) {
+			// Un file del tema: plain() toglierebbe i tag PHP e l'HTML.
+			$added[] = [
+				'label' => __( 'Code', 'barrio-suite' ),
+				'value' => 'PUT' === ( $row['method'] ?? '' ) && is_string( $before['content'] ?? null ) ? self::compare( $before['content'], $after['content'] ) : trim( $after['content'] ),
+				'whole' => true,
+				'code'  => true,
+			];
+			$args    = array_diff_key( $args, array_flip( [ 'content', 'replace' ] ) );
 		}
-		$lines     = self::walk( array_diff_key( $args, array_flip( self::SKIP ) ), '', $typed, '', $before );
+		$lines = array_map(
+			// Un indirizzo intero, anche lungo.
+			static fn( array $line ): array => $line + ( self::address( $line['value'] ) ? [ 'whole' => true ] : [] ),
+			self::walk( array_diff_key( $args, array_flip( self::SKIP ) ), '', $typed, '', $before )
+		);
+		$lines     = [ ...$lines, ...$added ];
 		$published = 'type' === $typed && 'publish' === get_post_status( (int) ( $args['id'] ?? 0 ) );
-		if ( $published || Abilities::live( $row, $args ) ) {
+		// Un file da un indirizzo (live url) aspetta la Conferma per la richiesta che fa, non perché si vede sul sito.
+		if ( $published || ( 'url' !== ( $row['live'] ?? null ) && Abilities::live( $row, $args ) ) ) {
 			array_unshift(
 				$lines,
 				$published ? self::online() : [
@@ -66,6 +94,54 @@ final class Changes {
 			);
 		}
 		return $lines;
+	}
+
+	/**
+	 * Se la chiamata aggiunge codice che WordPress lascerebbe a chi scrive: agli altri lo toglie lui.
+	 *
+	 * @param Row                  $row
+	 * @param array<string, mixed> $args
+	 */
+	public static function has_code( array $row, array $args ): bool {
+		if ( ! current_user_can( 'unfiltered_html' ) ) {
+			return false;
+		}
+		$before = self::before( $row, $args );
+		return (bool) Markup::added( self::after( $args, $before ), $before )['code'];
+	}
+
+	/**
+	 * Com'è adesso ciò che la chiamata cambia, tutto in array (la REST dà anche oggetti, come i18n): niente per ciò che si
+	 * crea, un POST senza id.
+	 *
+	 * @param Row                  $row
+	 * @param array<string, mixed> $args
+	 */
+	private static function before( array $row, array $args ): mixed {
+		$typed  = $row['typed'] ?? '';
+		$before = ( str_contains( $row['route'] ?? '', '(?P<' ) || 'PUT' === ( $row['method'] ?? '' ) ) && ( '' === $typed || is_string( $args[ $typed ] ?? null ) )
+			? Abilities::current( Abilities::target( $row, $args ) )
+			: null;
+		return is_wp_error( $before ) ? null : json_decode( (string) wp_json_encode( $before ), true );
+	}
+
+	/**
+	 * Gli argomenti con il testo intero che esce da replace, come content: un tag può nascere da due pezzi.
+	 *
+	 * @param array<string, mixed> $args
+	 * @return array<string, mixed>
+	 */
+	private static function after( array $args, mixed $before ): array {
+		$text = is_array( $before ) ? $before['content']['raw'] ?? $before['content'] ?? null : null;
+		if ( ! is_array( $args['replace'] ?? null ) || ! is_string( $text ) ) {
+			return $args;
+		}
+		foreach ( $args['replace'] as $pair ) {
+			if ( is_string( $pair['old'] ?? null ) && is_string( $pair['new'] ?? null ) ) {
+				$text = str_replace( $pair['old'], $pair['new'], $text );
+			}
+		}
+		return [ 'content' => $text ] + array_diff_key( $args, [ 'replace' => true ] );
 	}
 
 	/** @return Line */
@@ -232,7 +308,13 @@ final class Changes {
 				$key  = 'week' === $within ? 'hours' : $key;
 				$text = self::text( $key, $value, $typed );
 				$then = self::text( $key, $was, $typed );
-				if ( $undo ? $then !== $text : ( self::NONE !== $text || self::NONE !== $then ) ) {
+				$raw  = [ is_array( $was ) ? $was['raw'] ?? null : $was, is_array( $value ) ? $value['raw'] ?? null : $value ];
+				if ( is_string( $raw[0] ) && is_string( $raw[1] ) && $raw[0] !== $raw[1] && self::strip( $raw[0] ) === self::strip( $raw[1] ) ) {
+					$lines[] = [
+						'label' => $name,
+						'value' => self::markup( $raw[0], $raw[1] ),
+					];
+				} elseif ( $undo ? $then !== $text : ( self::NONE !== $text || self::NONE !== $then ) ) {
 					$lines[] = [
 						'label' => $name,
 						'value' => $undo ? "{$then} → {$text}" : $text,
@@ -406,7 +488,7 @@ final class Changes {
 			return is_scalar( $value ) ? (string) $value : '';
 		}
 		$status = 'status' === $key ? get_post_status_object( $value ) : null;
-		return $status ? (string) $status->label : self::date( $value ) ?? self::plain( $value );
+		return $status ? (string) $status->label : self::date( $value ) ?? ( self::address( $value ) ? $value : self::plain( $value ) );
 	}
 
 	/**
@@ -585,15 +667,26 @@ final class Changes {
 		return $date ? (string) wp_date( $format, $date->getTimestamp() ) : null;
 	}
 
+	private static function address( string $value ): bool {
+		return 1 === preg_match( '#^https?://\S+$#i', $value );
+	}
+
 	// Un testo, anche in blocchi, come testo semplice su una riga, con le immagini e il loro testo alternativo.
-	private static function plain( string $text ): string {
-		$text   = (string) preg_replace_callback(
+	private static function strip( string $text ): string {
+		$text = (string) preg_replace_callback(
 			'/<img\b[^>]*>/i',
 			static fn( array $img ): string => ' [' . __( 'Image', 'barrio-suite' ) . ( preg_match( '/\salt="([^"]+)"/i', $img[0], $alt ) ? ": {$alt[1]}" : '' ) . '] ',
 			$text
 		);
-		$text   = html_entity_decode( wp_strip_all_tags( str_replace( '><', '> <', $text ), true ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-		$text   = trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+		$text = html_entity_decode( wp_strip_all_tags( str_replace( '><', '> <', $text ), true ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		return trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+	}
+
+	private static function plain( string $text ): string {
+		return self::cut( self::strip( $text ) );
+	}
+
+	private static function cut( string $text ): string {
 		$length = mb_strlen( $text );
 		return $length > self::LONG
 			/* translators: 1: the beginning of a long text, 2: how many characters the whole text has */
@@ -603,12 +696,49 @@ final class Changes {
 
 	/** @param array<mixed> $pair Una coppia di replace: old e new. */
 	private static function pair( array $pair ): string {
-		$old = self::plain( is_string( $pair['old'] ?? null ) ? $pair['old'] : '' );
-		$new = self::plain( is_string( $pair['new'] ?? null ) ? $pair['new'] : '' );
-		return '' === $new
+		$raw = [ is_string( $pair['old'] ?? null ) ? $pair['old'] : '', is_string( $pair['new'] ?? null ) ? $pair['new'] : '' ];
+		$old = self::strip( $raw[0] );
+		$new = self::strip( $raw[1] );
+		return match ( true ) {
+			$old === $new || ( '' === $new && '' !== trim( $raw[1] ) ) => self::markup( $raw[0], $raw[1] ),
 			/* translators: %s: a piece of text that is removed */
-			? sprintf( __( '"%s" is removed', 'barrio-suite' ), $old )
-			/* translators: 1: a piece of text as it is now, 2: the text that takes its place */
-			: sprintf( __( '"%1$s" → "%2$s"', 'barrio-suite' ), $old, $new );
+			'' === $new => sprintf( __( '"%s" is removed', 'barrio-suite' ), self::cut( $old ) ),
+			default => self::changed( $old, $new ),
+		};
+	}
+
+	private static function changed( string $old, string $now ): string {
+		/* translators: 1: a piece of text as it is now, 2: the text that takes its place */
+		return sprintf( __( '"%1$s" → "%2$s"', 'barrio-suite' ), self::cut( $old ), self::cut( $now ) );
+	}
+
+	// Due testi che si leggono uguali: il pezzo che cambia, com'è scritto, dall'inizio alla fine del suo tag.
+	private static function markup( string $old, string $now ): string {
+		$start = strspn( $old ^ $now, "\0" );
+		$start = (int) strrpos( substr( $old, 0, $start ), '<' );
+		$end   = strspn( strrev( substr( $old, $start ) ) ^ strrev( substr( $now, $start ) ), "\0" );
+		$tail  = $end ? strpos( substr( $old, -$end ), '>' ) : false;
+		$end  -= false === $tail ? 0 : $tail + 1;
+		return self::changed( mb_strcut( $old, $start, strlen( $old ) - $end - $start ), mb_strcut( $now, $start, strlen( $now ) - $end - $start ) );
+	}
+
+	// Le righe tolte (-) e aggiunte (+) di un file, con due righe attorno.
+	private static function compare( string $old, string $now ): string {
+		if ( ! class_exists( 'Text_Diff', false ) ) {
+			require ABSPATH . 'wp-includes/wp-diff.php';
+		}
+		$prefix = static fn( string $sign, mixed $lines ): array => array_map( static fn( string $line ): string => "{$sign} {$line}", is_array( $lines ) ? $lines : [] );
+		$edits  = ( new Text_Diff( 'auto', [ explode( "\n", $old ), explode( "\n", $now ) ] ) )->getDiff();
+		$lines  = [];
+		foreach ( $edits as $i => $edit ) {
+			if ( $edit instanceof Text_Diff_Op_copy ) {
+				$same  = $prefix( ' ', $edit->orig );
+				$same  = count( $same ) > 4 ? [ ...( $i ? array_slice( $same, 0, 2 ) : [] ), '…', ...( $i < count( $edits ) - 1 ? array_slice( $same, -2 ) : [] ) ] : $same;
+				$lines = [ ...$lines, ...$same ];
+			} else {
+				$lines = [ ...$lines, ...$prefix( '-', $edit->orig ), ...$prefix( '+', $edit->final ) ];
+			}
+		}
+		return rtrim( implode( "\n", $lines ) ) ?: self::NONE;
 	}
 }

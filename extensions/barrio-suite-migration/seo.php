@@ -26,6 +26,8 @@ const BARRIO_MIGRATION_SEO_META = [
 	'follow'      => 'follow',
 	'sitemap'     => 'sitemap',
 ];
+// Quanti ID di contenuti e termini in un item del passaggio: tutti insieme, un sito grande finirebbe memoria e tempo.
+const BARRIO_MIGRATION_SEO_IDS  = 2000;
 const BARRIO_MIGRATION_SEO_SLUG = '/^[a-z0-9_-]{1,32}$/';
 // Le opzioni SEO del prototipo in tutte le sue versioni, anche quelle che non si migrano: le altre danno un avviso.
 const BARRIO_MIGRATION_SEO_OPTIONS     = [ 'suite_barrio_meta_settings', 'suite_barrio_meta_settings_og_image_id', 'suite_barrio_meta_content', 'suite_barrio_schema_settings', 'suite_barrio_sitemap_settings', 'suite_barrio_redirects', 'suite_barrio_llms_api_key', 'suite_barrio_llms_gemini_key', 'suite_barrio_llms_provider', 'suite_barrio_llms_model', 'suite_barrio_llms_language', 'suite_barrio_llms_tone', 'suite_barrio_llms_focus', 'suite_barrio_llms_pt_modes', 'suite_barrio_llms_tax_modes', 'suite_barrio_llms_last_generated', 'suite_barrio_llms_log', 'suite_barrio_llms_log_enabled', 'suite_barrio_advisor_api_key', 'suite_barrio_advisor_gemini_key', 'suite_barrio_advisor_provider', 'suite_barrio_advisor_model', 'suite_barrio_advisor_language', 'suite_barrio_advisor_tone', 'suite_barrio_advisor_style', 'suite_barrio_advisor_context', 'suite_barrio_advisor_keywords', 'suite_barrio_advisor_log', 'suite_barrio_advisor_log_enabled' ];
@@ -42,32 +44,36 @@ function barrio_migration_seo_boot(): void {
 }
 
 /**
- * In found ci sono i valori del prototipo: migrated quelli scritti, default quelli uguali al default del tipo (che
- * restano assenti, cioè "predefinito"), skipped quelli non validi o che Barrio Suite ha già.
+ * I meta dei contenuti e dei termini, un blocco di ID (item) alla volta, ognuno nella sua transazione, poi il resto e lo
+ * scambio dei moduli. In found ci sono i valori del prototipo: migrated quelli scritti, default quelli uguali al default
+ * del tipo (che restano assenti, cioè "predefinito"), skipped quelli non validi o che Barrio Suite ha già.
  *
+ * @param list<int>|null $items  I blocchi di barrio_migration_seo_items(); null per tutti, vuoto per nessuno.
+ * @param bool           $finish Con false solo i blocchi: il resto lo fa la chiamata che chiude.
  * @return array{counts: list<array{data: string, found: int, migrated: int, default: int, skipped: int}>, notes: list<string>, warnings: list<string>}|WP_Error
  */
-function barrio_migration_seo_run( bool $dry_run ): array|WP_Error {
+function barrio_migration_seo_run( bool $dry_run, ?array $items = null, bool $finish = true ): array|WP_Error {
 	$report  = [
 		'counts'   => [],
 		'notes'    => [],
 		'warnings' => [],
 	];
 	$options = array_filter( [ 'suite_barrio_meta_settings', 'suite_barrio_meta_content', 'suite_barrio_schema_settings', 'suite_barrio_redirects' ], static fn( string $name ): bool => false !== get_option( $name ) );
-	$content = (array) get_option( 'suite_barrio_meta_content', [] );
-	$meta    = [ ...barrio_migration_seo_meta( 'post', $content, $report ), ...barrio_migration_seo_meta( 'term', $content, $report ) ];
 	// Con il SEO del prototipo acceso ma mai configurato si prosegue: senza lo scambio quello di Barrio Suite resterebbe spento.
-	if ( ! $options && ! $report['counts'] && ! barrio_migration_prototype( 'seo' ) ) {
+	if ( ! $options && ! barrio_migration_prototype( 'seo' ) && ! barrio_migration_seo_meta_found() ) {
 		return new WP_Error( 'barrio_migration_no_prototype', 'There are no SEO settings or meta of Suite Barrio in this database.' );
 	}
-	barrio_migration_seo_unknown( $report['warnings'] );
-
 	// Le tabelle del modulo, prima di scriverci: se all'avvio non sono state create, l'errore arriva qui.
 	$migrator = Modules::migrator( 'seo' );
 	$error    = $dry_run ? null : $migrator->run();
 	if ( $error || ( ! $dry_run && ! $migrator->is_current() ) ) {
 		return $error ?? new WP_Error( 'barrio_migration_tables', 'The tables of the Barrio Suite SEO module are being created by another request: migrate again.' );
 	}
+	barrio_migration_seo_meta( $items ?? barrio_migration_seo_items(), $dry_run, $report );
+	if ( ! $finish ) {
+		return $report;
+	}
+	barrio_migration_seo_unknown( $report['warnings'] );
 	$redirects = barrio_migration_seo_redirects( $migrator->is_current(), $report );
 	$settings  = barrio_migration_seo_settings( $report );
 
@@ -82,11 +88,7 @@ function barrio_migration_seo_run( bool $dry_run ): array|WP_Error {
 	}
 
 	Db::transaction(
-		static function () use ( $meta, $redirects ): void {
-			foreach ( $meta as [ $type, $id, $key, $value ] ) {
-				// update_metadata() toglie gli slash.
-				update_metadata( $type, $id, "_barrio_seo_{$key}", wp_slash( $value ) );
-			}
+		static function () use ( $redirects ): void {
 			foreach ( $redirects as $redirect ) {
 				RedirectRepository::create( $redirect['source'], $redirect['target'], $redirect['code'], $redirect['note'], $redirect['is_auto'] );
 			}
@@ -194,25 +196,83 @@ function barrio_migration_seo_meta_found(): bool {
 }
 
 /**
- * I meta SEO del prototipo dei contenuti o dei termini, nel formato di Barrio Suite. Un index o follow uguale a
- * quello del tipo o della tassonomia diventa "predefinito": il prototipo li scriveva a ogni salvataggio.
+ * I blocchi di ID, da 1, in cui un contenuto o un termine ha un meta SEO del prototipo.
  *
- * @param 'post'|'term' $type
- * @param array<mixed>  $content suite_barrio_meta_content: index e follow per tipo e tassonomia.
- * @param array{counts: list<array{data: string, found: int, migrated: int, default: int, skipped: int}>, notes: list<string>, warnings: list<string>} $report
- * @return list<array{0: 'post'|'term', 1: int, 2: string, 3: mixed}> Tipo, ID, chiave senza prefisso, valore.
+ * @return list<int>
  */
-function barrio_migration_seo_meta( string $type, array $content, array &$report ): array {
+function barrio_migration_seo_items(): array {
 	global $wpdb;
+	$items = [];
+	foreach ( [ 'post_id' => $wpdb->postmeta, 'term_id' => $wpdb->termmeta ] as $column => $table ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$items = [ ...$items, ...Db::col( $wpdb->prepare( 'SELECT DISTINCT %i DIV %d + 1 FROM %i WHERE meta_key LIKE %s OR meta_key LIKE %s OR meta_key = %s', $column, BARRIO_MIGRATION_SEO_IDS, $table, $wpdb->esc_like( '_suite_barrio_seo_' ) . '%', $wpdb->esc_like( '_wpb_seo_' ) . '%', '_suite_barrio_schema_collection' ) ) ];
+	}
+	$items = array_values( array_unique( array_map( 'intval', $items ) ) );
+	sort( $items );
+	return $items;
+}
+
+/**
+ * I meta di questi blocchi, con i loro conteggi e avvisi nel resoconto.
+ *
+ * @param list<int> $items
+ * @param array{counts: list<array{data: string, found: int, migrated: int, default: int, skipped: int}>, notes: list<string>, warnings: list<string>} $report
+ */
+function barrio_migration_seo_meta( array $items, bool $dry_run, array &$report ): void {
+	$content = (array) get_option( 'suite_barrio_meta_content', [] );
+	foreach ( [ 'post', 'term' ] as $type ) {
+		$counts  = [];
+		$outside = [];
+		$unknown = [];
+		foreach ( $items as $item ) {
+			$writes = barrio_migration_seo_block( $type, $item, $content, $counts, $outside, $unknown );
+			if ( ! $dry_run ) {
+				Db::transaction(
+					static function () use ( $type, $writes ): void {
+						foreach ( $writes as [ $id, $key, $value ] ) {
+							// Non c'è ancora: update_metadata() leggerebbe ogni volta tutti i meta del contenuto. Toglie gli slash.
+							add_metadata( $type, $id, "_barrio_seo_{$key}", wp_slash( $value ) );
+						}
+					}
+				);
+			}
+		}
+		foreach ( [ ...array_values( BARRIO_MIGRATION_SEO_META ), 'collection' ] as $key ) {
+			if ( isset( $counts[ $key ] ) ) {
+				$report['counts'][] = [ 'data' => "{$type} {$key}" ] + $counts[ $key ];
+			}
+		}
+		if ( $outside ) {
+			$report['warnings'][] = ( 'post' === $type ? 'Contents' : 'Terms' ) . ' out of the sitemap but indexable, now in the sitemap: set them to noindex if they must stay out. IDs: ' . implode( ', ', $outside ) . '.';
+		}
+		barrio_migration_unknown( 'SEO, ' . ( 'post' === $type ? 'content' : 'term' ) . ' meta', $unknown, [], $report['warnings'] );
+	}
+}
+
+/**
+ * I meta SEO del prototipo dei contenuti o dei termini di un blocco di ID, nel formato di Barrio Suite. Un index o follow
+ * uguale a quello del tipo o della tassonomia diventa "predefinito": il prototipo li scriveva a ogni salvataggio.
+ *
+ * @param 'post'|'term'        $type
+ * @param array<mixed>         $content suite_barrio_meta_content: index e follow per tipo e tassonomia.
+ * @param array<string, array{found: int, migrated: int, default: int, skipped: int}> $counts Per chiave.
+ * @param list<int>            $outside Gli ID fuori dalla sitemap ma indicizzabili.
+ * @param array<string, true>  $unknown I meta che il prototipo non ha mai avuto.
+ * @return list<array{0: int, 1: string, 2: mixed}> ID, chiave senza prefisso, valore da scrivere.
+ */
+function barrio_migration_seo_block( string $type, int $item, array $content, array &$counts, array &$outside, array &$unknown ): array {
+	global $wpdb;
+	$from    = ( $item - 1 ) * BARRIO_MIGRATION_SEO_IDS;
+	$to      = $from + BARRIO_MIGRATION_SEO_IDS - 1;
 	$suite   = $wpdb->esc_like( '_suite_barrio_seo_' ) . '%';
 	$wpb     = $wpdb->esc_like( '_wpb_seo_' ) . '%';
 	$rows    = Db::rows(
 		'post' === $type
-			? $wpdb->prepare( 'SELECT m.post_id AS id, m.meta_key, m.meta_value, o.post_type AS subtype FROM %i m JOIN %i o ON o.ID = m.post_id WHERE m.meta_key LIKE %s OR m.meta_key LIKE %s OR m.meta_key = %s ORDER BY m.meta_id', $wpdb->postmeta, $wpdb->posts, $suite, $wpb, '_suite_barrio_schema_collection' )
-			: $wpdb->prepare( 'SELECT m.term_id AS id, m.meta_key, m.meta_value, o.taxonomy AS subtype FROM %i m JOIN %i o ON o.term_id = m.term_id WHERE m.meta_key LIKE %s OR m.meta_key LIKE %s OR m.meta_key = %s ORDER BY m.meta_id', $wpdb->termmeta, $wpdb->term_taxonomy, $suite, $wpb, '_suite_barrio_schema_collection' )
+			? $wpdb->prepare( 'SELECT m.post_id AS id, m.meta_key, m.meta_value, o.post_type AS subtype FROM %i m JOIN %i o ON o.ID = m.post_id WHERE m.post_id BETWEEN %d AND %d AND ( m.meta_key LIKE %s OR m.meta_key LIKE %s OR m.meta_key = %s ) ORDER BY m.meta_id', $wpdb->postmeta, $wpdb->posts, $from, $to, $suite, $wpb, '_suite_barrio_schema_collection' )
+			: $wpdb->prepare( 'SELECT m.term_id AS id, m.meta_key, m.meta_value, o.taxonomy AS subtype FROM %i m JOIN %i o ON o.term_id = m.term_id WHERE m.term_id BETWEEN %d AND %d AND ( m.meta_key LIKE %s OR m.meta_key LIKE %s OR m.meta_key = %s ) ORDER BY m.meta_id', $wpdb->termmeta, $wpdb->term_taxonomy, $from, $to, $suite, $wpb, '_suite_barrio_schema_collection' )
 	);
+	$column  = "{$type}_id";
+	$done    = array_flip( Db::col( $wpdb->prepare( 'SELECT CONCAT( %i, meta_key ) FROM %i WHERE %i BETWEEN %d AND %d AND meta_key LIKE %s', $column, 'post' === $type ? $wpdb->postmeta : $wpdb->termmeta, $column, $from, $to, $wpdb->esc_like( '_barrio_seo_' ) . '%' ) ) );
 	$objects = [];
-	$unknown = [];
 	foreach ( $rows as $row ) {
 		$name = (string) $row['meta_key'];
 		$old  = str_starts_with( $name, '_wpb_seo_' );
@@ -228,10 +288,9 @@ function barrio_migration_seo_meta( string $type, array $content, array &$report
 		}
 	}
 
-	$group   = 'post' === $type ? 'post_types' : 'taxonomies';
-	$counts  = [];
-	$writes  = [];
-	$outside = [];
+	_prime_post_caches( array_map( 'intval', array_column( array_column( $objects, 'values' ), 'image' ) ), false, false );
+	$group  = 'post' === $type ? 'post_types' : 'taxonomies';
+	$writes = [];
 	foreach ( $objects as $id => $object ) {
 		$defaults = (array) ( $content[ $group ][ $object['subtype'] ] ?? [] );
 		$indexed  = (bool) ( '' !== ( $object['values']['index'] ?? '' ) ? (int) $object['values']['index'] : ( $defaults['index'] ?? 1 ) );
@@ -248,7 +307,7 @@ function barrio_migration_seo_meta( string $type, array $content, array &$report
 			};
 			$status = match ( true ) {
 				null === $value || ( in_array( $key, [ 'index', 'follow' ], true ) && (bool) ( $defaults[ $key ] ?? 1 ) === (bool) (int) $raw ) => 'default',
-				in_array( $value, [ '', [] ], true ) || metadata_exists( $type, $id, "_barrio_seo_{$key}" ) => 'skipped',
+				in_array( $value, [ '', [] ], true ) || isset( $done[ "{$id}_barrio_seo_{$key}" ] ) => 'skipped',
 				default => 'migrated',
 			};
 			$counts[ $key ] ??= [
@@ -260,21 +319,12 @@ function barrio_migration_seo_meta( string $type, array $content, array &$report
 			++$counts[ $key ]['found'];
 			++$counts[ $key ][ $status ];
 			if ( 'migrated' === $status ) {
-				$writes[] = [ $type, $id, $key, $value ];
+				$writes[] = [ $id, $key, $value ];
 			} elseif ( 'sitemap' === $key && 'skipped' === $status ) {
 				$outside[] = $id;
 			}
 		}
 	}
-	foreach ( [ ...array_values( BARRIO_MIGRATION_SEO_META ), 'collection' ] as $key ) {
-		if ( isset( $counts[ $key ] ) ) {
-			$report['counts'][] = [ 'data' => "{$type} {$key}" ] + $counts[ $key ];
-		}
-	}
-	if ( $outside ) {
-		$report['warnings'][] = ( 'post' === $type ? 'Contents' : 'Terms' ) . ' out of the sitemap but indexable, now in the sitemap: set them to noindex if they must stay out. IDs: ' . implode( ', ', $outside ) . '.';
-	}
-	barrio_migration_unknown( 'SEO, ' . ( 'post' === $type ? 'content' : 'term' ) . ' meta', $unknown, [], $report['warnings'] );
 	return $writes;
 }
 
@@ -308,7 +358,8 @@ function barrio_migration_seo_redirects( bool $table, array &$report ): array {
 		$target = RedirectCode::Gone === $code ? null : trim( (string) ( $row['to'] ?? '' ) );
 		$note   = trim( (string) ( $row['note'] ?? '' ) );
 		$reason = match ( true ) {
-			'' === $from || mb_strlen( $source ) > 768 => 'invalid source',
+			// L'indirizzo di un altro sito senza un percorso diventerebbe la home.
+			'' === $from || mb_strlen( $source ) > 768 || ( '/' === $source && null === Redirects::local( $from ) ) => 'invalid source',
 			null === $code => 'invalid code',
 			null !== $target && ( ! preg_match( Redirects::TARGET, $target ) || mb_strlen( $target ) > 2048 ) => 'invalid target',
 			isset( $valid[ $source ] ) => 'duplicate',

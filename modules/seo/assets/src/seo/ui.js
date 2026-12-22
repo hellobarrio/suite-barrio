@@ -5,13 +5,22 @@ import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { MediaUpload } from '@wordpress/media-utils';
 
-import { Group, Icon } from '../../../../../assets/src/admin/ui.js';
+import { Group, Icon, LastButton } from '../../../../../assets/src/admin/ui.js';
+import { rivalText } from '../editor/Panel.js';
 
 // Seo\Admin::data(). Con il modulo spento manca, e le sue pagine non si aprono.
 export const seoData = window.barrioAdmin.seo ?? { types: [] };
 
 export const pageUrl = ( params = {} ) =>
 	'?' + new URLSearchParams( { page: 'barrio-seo', ...params } );
+
+// Nella pagina SEO e nella Bacheca, con un altro plugin SEO attivo (Seo\\Module::rival()).
+export const RIVAL = seoData.rival
+	? {
+			status: 'info',
+			message: rivalText( seoData.rival ),
+		}
+	: null;
 
 /**
  * Un'immagine della libreria dei media, salvata come ID dell'allegato: 0 = nessuna.
@@ -24,7 +33,14 @@ export const pageUrl = ( params = {} ) =>
  */
 export function MediaField( { label, help, value, onChange } ) {
 	const media = useSelect(
-		( select ) => ( value ? select( coreStore ).getMedia( value ) : null ),
+		( select ) =>
+			value
+				? select( coreStore ).getEntityRecord(
+						'postType',
+						'attachment',
+						value
+					)
+				: null,
 		[ value ]
 	);
 	const src =
@@ -53,8 +69,7 @@ export function MediaField( { label, help, value, onChange } ) {
 					) }
 				/>
 				{ !! value && (
-					<button
-						type="button"
+					<LastButton
 						className="barrio-button is-danger"
 						onClick={ () => onChange( 0 ) }
 					>
@@ -62,7 +77,7 @@ export function MediaField( { label, help, value, onChange } ) {
 						<span className="barrio-button__text">
 							{ __( 'Remove', 'barrio-suite' ) }
 						</span>
-					</button>
+					</LastButton>
 				) }
 			</div>
 		</Group>

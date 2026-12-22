@@ -3,15 +3,26 @@
 // quelli di un sito headless, che the_content non dà. Un blocco con un modello è già nel testo e nei suoi link, come lo
 // vede chi visita il sito. barrio_chatbot_text: una riga "Etichetta: valore" per ogni campo, tranne le password, come
 // negli Agenti AI, e ciò che non è testo: immagini, file, colori, utenti, vero o falso. barrio_chatbot_files: i
-// documenti dei campi File e Galleria e quelli linkati nei campi WYSIWYG, Link e URL.
+// documenti dei campi File e Galleria e quelli linkati nei campi WYSIWYG, Link e URL. Solo con Campi di ACF acceso
+// nella Conoscenza (acf nelle impostazioni del chatbot): qui passano anche i campi che il tema non mostra.
 
 use BarrioSuite\Chatbot\Knowledge;
+use BarrioSuite\Chatbot\Module;
+use BarrioSuite\Chatbot\SourceRepository;
 
 defined( 'ABSPATH' ) || exit;
 
 function barrio_acf_chatbot_boot(): void {
 	add_filter( 'barrio_chatbot_text', 'barrio_acf_chatbot_text', 10, 2 );
 	add_filter( 'barrio_chatbot_files', 'barrio_acf_chatbot_files', 10, 2 );
+	add_filter( 'barrio_admin_data', static fn( array $data ): array => $data + [ 'chatbotAcf' => true ] );
+	// Una volta sola: prima dell'interruttore i campi c'erano sempre, e i loro pezzi restano finché i contenuti non si
+	// confrontano di nuovo.
+	if ( ! get_option( 'barrio_acf_chatbot' ) ) {
+		update_option( 'barrio_acf_chatbot', 1 );
+		update_option( SourceRepository::RELINK, gmdate( 'Y-m-d H:i:s' ), false );
+		Knowledge::schedule();
+	}
 }
 
 function barrio_acf_chatbot_text( string $text, WP_Post $post ): string {
@@ -51,11 +62,15 @@ function barrio_acf_chatbot_files( array $files, WP_Post $post ): array {
 }
 
 /**
- * I campi di un contenuto e dei suoi blocchi ACF senza un modello, con i valori formattati da ACF.
+ * I campi di un contenuto e dei suoi blocchi ACF senza un modello, con i valori formattati da ACF. Nessuno con Campi di
+ * ACF spento, o con un Barrio Suite che non ha ancora l'interruttore.
  *
  * @return list<array{array<string, mixed>, mixed}>
  */
 function barrio_acf_chatbot_fields( WP_Post $post ): array {
+	if ( empty( Module::settings()['acf'] ) ) {
+		return [];
+	}
 	$fields = barrio_acf_chatbot_of( barrio_acf_agents_fields( '', $post->ID ), $post->ID );
 	if ( function_exists( 'acf_get_block_type' ) ) {
 		foreach ( barrio_acf_chatbot_blocks( parse_blocks( $post->post_content ) ) as $block ) {

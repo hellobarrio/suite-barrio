@@ -81,7 +81,7 @@ function barrio_wpgraphql_popup( array $popup, string $lang ): array {
 	$text  = I18n::pick( $popup['i18n'], $lang );
 	$image = $popup['image_id'] ? get_post( $popup['image_id'] ) : null;
 	// Gli altri shortcode li sa mostrare solo WordPress; quello del form lo separa il frontend.
-	$form    = static fn( array $tags ): array => array_diff( $tags, [ 'barrio_form' ] );
+	$form    = static fn( mixed $tags ): mixed => is_array( $tags ) ? array_diff( $tags, [ 'barrio_form' ] ) : $tags;
 	add_filter( 'strip_shortcodes_tagnames', $form );
 	$content = strip_shortcodes( Module::content( $text ) );
 	remove_filter( 'strip_shortcodes_tagnames', $form );

@@ -58,6 +58,7 @@ final class WebhookTest extends WP_UnitTestCase {
 		$this->assertSame( [ true, '1158201444' ], [ $served, ob_get_clean() ] );
 
 		$this->assertFalse( Webhook::challenge( false, new WP_REST_Response( 'x', 403 ), $request, rest_get_server() ) );
+		$this->assertNull( Webhook::challenge( null, new WP_REST_Response( 'x', 403 ), $request, rest_get_server() ), 'After a filter that forgot to return.' );
 		$this->assertFalse( Webhook::challenge( false, new WP_REST_Response( 'x' ), new WP_REST_Request( 'GET', '/barrio-whatsapp/v1/links' ), rest_get_server() ) );
 	}
 
@@ -153,22 +154,59 @@ final class WebhookTest extends WP_UnitTestCase {
 			]
 		);
 
-		$log = (string) wp_tempnam( 'php-errors' );
-		$was = ini_set( 'error_log', $log ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- il log di PHP di questo test.
-		try {
-			foreach ( [ (string) wp_json_encode( $other ), (string) wp_json_encode( $statuses ), $bad ] as $body ) {
-				$this->assertSame( 200, $this->post( $body )->get_status() );
+		$lines = $this->log(
+			function () use ( $other, $statuses, $bad ): void {
+				foreach ( [ (string) wp_json_encode( $other ), (string) wp_json_encode( $statuses ), $bad ] as $body ) {
+					$this->assertSame( 200, $this->post( $body )->get_status() );
+				}
 			}
-		} finally {
-			ini_set( 'error_log', (string) $was ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- com'era.
-		}
+		);
 		$this->assertSame( 0, $this->queued() );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- il log di PHP di questo test.
-		$lines = (string) file_get_contents( $log );
-		wp_delete_file( $log );
 		$this->assertStringContainsString( 'Barrio WhatsApp Router: WhatsApp could not deliver a message (error 131026).', $lines, 'A failure that Meta tells later, without number or text.' );
 		$this->assertStringNotContainsString( '3933312', $lines );
 	}
+
+	// Meta ripete ciò che non riceve 200: un messaggio che il database non ha preso deve tornare.
+	public function test_a_message_the_database_does_not_take_is_asked_again(): void {
+		global $wpdb;
+		$body     = $this->body( [ $this->text( 'wamid.1', 'Ciao' ), $this->text( 'wamid.2', 'Grazie' ) ] );
+		$fail     = static fn( string $query ): string => str_contains( $query, "'wamid.2'" ) ? 'SELECT * FROM no_such_table' : $query;
+		add_filter( 'query', $fail );
+		$suppress = $wpdb->suppress_errors();
+		$status   = $this->post( $body )->get_status();
+		$wpdb->suppress_errors( $suppress );
+		remove_filter( 'query', $fail );
+
+		$this->assertSame( 500, $status );
+		$this->assertSame( [ '{"phone":"+393331234567"}' ], array_column( $this->kicks, 'body' ), 'What was saved is worked.' );
+		$this->assertSame( 200, $this->post( $body )->get_status(), 'The one already saved is a duplicate.' );
+		$this->assertSame( 2, $this->queued() );
+	}
+
+	// Chi ha uno username e non scrive da 30 giorni arriva senza numero, solo con il suo id di WhatsApp.
+	public function test_a_message_without_a_number_from_who_is_not_linked_is_only_logged(): void {
+		$message = array_diff_key( $this->text( 'wamid.1', 'Ciao' ), [ 'from' => 0 ] ) + [ 'from_user_id' => 'IT.13491208655302741918' ];
+
+		$log = $this->log( fn() => $this->assertSame( 200, $this->post( $this->body( [ $message ] ) )->get_status() ) );
+
+		$this->assertSame( 0, $this->queued() );
+		$this->assertStringContainsString( 'Barrio WhatsApp Router: a message of type text came without a phone number, from a WhatsApp user no link knows.', $log );
+		$this->assertStringNotContainsString( '1349120', $log );
+	}
+
+	// phpcs:disable WordPress.PHP.IniSet.Risky, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- il log di PHP di un test.
+	private function log( callable $run ): string {
+		$log = (string) wp_tempnam( 'php-errors' );
+		$was = ini_set( 'error_log', $log );
+		try {
+			$run();
+			return (string) file_get_contents( $log );
+		} finally {
+			ini_set( 'error_log', (string) $was );
+			wp_delete_file( $log );
+		}
+	}
+	// phpcs:enable
 
 	private function verify( string $token, string $mode = 'subscribe' ): WP_REST_Response {
 		$request = new WP_REST_Request( 'GET', Webhook::ROUTE );

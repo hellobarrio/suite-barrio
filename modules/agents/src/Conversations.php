@@ -3,6 +3,7 @@
 namespace BarrioSuite\Agents;
 
 use BarrioSuite\Database\Db;
+use BarrioSuite\Modules;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -40,7 +41,7 @@ final class Conversations {
 	 * @param list<Content>              $contents
 	 * @param list<array<string, mixed>> $messages Quelli di prima.
 	 * @param list<array<string, mixed>> $added
-	 * @return int L'id.
+	 * @return int L'id, o 0 se la conversazione è stata eliminata nel frattempo.
 	 */
 	public static function save( int $id, array $contents, array $messages, array $added ): int {
 		$table = Db::table( 'agents_chats' );
@@ -52,6 +53,10 @@ final class Conversations {
 		];
 		return Db::transaction(
 			static function () use ( $id, $table, $row, $all, $messages ): int {
+				global $wpdb;
+				if ( $id && ! Db::var( $wpdb->prepare( 'SELECT id FROM %i WHERE id = %d FOR UPDATE', $table, $id ) ) ) {
+					return 0;
+				}
 				if ( $id ) {
 					Db::update( $table, $row, [ 'id' => $id ] );
 				} else {
@@ -68,6 +73,24 @@ final class Conversations {
 				Embeddings::add( $id, $all, count( $messages ), $row['updated_at'] );
 				return $id;
 			}
+		);
+	}
+
+	/**
+	 * La conversazione a metà di un passo (Chat::answer()), che save() riscrive alla fine: senza embedding.
+	 *
+	 * @param list<Content>              $contents
+	 * @param list<array<string, mixed>> $messages
+	 */
+	public static function keep( int $id, array $contents, array $messages ): void {
+		Db::update(
+			Db::table( 'agents_chats' ),
+			[
+				'contents'   => (string) wp_json_encode( $contents ),
+				'messages'   => (string) wp_json_encode( $messages ),
+				'updated_at' => gmdate( 'Y-m-d H:i:s' ),
+			],
+			[ 'id' => $id ]
 		);
 	}
 
@@ -107,14 +130,33 @@ final class Conversations {
 		return Db::query( $wpdb->prepare( 'DELETE FROM %i WHERE user_id = %d', Db::table( 'agents_chats' ), $user_id ) );
 	}
 
+	// Di un utente eliminato dalla rete, in ogni suo sito con le tabelle del modulo.
+	public static function forget_everywhere( int $user_id ): void {
+		foreach ( get_sites(
+			[
+				'fields' => 'ids',
+				'number' => 0,
+			]
+		) as $site ) {
+			switch_to_blog( (int) $site );
+			if ( Modules::migrator( 'agents' )->is_current() ) {
+				self::forget_user( $user_id );
+			}
+			restore_current_blog();
+		}
+	}
+
 	/**
 	 * Strumenti → Esporta e Cancella i dati personali: le conversazioni dell'utente con quell'email. Dei terzi citati nei
 	 * messaggi restano i 90 giorni.
 	 *
-	 * @param array<string, mixed> $exporters
-	 * @return array<string, mixed>
+	 * @param mixed $exporters array<string, mixed>
+	 * @return mixed array<string, mixed>
 	 */
-	public static function exporters( array $exporters ): array {
+	public static function exporters( mixed $exporters ): mixed {
+		if ( ! is_array( $exporters ) ) {
+			return $exporters;
+		}
 		$exporters['barrio-agents'] = [
 			'exporter_friendly_name' => __( 'AI agent conversations', 'barrio-suite' ),
 			'callback'               => [ self::class, 'export' ],
@@ -123,10 +165,13 @@ final class Conversations {
 	}
 
 	/**
-	 * @param array<string, mixed> $erasers
-	 * @return array<string, mixed>
+	 * @param mixed $erasers array<string, mixed>
+	 * @return mixed array<string, mixed>
 	 */
-	public static function erasers( array $erasers ): array {
+	public static function erasers( mixed $erasers ): mixed {
+		if ( ! is_array( $erasers ) ) {
+			return $erasers;
+		}
 		$erasers['barrio-agents'] = [
 			'eraser_friendly_name' => __( 'AI agent conversations', 'barrio-suite' ),
 			'callback'             => [ self::class, 'erase' ],

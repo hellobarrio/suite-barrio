@@ -70,8 +70,8 @@ export const body = ( draft ) => ( {
 	profiles: draft.profiles.map( url ).filter( Boolean ),
 } );
 
-// Il primo dato che il server rifiuterebbe con le regole di Module::schema(), come [ campo, 'email' | 'country' ], con
-// la posizione della sede operativa: la pagina lo dice prima di salvare, al posto di "address[country] non corrisponde
+// Il primo dato che il server rifiuterebbe con le regole di Module::schema(), come [ campo, 'email' | 'country' |
+// 'maps_url' ], con la posizione della sede operativa: la pagina lo dice prima di salvare, al posto di "address[country] non corrisponde
 // al pattern ^([A-Z]{2})?$".
 export function problem( data ) {
 	for ( const field of EMAILS ) {
@@ -93,6 +93,9 @@ export function problem( data ) {
 		}
 		if ( ! /^([A-Z]{2})?$/.test( office.country ) ) {
 			return [ field, 'country', ...at ];
+		}
+		if ( ! /^(https?:\/\/\S+)?$/.test( office.maps_url ) ) {
+			return [ field, 'maps_url', ...at ];
 		}
 	}
 	return null;

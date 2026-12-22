@@ -131,7 +131,7 @@ final class Module {
 		$next     = $settings['exceptions'][0] ?? null;
 		return $data + [
 			'hours' => [
-				'today'  => Render::day_text( $settings, current_datetime()->setTime( 0, 0 ) ),
+				'today'  => array_filter( $settings['week'] ) || $next ? Render::day_text( $settings, current_datetime()->setTime( 0, 0 ) ) : __( 'To set up', 'barrio-suite' ),
 				'next'   => $next ? Render::dates( $next ) : '',
 				'source' => $settings['source'],
 				'error'  => 'google' === $settings['source'] ? $settings['google']['error'] : '',

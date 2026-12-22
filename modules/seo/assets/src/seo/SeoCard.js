@@ -8,7 +8,7 @@ import {
 	ModuleCard,
 	errorMessage,
 } from '../../../../../assets/src/admin/ui.js';
-import { pageUrl, seoData } from './ui.js';
+import { RIVAL, pageUrl, seoData } from './ui.js';
 
 // Anche nella card Moduli di Barrio → Impostazioni, dove il modulo può essere spento.
 export const SEO = {
@@ -26,7 +26,7 @@ const { canManageOptions } = window.barrioAdmin;
 
 export function SeoCard() {
 	const [ stats, setStats ] = useState( null );
-	const [ notice, setNotice ] = useState( null );
+	const [ notice, setNotice ] = useState( RIVAL );
 
 	useEffect( () => {
 		if ( canManageSeo ) {

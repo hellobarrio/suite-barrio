@@ -3,6 +3,7 @@
 import apiFetch from '@wordpress/api-fetch';
 import { __ } from '@wordpress/i18n';
 
+import { changes } from '../../../../assets/src/admin/changes.js';
 import {
 	Card,
 	ModuleCard,
@@ -53,11 +54,11 @@ export const performanceSection = {
 	id: 'performance',
 	load: () => apiFetch( { path: '/barrio/v1/performance' } ),
 	value: ( { formats, ...settings } ) => settings,
-	save: ( draft ) =>
+	save: ( draft, saved ) =>
 		apiFetch( {
 			path: '/barrio/v1/performance',
 			method: 'PUT',
-			data: draft,
+			data: changes( draft, saved ),
 		} ),
 	Cards: ( { data, draft, set } ) => {
 		const setKey = ( key ) => ( value ) =>

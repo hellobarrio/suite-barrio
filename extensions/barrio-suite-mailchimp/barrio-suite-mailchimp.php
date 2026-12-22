@@ -20,6 +20,25 @@ use BarrioSuite\Forms\Model\Form;
 
 defined( 'ABSPATH' ) || exit;
 
+// Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
+// file: Barrio Suite si carica dopo (ordine alfabetico).
+const BARRIO_MAILCHIMP_CORE = '0.1.7';
+
+function barrio_mailchimp_core(): bool {
+	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_MAILCHIMP_CORE, '>=' ) ) {
+		return true;
+	}
+	add_action( 'admin_notices', 'barrio_mailchimp_core_notice' );
+	return false;
+}
+
+function barrio_mailchimp_core_notice(): void {
+	if ( current_user_can( 'manage_options' ) ) {
+		/* translators: 1: name of the extension, 2: version number. */
+		wp_admin_notice( esc_html( sprintf( __( '%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later.', 'barrio-suite-mailchimp' ), 'Barrio Suite Mailchimp', BARRIO_MAILCHIMP_CORE ) ), [ 'type' => 'error' ] );
+	}
+}
+
 // Impostazioni → Privacy: il testo suggerito per l'informativa del sito.
 add_action(
 	'admin_init',
@@ -38,6 +57,9 @@ add_action(
 add_action(
 	'barrio_forms_loaded',
 	static function (): void {
+		if ( ! barrio_mailchimp_core() ) {
+			return;
+		}
 		barrio_forms_register_integration(
 			'mailchimp',
 			[
@@ -122,7 +144,7 @@ function barrio_mailchimp_subscribe( Entry $entry, Form $form, array $settings, 
 	$tags  = MergeTags::of( $entry, $form );
 	$email = $tags->values[ (string) ( $settings['email_field'] ?? '' ) ][0] ?? '';
 	if ( ! is_email( $email ) ) {
-		return new WP_Error( 'barrio_mailchimp_email', __( 'no email address: the email field is empty or not chosen.', 'barrio-suite-mailchimp' ) );
+		return new WP_Error( 'barrio_mailchimp_email', __( 'no email address: the email field is empty or not chosen.', 'barrio-suite-mailchimp' ), [ 'entry_only' => true ] );
 	}
 
 	// I valori come nelle email: per le scelte l'etichetta, nella lingua di chi ha compilato.
@@ -138,18 +160,18 @@ function barrio_mailchimp_subscribe( Entry $entry, Form $form, array $settings, 
 		$labels = [ ...$labels, ...barrio_mailchimp_tags( $settings['consent_tags'] ?? '' ) ];
 	}
 
-	$url    = "https://{$dc}.api.mailchimp.com/3.0/lists/" . rawurlencode( $list ) . '/members/' . md5( strtolower( $email ) );
-	$member = [
+	$url     = "https://{$dc}.api.mailchimp.com/3.0/lists/" . rawurlencode( $list ) . '/members/' . md5( strtolower( $email ) );
+	$member  = [
 		'email_address' => $email,
 		// Solo per i contatti nuovi: chi si era disiscritto non torna iscritto.
 		'status_if_new' => 'subscribed' === ( $settings['status'] ?? '' ) ? 'subscribed' : 'pending',
 	];
-	$error  = barrio_mailchimp_request( 'PUT', $url, $key, $merge ? $member + [ 'merge_fields' => $merge ] : $member );
-	if ( null !== $error ) {
-		return $error;
+	$contact = barrio_mailchimp_request( 'PUT', $url, $key, $merge ? $member + [ 'merge_fields' => $merge ] : $member );
+	if ( is_wp_error( $contact ) ) {
+		return $contact;
 	}
 	if ( $labels ) {
-		$error = barrio_mailchimp_request(
+		$tagged = barrio_mailchimp_request(
 			'POST',
 			"{$url}/tags",
 			$key,
@@ -163,16 +185,23 @@ function barrio_mailchimp_subscribe( Entry $entry, Form $form, array $settings, 
 				),
 			]
 		);
-		if ( null !== $error ) {
+		if ( is_wp_error( $tagged ) ) {
 			/* translators: %s: error from Mailchimp. */
-			return new WP_Error( 'barrio_mailchimp_tags', sprintf( __( 'the contact was added, but not the tags: %s', 'barrio-suite-mailchimp' ), $error->get_error_message() ) );
+			return new WP_Error( 'barrio_mailchimp_tags', sprintf( __( 'the contact was added, but not the tags: %s', 'barrio-suite-mailchimp' ), $tagged->get_error_message() ) );
 		}
 	}
-	return true;
+	$status = (string) ( $contact['status'] ?? 'subscribed' );
+	return in_array( $status, [ 'subscribed', 'pending' ], true )
+		? true
+		/* translators: %s: status of the contact in Mailchimp, for example "unsubscribed" or "cleaned". */
+		: new WP_Error( 'barrio_mailchimp_status', sprintf( __( 'the contact is in the audience but does not receive emails (%s).', 'barrio-suite-mailchimp' ), $status ), [ 'entry_only' => true ] );
 }
 
-/** @param array<string, mixed> $body */
-function barrio_mailchimp_request( string $method, string $url, string $key, array $body ): ?WP_Error {
+/**
+ * @param array<string, mixed> $body
+ * @return array<mixed>|WP_Error La risposta di Mailchimp.
+ */
+function barrio_mailchimp_request( string $method, string $url, string $key, array $body ): array|WP_Error {
 	$response = wp_remote_request(
 		$url,
 		[
@@ -189,11 +218,11 @@ function barrio_mailchimp_request( string $method, string $url, string $key, arr
 		return $response;
 	}
 	$code = (int) wp_remote_retrieve_response_code( $response );
+	$json = (array) json_decode( wp_remote_retrieve_body( $response ), true );
 	if ( $code >= 200 && $code < 300 ) {
-		return null;
+		return $json;
 	}
 	// Mailchimp spiega l'errore in detail e, per i merge field, campo per campo in errors.
-	$json    = (array) json_decode( wp_remote_retrieve_body( $response ), true );
 	$details = [ (string) ( $json['detail'] ?? $json['title'] ?? '' ) ];
 	foreach ( (array) ( $json['errors'] ?? [] ) as $error ) {
 		$details[] = ( $error['field'] ?? '' ) . ': ' . ( $error['message'] ?? '' );

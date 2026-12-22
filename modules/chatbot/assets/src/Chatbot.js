@@ -11,10 +11,12 @@ import {
 } from '@wordpress/element';
 import { __, _n, _x, sprintf } from '@wordpress/i18n';
 
+import { changes } from '../../../../assets/src/admin/changes.js';
 import { initialQuery } from '../../../../assets/src/admin/query.js';
 import { LinkField } from '../../../../assets/src/admin/period.js';
 import { TextIn } from '../../../../assets/src/admin/texts.js';
 import {
+	AI_SETUP,
 	CancelButton,
 	Card,
 	Details,
@@ -35,6 +37,7 @@ import {
 	Toggle,
 	copied,
 	errorMessage,
+	idle,
 	langOption,
 } from '../../../../assets/src/admin/ui.js';
 
@@ -100,8 +103,12 @@ const ownTexts = ( texts ) =>
 	);
 
 const load = () => apiFetch( { path: '/barrio/v1/chatbot' } );
-const save = ( draft ) =>
-	apiFetch( { path: '/barrio/v1/chatbot', method: 'PUT', data: draft } );
+const save = ( draft, saved ) =>
+	apiFetch( {
+		path: '/barrio/v1/chatbot',
+		method: 'PUT',
+		data: changes( draft, saved ),
+	} );
 
 // I modelli Gemini, per il modello del chatbot; senza l'AI, solo quello salvato.
 function useModels( ready, onNotice ) {
@@ -142,10 +149,7 @@ function ChatbotCards( { data, draft, set, dirty, view, setView, onNotice } ) {
 				<Notice
 					notice={ {
 						status: 'info',
-						message: __(
-							'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.',
-							'barrio-suite'
-						),
+						message: AI_SETUP,
 					} }
 				/>
 			) }
@@ -221,7 +225,7 @@ function ChatbotCards( { data, draft, set, dirty, view, setView, onNotice } ) {
 								maxLength={ 2000 }
 								label={ __( 'Rules', 'barrio-suite' ) }
 								help={ __(
-									'The tone, how to address the visitors, what never to say. They go with every question: a long text costs more.',
+									'The tone, how to address the visitors, what never to say. They go with every question: a long text costs more. A visitor could get the chatbot to repeat them: write nothing confidential.',
 									'barrio-suite'
 								) }
 								value={ draft.rules }
@@ -352,13 +356,14 @@ export const chatbotSection = {
 	Cards: ChatbotCards,
 };
 
-// Un numero intero: un campo vuoto vale 0.
+// Un numero intero. Vuoto non si salva: 0 vuol dire senza limite.
 const NumberField = ( { value, onChange, ...props } ) => (
 	<Text
 		type="number"
+		required
 		min={ 0 }
 		value={ value }
-		onChange={ ( text ) => onChange( Number( text ) ) }
+		onChange={ ( text ) => onChange( '' === text ? '' : Number( text ) ) }
 		{ ...props }
 	/>
 );
@@ -386,7 +391,7 @@ export const chatbotSettingsSection = {
 							'barrio-suite'
 						) }
 						help={ __(
-							'Counted with a hash of the IP address, which is not saved. 0: no limit. Who can write contents, such as a headless frontend, has no limit.',
+							'Counted with a hash of the IP address, which is not saved. 0: no limit. Who can write contents, such as a headless frontend, has no limit. Behind a proxy that hides the address of the visitors, they all count as one: set 0, or have the server pass on their address.',
 							'barrio-suite'
 						) }
 						value={ draft.visitor_messages }
@@ -434,7 +439,12 @@ const score = ( value ) =>
 		: sprintf(
 				/* translators: %s: a number from 0 to 1, like 0.73: how close a piece of the knowledge is to the question. */
 				__( 'Closeness to the question: %s', 'barrio-suite' ),
-				value.toLocaleString( undefined, { maximumFractionDigits: 2 } )
+				value.toLocaleString(
+					document.documentElement.lang || undefined,
+					{
+						maximumFractionDigits: 2,
+					}
+				)
 			);
 
 // Sotto una risposta di Prova: i link, il contatto, l'errore di Google e i pezzi dati al modello.
@@ -601,8 +611,9 @@ function TestDialog( { lang, dirty, onClose } ) {
 					<button
 						type="button"
 						className="barrio-button"
-						disabled={ busy || ! messages.length }
-						onClick={ () => setMessages( [] ) }
+						{ ...idle( busy || ! messages.length, () =>
+							setMessages( [] )
+						) }
 					>
 						<Icon name="plus-alt2" />
 						<span className="barrio-button__text">
@@ -717,7 +728,7 @@ function TestDialog( { lang, dirty, onClose } ) {
 					<button
 						type="submit"
 						className="barrio-button is-primary"
-						disabled={ busy || ! text.trim() }
+						{ ...idle( busy || ! text.trim() ) }
 					>
 						<Icon name="arrow-right-alt" />
 						<span className="barrio-button__text">

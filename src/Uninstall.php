@@ -4,11 +4,13 @@ namespace BarrioSuite;
 
 use WP_REST_Request;
 use WP_REST_Response;
+use WP_Site;
 
 /**
  * Eliminando Barrio Suite da Plugin (uninstall.php) i dati restano, a meno che il sito non abbia scelto
  * di eliminarli in Barrio → Impostazioni: tabelle, opzioni, meta degli utenti, file e capability (dei moduli e
- * Roles::uninstall()). Su un multisite lo sceglie ogni sito per i suoi. Disattivare non elimina niente.
+ * Roles::uninstall()). Su un multisite lo sceglie ogni sito per i suoi. Disattivare non elimina niente. Un sito eliminato
+ * dalla rete porta via i suoi dati, come le tabelle di WordPress.
  */
 final class Uninstall {
 
@@ -16,6 +18,8 @@ final class Uninstall {
 
 	public static function boot(): void {
 		add_action( 'rest_api_init', [ self::class, 'register' ] );
+		// Prima di WordPress, che toglie le sue tabelle, con le opzioni e i ruoli, e la cartella uploads del sito.
+		add_action( 'wp_uninitialize_site', [ self::class, 'site' ], 9 );
 	}
 
 	public static function register(): void {
@@ -86,6 +90,23 @@ final class Uninstall {
 		foreach ( $modules as $module_class ) {
 			$module_class::uninstall();
 		}
+		self::data();
+		// Tutte le opzioni hanno il prefisso barrio_. I transient no, ma scadono da soli.
+		$options = $wpdb->get_col( $wpdb->prepare( 'SELECT option_name FROM %i WHERE option_name LIKE %s', $wpdb->options, $wpdb->esc_like( 'barrio_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		foreach ( $options as $name ) {
+			delete_option( $name );
+		}
+	}
+
+	public static function site( WP_Site $site ): void {
+		switch_to_blog( (int) $site->blog_id );
+		self::data();
+		restore_current_blog();
+	}
+
+	// Le tabelle del sito corrente e i meta dei suoi utenti.
+	private static function data(): void {
+		global $wpdb;
 		// Le tabelle di tutti i moduli e delle estensioni, che hanno lo stesso prefisso. Senza i controlli
 		// delle foreign key l'ordine non conta.
 		$tables = $wpdb->get_col( $wpdb->prepare( 'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'barrio_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -94,11 +115,6 @@ final class Uninstall {
 			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange
 		}
 		$wpdb->query( 'SET FOREIGN_KEY_CHECKS = 1' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		// Tutte le opzioni hanno il prefisso barrio_. I transient no, ma scadono da soli.
-		$options = $wpdb->get_col( $wpdb->prepare( 'SELECT option_name FROM %i WHERE option_name LIKE %s', $wpdb->options, $wpdb->esc_like( 'barrio_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		foreach ( $options as $name ) {
-			delete_option( $name );
-		}
 		// I meta degli utenti di questo sito (update_user_option).
 		$keys = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT meta_key FROM %i WHERE meta_key LIKE %s', $wpdb->usermeta, $wpdb->esc_like( $wpdb->get_blog_prefix() . 'barrio_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		foreach ( $keys as $key ) {

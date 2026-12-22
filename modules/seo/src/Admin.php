@@ -34,11 +34,16 @@ final class Admin {
 		foreach ( Module::taxonomies() as $taxonomy ) {
 			$types[] = self::type( 'taxonomies', $taxonomy );
 		}
+		$outputs = Module::outputs();
 		return $data + [
 			'seo' => [
 				'types'         => $types,
 				'canManageSeo'  => current_user_can( 'barrio_manage_seo' ),
 				'canEditSeo'    => current_user_can( 'barrio_edit_seo' ),
+				// L'altro plugin SEO che scrive head, sitemap e llms.txt al posto del modulo.
+				'rival'         => $outputs ? null : Module::rival(),
+				// La cartella del sito, con cui cominciano le sorgenti dei redirect.
+				'base'          => Redirects::base(),
 				'organizations' => Settings::schema()['organization']['properties']['type']['enum'],
 				// Per il collegamento a Dati aziendali in SEO → Organizzazione.
 				'company'       => Modules::is_enabled( 'company' ),
@@ -52,7 +57,7 @@ final class Admin {
 					'file' => file_exists( get_home_path() . 'robots.txt' ),
 				],
 				// Senza permalink WordPress non riceve /llms.txt; un sito nascosto ai motori non lo pubblica (Llms::serve()).
-				'llms'          => get_option( 'permalink_structure' ) && get_option( 'blog_public' ) ? [ home_url( '/llms.txt' ), home_url( '/llms-full.txt' ) ] : [],
+				'llms'          => $outputs && get_option( 'permalink_structure' ) && get_option( 'blog_public' ) ? [ home_url( '/llms.txt' ), home_url( '/llms-full.txt' ) ] : [],
 				// Le pagine degli allegati, se il sito le ha ancora: una riga in più nell'indicizzazione.
 				'attachments'   => (bool) get_option( 'wp_attachment_pages_enabled' ),
 				'shortcodes'    => Editor::shortcodes(),

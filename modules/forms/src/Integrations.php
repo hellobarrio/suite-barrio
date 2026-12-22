@@ -31,6 +31,7 @@ use WP_Error;
 final class Integrations {
 
 	private const OPTION = 'barrio_forms_integrations';
+	private const ERRORS = 'barrio_forms_integration_errors';
 
 	/** @var array<string, Definition> */
 	private static array $registered = [];
@@ -170,7 +171,8 @@ final class Integrations {
 		$properties = [];
 		foreach ( self::$registered as $slug => $definition ) {
 			if ( $definition['global_settings'] ) {
-				$properties[ $slug ] = self::object( $definition['global_settings'] );
+				$nullable            = array_fill_keys( self::secrets( $slug ), [ 'type' => [ 'string', 'null' ] ] );
+				$properties[ $slug ] = self::object( array_replace_recursive( $definition['global_settings'], $nullable ) );
 			}
 		}
 		return [
@@ -180,20 +182,32 @@ final class Integrations {
 		];
 	}
 
-	/** @param array<string, array<string, mixed>> $input Già validate con schema(); un segreto vuoto resta quello salvato. */
+	/** @param array<string, array<string, mixed>> $input Già validate con schema(); un segreto vuoto resta quello salvato, null lo toglie. */
 	public static function save_settings( array $input ): void {
 		$saved = (array) get_option( self::OPTION, [] );
 		foreach ( $input as $slug => $values ) {
+			$stored = (array) ( $saved[ $slug ] ?? [] );
 			foreach ( self::secrets( $slug ) as $name ) {
-				if ( '' === (string) ( $values[ $name ] ?? '' ) ) {
+				if ( array_key_exists( $name, $values ) && null === $values[ $name ] ) {
+					unset( $values[ $name ], $stored[ $name ] );
+				} elseif ( '' === (string) ( $values[ $name ] ?? '' ) ) {
 					unset( $values[ $name ] );
 				} else {
 					$values[ $name ] = Crypto::encrypt( (string) $values[ $name ] );
 				}
 			}
-			$saved[ $slug ] = $values + (array) ( $saved[ $slug ] ?? [] );
+			$saved[ $slug ] = $values + $stored;
 		}
 		update_option( self::OPTION, $saved, false );
+	}
+
+	/** @return array<string, string> L'ultimo errore delle integrazioni che non riescono più a inviare, per nome. */
+	public static function errors(): array {
+		$errors = [];
+		foreach ( array_intersect_key( (array) ( get_transient( self::ERRORS ) ?: [] ), self::$registered ) as $slug => $message ) {
+			$errors[ self::$registered[ $slug ]['label'] ] = (string) $message;
+		}
+		return $errors;
 	}
 
 	/**
@@ -244,8 +258,9 @@ final class Integrations {
 		$error = match ( true ) {
 			$result instanceof WP_Error => $result,
 			true === $result => null,
-			default => new WP_Error( 'barrio_integration_result' ),
+			default => new WP_Error( 'barrio_integration_result', I18n::in( I18n::languages()[0], static fn(): string => __( 'the integration did not say whether it sent the entry.', 'barrio-suite' ) ) ),
 		};
+		self::remember( $slug, $error );
 		I18n::in(
 			I18n::languages()[0],
 			static fn() => EntryRepository::add_note(
@@ -261,12 +276,28 @@ final class Integrations {
 					null => sprintf( __( 'Sent to %s.', 'barrio-suite' ), $label ),
 					/* translators: %s: integration name, for example Mailchimp. */
 					'barrio_outbound' => sprintf( __( 'Not sent to %s: this is a test copy of the site.', 'barrio-suite' ), $label ),
-					/* translators: %s: integration name, for example Mailchimp. */
-					'barrio_integration_result' => sprintf( __( 'Could not send to %s: the integration did not say whether it sent the entry.', 'barrio-suite' ), $label ),
 					/* translators: 1: integration name, for example Mailchimp; 2: error message. */
 					default => sprintf( __( 'Could not send to %1$s: %2$s', 'barrio-suite' ), $label, $error->get_error_message() ),
 				}
 			)
 		);
+	}
+
+	// L'errore resta fino al primo invio riuscito. Non quelli di un solo contatto (entry_only) né di una copia di prova:
+	// non dicono niente del servizio.
+	private static function remember( string $slug, ?WP_Error $error ): void {
+		$data = $error?->get_error_data();
+		if ( 'barrio_outbound' === $error?->get_error_code() || ( is_array( $data ) && ! empty( $data['entry_only'] ) ) ) {
+			return;
+		}
+		$errors = (array) ( get_transient( self::ERRORS ) ?: [] );
+		if ( null === $error && ! isset( $errors[ $slug ] ) ) {
+			return;
+		}
+		unset( $errors[ $slug ] );
+		if ( null !== $error ) {
+			$errors[ $slug ] = $error->get_error_message();
+		}
+		$errors ? set_transient( self::ERRORS, $errors, WEEK_IN_SECONDS ) : delete_transient( self::ERRORS );
 	}
 }

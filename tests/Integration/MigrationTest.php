@@ -9,6 +9,7 @@ use BarrioSuite\Forms\Notifications;
 use BarrioSuite\Forms\Privacy;
 use BarrioSuite\Forms\Repository\EntryRepository;
 use BarrioSuite\Forms\Repository\FormRepository;
+use BarrioSuite\Popups\PopupRepository;
 use BarrioSuite\Forms\Submission\FileStore;
 use BarrioSuite\Mail\Smtp;
 use WP_REST_Request;
@@ -326,27 +327,79 @@ final class MigrationTest extends WP_UnitTestCase {
 	}
 
 	// Dove WordPress li salva, anche serializzati: in un meta o in un'opzione la lunghezza del testo cambia.
+	public function test_without_terms_to_rewrite_there_is_no_database_error(): void {
+		self::factory()->post->create( [ 'post_content' => '[wpb_form id="' . self::ID . '"]' ] );
+		$empty = [];
+		add_filter(
+			'query',
+			static function ( string $query ) use ( &$empty ): string {
+				if ( str_contains( $query, 'IN ()' ) ) {
+					$empty[] = $query;
+				}
+				return $query;
+			}
+		);
+
+		barrio_migration_run( false );
+
+		$this->assertSame( [], $empty );
+	}
+
 	public function test_the_old_shortcodes_are_rewritten_in_contents_serialized_meta_and_widgets(): void {
+		global $wpdb;
 		$post = self::factory()->post->create( [ 'post_content' => 'Scrivici: [wpb_form id="' . self::ID . '"]' ] );
 		add_post_meta( $post, 'builder', [ 'blocks' => [ [ 'text' => '[suite_barrio_form id="' . self::ID . '"]' ] ] ] );
 		// Alcuni page builder salvano oggetti.
 		add_post_meta( $post, 'builder_object', (object) [ 'rows' => [ (object) [ 'text' => '[wpb_form id="' . self::ID . '"]' ] ] ] );
 		update_option( 'widget_text', [ 2 => [ 'text' => '[wpb_form id="' . self::ID . '"]' ] ] );
+		// Un termine con un term_taxonomy_id diverso dal suo ID, come nei siti veri, già in cache.
+		$wpdb->insert( $wpdb->terms, [ 'name' => 'Solo per l\'ID' ] );
+		$term = self::factory()->category->create( [ 'description' => 'Scrivici: [suite_barrio_form id="' . self::ID . '"]' ] );
+		if ( get_term( $term )->term_taxonomy_id === $term ) {
+			$wpdb->insert( $wpdb->terms, [ 'name' => 'Solo per l\'ID' ] );
+			$term = self::factory()->category->create( [ 'description' => 'Scrivici: [suite_barrio_form id="' . self::ID . '"]' ] );
+			get_term( $term );
+		}
+		add_term_meta( $term, 'testo', [ '[wpb_form id="' . self::ID . '"]' ] );
+		// Passato da una versione che copiava il testo com'era.
+		$popup = PopupRepository::save(
+			null,
+			[
+				'is_enabled' => true,
+				'starts_at'  => null,
+				'ends_at'    => null,
+				'image_id'   => null,
+				'settings'   => [
+					'new_tab' => false,
+					'days'    => 7,
+				],
+				'i18n'       => [
+					'it' => [
+						'title'   => 'Newsletter',
+						'content' => '<p>[suite_barrio_form id="' . self::ID . '"]</p>',
+					],
+				],
+			]
+		);
+		$this->assertIsInt( $popup );
 
 		$dry = barrio_migration_run( true );
 
 		$this->assertIsArray( $dry );
-		$this->assertContains( 'Shortcodes to rewrite as [barrio_form]: 1 contents, 2 meta, 1 options.', $dry['notes'] );
+		$this->assertContains( 'Shortcodes to rewrite as [barrio_form]: 1 contents, 3 meta, 1 options, 1 terms, 1 popups.', $dry['notes'] );
 		$this->assertSame( 'Scrivici: [wpb_form id="' . self::ID . '"]', get_post( $post )->post_content );
 
 		$report = barrio_migration_run( false );
 
 		$this->assertIsArray( $report );
-		$this->assertContains( 'Shortcodes rewritten as [barrio_form]: 1 contents, 2 meta, 1 options.', $report['notes'] );
+		$this->assertContains( 'Shortcodes rewritten as [barrio_form]: 1 contents, 3 meta, 1 options, 1 terms, 1 popups.', $report['notes'] );
 		$this->assertSame( 'Scrivici: [barrio_form id="' . self::ID . '"]', get_post( $post )->post_content );
 		$this->assertSame( [ 'blocks' => [ [ 'text' => '[barrio_form id="' . self::ID . '"]' ] ] ], get_post_meta( $post, 'builder', true ) );
 		$this->assertSame( '[barrio_form id="' . self::ID . '"]', get_post_meta( $post, 'builder_object', true )->rows[0]->text );
 		$this->assertSame( [ 2 => [ 'text' => '[barrio_form id="' . self::ID . '"]' ] ], get_option( 'widget_text' ) );
+		$this->assertSame( 'Scrivici: [barrio_form id="' . self::ID . '"]', get_term( $term )->description );
+		$this->assertSame( [ '[barrio_form id="' . self::ID . '"]' ], get_term_meta( $term, 'testo', true ) );
+		$this->assertSame( '<p>[barrio_form id="' . self::ID . '"]</p>', PopupRepository::live()[0]['i18n']['it']['content'] );
 	}
 
 	// La pagina Migrazione: un form per richiesta, poi una senza form per il resto, come una migrazione sola.

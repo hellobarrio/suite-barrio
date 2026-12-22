@@ -8,6 +8,7 @@ use BarrioSuite\Modules;
 use BarrioSuite\Seo\RedirectCode;
 use BarrioSuite\Seo\Repository\RedirectRepository;
 use BarrioSuite\Seo\Settings;
+use WP_REST_Request;
 use WP_UnitTestCase;
 
 // Qui e non in bootstrap.php: con il prototipo già al boot, l'estensione spegnerebbe il modulo SEO in ogni test.
@@ -256,6 +257,57 @@ final class SeoMigrationTest extends WP_UnitTestCase {
 		$this->assertSame( $dry, barrio_migration_seo_run( false ) );
 	}
 
+	// La pagina chiede un blocco di ID per richiesta e poi chiude: un sito con decine di migliaia di contenuti finiva la
+	// memoria. Somme e avvisi come in un giro solo, e un blocco ripetuto non scrive due volte.
+	public function test_the_page_migrates_a_block_of_ids_per_request(): void {
+		global $wpdb;
+		Modules::set( 'seo', false );
+		update_option( 'barrio_migration_seo', 'held' );
+		$far = self::factory()->post->create( [ 'import_id' => 5 * BARRIO_MIGRATION_SEO_IDS ] );
+		update_post_meta( $far, '_suite_barrio_seo_title', 'Lontano' );
+		update_post_meta( $far, '_suite_barrio_seo_sitemap', '0' );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$post  = function ( bool $dry_run, ?int $item = null ): array {
+			$request = new WP_REST_Request( 'POST', '/barrio/v1/migration/seo' );
+			$request->set_body_params( [ 'dry_run' => $dry_run ] + ( $item ? [ 'item' => $item ] : [] ) );
+			$response = rest_get_server()->dispatch( $request );
+			$this->assertSame( 200, $response->get_status() );
+			return $response->get_data();
+		};
+		$total = static function ( array $parts ): array {
+			$rows = [];
+			foreach ( array_merge( ...array_column( $parts, 'rows' ) ) as $row ) {
+				foreach ( array_diff_key( $row, [ 'data' => '' ] ) as $key => $value ) {
+					$rows[ $row['data'] ][ $key ] = ( $rows[ $row['data'] ][ $key ] ?? 0 ) + $value;
+				}
+			}
+			ksort( $rows );
+			return $rows;
+		};
+		$whole = barrio_migration_seo_run( true );
+		$items = current( wp_list_filter( barrio_migration_steps(), [ 'id' => 'seo' ] ) )['items'];
+		$this->assertCount( 2, $items );
+		$this->assertSame( 6, end( $items ) );
+
+		$dry = [ ...array_map( fn( int $item ): array => $post( true, $item ), $items ), $post( true ) ];
+		$this->assertSame( $total( [ [ 'rows' => $whole['counts'] ] ] ), $total( $dry ) );
+		$this->assertStringContainsString( "IDs: {$far}.", $dry[1]['warnings'][0] );
+		$this->assertSame( [ 'redirects' ], array_column( $dry[2]['rows'], 'data' ), 'The closing request does not read the contents again.' );
+		$this->assertFalse( metadata_exists( 'post', $far, '_barrio_seo_title' ) );
+
+		$post( false, $items[1] );
+		$this->assertSame( 'Lontano', get_post_meta( $far, '_barrio_seo_title', true ) );
+		$this->assertFalse( metadata_exists( 'post', $this->post, '_barrio_seo_title' ) );
+		$this->assertFalse( Modules::is_enabled( 'seo' ), 'Not closed yet.' );
+
+		$post( false, $items[1] );
+		$post( false, $items[0] );
+		$this->assertSame( 'migrated', $post( false )['step']['status'] );
+		$this->assertTrue( Modules::is_enabled( 'seo' ) );
+		$this->assertSame( [], $wpdb->get_col( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key LIKE '\\_barrio\\_seo\\_%' GROUP BY post_id, meta_key HAVING COUNT(*) > 1" ) );
+		$this->assertSame( 'Titolo SEO', get_post_meta( $this->post, '_barrio_seo_title', true ) );
+	}
+
 	public function test_a_second_run_keeps_what_is_already_there(): void {
 		$this->migrate();
 		update_option( 'suite_barrio_meta_settings', [ 'separator' => '/' ] + get_option( 'suite_barrio_meta_settings' ) );
@@ -369,6 +421,31 @@ final class SeoMigrationTest extends WP_UnitTestCase {
 		Modules::set( 'seo', true );
 		barrio_migration_seo_boot();
 		$this->assertTrue( Modules::is_enabled( 'seo' ) );
+	}
+
+	// Senza l'estensione nessuno direbbe più perché quei moduli sono spenti.
+	public function test_uninstalling_halfway_turns_the_held_modules_on_again(): void {
+		update_option(
+			'suite_barrio_tools_modules',
+			[
+				'seo'    => 0,
+				'popups' => 1,
+			]
+		);
+		foreach ( [ 'seo', 'popups', 'hours' ] as $module ) {
+			Modules::set( $module, false );
+		}
+		update_option( 'barrio_migration_seo', 'held' );
+		update_option( 'barrio_migration_popups', 'held' );
+		update_option( 'barrio_migration_banners', 'migrated' );
+		update_option( 'barrio_migration_banners_ids', [ 1 => 2 ] );
+
+		barrio_migration_uninstall();
+
+		$this->assertTrue( Modules::is_enabled( 'seo' ) );
+		$this->assertFalse( Modules::is_enabled( 'popups' ), 'Suite Barrio still has its own on.' );
+		$this->assertFalse( Modules::is_enabled( 'hours' ), 'Turned off by the site, not by the extension.' );
+		$this->assertSame( [ false, false, 'migrated', [ 1 => 2 ] ], array_map( 'get_option', [ 'barrio_migration_seo', 'barrio_migration_popups', 'barrio_migration_banners', 'barrio_migration_banners_ids' ] ) );
 	}
 
 	public function test_with_the_prototype_seo_off_the_module_stays_on(): void {

@@ -4,6 +4,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
+import { changes } from '../admin/changes.js';
 import {
 	Buttons,
 	CancelButton,
@@ -15,6 +16,7 @@ import {
 	Select,
 	Text,
 	errorMessage,
+	useFocusNext,
 } from '../admin/ui.js';
 
 /**
@@ -29,6 +31,7 @@ import {
  */
 function Account( { google, value, onChange, onRemove } ) {
 	const input = useRef();
+	const next = useFocusNext();
 	const [ name, setName ] = useState( '' );
 	const connected = 'saved' === google.status;
 	let title = __( 'No service account yet', 'barrio-suite' );
@@ -50,7 +53,10 @@ function Account( { google, value, onChange, onRemove } ) {
 		detail = SECRET_HELP[ google.status ];
 	}
 	return (
-		<div className={ `barrio-account${ connected ? ' is-on' : '' }` }>
+		<div
+			ref={ next.ref }
+			className={ `barrio-account${ connected ? ' is-on' : '' }` }
+		>
 			<span className="barrio-account__icon">
 				<Icon
 					name={ connected && ! value ? 'yes-alt' : 'admin-network' }
@@ -80,13 +86,21 @@ function Account( { google, value, onChange, onRemove } ) {
 					event.target.value = '';
 					if ( file ) {
 						setName( file.name );
-						file.text().then( onChange );
+						file.text().then( ( text ) => {
+							next.ask();
+							onChange( text );
+						} );
 					}
 				} }
 			/>
 			<Buttons>
 				{ value ? (
-					<CancelButton onClick={ () => onChange( '' ) } />
+					<CancelButton
+						onClick={ () => {
+							next.ask();
+							onChange( '' );
+						} }
+					/>
 				) : (
 					<button
 						type="button"
@@ -325,10 +339,14 @@ export const aiSection = {
 		] ).then( ( [ google, ai ] ) => ( { google, ai } ) ),
 	value: ( data ) => data.ai,
 	// La risposta ha la forma di load().
-	save: ( draft ) =>
+	save: ( draft, saved ) =>
 		Promise.all( [
 			apiFetch( { path: '/barrio/v1/google' } ),
-			apiFetch( { path: '/barrio/v1/ai', method: 'PUT', data: draft } ),
+			apiFetch( {
+				path: '/barrio/v1/ai',
+				method: 'PUT',
+				data: changes( draft, saved ),
+			} ),
 		] ).then( ( [ google, ai ] ) => ( { google, ai } ) ),
 	Cards: ( { data, draft, set, onNotice } ) => (
 		<>

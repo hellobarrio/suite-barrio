@@ -7,8 +7,10 @@ import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, _x, sprintf } from '@wordpress/i18n';
 
+import { changes } from '../../../../assets/src/admin/changes.js';
 import { initialQuery } from '../../../../assets/src/admin/query.js';
 import {
+	AI_SETUP,
 	CancelButton,
 	Card,
 	Dialog,
@@ -22,6 +24,7 @@ import {
 	Toggle,
 	discard,
 	errorMessage,
+	idle,
 } from '../../../../assets/src/admin/ui.js';
 
 // Anche nella card Moduli di Barrio → Impostazioni.
@@ -36,11 +39,6 @@ export const ALT = {
 
 // Module::admin_data(), a chi genera. Con il modulo spento manca.
 const altData = window.barrioAdmin.alt;
-
-const AI_SETUP = __(
-	'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.',
-	'barrio-suite'
-);
 
 // Le più recenti per prime, tra quelle senza testo alternativo.
 const INITIAL = { ...initialQuery( 'date', 'desc' ), alt: 'missing' };
@@ -83,14 +81,17 @@ function AltModal( { row, start, onSaved, onClose } ) {
 	const fail = ( error ) =>
 		setNotice( { status: 'error', message: errorMessage( error ) } );
 
+	// Ciò che si è scritto mentre Google rispondeva resta.
 	const fill = () => {
+		const unlessChanged = ( before, text ) => ( now ) =>
+			now === before ? text : now;
 		setBusy( 'generate' );
 		setNotice( null );
 		generate( row.id )
 			.then( ( text ) => {
-				setAlt( text.alt );
+				setAlt( unlessChanged( alt, text.alt ) );
 				if ( text.title ) {
-					setTitle( text.title );
+					setTitle( unlessChanged( title, text.title ) );
 				}
 			} )
 			.catch( fail )
@@ -131,8 +132,7 @@ function AltModal( { row, start, onSaved, onClose } ) {
 					<button
 						type="button"
 						className="barrio-button is-primary"
-						disabled={ !! busy || ! dirty }
-						onClick={ save }
+						{ ...idle( busy || ! dirty, save ) }
 					>
 						<Lucide name="save" />
 						<span className="barrio-button__text">
@@ -173,10 +173,10 @@ function AltModal( { row, start, onSaved, onClose } ) {
 							<button
 								type="button"
 								className="barrio-button"
-								disabled={
-									!! busy || ! altData.ai || ! row.supported
-								}
-								onClick={ fill }
+								{ ...idle(
+									busy || ! altData.ai || ! row.supported,
+									fill
+								) }
 							>
 								<Icon name="lightbulb" />
 								<span className="barrio-button__text">
@@ -201,46 +201,66 @@ function AltModal( { row, start, onSaved, onClose } ) {
 	);
 }
 
-// GET e PUT /barrio/v1/alt/settings, con il Salva della barra (general/General.js): la generazione e i ruoli.
+// GET e PUT /barrio/v1/alt/settings, con il Salva della barra (general/General.js).
 export const altSection = {
 	id: 'alt',
 	load: () => apiFetch( { path: '/barrio/v1/alt/settings' } ),
 	value: ( settings ) => settings,
-	save: ( draft ) =>
+	save: ( draft, saved ) =>
 		apiFetch( {
 			path: '/barrio/v1/alt/settings',
 			method: 'PUT',
-			data: draft,
+			data: changes( draft, saved ),
 		} ),
 	Cards: ( { draft, set } ) => (
-		<Card
-			className="barrio-wide"
-			icon="format-image"
-			title={ __( 'Generation', 'barrio-suite' ) }
-			description={ __(
-				'The alt text is written in the Media Library, and the site uses it wherever an image has none: featured images, images printed by the theme and those already placed in a content. An alt text written in a content stays as it is.',
-				'barrio-suite'
-			) }
-		>
-			<Toggle
-				label={ __( 'Generate after the upload', 'barrio-suite' ) }
-				help={ __(
-					'For new images without alt text, whoever uploads them. Google is called in the background, so the upload does not wait.',
+		<>
+			<Card
+				className="barrio-wide"
+				icon="format-image"
+				title={ __( 'Generation', 'barrio-suite' ) }
+				description={ __(
+					'The alt text is written in the Media Library: the site uses it for the featured images, for those printed by the theme and for those placed in a content from then on.',
 					'barrio-suite'
 				) }
-				checked={ draft.on_upload }
-				onChange={ ( on ) => set( { ...draft, on_upload: on } ) }
-			/>
-			<Toggle
-				label={ __( 'Generate the title too', 'barrio-suite' ) }
-				help={ __(
-					'The Generate buttons suggest a title as well. After the upload and in bulk it replaces only a title that is still the file name.',
-					'barrio-suite'
-				) }
-				checked={ draft.title }
-				onChange={ ( title ) => set( { ...draft, title } ) }
-			/>
-		</Card>
+			>
+				<Toggle
+					label={ __( 'Generate after the upload', 'barrio-suite' ) }
+					help={ __(
+						'For new images without alt text, whoever uploads them. Google is called in the background, so the upload does not wait.',
+						'barrio-suite'
+					) }
+					checked={ draft.on_upload }
+					onChange={ ( on ) => set( { ...draft, on_upload: on } ) }
+				/>
+				<Toggle
+					label={ __( 'Generate the title too', 'barrio-suite' ) }
+					help={ __(
+						'The Generate buttons suggest a title as well. After the upload and in bulk it replaces only a title that is still the file name.',
+						'barrio-suite'
+					) }
+					checked={ draft.title }
+					onChange={ ( title ) => set( { ...draft, title } ) }
+				/>
+			</Card>
+			<Card
+				className="barrio-wide"
+				icon="edit-page"
+				title={ __( 'Images already in the contents', 'barrio-suite' ) }
+			>
+				<Toggle
+					label={ __(
+						'Use the text of the library where the content has none',
+						'barrio-suite'
+					) }
+					help={ __(
+						'Also for the images left without alt text on purpose because they are only decorative: screen readers would read them. An alt text written in a content stays as it is.',
+						'barrio-suite'
+					) }
+					checked={ draft.in_content }
+					onChange={ ( on ) => set( { ...draft, in_content: on } ) }
+				/>
+			</Card>
+		</>
 	),
 };
 
@@ -253,6 +273,20 @@ export function AltText() {
 	// Cambia dopo ogni scrittura: ricarica la pagina e i conteggi.
 	const [ reload, setReload ] = useState( 0 );
 	const stopped = useRef( false );
+	// Salvato un testo, la riga può uscire dal filtro con il bottone che aveva il focus: passa alla tabella.
+	const list = useRef();
+	const saved = useRef( false );
+	useEffect( () => {
+		const page = list.current?.ownerDocument;
+		if ( saved.current && page ) {
+			saved.current = false;
+			if ( page.activeElement === page.body ) {
+				const table = list.current.querySelector( 'table' );
+				table.tabIndex = -1;
+				table.focus();
+			}
+		}
+	}, [ data ] );
 
 	const fail = ( error ) =>
 		setNotice( { status: 'error', message: errorMessage( error ) } );
@@ -262,7 +296,17 @@ export function AltText() {
 		// Mentre si scrive nella ricerca parte una sola richiesta.
 		const timer = setTimeout( () => {
 			apiFetch( { path: `/barrio/v1/alt/images?${ params( query ) }` } )
-				.then( ( result ) => current && setData( result ) )
+				.then( ( result ) => {
+					if ( ! current ) {
+						return;
+					}
+					// Finite le righe dell'ultima pagina, quella prima.
+					if ( ! result.rows.length && query.page > 1 ) {
+						setQuery( { ...query, page: query.page - 1 } );
+					} else {
+						setData( result );
+					}
+				} )
 				.catch( fail );
 		}, 250 );
 		return () => {
@@ -364,24 +408,30 @@ export function AltText() {
 	};
 	const all = () => {
 		setNotice( null );
+		setRunning( true );
 		apiFetch( {
 			path: `/barrio/v1/alt/images?${ params( {
 				alt: 'missing',
 				fields: 'ids',
 			} ) }`,
 		} )
-			.then( ( { ids } ) =>
-				ids.length
-					? run( ids )
-					: setNotice( {
-							status: 'success',
-							message: __(
-								'Every image in the Media Library has its alt text.',
-								'barrio-suite'
-							),
-						} )
-			)
-			.catch( fail );
+			.then( ( { ids } ) => {
+				if ( ids.length ) {
+					return run( ids );
+				}
+				setRunning( false );
+				setNotice( {
+					status: 'success',
+					message: __(
+						'Every image in the Media Library has its alt text.',
+						'barrio-suite'
+					),
+				} );
+			} )
+			.catch( ( error ) => {
+				setRunning( false );
+				fail( error );
+			} );
 	};
 	const ready = altData.ai && ! running;
 
@@ -482,7 +532,7 @@ export function AltText() {
 	];
 
 	return (
-		<div className="barrio-stack">
+		<div className="barrio-stack" ref={ list }>
 			{ ! altData.ai && (
 				<Notice
 					notice={ {
@@ -554,8 +604,7 @@ export function AltText() {
 					<button
 						type="button"
 						className="barrio-button is-primary"
-						disabled={ ! ready }
-						onClick={ all }
+						{ ...idle( ! ready, all ) }
 					>
 						<Icon name="lightbulb" />
 						<span className="barrio-button__text">
@@ -568,7 +617,14 @@ export function AltText() {
 				<AltModal
 					row={ editing.row }
 					start={ editing.start }
-					onSaved={ () => setReload( ( n ) => n + 1 ) }
+					onSaved={ () => {
+						saved.current = true;
+						setNotice( {
+							status: 'success',
+							message: __( 'Image saved.', 'barrio-suite' ),
+						} );
+						setReload( ( n ) => n + 1 );
+					} }
 					onClose={ () => setEditing( null ) }
 				/>
 			) }

@@ -17,7 +17,7 @@ const dayOf = ( days, time ) => days.findLastIndex( ( day ) => day.at <= time );
  * (tests/fixtures/hours-status.json).
  *
  * @param {Object} data      Da Render::window().
- * @param {Array}  data.days I giorni: at (secondi), name.
+ * @param {Array}  data.days I giorni: at (secondi), name, date.
  * @param {Array}  data.open I periodi aperti: inizio, fine, le loro ore scritte.
  * @param {Object} data.text I testi dello stato.
  * @param {number} now       In secondi.
@@ -29,10 +29,14 @@ export function status( { days, open, text }, now ) {
 	if ( today < 0 || today >= last ) {
 		return null;
 	}
+	const at = ( verb, on, time ) =>
+		on > today + 6
+			? format( text[ `${ verb }OnDate` ], days[ on ].date, time )
+			: format( text[ `${ verb }On` ], days[ on ].name, time );
 	for ( const [ start, end, opens, closes ] of open ) {
 		if ( start <= now && now < end ) {
 			const on = dayOf( days, end );
-			let message = format( text.closesOn, days[ on ].name, closes );
+			let message = at( 'closes', on, closes );
 			if ( start <= days[ 0 ].at && end >= days[ last ].at ) {
 				message = text.always;
 			} else if ( on <= today + 1 ) {
@@ -42,7 +46,7 @@ export function status( { days, open, text }, now ) {
 		}
 		if ( start > now ) {
 			const on = dayOf( days, start );
-			let message = format( text.opensOn, days[ on ].name, opens );
+			let message = at( 'opens', on, opens );
 			if ( on === today ) {
 				message = format( text.opens, opens );
 			} else if ( on === today + 1 ) {

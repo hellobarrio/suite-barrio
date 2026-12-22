@@ -524,10 +524,13 @@ final class Module {
 		$path                    = (string) ( $dimensions['pagePath'] ?? '' );
 		$host                    = (string) ( $dimensions['hostName'] ?? '' );
 		$local                   = str_starts_with( $path, '/' );
-		$id                      = $local ? url_to_postid( home_url( $path ) ) : 0;
-		$title                   = $id ? trim( wp_strip_all_tags( get_post_field( 'post_title', $id ) ) ) : '';
+		// In un sito in sottocartella GA dà anche quella, che home_url() ha già.
+		$base   = rtrim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' );
+		$inside = '' !== $base && str_starts_with( "{$path}/", "{$base}/" ) ? '/' . ltrim( substr( $path, strlen( $base ) ), '/' ) : $path;
+		$id     = $local ? url_to_postid( home_url( $inside ) ) : 0;
+		$title  = $id ? html_entity_decode( trim( wp_strip_all_tags( get_post_field( 'post_title', $id ) ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) : '';
 		if ( '' === $title ) {
-			$title = '/' === $path ? __( 'Home page', 'barrio-suite' ) : $path;
+			$title = '/' === $inside ? __( 'Home page', 'barrio-suite' ) : $path;
 		}
 		return [
 			'name'  => $title,

@@ -13,20 +13,23 @@ use WP_Term;
  */
 final class Head {
 
-	// pre_get_document_title: '' lascia il titolo al core.
+	// pre_get_document_title: '' lascia il titolo al core, che nella home senza un titolo SEO è "Nome – Motto".
 	public static function title(): string {
-		$title = Meta::current()['title'];
+		$title = is_front_page() && '' === Meta::text( (string) get_post_meta( (int) get_queried_object_id(), '_barrio_seo_title', true ) ) ? '' : Meta::current( false )['title'];
 		return '' === $title ? '' : esc_html( Meta::document_title( $title, max( (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) ) ) );
 	}
 
 	/**
 	 * Il core aggiunge già max-image-preview e il noindex di ricerca, embed e siti nascosti ai motori.
 	 *
-	 * @param array<string, bool|string> $robots
-	 * @return array<string, bool|string>
+	 * @param mixed $robots array<string, bool|string>
+	 * @return mixed array<string, bool|string>
 	 */
-	public static function robots( array $robots ): array {
-		$meta = Meta::current();
+	public static function robots( mixed $robots ): mixed {
+		if ( ! is_array( $robots ) ) {
+			return $robots;
+		}
+		$meta = Meta::current( false );
 		return $robots + array_filter(
 			[
 				'noindex'  => ! $meta['index'],

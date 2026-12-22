@@ -185,6 +185,10 @@ final class FieldTypes {
 		if ( isset( $field->config['pattern'] ) && false === @preg_match( self::regex( (string) $field->config['pattern'] ), '' ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 			return __( 'The pattern is not a valid regular expression.', 'barrio-suite' );
 		}
+		// WordPress la legge dal corpo come percorso della rotta REST: l'invio darebbe sempre 404.
+		if ( 'rest_route' === $field->key ) {
+			return __( 'WordPress reserves this key. Choose another one.', 'barrio-suite' );
+		}
 		// Il valore inviato passa da line(): una scelta con spazi ai bordi o doppi non si potrebbe mai inviare.
 		foreach ( (array) ( $field->config['choices'] ?? [] ) as $choice ) {
 			if ( self::line( $choice ) !== $choice ) {
@@ -220,7 +224,7 @@ final class FieldTypes {
 			// Dall'URL può arrivare più lungo del limite (un click id): si taglia, perché l'errore sarebbe su
 			// un campo che non si vede.
 			'hidden'     => [ isset( $field->config['param'] ) ? mb_substr( self::line( $raw ), 0, self::max_length( $field ) ) : (string) ( $field->config['value'] ?? '' ) ],
-			'file'       => [ is_array( $raw ) && UPLOAD_ERR_NO_FILE !== ( $raw['error'] ?? UPLOAD_ERR_NO_FILE ) ? self::line( $raw['name'] ?? '' ) : '' ],
+			'file'       => [ is_array( $raw ) ? self::file( $raw ) : '' ],
 			'page_break' => [],
 			default      => [ self::line( $raw ) ],
 		};
@@ -355,7 +359,7 @@ final class FieldTypes {
 				return $above . '<input' . self::attrs(
 					[
 						'type'             => 'file',
-						'accept'           => '.' . implode( ',.', $extensions ),
+						'accept'           => '.' . implode( ',.', FileStore::accepted( $field ) ),
 						'data-max-size'    => $max_size,
 						'aria-describedby' => "{$id}-hint {$id}-error",
 					] + $attrs
@@ -448,9 +452,24 @@ final class FieldTypes {
 		return 'textarea' === $field->type ? 10000 : 255;
 	}
 
-	// Come l'attributo pattern dell'HTML: deve corrispondere tutto il valore.
+	// Come l'attributo pattern dell'HTML: deve corrispondere tutto il valore. Il delimitatore è un carattere che
+	// nessuno scrive in un pattern: con uno visibile ci sarebbe da distinguere quello già preceduto da una barra.
 	private static function regex( string $pattern ): string {
-		return '#^(?:' . str_replace( '#', '\#', $pattern ) . ')$#u';
+		return "\x01^(?:{$pattern})$\x01u";
+	}
+
+	/**
+	 * Il nome del file inviato. Un elenco (campo[]) non è ammesso, ma non è un campo vuoto: il valore serve perché
+	 * FileStore::check() lo rifiuti, invece di perdere i file senza dirlo.
+	 *
+	 * @param array<mixed> $upload Un elemento di $_FILES.
+	 */
+	private static function file( array $upload ): string {
+		$error = $upload['error'] ?? UPLOAD_ERR_NO_FILE;
+		if ( is_array( $error ) ) {
+			return array_filter( $error, static fn( mixed $one ): bool => UPLOAD_ERR_NO_FILE !== $one ) ? 'files' : '';
+		}
+		return UPLOAD_ERR_NO_FILE === $error ? '' : self::line( $upload['name'] ?? '' );
 	}
 
 	// Una riga: spazi e a capo compressi. Con u anche gli spazi Unicode (il non separabile), come \s in form.js.

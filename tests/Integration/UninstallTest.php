@@ -16,6 +16,8 @@ final class UninstallTest extends WP_UnitTestCase {
 	/** @var list<string> */
 	private array $dropped = [];
 
+	private string $uploads;
+
 	public function set_up(): void {
 		parent::set_up();
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
@@ -29,7 +31,10 @@ final class UninstallTest extends WP_UnitTestCase {
 			}
 		);
 		// uploads è la stessa cartella del sito di prova: qui la disinstallazione svuota una cartella a parte, una per sito.
-		add_filter( 'upload_dir', static fn( array $dir ): array => [ 'basedir' => get_temp_dir() . 'barrio-suite-uninstall/' . get_current_blog_id() ] + $dir );
+		$this->uploads = get_temp_dir() . 'barrio-uninstall-' . wp_generate_password( 8, false );
+		add_filter( 'upload_dir', fn( array $dir ): array => [ 'basedir' => "{$this->uploads}/" . get_current_blog_id() ] + $dir );
+		// Altrimenti dipende da chi è il proprietario dei file del sito di prova.
+		add_filter( 'filesystem_method', static fn(): string => 'direct' );
 		wp_mkdir_p( FileStore::dir() . '/2026/11' );
 		file_put_contents( FileStore::dir() . '/2026/11/abc', 'data' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		wp_mkdir_p( Library::dir() . '/abc' );
@@ -40,10 +45,11 @@ final class UninstallTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down(): void {
-		$this->rmdir( get_temp_dir() . 'barrio-suite-uninstall' );
-		$this->delete_folders( get_temp_dir() . 'barrio-suite-uninstall' );
+		$this->rmdir( $this->uploads );
+		$this->delete_folders( $this->uploads );
 		parent::tear_down();
 		// I ruoli restano in memoria anche dopo il rollback: si rileggono dal database.
+		self::flush_cache();
 		wp_roles()->for_site();
 	}
 
@@ -145,6 +151,27 @@ final class UninstallTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( 'barrio_delete_data' ) );
 		$this->assertFalse( get_role( 'editor' )->has_cap( 'barrio_manage_entries' ) );
 		restore_current_blog();
+	}
+
+	// Con le registrazioni dei form: senza, il sito eliminato le lascerebbe nel database per sempre.
+	public function test_a_site_deleted_from_the_network_takes_its_tables(): void {
+		$this->skipWithoutMultisite();
+		global $wpdb;
+		$here   = $wpdb->get_col( $wpdb->prepare( 'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'barrio_' ) . '%' ) );
+		$other  = self::factory()->blog->create();
+		$prefix = $wpdb->get_blog_prefix( $other );
+		$tables = array_map( static fn( string $table ): string => $prefix . substr( $table, strlen( $wpdb->prefix ) ), $here );
+		$user   = get_current_user_id();
+		update_user_meta( $user, "{$prefix}barrio_whatsapp_phone", '+393331234567' );
+		update_user_meta( $user, "{$wpdb->prefix}barrio_whatsapp_phone", '+393330000000' );
+		// Nel test le tabelle del sito nuovo non ci sono: l'elenco è quello di questo sito, con il suo prefisso.
+		add_filter( 'query', static fn( string $query ): string => str_contains( $query, 'information_schema.TABLES' ) && str_contains( stripslashes( $query ), $wpdb->esc_like( "{$prefix}barrio_" ) ) ? "SELECT '" . implode( "' UNION SELECT '", $tables ) . "'" : $query );
+
+		wp_delete_site( $other );
+
+		$this->assertEqualsCanonicalizing( $tables, array_values( array_filter( $this->dropped, static fn( string $table ): bool => str_contains( $table, 'barrio_' ) ) ) );
+		$this->assertSame( '', get_user_meta( $user, "{$prefix}barrio_whatsapp_phone", true ) );
+		$this->assertSame( '+393330000000', get_user_meta( $user, "{$wpdb->prefix}barrio_whatsapp_phone", true ), 'Of another site.' );
 	}
 
 	public function test_only_administrators_choose(): void {

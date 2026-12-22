@@ -83,6 +83,7 @@ query getForm($id: Int!, $language: String = "it") {
 | `hbForm(id, lang)` | `hbForm(id, language)`, `id` obbligatorio | Variabili `{ id, language: lang }`. `null` se il form non c'è o è nel cestino |
 | `id` del form | `databaseId` | `form.id` → `form.databaseId`: gli `id` HTML (`hbform${form.id}`) e `formId` dell'invio |
 | | `versionId`, nuovo: la versione dei campi e dei loro testi | Si tiene con il form e si rimanda nell'invio (§3.2) |
+| | `isOpen`, nuovo: `false` se il form è chiuso | Un avviso al posto dei campi: ogni invio sarebbe rifiutato |
 | `fields { id }` | Tolto: era uguale a `name` | `field.name` |
 | `required` | `isRequired` | `field.required` → `field.isRequired`, nei campi e nelle regole di validazione |
 | `multiple` (solo in un prototipo modificato sul server) | `isMultiple`: `true` per una select multipla, `false` per tutti gli altri campi | `field.multiple` → `field.isMultiple`, nel tipo e nella scelta del componente (`MultiSelectCombobox`) |

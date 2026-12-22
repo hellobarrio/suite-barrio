@@ -54,14 +54,25 @@ function open( dialog ) {
 	return true;
 }
 
+// Chi scrive non si interrompe: il focus andrebbe alla X e lo spazio la premerebbe. iframe: i campi delle carte.
+const isTyping = ( element ) =>
+	!! element &&
+	( element.isContentEditable ||
+		element.matches( 'input, textarea, select, iframe' ) );
+
 function setup( dialog ) {
 	const rules = JSON.parse( dialog.dataset.barrioPopupRules );
 	let sent = false;
 	const show = () => {
 		if (
-			! ( 'barrioOpened' in dialog.dataset ) &&
-			allowed( rules, Date.now(), closedAt( rules.key ) )
+			'barrioOpened' in dialog.dataset ||
+			! allowed( rules, Date.now(), closedAt( rules.key ) )
 		) {
+			return;
+		}
+		if ( isTyping( dialog.ownerDocument.activeElement ) ) {
+			setTimeout( show, DELAY );
+		} else {
 			open( dialog );
 		}
 	};
@@ -90,15 +101,31 @@ function setup( dialog ) {
 			dismiss();
 		}
 	} );
-	dialog.addEventListener( 'close', dismiss );
-	// Un form inviato nel popup: non torna più, e si chiude dopo il messaggio.
+	dialog.addEventListener( 'close', () => {
+		dismiss();
+		// Aperto da solo non ha un elemento a cui ridare il focus: il Tab ripartirebbe da qui, in fondo alla pagina.
+		const { activeElement, body } = dialog.ownerDocument;
+		if ( activeElement === body ) {
+			body.tabIndex = -1;
+			body.focus( { preventScroll: true } );
+			body.removeAttribute( 'tabindex' );
+		}
+	} );
+	// Un form inviato nel popup: non torna più. Il messaggio resta finché non lo si chiude.
 	dialog.addEventListener( 'barrio:success', () => {
 		sent = true;
 		remember( rules.key, Infinity );
-		setTimeout( () => dialog.close(), 4000 );
 	} );
 
-	setTimeout( show, DELAY );
+	// Una pagina precaricata (Prestazioni) conta da quando la si guarda.
+	const wait = () => setTimeout( show, DELAY );
+	if ( document.prerendering ) {
+		document.addEventListener( 'prerenderingchange', wait, {
+			once: true,
+		} );
+	} else {
+		wait();
+	}
 }
 
 // Nei test (node --test) non c'è il DOM.

@@ -129,6 +129,29 @@ final class SeoGraphqlTest extends WP_UnitTestCase {
 	}
 
 	// WPGraphQL nasconde a un autore la bozza di un altro e il contenuto con password: seo non dà ciò che ne deriva.
+	public function test_the_description_never_has_what_an_anonymous_visitor_does_not_see(): void {
+		foreach ( [
+			'riservata' => 'Il listino riservato.',
+			'aperta'    => 'La pizza.',
+		] as $slug => $text ) {
+			self::factory()->post->create(
+				[
+					'post_name'    => $slug,
+					'post_content' => $text,
+					'post_excerpt' => '',
+				]
+			);
+		}
+		add_filter( 'the_content', static fn( string $html ): string => is_user_logged_in() ? $html : str_replace( 'Il listino riservato.', 'Iscriviti.', $html ) );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+
+		$query = '{ posts(first: 5) { nodes { slug seo { description } content } } }';
+		$nodes = array_column( $this->query( $query )['posts']['nodes'], null, 'slug' );
+		$this->assertSame( 'Iscriviti.', $nodes['riservata']['seo']['description'], 'Also asked by a member.' );
+		$this->assertStringContainsString( 'Il listino riservato.', $nodes['riservata']['content'], 'The content is still the one of who asks.' );
+		$this->assertSame( 'La pizza.', $nodes['aperta']['seo']['description'] );
+	}
+
 	public function test_seo_is_null_for_a_content_that_the_user_cannot_read(): void {
 		$draft = self::factory()->post->create(
 			[
@@ -240,14 +263,14 @@ final class SeoGraphqlTest extends WP_UnitTestCase {
 		$raw = $this->query( self::GET_SCHEMA, [ 'uri' => '/servizi/pizze/' ] )['hbSeoSchema']['jsonLd'];
 		$this->assertStringNotContainsString( '</script>', $raw, 'Safe inside <script>.' );
 		$graph = json_decode( $raw, true )['@graph'];
-		$this->assertSame( [ 'LocalBusiness', 'WebSite', 'WebPage', 'BreadcrumbList' ], array_column( $graph, '@type' ) );
+		$this->assertSame( [ 'Organization', 'WebSite', 'WebPage', 'BreadcrumbList' ], array_column( $graph, '@type' ) );
 		$this->assertSame( 'Pizzeria Mario', $graph[0]['name'] );
 		$this->assertSame( 'http://example.org/servizi/pizze/#webpage', $graph[2]['@id'] );
 		$this->assertSame( [ 'Pizzeria & Forno', 'Servizi', 'Pizze </script>' ], array_column( $graph[3]['itemListElement'], 'name' ) );
 
 		foreach ( [ null, '/interna/', '/non-esiste/' ] as $uri ) {
 			$graph = json_decode( $this->query( self::GET_SCHEMA, [ 'uri' => $uri ] )['hbSeoSchema']['jsonLd'], true )['@graph'];
-			$this->assertSame( [ 'LocalBusiness', 'WebSite' ], array_column( $graph, '@type' ), (string) $uri );
+			$this->assertSame( [ 'Organization', 'WebSite' ], array_column( $graph, '@type' ), (string) $uri );
 		}
 
 		$term = self::factory()->category->create(
@@ -258,7 +281,7 @@ final class SeoGraphqlTest extends WP_UnitTestCase {
 		);
 		self::factory()->post->create( [ 'post_category' => [ $term ] ] );
 		$graph = json_decode( $this->query( self::GET_SCHEMA, [ 'uri' => '/category/pizze/' ] )['hbSeoSchema']['jsonLd'], true )['@graph'];
-		$this->assertSame( [ 'LocalBusiness', 'WebSite', 'CollectionPage', 'BreadcrumbList' ], array_column( $graph, '@type' ) );
+		$this->assertSame( [ 'Organization', 'WebSite', 'CollectionPage', 'BreadcrumbList' ], array_column( $graph, '@type' ) );
 
 		// La pagina degli articoli è il loro archivio.
 		$blog = self::factory()->post->create(
@@ -271,7 +294,7 @@ final class SeoGraphqlTest extends WP_UnitTestCase {
 		update_option( 'page_on_front', $hidden );
 		update_option( 'page_for_posts', $blog );
 		$graph = json_decode( $this->query( self::GET_SCHEMA, [ 'uri' => '/blog/' ] )['hbSeoSchema']['jsonLd'], true )['@graph'];
-		$this->assertSame( [ 'LocalBusiness', 'WebSite', 'CollectionPage', 'BreadcrumbList' ], array_column( $graph, '@type' ) );
+		$this->assertSame( [ 'Organization', 'WebSite', 'CollectionPage', 'BreadcrumbList' ], array_column( $graph, '@type' ) );
 		$this->assertArrayNotHasKey( 'datePublished', $graph[2] );
 	}
 
@@ -321,8 +344,35 @@ final class SeoGraphqlTest extends WP_UnitTestCase {
 		$this->assertSame( $queries, get_num_queries() );
 		$this->assertSame( $twice['a'], $twice['b'] );
 
-		self::factory()->post->create( [ 'post_name' => 'marinara' ] );
+		$post = self::factory()->post->create( [ 'post_name' => 'marinara' ] );
 		$this->assertContains( '/marinara/', array_column( $this->query( self::GET_SITEMAP )['hbSitemap'], 'loc' ) );
+		update_post_meta( $post, '_barrio_seo_index', 'noindex' );
+		$this->assertNotContains( '/marinara/', array_column( $this->query( self::GET_SITEMAP )['hbSitemap'], 'loc' ) );
+	}
+
+	public function test_one_request_at_a_time_prepares_the_sitemap_without_keeping_the_contents_in_memory(): void {
+		$post   = self::factory()->post->create( [ 'post_name' => 'margherita' ] );
+		$other  = new \wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+		$lock   = '';
+		$filter = static function ( string $query ) use ( $other, &$lock ): string {
+			if ( preg_match( "/^SELECT GET_LOCK\('(barrio_sitemap_[^']+)', 10\)$/", $query, $match ) && ! $lock ) {
+				$lock = $match[1];
+				$other->get_var( $other->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) );
+				return $other->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ); // Senza i 10 secondi di attesa.
+			}
+			return $query;
+		};
+		add_filter( 'query', $filter );
+		$refused = graphql( [ 'query' => self::GET_SITEMAP ] );
+		$other->get_var( $other->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+		$other->close();
+		$this->assertNull( $refused['data']['hbSitemap'] );
+		$this->assertSame( 'The sitemap is being prepared: try again in a few seconds.', $refused['errors'][0]['message'] );
+
+		$this->assertContains( '/margherita/', array_column( $this->query( self::GET_SITEMAP )['hbSitemap'], 'loc' ) );
+		$this->assertFalse( wp_cache_get( $post, 'posts' ) );
+		$this->assertFalse( wp_suspend_cache_addition() );
+		$this->assertSame( '1', $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare( 'SELECT IS_FREE_LOCK(%s)', $lock ) ) );
 	}
 
 	public function test_redirects_have_the_path_of_the_frontend(): void {

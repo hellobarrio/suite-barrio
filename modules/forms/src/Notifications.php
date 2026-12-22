@@ -110,6 +110,30 @@ final class Notifications {
 	}
 
 	/**
+	 * Quando si salva dal builder (RestForms): all'invio un indirizzo sbagliato si scarterebbe senza dirlo.
+	 *
+	 * @param list<Notification> $notifications
+	 */
+	public static function check( array $notifications, FormVersion $version ): ?string {
+		$known = [ 'admin_email' ];
+		foreach ( $version->fields as $field ) {
+			$known[] = $field->key;
+		}
+		foreach ( $notifications as $notification ) {
+			$parts = self::parts( $notification->recipients ) ?: [ $notification->recipients ];
+			foreach ( [ ...$parts, ...self::parts( (string) $notification->reply_to ) ] as $part ) {
+				$tags  = preg_match_all( '/\{\{\s*([a-z][a-z0-9_]*)\s*\}\}/', $part, $found );
+				$valid = $tags ? ! array_diff( $found[1], $known ) : (bool) is_email( $part );
+				if ( ! $valid ) {
+					/* translators: 1: notification name; 2: what was written as an address. */
+					return sprintf( __( 'Notification "%1$s": "%2$s" is neither an email address nor the tag of a field of this form.', 'barrio-suite' ), $notification->name, $part );
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * L'email di una notifica del form non salvato, con una registrazione d'esempio: per il builder.
 	 * Senza il filtro barrio_forms_notification, perché la registrazione non esiste.
 	 *
@@ -232,20 +256,27 @@ final class Notifications {
 
 	/**
 	 * Gli indirizzi validi di un template come "info@sito.it, {{email}}". I merge tag si sostituiscono
-	 * dopo aver diviso sulle virgole, e ogni parte deve essere un solo indirizzo: un valore inviato
+	 * dopo aver diviso le parti, e ognuna deve essere un solo indirizzo: un valore inviato
 	 * con più indirizzi non aggiunge destinatari.
 	 *
 	 * @return list<string>
 	 */
 	private static function addresses( string $template, MergeTags $tags ): array {
-		$addresses = [];
-		foreach ( explode( ',', $template ) as $part ) {
-			$address = trim( $tags->text( $part ) );
-			if ( is_email( $address ) ) {
-				$addresses[] = $address;
-			}
-		}
-		return array_values( array_unique( $addresses ) );
+		$addresses = array_map( static fn( string $part ): string => trim( $tags->text( $part ) ), self::parts( $template ) );
+		return array_values( array_unique( array_filter( $addresses, static fn( string $address ): bool => (bool) is_email( $address ) ) ) );
+	}
+
+	/**
+	 * Le parti di un elenco di indirizzi, anche come li scrive un programma di posta: "a@x.it; Mario <b@x.it>".
+	 *
+	 * @return list<string>
+	 */
+	private static function parts( string $template ): array {
+		$parts = array_map(
+			static fn( string $part ): string => trim( (string) preg_replace( '/^[^<>]*<([^<>]*)>\s*$/', '$1', $part ) ),
+			preg_split( '/[,;]/', $template ) ?: []
+		);
+		return array_values( array_filter( $parts, static fn( string $part ): bool => '' !== $part ) );
 	}
 
 	// ponytail: PHPMailer ricava il tipo dal percorso, che non ha estensione, e dichiara gli allegati

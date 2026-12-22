@@ -14,7 +14,7 @@ use WP_REST_Response;
  * hanno cestino. Prima una copia, una cartella con i file del media e i suoi dati, da cui Annulla lo rimette con lo
  * stesso id (restore()). Le copie restano quanto le righe del registro, o fino all'Annulla.
  *
- * @phpstan-type Copy array{post: array<string, mixed>, meta: array<string, list<mixed>>, files: list<string>, thumbnails: list<int>}
+ * @phpstan-type Copy array{post: array<string, mixed>, meta: array<string, list<mixed>>, terms?: array<string, list<int>>, files: list<string>, thumbnails: list<int>}
  */
 final class Library {
 
@@ -154,10 +154,12 @@ final class Library {
 		}
 		$post = (array) get_post( $id );
 		unset( $post['filter'] );
-		$data = [
+		$taxonomies = get_attachment_taxonomies( $id );
+		$data       = [
 			'post'       => $post,
 			// Già letti: rimettendoli non si legge niente con unserialize().
 			'meta'       => array_map( static fn( array $values ): array => array_map( 'maybe_unserialize', $values ), (array) get_post_meta( $id ) ),
+			'terms'      => array_combine( $taxonomies, array_map( static fn( string $taxonomy ): array => (array) wp_get_object_terms( $id, $taxonomy, [ 'fields' => 'ids' ] ), $taxonomies ) ),
 			'files'      => $copied,
 			// Eliminare un media toglie l'immagine in evidenza dai contenuti.
 			'thumbnails' => array_map( 'intval', Db::col( $wpdb->prepare( "SELECT post_id FROM %i WHERE meta_key = '_thumbnail_id' AND meta_value = %s", $wpdb->postmeta, (string) $id ) ) ),
@@ -227,6 +229,9 @@ final class Library {
 				add_post_meta( $id, $key, wp_slash( $value ) );
 			}
 		}
+		foreach ( $data['terms'] ?? [] as $taxonomy => $terms ) {
+			wp_set_object_terms( $id, $terms, $taxonomy );
+		}
 		foreach ( $data['thumbnails'] as $post_id ) {
 			if ( get_post( $post_id ) && ! get_post_meta( $post_id, '_thumbnail_id', true ) ) {
 				update_post_meta( $post_id, '_thumbnail_id', $id );
@@ -295,19 +300,17 @@ final class Library {
 	 */
 	private static function fetch( string $url ): array|WP_Error {
 		$local = (string) get_attached_file( attachment_url_to_postid( $url ) );
-		$file  = is_file( $local ) ? null : Abilities::download( $url );
-		if ( is_wp_error( $file ) ) {
-			return $file;
+		if ( ! is_file( $local ) ) {
+			return Abilities::download( $url );
 		}
 		$tmp = wp_tempnam();
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		if ( null === $file ? ! copy( $local, $tmp ) : ! file_put_contents( $tmp, $file['body'] ) ) {
+		if ( ! copy( $local, $tmp ) ) {
 			wp_delete_file( $tmp );
 			return self::failed();
 		}
 		return [
 			'tmp'  => $tmp,
-			'name' => null === $file ? wp_basename( $local ) : $file['name'],
+			'name' => wp_basename( $local ),
 		];
 	}
 

@@ -79,7 +79,7 @@ final class ExtensionsTest extends WP_UnitTestCase {
 	}
 
 	public function test_without_the_directory_the_installed_extensions_remain(): void {
-		add_filter( 'plugins_api', static fn(): WP_Error => new WP_Error( 'plugins_api_failed', 'Offline.' ), 20 );
+		add_filter( 'plugins_api', static fn(): WP_Error => new WP_Error( 'plugins_api_failed', '<a href="https://wordpress.org/support/forums/">Offline.</a>' ), 20 );
 
 		$data = $this->get()->get_data();
 

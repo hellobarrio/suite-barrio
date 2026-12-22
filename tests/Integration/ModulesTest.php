@@ -2,7 +2,10 @@
 
 namespace BarrioSuite\Tests\Integration;
 
+use BarrioSuite\Agents\Log;
+use BarrioSuite\Agents\LogStatus;
 use BarrioSuite\Banners\BannerRepository;
+use BarrioSuite\Database\Db;
 use BarrioSuite\Forms\Model\FormVersion;
 use BarrioSuite\Forms\Privacy;
 use BarrioSuite\Forms\Repository\FormRepository;
@@ -117,6 +120,21 @@ final class ModulesTest extends WP_UnitTestCase {
 		$this->assertSame( 2, (int) get_option( 'barrio_hours_db_version' ) );
 		$this->assertSame( [], get_option( 'barrio_hours' ) );
 		$this->assertSame( [], $this->callbacks( 'hours' ) );
+	}
+
+	// Pagina, readme e testo per la privacy promettono 90 giorni.
+	public function test_the_ai_agents_turned_off_still_delete_what_is_older_than_90_days(): void {
+		$this->put( [ 'agents' => false ] );
+		wp_clear_scheduled_hook( Log::CRON );
+		Log::add( 'barrio-suite/site-get', LogStatus::Ok, 'Get the site' );
+		Db::query( 'UPDATE ' . Db::table( 'agents_log' ) . " SET created_at = '" . gmdate( 'Y-m-d H:i:s', time() - 91 * DAY_IN_SECONDS ) . "'" );
+
+		$this->boot();
+		$this->assertNotFalse( has_action( 'init', [ Log::class, 'schedule' ] ) );
+		do_action( 'barrio_agents_purge' );
+
+		$this->assertSame( '0', Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'agents_log' ) ) );
+		$this->assertArrayNotHasKey( '/barrio/v1/agents', rest_get_server()->get_routes( 'barrio/v1' ) );
 	}
 
 	// In una richiesta nuova, dove nessuno ha ancora registrato gli shortcode.

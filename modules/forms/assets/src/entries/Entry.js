@@ -14,6 +14,7 @@ import {
 	Notice,
 	Text,
 	errorMessage,
+	idle,
 	restLink,
 	useTrail,
 	useUnsavedWarning,
@@ -181,7 +182,7 @@ export function Entry( { id } ) {
 			} ),
 			( notes ) => {
 				setEntry( { ...entry, notes } );
-				setNote( '' );
+				setNote( ( now ) => ( now === note ? '' : now ) );
 			}
 		);
 
@@ -211,14 +212,13 @@ export function Entry( { id } ) {
 					<button
 						type="button"
 						className="barrio-button"
-						disabled={ !! busy }
-						onClick={ () =>
+						{ ...idle( busy, () =>
 							run(
 								'unread',
 								bulk( 'unread', entry.form.id, id ),
 								leave
 							)
-						}
+						) }
 					>
 						<Icon name="hidden" />
 						<span className="barrio-button__text">
@@ -228,8 +228,7 @@ export function Entry( { id } ) {
 					<button
 						type="button"
 						className="barrio-button is-danger"
-						disabled={ !! busy }
-						onClick={ remove }
+						{ ...idle( busy, remove ) }
 					>
 						<Icon name="trash" />
 						<span className="barrio-button__text">
@@ -274,7 +273,8 @@ export function Entry( { id } ) {
 								],
 								[
 									__( 'Page', 'barrio-suite' ),
-									entry.source_url && (
+									// La manda chi compila: è un link solo se porta a questo sito.
+									entry.source_linked ? (
 										<a
 											href={ entry.source_url }
 											target="_blank"
@@ -282,6 +282,8 @@ export function Entry( { id } ) {
 										>
 											{ entry.source_url }
 										</a>
+									) : (
+										entry.source_url
 									),
 								],
 								[
@@ -310,8 +312,9 @@ export function Entry( { id } ) {
 									<button
 										type="button"
 										className="barrio-button"
-										disabled={ !! busy }
-										onClick={ () => resend( notification ) }
+										{ ...idle( busy, () =>
+											resend( notification )
+										) }
 									>
 										<Icon name="email-alt" />
 										<span className="barrio-button__text">
@@ -368,8 +371,7 @@ export function Entry( { id } ) {
 							<button
 								type="button"
 								className="barrio-button"
-								disabled={ !! busy || ! note.trim() }
-								onClick={ addNote }
+								{ ...idle( busy || ! note.trim(), addNote ) }
 							>
 								<Icon name="plus-alt2" />
 								<span className="barrio-button__text">

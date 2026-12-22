@@ -4,6 +4,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { Fragment, useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
+import { changes } from '../../../../../assets/src/admin/changes.js';
 import {
 	Card,
 	Details,
@@ -17,6 +18,7 @@ import {
 	Text,
 	Toggle,
 	errorMessage,
+	idle,
 } from '../../../../../assets/src/admin/ui.js';
 import { AI_SETUP } from '../editor/Panel.js';
 import { documentTitle } from '../title.js';
@@ -54,8 +56,7 @@ function GenerateIntro( { lang, onText, onNotice } ) {
 		<button
 			type="button"
 			className="barrio-button"
-			disabled={ busy || ! ai }
-			onClick={ run }
+			{ ...idle( busy || ! ai, run ) }
 		>
 			<Icon name="lightbulb" />
 			<span className="barrio-button__text">
@@ -559,12 +560,13 @@ export const seoStep = {
 			...( company && { name: company.name } ),
 		};
 	},
-	save: ( { name, ...draft } ) =>
-		Promise.all( [
+	save: ( draft, saved ) => {
+		const { name, ...data } = changes( draft, saved );
+		return Promise.all( [
 			apiFetch( {
 				path: '/barrio/v1/seo/settings',
 				method: 'PUT',
-				data: draft,
+				data,
 			} ),
 			undefined !== name &&
 				apiFetch( {
@@ -572,7 +574,8 @@ export const seoStep = {
 					method: 'PUT',
 					data: { name },
 				} ),
-		] ),
+		] );
+	},
 	Fields: ( { draft, set } ) => {
 		const setOrganization = ( name ) => ( value ) =>
 			set( {

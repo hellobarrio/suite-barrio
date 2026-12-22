@@ -13,7 +13,9 @@
 		"closed": "Closed",
 		"opens": "Closed · opens at %s",
 		"opensTomorrow": "Closed · opens tomorrow at %s",
-		"opensOn": "Closed · opens %1$s at %2$s"
+		"opensOn": "Closed · opens %1$s at %2$s",
+		"closesOnDate": "Open · closes on %1$s at %2$s",
+		"opensOnDate": "Closed · opens on %1$s at %2$s"
 	},
 	"cases": [
 		{
@@ -75,6 +77,60 @@
 			"open": [],
 			"now": 100000,
 			"status": { "open": false, "text": "Closed" }
+		},
+		{
+			"name": "closed for less than a week, the day is enough",
+			"days": [
+				{ "at": 0, "name": "Thursday", "date": "Dec 24" },
+				{ "at": 86400, "name": "Friday", "date": "Dec 25" },
+				{ "at": 172800, "name": "Saturday", "date": "Dec 26" },
+				{ "at": 259200, "name": "Sunday", "date": "Dec 27" },
+				{ "at": 345600, "name": "Monday", "date": "Dec 28" },
+				{ "at": 432000, "name": "Tuesday", "date": "Dec 29" },
+				{ "at": 518400, "name": "Wednesday", "date": "Dec 30" },
+				{ "at": 604800, "name": "Thursday", "date": "Dec 31" },
+				{ "at": 691200, "name": "Friday", "date": "Jan 1" },
+				{ "at": 777600, "name": "Saturday", "date": "Jan 2" }
+			],
+			"open": [ [ 550800, 568800, "9:00", "14:00" ] ],
+			"now": 36000,
+			"status": { "open": false, "text": "Closed · opens Wednesday at 9:00" }
+		},
+		{
+			"name": "closed for a week or more, the day alone would say this week",
+			"days": [
+				{ "at": 0, "name": "Thursday", "date": "Dec 24" },
+				{ "at": 86400, "name": "Friday", "date": "Dec 25" },
+				{ "at": 172800, "name": "Saturday", "date": "Dec 26" },
+				{ "at": 259200, "name": "Sunday", "date": "Dec 27" },
+				{ "at": 345600, "name": "Monday", "date": "Dec 28" },
+				{ "at": 432000, "name": "Tuesday", "date": "Dec 29" },
+				{ "at": 518400, "name": "Wednesday", "date": "Dec 30" },
+				{ "at": 604800, "name": "Thursday", "date": "Dec 31" },
+				{ "at": 691200, "name": "Friday", "date": "Jan 1" },
+				{ "at": 777600, "name": "Saturday", "date": "Jan 2" }
+			],
+			"open": [ [ 637200, 655200, "9:00", "14:00" ] ],
+			"now": 36000,
+			"status": { "open": false, "text": "Closed · opens on Dec 31 at 9:00" }
+		},
+		{
+			"name": "open for a week or more",
+			"days": [
+				{ "at": 0, "name": "Thursday", "date": "Dec 24" },
+				{ "at": 86400, "name": "Friday", "date": "Dec 25" },
+				{ "at": 172800, "name": "Saturday", "date": "Dec 26" },
+				{ "at": 259200, "name": "Sunday", "date": "Dec 27" },
+				{ "at": 345600, "name": "Monday", "date": "Dec 28" },
+				{ "at": 432000, "name": "Tuesday", "date": "Dec 29" },
+				{ "at": 518400, "name": "Wednesday", "date": "Dec 30" },
+				{ "at": 604800, "name": "Thursday", "date": "Dec 31" },
+				{ "at": 691200, "name": "Friday", "date": "Jan 1" },
+				{ "at": 777600, "name": "Saturday", "date": "Jan 2" }
+			],
+			"open": [ [ 32400, 655200, "9:00", "14:00" ] ],
+			"now": 36000,
+			"status": { "open": true, "text": "Open · closes on Dec 31 at 14:00" }
 		}
 	]
 }

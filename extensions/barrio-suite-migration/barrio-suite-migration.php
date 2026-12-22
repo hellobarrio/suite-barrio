@@ -24,6 +24,25 @@ use BarrioSuite\Modules;
 
 defined( 'ABSPATH' ) || exit;
 
+// Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
+// file: Barrio Suite si carica dopo (ordine alfabetico).
+const BARRIO_MIGRATION_CORE = '0.1.7';
+
+function barrio_migration_core(): bool {
+	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_MIGRATION_CORE, '>=' ) ) {
+		return true;
+	}
+	add_action( 'admin_notices', 'barrio_migration_core_notice' );
+	return false;
+}
+
+function barrio_migration_core_notice(): void {
+	if ( current_user_can( 'manage_options' ) ) {
+		/* translators: 1: name of the extension, 2: version number. */
+		wp_admin_notice( esc_html( sprintf( __( '%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later.', 'barrio-suite-migration' ), 'Barrio Suite Migration', BARRIO_MIGRATION_CORE ) ), [ 'type' => 'error' ] );
+	}
+}
+
 load_plugin_textdomain( 'barrio-suite-migration', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 
 require __DIR__ . '/forms.php';
@@ -55,14 +74,12 @@ const BARRIO_MIGRATION_MODULES = [
 	'analytics' => 'stats',
 ];
 
-add_action( 'barrio_forms_loaded', 'barrio_migration_forms_boot' );
-
-// Prima del boot di Barrio Suite (plugins_loaded, 10), che non carica i moduli spenti. Questo plugin si carica prima
-// di Barrio Suite (ordine alfabetico), quindi le sue classi si controllano qui.
+// Prima del boot di Barrio Suite (plugins_loaded, 10), che non carica i moduli spenti.
 add_action(
 	'plugins_loaded',
 	static function (): void {
-		if ( class_exists( Modules::class ) ) {
+		if ( barrio_migration_core() ) {
+			add_action( 'barrio_forms_loaded', 'barrio_migration_forms_boot' );
 			barrio_migration_seo_boot();
 			barrio_migration_modules_boot();
 			add_action( 'admin_notices', 'barrio_migration_notice' );
@@ -86,6 +103,36 @@ function barrio_migration_modules_boot(): void {
 	}
 	barrio_migration_popups_boot();
 	barrio_migration_banners_boot();
+}
+
+// Eliminando l'estensione a metà nessuno direbbe più perché i moduli trattenuti sono spenti: si riaccendono, tranne quelli
+// che il prototipo ha ancora accesi, che il sito avrebbe due volte. Cosa è già passato resta scritto (barrio_migration_*):
+// senza, reinstallandola popup e banner si migrerebbero di nuovo e i form sembrerebbero di un altro.
+function barrio_migration_uninstall(): void {
+	$sites = is_multisite() ? get_sites(
+		[
+			'fields' => 'ids',
+			'number' => 0,
+		]
+	) : [ 0 ];
+	foreach ( $sites as $site ) {
+		if ( $site ) {
+			switch_to_blog( (int) $site );
+		}
+		$disabled = (array) get_option( 'barrio_disabled_modules', [] );
+		foreach ( [ 'seo' => 'seo' ] + BARRIO_MIGRATION_MODULES as $module => $prototype ) {
+			if ( 'held' === get_option( "barrio_migration_{$module}" ) ) {
+				delete_option( "barrio_migration_{$module}" );
+				if ( ! barrio_migration_prototype( $prototype ) ) {
+					$disabled = array_diff( $disabled, [ $module ] );
+				}
+			}
+		}
+		update_option( 'barrio_disabled_modules', array_values( $disabled ) );
+		if ( $site ) {
+			restore_current_blog();
+		}
+	}
 }
 
 // Il prototipo è attivo con quel modulo acceso.
@@ -161,11 +208,12 @@ function barrio_migration_titles(): array {
 
 /**
  * I passaggi di Barrio → Migration, nell'ordine in cui farli. status: pending, migrated o empty (niente da migrare);
- * items: ciò che la pagina chiede uno per richiesta (i form), prima di chiudere con una senza item.
+ * items: ciò che la pagina chiede uno per richiesta (i form, i blocchi di ID del SEO), prima di chiudere con una senza
+ * item. Contare i blocchi legge tutti i loro meta: senza $items si ha solo lo stato.
  *
  * @return list<array{id: string, title: string, description: string, status: string, path: string, items: list<int>, columns: array<string, string>}>
  */
-function barrio_migration_steps(): array {
+function barrio_migration_steps( bool $with_items = true ): array {
 	$titles = barrio_migration_titles();
 	$counts = [
 		'data'     => __( 'Data', 'barrio-suite-migration' ),
@@ -198,6 +246,7 @@ function barrio_migration_steps(): array {
 			};
 			if ( 'seo' === $id ) {
 				$columns = array_slice( $counts, 0, 3 ) + [ 'default' => __( 'Default', 'barrio-suite-migration' ) ] + $counts;
+				$items   = $with_items && 'empty' !== $status ? barrio_migration_seo_items() : [];
 			}
 		}
 		$steps[] = [
@@ -222,7 +271,7 @@ function barrio_migration_ids(): array {
 // Solo con qualcosa da migrare: un modulo del prototipo acceso o con i suoi dati, uno trattenuto o un form non ancora
 // passato.
 function barrio_migration_menu(): void {
-	if ( current_user_can( 'manage_options' ) && in_array( 'pending', array_column( barrio_migration_steps(), 'status' ), true ) ) {
+	if ( current_user_can( 'manage_options' ) && in_array( 'pending', array_column( barrio_migration_steps( false ), 'status' ), true ) ) {
 		Admin::add_page( 'barrio-migration', __( 'Migration', 'barrio-suite-migration' ), 'manage_options' );
 	}
 }
@@ -265,7 +314,7 @@ function barrio_migration_rest(): void {
 }
 
 /**
- * Un passaggio, o un suo item (un form), con il passaggio com'è dopo.
+ * Un passaggio, o un suo item (un form, un blocco di ID del SEO), con il passaggio com'è dopo.
  *
  * @return array{rows: list<array<string, int|string>>, notes: list<string>, warnings: list<string>, step: array<string, mixed>}|WP_Error
  */
@@ -288,7 +337,7 @@ function barrio_migration_rest_run( WP_REST_Request $request ): array|WP_Error {
 	try {
 		$report = match ( true ) {
 			'forms' === $step => isset( $request['item'] ) ? barrio_migration_run( $dry_run, [ (int) $request['item'] ], false ) : barrio_migration_run( $dry_run, [] ),
-			'seo' === $step => barrio_migration_seo_run( $dry_run ),
+			'seo' === $step => isset( $request['item'] ) ? barrio_migration_seo_run( $dry_run, [ (int) $request['item'] ], false ) : barrio_migration_seo_run( $dry_run, [] ),
 			array_key_exists( $step, BARRIO_MIGRATION_MODULES ) => barrio_migration_module_run( $step, $dry_run ),
 			default => new WP_Error( 'rest_invalid_param', 'Unknown step.' ),
 		};

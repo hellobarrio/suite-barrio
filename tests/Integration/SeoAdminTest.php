@@ -5,10 +5,14 @@ namespace BarrioSuite\Tests\Integration;
 use BarrioSuite\Launch;
 use BarrioSuite\Modules;
 use BarrioSuite\Seo\Admin;
+use BarrioSuite\Seo\Head;
+use BarrioSuite\Seo\Llms;
 use BarrioSuite\Seo\Module;
 use BarrioSuite\Seo\RedirectCode;
+use BarrioSuite\Seo\Redirects;
 use BarrioSuite\Seo\Repository\RedirectRepository;
 use BarrioSuite\Seo\Settings;
+use BarrioSuite\Seo\Sitemaps;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_UnitTestCase;
@@ -122,12 +126,13 @@ final class SeoAdminTest extends WP_UnitTestCase {
 
 		foreach (
 			[
-				'already used'        => [ '/Vecchia-Pagina/?ref=1', '/altro', 301 ],
-				'without destination' => [ '/senza', '', 301 ],
-				'relative without /'  => [ '/senza', 'nuova', 302 ],
-				'another site'        => [ '/senza', '//altro-sito.example/x', 302 ],
-				'loop'                => [ '/giro', home_url( '/giro/' ), 301 ],
-				'unknown code'        => [ '/codice', '/x', 303 ],
+				'already used'         => [ '/Vecchia-Pagina/?ref=1', '/altro', 301 ],
+				'without destination'  => [ '/senza', '', 301 ],
+				'relative without /'   => [ '/senza', 'nuova', 302 ],
+				'another site'         => [ '/senza', '//altro-sito.example/x', 302 ],
+				'loop'                 => [ '/giro', home_url( '/giro/' ), 301 ],
+				'loop, other capitals' => [ '/giro', 'http://EXAMPLE.org/giro/', 301 ],
+				'unknown code'         => [ '/codice', '/x', 303 ],
 			] as $case => [ $source, $target, $code ]
 		) {
 			$this->assertSame( 400, $this->redirect( 'POST', '/barrio/v1/seo/redirects', $source, $target, $code )->get_status(), $case );
@@ -346,22 +351,58 @@ final class SeoAdminTest extends WP_UnitTestCase {
 		self::factory()->post->create( [ 'post_type' => 'page' ] );
 		RedirectRepository::create( '/a', '/b', RedirectCode::MovedPermanently );
 
+		$stats = fn(): array => $this->rest( 'GET', '/barrio/v1/seo/stats' )->get_data();
 		$this->assertSame(
 			[
 				'indexed'             => 3,
 				'without_description' => 2,
 				'redirects'           => 1,
 			],
-			$this->rest( 'GET', '/barrio/v1/seo/stats' )->get_data()
+			$stats()
 		);
+		update_post_meta( self::factory()->post->create(), '_barrio_seo_description', 'Un’altra.' );
+		RedirectRepository::create( '/c', '/d', RedirectCode::MovedPermanently );
+		$this->assertSame( [ 4, 2, 2 ], array_values( $stats() ), 'Up to date after a change.' );
+
+		$index = Settings::get()['index'];
+		Settings::save( [ 'index' => [ 'post_types' => [ 'post' => $index['archives']['date'] ] + $index['post_types'] ] + $index ] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		update_post_meta( $with, '_barrio_seo_index', 'index' );
+		$this->assertSame( [ 2, 1, 2 ], array_values( $stats() ), 'In a noindex type only what is indexed by hand.' );
+	}
+
+	public function test_a_source_that_would_become_the_home_page_is_rejected(): void {
+		$save = fn( string $source ): array => array_intersect_key( $this->redirect( 'POST', '/barrio/v1/seo/redirects', $source, '/nuova/', 301 )->get_data(), array_flip( [ 'source', 'message' ] ) );
+
+		$this->assertSame( [ 'source' => '/a' ], $save( '//a' ) );
+		$this->assertSame( [ 'source' => '/a/b' ], $save( '//a/b' ) );
+		foreach ( [ 'https://altro.example', 'https://altro.example/', '//', '#sezione' ] as $source ) {
+			$this->assertSame( [ 'message' ], array_keys( $save( $source ) ), $source );
+		}
+		$this->assertSame( [ 'source' => '/' ], $save( '/' ) );
+		RedirectRepository::delete( (int) RedirectRepository::find( '/' )['id'] );
+		$this->assertSame( [ 'source' => '/' ], $save( 'HTTP://Example.org' ), 'The home page of this site.' );
+	}
+
+	public function test_in_a_subfolder_the_source_has_the_folder(): void {
+		$home   = static fn(): string => 'http://example.org/blog';
+		add_filter( 'pre_option_home', $home );
+		$status = fn( string $source ): int => $this->redirect( 'POST', '/barrio/v1/seo/redirects', $source, '/blog/nuova/', 301 )->get_status();
+		foreach ( [ '/old-page', '/', '/blogger/a', 'http://example.org/' ] as $source ) {
+			$this->assertSame( 400, $status( $source ), $source );
+		}
+		foreach ( [ '/blog/old-page', '/blog?p=9', 'http://example.org/blog/' ] as $source ) {
+			$this->assertSame( 201, $status( $source ), $source );
+		}
+		$this->assertSame( '/blog', Admin::data( [] )['seo']['base'] );
 	}
 
 	public function test_the_schema_preview_uses_the_organization_being_written_and_the_company_details(): void {
 		update_option(
 			'barrio_company',
 			[
-				'name'  => 'Pizzeria da Mario',
-				'phone' => '+39 011 123456',
+				'name'    => 'Pizzeria da Mario',
+				'phone'   => '+39 011 123456',
+				'address' => [ 'street' => 'Via Roma 1' ],
 			]
 		);
 		$organization = [ 'type' => 'Restaurant' ] + Settings::get()['organization'];
@@ -378,6 +419,45 @@ final class SeoAdminTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'Restaurant', 'Pizzeria da Mario', '+39 011 123456', 'Pizza a Torino.' ], [ $node['@type'], $node['name'], $node['telephone'], $node['description'] ] );
 		$this->assertSame( [], get_option( 'barrio_seo' ), 'Nothing is saved.' );
 		$this->assertSame( 400, $this->rest( 'POST', '/barrio/v1/seo/settings/schema', [ 'organization' => [ 'type' => 'Pizzeria' ] + $organization ] )->get_status() );
+	}
+
+	public function test_with_another_seo_plugin_only_redirects_and_data_are_left(): void {
+		$post = self::factory()->post->create( [ 'post_title' => 'Interna' ] );
+		update_post_meta( $post, '_barrio_seo_index', 'noindex' );
+		$count = fn(): int => ( (array) $this->rest( 'GET', '/barrio/v1/seo/settings/sitemap' )->get_data()['counts']['post_types'] )['post'] ?? 0;
+		$this->assertSame( 0, $count() );
+		$this->assertNull( Admin::data( [] )['seo']['rival'] );
+
+		$output = [
+			'pre_get_document_title'            => [ Head::class, 'title' ],
+			'wp_robots'                         => [ Head::class, 'robots' ],
+			'wp_head'                           => [ Head::class, 'print' ],
+			'wp_sitemaps_posts_query_args'      => [ Sitemaps::class, 'posts' ],
+			'wp_sitemaps_taxonomies_query_args' => [ Sitemaps::class, 'terms' ],
+			'wp_sitemaps_add_provider'          => [ Sitemaps::class, 'provider' ],
+			'parse_request'                     => [ Llms::class, 'serve' ],
+		];
+		foreach ( $output as $hook => $callback ) {
+			$this->assertNotFalse( has_filter( $hook, $callback ), $hook );
+			remove_all_filters( $hook );
+		}
+		remove_all_actions( 'barrio_seo_loaded' );
+		// Come con un altro plugin, che si riconosce da una costante: in un test resterebbe definita.
+		add_filter( 'barrio_seo_output', '__return_false' );
+		Module::start();
+		foreach ( $output as $hook => $callback ) {
+			$this->assertFalse( has_filter( $hook, $callback ), $hook );
+		}
+		$this->assertNotFalse( has_action( 'template_redirect', [ Redirects::class, 'run' ] ) );
+		$this->assertArrayNotHasKey( 'seo', Launch::steps() );
+		$this->assertSame( [], Admin::data( [] )['seo']['llms'] );
+
+		$this->assertSame( 0, $count(), 'The counts and hbSitemap are still those of the module.' );
+		$this->assertFalse( has_filter( 'wp_sitemaps_posts_query_args', [ Sitemaps::class, 'posts' ] ), 'Only for the time of the count.' );
+
+		add_filter( 'barrio_seo_output', '__return_true', 11 );
+		Module::start();
+		$this->assertNotFalse( has_action( 'wp_head', [ Head::class, 'print' ] ), 'The filter has the last word.' );
 	}
 
 	public function test_the_launch_step_needs_default_texts_and_the_organization(): void {

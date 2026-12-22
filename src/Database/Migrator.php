@@ -10,11 +10,13 @@ use WP_Error;
  * Aggiorna lo schema di un modulo eseguendo in ordine i file NNNN_nome.php della sua cartella.
  * Ogni file restituisce `static function ( \wpdb $wpdb ): void` e lancia un'eccezione se fallisce.
  * Il DDL di MySQL non si annulla con un rollback: le migrazioni devono essere idempotenti.
+ * Il lock è uno per sito, non per modulo: le capability di tutti i moduli stanno nella stessa opzione, quella dei ruoli.
  */
 // phpcs:disable WordPress.DB.DirectDatabaseQuery -- il lock di MySQL e la versione letta senza cache sono il punto.
 final class Migrator {
 
-	private const NO_SUCH_TABLE = 1146;
+	// Il lock ce l'ha un'altra richiesta, che si è già aspettata: per gli altri moduli non si aspetta di nuovo.
+	private static bool $busy = false;
 
 	// Dal database, sotto il lock: la cache delle opzioni può essere vecchia.
 	private ?int $current = null;
@@ -49,13 +51,24 @@ final class Migrator {
 		global $wpdb;
 		// I nomi dei lock valgono per tutto il server MySQL, quindi includono il database;
 		// md5 li tiene entro i 64 caratteri ammessi.
-		$lock = 'barrio_migrate_' . md5( DB_NAME . '.' . $wpdb->prefix . $this->module ); // @phpstan-ignore constant.notFound (definita in wp-config.php)
-		// Si aspetta chi sta migrando: senza modulo uno shortcode finirebbe come testo nella cache di pagina.
-		if ( '1' !== $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock, $this->wait ) ) ) {
+		$lock = 'barrio_migrate_' . md5( DB_NAME . '.' . $wpdb->prefix ); // @phpstan-ignore constant.notFound (definita in wp-config.php)
+		// Si aspetta chi sta migrando: senza modulo la pagina uscirebbe senza il suo form.
+		$locked = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock, self::$busy ? 0 : $this->wait ) );
+		if ( null === $locked ) {
+			// Un server che non ha i lock, come certi cluster: '0' è solo l'attesa scaduta.
+			return $this->failed( $wpdb->last_error ?: 'GET_LOCK() failed' );
+		}
+		self::$busy = '1' !== $locked;
+		if ( self::$busy ) {
 			return null;
 		}
 
 		try {
+			// Chi ha appena migrato può aver scritto le opzioni e i ruoli letti a inizio richiesta: add_cap() riscrive
+			// tutti i ruoli da ciò che ha in memoria.
+			wp_cache_delete( 'alloptions', 'options' );
+			wp_cache_delete( wp_roles()->role_key, 'options' );
+			wp_roles()->for_site();
 			// Dal database e non dalla cache delle opzioni: un'altra richiesta può aver appena migrato.
 			$this->current = (int) $wpdb->get_var(
 				$wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, $this->option() )
@@ -67,9 +80,7 @@ final class Migrator {
 				try {
 					$this->migrate( $file );
 				} catch ( Throwable $e ) {
-					$message = basename( $file ) . ': ' . $e->getMessage();
-					set_transient( $this->option() . '_failed', $message, MINUTE_IN_SECONDS );
-					return new WP_Error( 'barrio_migration_failed', $message );
+					return $this->failed( basename( $file ) . ': ' . $e->getMessage() );
 				}
 				update_option( $this->option(), $version, true );
 				$this->current = $version;
@@ -89,7 +100,7 @@ final class Migrator {
 		try {
 			( require $file )( $wpdb );
 		} catch ( RuntimeException $e ) {
-			if ( self::NO_SUCH_TABLE !== $e->getCode() ) {
+			if ( Db::NO_SUCH_TABLE !== $e->getCode() ) {
 				throw $e;
 			}
 			$roles = get_option( wp_roles()->role_key );
@@ -102,6 +113,11 @@ final class Migrator {
 			wp_roles()->for_site();
 			( require $file )( $wpdb );
 		}
+	}
+
+	private function failed( string $message ): WP_Error {
+		set_transient( $this->option() . '_failed', $message, MINUTE_IN_SECONDS );
+		return new WP_Error( 'barrio_migration_failed', $message );
 	}
 
 	private function option(): string {

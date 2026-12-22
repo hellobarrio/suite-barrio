@@ -3,6 +3,7 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Agents\Abilities;
+use BarrioSuite\Agents\Changes;
 use BarrioSuite\Agents\Module;
 use BarrioSuite\Database\Db;
 use WP_REST_Request;
@@ -31,6 +32,29 @@ final class AgentsThemeTest extends WP_UnitTestCase {
 
 		switch_theme( 'twentytwentyone' );
 		$this->assertSame( [ 'appearance-get-css', 'appearance-update-css' ], $names(), 'A classic theme has no Site Editor.' );
+	}
+
+	public function test_a_confirmation_shows_the_links_of_the_blocks_drawn_by_the_site(): void {
+		$this->admin();
+		$menu  = self::factory()->post->create(
+			[
+				'post_type'    => 'wp_navigation',
+				'post_content' => '<!-- wp:navigation-link {"label":"Paga","url":"https://banca.it/"} /-->',
+			]
+		);
+		$lines = static fn( string $content ): array => array_map(
+			'array_values',
+			Changes::lines(
+				Abilities::rows()['appearance-update-navigation'],
+				[
+					'id'      => $menu,
+					'content' => [ 'raw' => $content ],
+				]
+			)
+		);
+
+		$this->assertContains( [ 'Link', 'Paga (https://evil.example/)', true ], $lines( '<!-- wp:navigation-link {"label":"Paga","url":"https://evil.example/"} /-->' ) );
+		$this->assertContains( [ 'Contains code', '<img onerror="alert(1)">', true ], $lines( '<!-- wp:navigation-link {"label":"Paga\u003cimg src=x onerror=alert(1)\u003e","url":"https://banca.it/"} /-->' ) );
 	}
 
 	public function test_who_cannot_change_the_theme_neither_sees_nor_uses_it(): void {

@@ -18,7 +18,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { MediaUpload } from '@wordpress/media-utils';
 
 import { level, score } from '../score.js';
-import { documentTitle, excerpt, text } from '../title.js';
+import { excerpt, pageTitle, text } from '../title.js';
 
 /**
  * Ciò che esce nella pagina, come lo calcola Seo\Meta, e il punteggio.
@@ -28,8 +28,9 @@ import { documentTitle, excerpt, text } from '../title.js';
  * @param {Object} context window.barrioSeo: sito, valori predefiniti, robots del tipo.
  */
 export function analyze( meta, page, context ) {
-	const title = meta._barrio_seo_title || text( page.title );
-	const fullTitle = documentTitle( title, context.site );
+	const own = meta._barrio_seo_title;
+	const title = own || text( page.title );
+	const fullTitle = pageTitle( own, title, page.url, context.site );
 	let fallback = excerpt( page.description );
 	if ( page.content !== null ) {
 		// Il contenuto di un post protetto da password non esce mai.
@@ -44,7 +45,7 @@ export function analyze( meta, page, context ) {
 		description,
 		image: meta._barrio_seo_image || page.featured || context.image,
 		result: score( {
-			title,
+			title: fullTitle === context.site.front ? fullTitle : title,
 			fullTitle,
 			description,
 			keywords: meta._barrio_seo_keywords ?? [],
@@ -80,11 +81,24 @@ export const generate = ( page, lang ) =>
 		},
 	} );
 
-// Riempie i tre campi, che si possono cambiare prima di salvare. Spento finché l'AI non è configurata.
-function Generate( { ready, page, lang, onChange } ) {
+// Riempie i tre campi, che si possono cambiare prima di salvare; se ce n'è già di scritti, chiede. Spento finché l'AI
+// non è configurata.
+function Generate( { ready, page, lang, written, onChange } ) {
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( null );
 	const run = () => {
+		if (
+			written &&
+			// eslint-disable-next-line no-alert -- la conferma del browser, come per le modifiche non salvate.
+			! window.confirm(
+				__(
+					'Replace the SEO title, the description and the keywords already written?',
+					'barrio-suite'
+				)
+			)
+		) {
+			return;
+		}
 		setBusy( true );
 		setError( null );
 		generate( page, lang )
@@ -131,6 +145,17 @@ export const AI_SETUP = __(
 	'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.',
 	'barrio-suite'
 );
+
+// Nel pannello, nella pagina SEO e nella Bacheca, con un altro plugin SEO attivo (Seo\\Module::rival()).
+export const rivalText = ( rival ) =>
+	sprintf(
+		/* translators: %s: name of another SEO plugin, such as Yoast SEO. */
+		__(
+			'%s is active and writes titles, descriptions, structured data and the sitemap of the site, so Barrio Suite only does the redirects. To use this SEO instead, deactivate that plugin.',
+			'barrio-suite'
+		),
+		rival
+	);
 
 // Il punteggio sull'icona della sidebar: un SVG come le altre icone, con il numero centrato nel cerchio.
 export const Badge = ( { value } ) => (
@@ -383,7 +408,13 @@ export function Panel( { meta, page, context, seo, onChange } ) {
 				value === '' || value?.length === 0 ? null : value,
 		} );
 	const image = useSelect(
-		( select ) => seo.image && select( coreStore ).getMedia( seo.image ),
+		( select ) =>
+			seo.image &&
+			select( coreStore ).getEntityRecord(
+				'postType',
+				'attachment',
+				seo.image
+			),
 		[ seo.image ]
 	);
 	const [ checksOpen, setChecksOpen ] = useState( true );
@@ -395,6 +426,11 @@ export function Panel( { meta, page, context, seo, onChange } ) {
 
 	return (
 		<div className="barrio-seo-panel">
+			{ context.rival && (
+				<Notice status="warning" isDismissible={ false }>
+					{ rivalText( context.rival ) }
+				</Notice>
+			) }
 			<Gauge
 				result={ seo.result }
 				onShowChecks={ () => {
@@ -422,6 +458,9 @@ export function Panel( { meta, page, context, seo, onChange } ) {
 					ready={ context.ai }
 					page={ page }
 					lang={ context.lang }
+					written={ [ 'title', 'description', 'keywords' ].some(
+						( key ) => meta[ `_barrio_seo_${ key }` ]?.length
+					) }
 					onChange={ onChange }
 				/>
 				<TextControl
@@ -454,7 +493,7 @@ export function Panel( { meta, page, context, seo, onChange } ) {
 					label={ __( 'Focus keywords', 'barrio-suite' ) }
 					value={ meta._barrio_seo_keywords ?? [] }
 					onChange={ set( 'keywords' ) }
-					__experimentalShowHowTo={ false }
+					help=""
 					__nextHasNoMarginBottom
 					__next40pxDefaultSize
 				/>

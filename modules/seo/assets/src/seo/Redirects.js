@@ -19,7 +19,12 @@ import {
 	Text,
 	discard,
 	errorMessage,
+	idle,
 } from '../../../../../assets/src/admin/ui.js';
+import { seoData } from './ui.js';
+
+// Se WordPress è in una cartella, i percorsi cominciano con quella.
+const folder = '/' === seoData.base ? '' : seoData.base;
 
 // I più recenti per primi. code '' = tutti; auto '' = automatici e a mano.
 const INITIAL = { ...initialQuery( 'updated_at', 'desc' ), code: '', auto: '' };
@@ -102,9 +107,13 @@ function RedirectModal( { redirect, onSaved, onClose } ) {
 				<Notice notice={ notice } />
 				<Text
 					label={ __( 'From', 'barrio-suite' ) }
-					help={ __(
-						'The old address, such as /old-page. A full URL works too: only the path is kept.',
-						'barrio-suite'
+					help={ sprintf(
+						/* translators: %s: example of a path, such as /old-page. */
+						__(
+							'The old address, such as %s. A full URL works too: only the path is kept.',
+							'barrio-suite'
+						),
+						`${ folder }/old-page`
 					) }
 					required
 					value={ draft.source }
@@ -131,9 +140,13 @@ function RedirectModal( { redirect, onSaved, onClose } ) {
 				/>
 				<Text
 					label={ __( 'To', 'barrio-suite' ) }
-					help={ __(
-						'A path of this site, such as /new-page/, or the full URL of another site.',
-						'barrio-suite'
+					help={ sprintf(
+						/* translators: %s: example of a path, such as /new-page/. */
+						__(
+							'A path of this site, such as %s, or the full URL of another site.',
+							'barrio-suite'
+						),
+						`${ folder }/new-page/`
 					) }
 					required={ ! gone }
 					disabled={ gone }
@@ -217,8 +230,7 @@ function ImportModal( { onImported, onClose } ) {
 					<button
 						type="button"
 						className="barrio-button is-primary"
-						disabled={ busy || ! count }
-						onClick={ run }
+						{ ...idle( busy || ! count, run ) }
 					>
 						<Icon name="upload" />
 						<span className="barrio-button__text">
@@ -254,8 +266,7 @@ function ImportModal( { onImported, onClose } ) {
 				<button
 					type="button"
 					className="barrio-button"
-					disabled={ busy }
-					onClick={ () => input.current.click() }
+					{ ...idle( busy, () => input.current.click() ) }
 				>
 					<Icon name="media-spreadsheet" />
 					<span className="barrio-button__text">

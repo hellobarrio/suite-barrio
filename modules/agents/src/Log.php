@@ -253,7 +253,8 @@ final class Log {
 	/**
 	 * Annulla una scrittura: ripete le richieste del registro con le rotte e i permessi di chi annulla, una volta
 	 * sola. Le modifiche venute dopo allo stesso oggetto si perdono. Se nessuna richiesta riesce, la riga resta da
-	 * annullare. change è la modifica annullata, letta prima: dopo, ciò che era nato non c'è più.
+	 * annullare. change è la modifica annullata, letta prima: dopo, ciò che era nato non c'è più. notice, se del codice
+	 * non è tornato: WordPress lo toglie a chi non ha unfiltered_html.
 	 */
 	public static function undo( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		global $wpdb;
@@ -268,14 +269,18 @@ final class Log {
 		if ( ! Db::query( $wpdb->prepare( 'UPDATE %i SET undone_at = %s WHERE id = %d AND undone_at IS NULL', $table, gmdate( 'Y-m-d H:i:s' ), $id ) ) ) {
 			return new WP_Error( 'barrio_agents_undone', __( 'This change is already undone.', 'barrio-suite' ), [ 'status' => 409 ] );
 		}
-		$change = self::change( $row, self::labels() );
-		$done   = 0;
-		$error  = null;
+		$change  = self::change( $row, self::labels() );
+		$post    = ObjectType::Post->value === $row['object_type'] ? (int) $row['object_id'] : 0;
+		$trashed = 'trash' === get_post_status( $post );
+		$done    = 0;
+		$lost    = false;
+		$error   = null;
 		try {
 			foreach ( (array) json_decode( $revert, true ) as [ $method, $path, $params ] ) {
-				$call = new WP_REST_Request( $method, $path );
-				$call->set_body_params( $params );
-				$failed  = rest_do_request( $call )->as_error();
+				$answer  = Undo::replay( $method, $path, $params );
+				$failed  = $answer->as_error();
+				$saved   = (array) $answer->get_data();
+				$lost    = $lost || ( ! $failed && Markup::added( array_intersect_key( $params, $saved ), $saved )['code'] );
 				$error ??= $failed;
 				$done   += $failed ? 0 : 1;
 			}
@@ -284,6 +289,12 @@ final class Log {
 			if ( ! $done ) {
 				Db::query( $wpdb->prepare( 'UPDATE %i SET undone_at = NULL WHERE id = %d', $table, $id ) );
 			}
+		}
+		// La rotta cambia solo lo stato: il resto di wp_untrash_post(), che rende i commenti com'erano.
+		if ( $trashed && get_post( $post )?->post_status !== 'trash' ) {
+			delete_post_meta( $post, '_wp_trash_meta_status' );
+			delete_post_meta( $post, '_wp_trash_meta_time' );
+			wp_untrash_post_comments( $post );
 		}
 		// Il 404 dell'oggetto, tolto dopo (anche da un altro annullamento): la rotta direbbe "ID articolo non valido." anche
 		// per un'immagine. Non quello di una rotta che manca o della copia di un media.
@@ -294,7 +305,7 @@ final class Log {
 			[
 				'undone' => true,
 				'change' => $change,
-			]
+			] + ( $lost ? [ 'notice' => __( 'Some code, such as an iframe or a script, did not come back: WordPress does not let you write it, but an administrator can.', 'barrio-suite' ) ] : [] )
 		);
 	}
 

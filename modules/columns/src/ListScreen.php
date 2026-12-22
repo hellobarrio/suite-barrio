@@ -58,10 +58,13 @@ final class ListScreen {
 	 * Le colonne della configurazione, in ordine e con i loro nomi, dopo quelle di tutti gli altri plugin. Una colonna la
 	 * cui sorgente non c'è più si salta; una della lista che non ha righe (di un plugin arrivato dopo) va in fondo.
 	 *
-	 * @param array<string, string> $columns
-	 * @return array<string, string>
+	 * @param mixed $columns array<string, string>
+	 * @return mixed array<string, string>
 	 */
-	public static function columns( array $columns ): array {
+	public static function columns( mixed $columns ): mixed {
+		if ( ! is_array( $columns ) ) {
+			return $columns;
+		}
 		self::$original = $columns;
 		if ( ! self::$config['shown'] ) {
 			return $columns;
@@ -88,10 +91,13 @@ final class ListScreen {
 	 * Le nostre colonne che la query di WordPress sa ordinare, e i meta di un formato che si ordina. Le colonne della
 	 * lista tengono il loro ordinamento. Le date partono dalla più recente.
 	 *
-	 * @param array<string, mixed> $sortable
-	 * @return array<string, mixed>
+	 * @param mixed $sortable array<string, mixed>
+	 * @return mixed array<string, mixed>
 	 */
-	public static function sortable( array $sortable ): array {
+	public static function sortable( mixed $sortable ): mixed {
+		if ( ! is_array( $sortable ) ) {
+			return $sortable;
+		}
 		foreach ( self::$sources as $key => $source ) {
 			$orderby = $source['orderby'] ?? ( ListRepository::sort_value( $source ) ? $key : null );
 			if ( $orderby ) {
@@ -108,8 +114,8 @@ final class ListScreen {
 		}
 	}
 
-	public static function where( string $where, WP_Query $query ): string {
-		return $query->is_main_query() ? $where . ListRepository::where( self::$sources, self::$filters ) : $where;
+	public static function where( mixed $where, WP_Query $query ): mixed {
+		return is_string( $where ) && $query->is_main_query() ? $where . ListRepository::where( self::$sources, self::$filters ) : $where;
 	}
 
 	// Ordinare per un meta: lo fa clauses(), perché la meta_query di WordPress con le righe senza valore costa secondi.
@@ -127,11 +133,11 @@ final class ListScreen {
 	}
 
 	/**
-	 * @param array<string, string> $clauses
-	 * @return array<string, string>
+	 * @param mixed $clauses array<string, string>
+	 * @return mixed array<string, string>
 	 */
-	public static function clauses( array $clauses, WP_Query $query ): array {
-		return self::$sort && $query->is_main_query() ? ListRepository::sort( $clauses, self::$sort[0], self::$sort[1], (string) $query->get( 'order' ) ) : $clauses;
+	public static function clauses( mixed $clauses, WP_Query $query ): mixed {
+		return is_array( $clauses ) && self::$sort && $query->is_main_query() ? ListRepository::sort( $clauses, self::$sort[0], self::$sort[1], (string) $query->get( 'order' ) ) : $clauses;
 	}
 
 	// Gli stili delle celle e il pannello Filters a tutti; il pulsante Columns a chi può cambiarle, con le colonne da

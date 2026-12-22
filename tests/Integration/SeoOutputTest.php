@@ -9,6 +9,7 @@ use BarrioSuite\Seo\Module;
 use BarrioSuite\Seo\RedirectCode;
 use BarrioSuite\Seo\Redirects;
 use BarrioSuite\Seo\Repository\RedirectRepository;
+use BarrioSuite\Seo\Schema;
 use BarrioSuite\Seo\Settings;
 use DOMDocument;
 use DOMXPath;
@@ -86,10 +87,12 @@ final class SeoOutputTest extends WP_UnitTestCase {
 		update_option( 'posts_per_page', 1 );
 		$category = (string) get_term_link( $news );
 		$home     = home_url( '/' );
+		// Senza un titolo SEO la home ha quello di WordPress: "Nome – Motto".
+		$front = 'Pizzeria & Forno – Pizza a Torino';
 
 		// URL => [ <title>, canonical (null = nessuna), og:type ].
 		$pages = [
-			$home                                   => [ 'Pizza a Torino — Pizzeria & Forno', $home, 'website' ],
+			$home                                   => [ $front, $home, 'website' ],
 			get_permalink( $page )                  => [ 'Chi siamo — Pizzeria & Forno', get_permalink( $page ), 'website' ],
 			get_permalink( $post )                  => [ 'Ciao da Torino — Pizzeria & Forno', get_permalink( $post ), 'article' ],
 			get_permalink( $project )               => [ 'Forno a legna — Pizzeria & Forno', get_permalink( $project ), 'website' ],
@@ -116,8 +119,13 @@ final class SeoOutputTest extends WP_UnitTestCase {
 		update_option( 'show_on_front', 'page' );
 		update_option( 'page_on_front', $page );
 		update_option( 'page_for_posts', $blog );
-		$this->assert_head( $home, 'Chi siamo — Pizzeria & Forno', $home, 'website' );
+		$this->assert_head( $home, $front, $home, 'website' );
+		$this->assertSame( $front, Meta::home_title(), 'The preview of the editor.' );
+		update_post_meta( $page, '_barrio_seo_title', 'Pizza a legna' );
+		$this->assert_head( $home, 'Pizza a legna — Pizzeria & Forno', $home, 'website' );
 		$this->assert_head( (string) get_permalink( $blog ), 'Blog — Pizzeria & Forno', (string) get_permalink( $blog ), 'website' );
+		// Uno script di WooCommerce che nei test non trova i suoi: il primo che lo stampa riceve l'avviso.
+		unset( $this->caught_doing_it_wrong['WP_Scripts::add'] );
 	}
 
 	public function test_title_order_separator_and_meta_description(): void {
@@ -258,7 +266,7 @@ final class SeoOutputTest extends WP_UnitTestCase {
 		$scripts = $this->head( (string) get_permalink( $child ) )->query( '//script[@type="application/ld+json"]' );
 		$this->assertSame( 1, $scripts->length );
 		$graph = json_decode( (string) $scripts->item( 0 )?->textContent, true )['@graph'];
-		$this->assertSame( [ 'LocalBusiness', 'WebSite', 'CollectionPage', 'BreadcrumbList' ], array_column( $graph, '@type' ) );
+		$this->assertSame( [ 'Organization', 'WebSite', 'CollectionPage', 'BreadcrumbList' ], array_column( $graph, '@type' ) );
 
 		[ $business, , $page, $breadcrumb ] = $graph;
 		$this->assertSame( [ 'Pizzeria da Mario', '+39 011 123456', 0, 'https://schema.org/InStock' ], [ $business['name'], $business['telephone'], $business['hasOfferCatalog']['itemListElement'][0]['price'], $business['hasOfferCatalog']['itemListElement'][0]['availability'] ] );
@@ -650,7 +658,7 @@ final class SeoOutputTest extends WP_UnitTestCase {
 		}
 
 		$this->assertSame( Llms::get( false ), Llms::get( false ) );
-		$this->assertSame( [ home_url( '/' ) ], array_keys( get_transient( 'barrio_seo_llms' ) ), 'One copy per site address.' );
+		$this->assertSame( [ home_url( '/' ) . ' ' . BARRIO_SUITE_VERSION ], array_keys( get_transient( 'barrio_seo_llms' ) ), 'One copy per site address and version.' );
 		self::factory()->post->create();
 		$this->assertFalse( get_transient( 'barrio_seo_llms' ), 'A changed content empties the cache.' );
 
@@ -682,6 +690,305 @@ final class SeoOutputTest extends WP_UnitTestCase {
 			]
 		);
 		$this->assertStringContainsString( 'Il testo riservato del progetto.', Llms::build( true ) );
+	}
+
+	public function test_text_hidden_from_an_anonymous_visitor_is_not_published(): void {
+		$paragraph = static fn( string $text, string $attributes = '' ): string => "<!-- wp:paragraph {$attributes}--><p>{$text}</p><!-- /wp:paragraph -->";
+		$hidden    = self::factory()->post->create(
+			[
+				'post_content' => $paragraph( 'Il listino riservato.', '{"metadata":{"blockVisibility":false}} ' ) . $paragraph( 'La pizza "napoletana" -- da noi.' ),
+				'post_excerpt' => '',
+			]
+		);
+		$members   = self::factory()->post->create(
+			[
+				'post_content' => 'Il corso per gli iscritti.',
+				'post_excerpt' => '',
+			]
+		);
+		// Come i plugin per iscritti: chi non ha un account vede un invito.
+		add_filter(
+			'the_content',
+			static fn( string $content ): string => get_the_ID() === $members && ! is_user_logged_in() ? '<p>Iscriviti per leggere.</p>' : $content
+		);
+		wp_set_current_user( self::factory()->user->create() );
+		$user = get_current_user_id();
+
+		$heads = '';
+		foreach ( [ $hidden, $members ] as $id ) {
+			$heads .= $this->head( (string) get_permalink( $id ) )->document->saveHTML();
+		}
+		$files = Llms::get( false )['text'] . Llms::get( true )['text'];
+		foreach ( [ $heads, $files ] as $text ) {
+			$this->assertStringNotContainsString( 'listino riservato', $text, 'Hidden in the editor.' );
+			$this->assertStringNotContainsString( 'corso per gli iscritti', $text, 'Hidden by a plugin, also when a member asks first.' );
+			$this->assertStringContainsString( 'Iscriviti per leggere.', $text );
+			$this->assertStringContainsString( 'da noi.', $text );
+		}
+		$this->assertSame( $user, get_current_user_id() );
+	}
+
+	public function test_the_description_comes_from_the_text_as_written_without_running_forms_and_shortcodes(): void {
+		$runs = 0;
+		add_shortcode(
+			'conta',
+			static function () use ( &$runs ): string {
+				++$runs;
+				return 'Uscita dello shortcode.';
+			}
+		);
+		register_block_type(
+			'test/elenco',
+			[
+				'render_callback' => static function () use ( &$runs ): string {
+					++$runs;
+					return '<p>Uscita del blocco.</p>';
+				},
+			]
+		);
+		// Un pulsante di condivisione, e un filtro che gira una volta sola.
+		add_filter( 'the_content', static fn( string $content ): string => "<p>Condividi</p>{$content}" );
+		$once = static function ( string $content ) use ( &$once ): string {
+			remove_filter( 'the_content', $once );
+			return "{$content}<p>Una volta.</p>";
+		};
+		add_filter( 'the_content', $once );
+		$post = self::factory()->post->create_and_get(
+			[
+				'post_content' => '<!-- wp:paragraph --><p>Pane "fresco"...</p><!-- /wp:paragraph --><!-- wp:test/elenco /-->[conta]',
+				'post_excerpt' => '',
+			]
+		);
+		$this->go_to( (string) get_permalink( $post ) );
+
+		$this->assertSame( 'Pane "fresco"...', Meta::current()['description'], 'As written, like in the panel of the editor.' );
+		$this->assertSame( 0, $runs );
+		$this->assertSame( 10, has_filter( 'the_content', $once ), 'The page still has the filters that run once.' );
+
+		// Un blocco che si rompe fuori dalla sua pagina non rompe il sito.
+		add_filter( 'the_content', static fn() => throw new \Error( 'Fuori dalla pagina.' ) );
+		ob_start();
+		$this->assertSame( 'Pizza napoletana a Torino.', Meta::current()['description'] );
+		$this->assertSame( '', ob_get_clean() );
+		$this->assertFalse( doing_filter( 'the_content' ) );
+		unregister_block_type( 'test/elenco' );
+		remove_shortcode( 'conta' );
+	}
+
+	public function test_the_organization_is_a_local_business_only_with_an_address(): void {
+		$type = static fn(): array => array_intersect_key( Schema::organization( [ 'geo' => [ 'latitude' => 45.07, 'longitude' => 7.68 ] ] + Settings::get()['organization'], home_url( '/' ), '' ), array_flip( [ '@type', 'geo' ] ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- leggibile in una riga.
+		update_option( 'barrio_company', [ 'name' => 'Associazione' ] );
+		$this->assertSame( [ '@type' => 'Organization' ], $type() );
+		update_option(
+			'barrio_company',
+			[
+				'address' => [
+					'street'   => 'Via Roma 1',
+					'locality' => 'Torino',
+				],
+			]
+		);
+		$this->assertSame( [ '@type', 'geo' ], array_keys( $type() ) );
+		$this->assertSame( 'LocalBusiness', $type()['@type'] );
+	}
+
+	public function test_an_untitled_content_has_a_name_in_the_breadcrumb(): void {
+		$post   = self::factory()->post->create( [ 'post_title' => '' ] );
+		$script = $this->head( (string) get_permalink( $post ) )->query( '//script[@type="application/ld+json"]' )->item( 0 );
+		$graph  = json_decode( (string) $script?->textContent, true )['@graph']; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- del DOM.
+		$this->assertSame( [ 'Pizzeria & Forno', get_permalink( $post ) ], array_column( end( $graph )['itemListElement'], 'name' ) );
+	}
+
+	public function test_the_sitemap_keeps_the_conditions_of_other_plugins(): void {
+		[ $sold, $kept, $noindex ] = self::factory()->post->create_many( 3 );
+		$news                      = self::factory()->category->create();
+		foreach ( [ $sold, $kept, $noindex ] as $id ) {
+			update_post_meta( $id, 'stato', $sold === $id ? 'venduto' : 'in vendita' );
+			wp_set_post_categories( $id, [ $news ] );
+		}
+		update_post_meta( $noindex, '_barrio_seo_index', 'noindex' );
+		update_post_meta( $kept, '_barrio_seo_index', 'index' );
+		$urls = static fn(): array => array_column( wp_sitemaps_get_server()->registry->get_provider( 'posts' )->get_url_list( 1, 'post' ), 'loc' );
+		$add  = static function ( array $args ): void {
+			add_filter( 'wp_sitemaps_posts_query_args', static fn( array $now ): array => $args + $now, 5 );
+		};
+
+		$add( [ 'meta_query' => [ [ 'key' => 'stato', 'value' => 'in vendita' ] ] ] ); // phpcs:ignore WordPress.DB.SlowDBQuery, WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( [ get_permalink( $kept ) ], $urls() );
+		$index = Settings::get()['index'];
+		Settings::save( [ 'index' => [ 'post_types' => [ 'post' => [ 'index' => false, 'follow' => true ] ] ] + $index ] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( [ get_permalink( $kept ) ], $urls(), 'In a noindex type too.' );
+		Settings::save( [ 'index' => $index ] );
+
+		$add( [ 'post__not_in' => [ $kept ] ] ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in
+		$this->assertSame( [], $urls() );
+		$add( [ 'post__in' => [ $noindex, $sold ], 'meta_query' => [], 'post__not_in' => [] ] ); // phpcs:ignore WordPress.DB.SlowDBQuery, WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound, WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in
+		$this->assertSame( [ get_permalink( $sold ) ], $urls(), 'WordPress ignores post__not_in with post__in.' );
+	}
+
+	public function test_a_home_redirect_leaves_the_other_requests_to_wordpress(): void {
+		RedirectRepository::create( '/', '/it/', RedirectCode::Found );
+		$post = self::factory()->post->create();
+		// Come WP_Sitemaps: go_to() rimette i soli parametri di partenza.
+		$GLOBALS['wp']->add_query_var( 'sitemap' );
+		$this->assertSame( [ '/it/', 302 ], $this->redirect( '/' ) );
+		$this->assertSame( [ '/it/?utm_source=x', 302 ], $this->redirect( '/?utm_source=x' ) );
+		foreach ( [ '/?s=ciao', "/?p={$post}", "/?p={$post}&preview=true", '/?feed=rss2', '/?sitemap=index' ] as $uri ) {
+			$this->assertNull( $this->redirect( $uri ), $uri );
+		}
+	}
+
+	public function test_a_query_string_matches_however_it_is_written(): void {
+		// Come le salva l'admin (RestRedirects::save()) e come le salvava prima della 1.0.0, senza decodificare la query.
+		RedirectRepository::create( Redirects::path( '/quad?a[]=1' ), '/nuova', RedirectCode::MovedPermanently );
+		RedirectRepository::create( Redirects::path( '/q?u=caffè' ), '/bar', RedirectCode::MovedPermanently );
+		RedirectRepository::create( '/vecchia?u=caff%C3%A8', '/bar', RedirectCode::MovedPermanently );
+		foreach ( [ '/quad?a[]=1', '/quad?a%5B%5D=1' ] as $uri ) {
+			$this->assertSame( [ '/nuova', 301 ], $this->redirect( $uri ), $uri );
+		}
+		foreach ( [ '/q?u=caffè', '/q?u=caff%C3%A8', '/vecchia?u=caff%C3%A8' ] as $uri ) {
+			$this->assertSame( [ '/bar', 301 ], $this->redirect( $uri ), $uri );
+		}
+		RedirectRepository::create( '/listino', '/menu/', RedirectCode::MovedPermanently );
+		$this->assertSame( [ '/menu/?q=%E9', 301 ], $this->redirect( '/listino?q=%E9' ), 'Bytes that are not UTF-8 stay as they are.' );
+	}
+
+	public function test_a_product_added_to_the_cart_is_not_added_again_by_the_redirect(): void {
+		RedirectRepository::create( '/tavolo', '/tavolo-rovere/', RedirectCode::MovedPermanently );
+		RedirectRepository::create( '/negozio', 'https://shop.example/', RedirectCode::Found );
+		$this->assertSame( [ '/tavolo-rovere/?add-to-cart=20', 301 ], $this->redirect( '/tavolo?add-to-cart=20' ) );
+
+		do_action( 'woocommerce_add_to_cart' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- l'azione di WooCommerce.
+		$this->assertSame( [ '/tavolo-rovere/', 301 ], $this->redirect( '/tavolo?add-to-cart=20' ) );
+		$this->assertSame( [ '/tavolo-rovere/?quantity=2&utm_source=x', 301 ], $this->redirect( '/tavolo?add-to-cart=20&quantity=2&utm_source=x' ) );
+		$this->assertSame( [ 'https://shop.example/?add-to-cart=20', 302 ], $this->redirect( '/negozio?add-to-cart=20' ), 'Another site has its own cart.' );
+	}
+
+	public function test_saving_a_page_reads_the_pages_below_only_when_their_address_changes(): void {
+		$page             = static fn( string $slug, int $above = 0 ): int => self::factory()->post->create(
+			[
+				'post_type'    => 'page',
+				'post_name'    => $slug,
+				'post_parent'  => $above,
+				'post_content' => 'Il testo di una pagina.',
+			]
+		);
+		[ $docs, $other ] = [ $page( 'docs' ), $page( 'altra' ) ];
+		$child            = $page( 'guida', $docs );
+		$leaf             = $page( 'avvio', $child );
+		$save             = static function ( array $change ) use ( $docs ): array {
+			wp_cache_flush();
+			$queries = 0;
+			$count   = static function ( string $query ) use ( &$queries ): string {
+				$queries += str_contains( $query, 'post_parent IN' ) ? 1 : 0;
+				return $query;
+			};
+			add_filter( 'query', $count );
+			wp_update_post( [ 'ID' => $docs ] + $change );
+			remove_filter( 'query', $count );
+			return [ $queries, (bool) wp_cache_get( $docs, 'posts' ) ];
+		};
+		$this->assertSame( [ 0, true ], $save( [ 'post_title' => 'Documentazione' ] ) );
+		$this->assertFalse( wp_cache_get( $other, 'posts' ), 'The other pages are not loaded, with their text.' );
+
+		$save( [ 'post_name' => 'manuale' ] );
+		$this->assertSame(
+			[
+				'/docs'             => '/manuale/',
+				'/docs/guida'       => '/manuale/guida/',
+				'/docs/guida/avvio' => '/manuale/guida/avvio/',
+			],
+			$this->redirects()
+		);
+		$this->assertSame( [ false, false ], [ wp_cache_get( $other, 'posts' ), wp_cache_get( $leaf, 'posts' ) ], 'Nor the text of the pages that move.' );
+	}
+
+	public function test_a_new_content_or_term_on_a_freed_url_removes_the_automatic_redirect(): void {
+		$term = self::factory()->category->create( [ 'slug' => 'offerte' ] );
+		wp_update_term( $term, 'category', [ 'slug' => 'promozioni' ] );
+		foreach ( [ 'programmata', 'importata' ] as $slug ) {
+			$page = self::factory()->post->create(
+				[
+					'post_type' => 'page',
+					'post_name' => $slug,
+				]
+			);
+			wp_update_post(
+				[
+					'ID'        => $page,
+					'post_name' => "{$slug}-2024",
+				]
+			);
+		}
+		$this->assertSame( [ '/category/offerte', '/importata', '/programmata' ], array_keys( $this->redirects() ) );
+
+		self::factory()->category->create( [ 'slug' => 'offerte' ] );
+		$scheduled = self::factory()->post->create(
+			[
+				'post_type'   => 'page',
+				'post_name'   => 'programmata',
+				'post_status' => 'future',
+				'post_date'   => '2099-01-01 10:00:00',
+			]
+		);
+		$this->assertArrayHasKey( '/programmata', $this->redirects(), 'Until it is published.' );
+		wp_publish_post( $scheduled );
+		wp_insert_post(
+			[
+				'post_type'   => 'page',
+				'post_title'  => 'Importata',
+				'post_name'   => 'importata',
+				'post_status' => 'publish',
+			]
+		);
+		$this->assertSame( [], $this->redirects() );
+	}
+
+	public function test_an_error_in_the_automatic_redirects_does_not_stop_the_save(): void {
+		// Il percorso della sesta pagina supera i 768 caratteri di source.
+		$ids = [];
+		for ( $i = 1; $i <= 6; $i++ ) {
+			$ids[] = self::factory()->post->create(
+				[
+					'post_type'   => 'page',
+					'post_name'   => str_repeat( (string) $i, 150 ),
+					'post_parent' => end( $ids ) ?: 0,
+				]
+			);
+		}
+		$log   = (string) ini_set( 'error_log', '/dev/null' ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- l'errore atteso finisce nel log.
+		$saved = wp_update_post(
+			[
+				'ID'        => $ids[0],
+				'post_name' => 'breve',
+			]
+		);
+		ini_set( 'error_log', $log ); // phpcs:ignore WordPress.PHP.IniSet.Risky
+		$this->assertSame( $ids[0], $saved );
+		$this->assertSame( 'breve', get_post( $ids[0] )->post_name );
+		$this->assertCount( 5, $this->redirects(), 'The others are there.' );
+	}
+
+	public function test_llms_txt_forgets_a_content_as_soon_as_it_is_noindex(): void {
+		$post = self::factory()->post->create( [ 'post_title' => 'Margherita' ] );
+		$this->assertStringContainsString( 'Margherita', Llms::get( true )['text'] );
+		update_post_meta( $post, '_barrio_seo_index', 'noindex' );
+		$this->assertStringNotContainsString( 'Margherita', Llms::get( true )['text'] );
+	}
+
+	public function test_llms_full_has_500_terms_at_most(): void {
+		$limits = [];
+		add_filter(
+			'get_terms_args',
+			static function ( array $args ) use ( &$limits ): array {
+				if ( [ 'post_tag' ] === (array) $args['taxonomy'] && 'ids' !== $args['fields'] ) {
+					$limits[] = $args['number'];
+				}
+				return $args;
+			}
+		);
+		Llms::build( true );
+		$this->assertSame( [ 500 ], $limits );
 	}
 
 	// L'head di un URL: un solo title, description, robots e canonical, e Open Graph coerente.

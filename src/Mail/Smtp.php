@@ -256,12 +256,12 @@ final class Smtp {
 		return new WP_REST_Response( [ 'message' => sprintf( __( 'Test email sent to %s.', 'barrio-suite' ), $to ) ] );
 	}
 
-	public static function from_email( string $email ): string {
+	public static function from_email( mixed $email ): mixed {
 		$from = self::settings()['from_email'];
 		return is_email( $from ) ? $from : $email;
 	}
 
-	public static function from_name( string $name ): string {
+	public static function from_name( mixed $name ): mixed {
 		return self::settings()['from_name'] ?: $name;
 	}
 

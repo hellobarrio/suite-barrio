@@ -29,7 +29,8 @@ return static function ( wpdb $wpdb ): void {
 			'bcs_post_chk'   => "(type IN ('post', 'link')) = (post_id IS NOT NULL)",
 			'bcs_titled_chk' => "(type IN ('post', 'link')) = (title IS NULL)",
 			'bcs_page_chk'   => "type <> 'file' OR (file IS NULL) = (page IS NULL)",
-		]
+		],
+		[ 'bcs_page_chk' => '(file IS NULL) = (page IS NULL)' ]
 	);
 
 	// Quali contenuti linkano ogni file. Che source_id sia un post e link_id un link lo garantisce SourceRepository: un
@@ -47,6 +48,13 @@ return static function ( wpdb $wpdb ): void {
 		) ENGINE=InnoDB {$charset}"
 	);
 
-	// I contenuti già indicizzati si confrontano di nuovo, per trovare i loro link (SourceRepository::RELINK).
-	update_option( 'barrio_chatbot_relink', gmdate( 'Y-m-d H:i:s' ), false );
+	// Su un sito già configurato i documenti collegati sono spenti: accenderli è una scelta, perché vanno a Google e si
+	// pagano. Accesi già da chi ripete questa migrazione, i contenuti indicizzati si confrontano di nuovo, per trovare i
+	// loro link (SourceRepository::RELINK).
+	$settings = (array) get_option( 'barrio_chatbot', [] );
+	if ( $settings && ! isset( $settings['linked'] ) ) {
+		update_option( 'barrio_chatbot', $settings + [ 'linked' => false ] );
+	} else {
+		update_option( 'barrio_chatbot_relink', gmdate( 'Y-m-d H:i:s' ), false );
+	}
 };

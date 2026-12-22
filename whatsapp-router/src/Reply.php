@@ -17,6 +17,9 @@ final class Reply {
 	// Fin qui si accorciano i valori di ciò che cambia una funzione in attesa, poi si tolgono le righe.
 	private const SHORT = 40;
 
+	// Una riga whole, come il codice di un file: circa tre messaggi.
+	private const WHOLE = 3 * self::TEXT;
+
 	/**
 	 * I messaggi di un passo. sources: i nomi delle fonti delle ricerche sul web ancora da mostrare, che vanno in fondo al
 	 * testo dopo del modello, anche di un passo dopo, o da soli alla fine dei passi.
@@ -173,49 +176,71 @@ final class Reply {
 	/**
 	 * Una funzione in attesa come la manda il sito: l'etichetta e le righe di ciò che cambia.
 	 *
-	 * @return array{label: string, lines: list<array{string, string}>, more: bool}
+	 * @return array{label: string, lines: list<array{string, string, bool}>, more: bool}
 	 */
 	private static function pending( mixed $call ): array {
 		$call = (array) $call;
 		return [
 			'label' => (string) ( $call['label'] ?? '' ),
-			'lines' => array_values(
-				array_map(
-					static fn( array $line ): array => [ (string) ( $line['label'] ?? '' ), (string) ( $line['value'] ?? '' ) ],
-					array_filter( (array) ( $call['lines'] ?? [] ), 'is_array' )
-				)
-			),
+			'lines' => array_values( array_map( [ self::class, 'line' ], array_filter( (array) ( $call['lines'] ?? [] ), 'is_array' ) ) ),
 			'more'  => false,
 		];
 	}
 
 	/**
-	 * Le funzioni in attesa, ognuna con sotto le righe di ciò che cambia, entro room caratteri se si può: prima si
-	 * accorciano i valori più lunghi, fino a SHORT, poi si tolgono le righe dalla fine, con "e altro". Le etichette
-	 * restano tutte: oltre il corpo, interactive() manda il testo prima, da solo.
+	 * Una riga whole (un indirizzo, il codice) si legge intera prima di confermare; oltre WHOLE dice quanto manca.
 	 *
-	 * @param list<array{label: string, lines: list<array{string, string}>, more: bool}> $calls
+	 * @param array<mixed> $line
+	 * @return array{string, string, bool}
+	 */
+	private static function line( array $line ): array {
+		$value  = (string) ( $line['value'] ?? '' );
+		$length = mb_strlen( $value );
+		return [
+			(string) ( $line['label'] ?? '' ),
+			$length > self::WHOLE
+				/* translators: 1: the beginning of a long text, 2: how many characters are left out */
+				? sprintf( __( '%1$s… (%2$s more characters, not shown here)', 'barrio-whatsapp-router' ), mb_substr( $value, 0, self::WHOLE ), number_format_i18n( $length - self::WHOLE ) )
+				: $value,
+			! empty( $line['whole'] ),
+		];
+	}
+
+	/**
+	 * Le funzioni in attesa, ognuna con sotto le righe di ciò che cambia, entro room caratteri se si può: prima si
+	 * accorciano i valori più lunghi, fino a SHORT, poi si tolgono le righe dalla fine, con "e altro". Le etichette e le
+	 * righe whole restano tutte: oltre il corpo, interactive() manda il testo prima, da solo, e allora niente si accorcia.
+	 *
+	 * @param list<array{label: string, lines: list<array{string, string, bool}>, more: bool}> $calls
 	 */
 	private static function waiting( array $calls, int $room ): string {
 		$width = max( [ 0, ...array_map( 'mb_strlen', array_column( array_merge( ...array_column( $calls, 'lines' ) ), 1 ) ) ] );
 		$text  = self::shown( $calls, $width );
+		$whole = array_map( static fn( array $call ): array => [ 'lines' => array_values( array_filter( $call['lines'], static fn( array $line ): bool => $line[2] ) ) ] + $call, $calls );
+		if ( mb_strlen( self::shown( $whole, 0 ) ) > self::BODY ) {
+			return $text;
+		}
 		while ( mb_strlen( $text ) > $room && $width > self::SHORT ) {
 			$text = self::shown( $calls, --$width );
 		}
 		$i = count( $calls ) - 1;
 		while ( $i >= 0 && mb_strlen( $text ) > $room ) {
-			if ( ! $calls[ $i ]['lines'] ) {
+			$cut = array_key_last( array_filter( $calls[ $i ]['lines'], static fn( array $line ): bool => ! $line[2] ) );
+			if ( null === $cut ) {
 				--$i;
 				continue;
 			}
-			array_pop( $calls[ $i ]['lines'] );
-			$calls[ $i ]['more'] = true;
-			$text                = self::shown( $calls, $width );
+			$calls[ $i ] = [
+				'label' => $calls[ $i ]['label'],
+				'lines' => array_values( array_diff_key( $calls[ $i ]['lines'], [ $cut => true ] ) ),
+				'more'  => true,
+			];
+			$text        = self::shown( $calls, $width );
 		}
 		return $text;
 	}
 
-	/** @param list<array{label: string, lines: list<array{string, string}>, more: bool}> $calls */
+	/** @param list<array{label: string, lines: list<array{string, string, bool}>, more: bool}> $calls */
 	private static function shown( array $calls, int $width ): string {
 		return implode(
 			"\n",
@@ -224,7 +249,7 @@ final class Reply {
 					"\n  ",
 					[
 						"• {$call['label']}",
-						...array_map( static fn( array $line ): string => ( '' === $line[0] ? '' : "{$line[0]}: " ) . mb_strimwidth( $line[1], 0, $width, '…' ), $call['lines'] ),
+						...array_map( static fn( array $line ): string => ( '' === $line[0] ? '' : "{$line[0]}: " ) . ( $line[2] ? $line[1] : mb_strimwidth( $line[1], 0, $width, '…' ) ), $call['lines'] ),
 						...( $call['more'] ? [ __( 'and more', 'barrio-whatsapp-router' ) ] : [] ),
 					]
 				),

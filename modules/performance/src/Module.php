@@ -166,13 +166,16 @@ final class Module {
 	 * grafiche, dove la compressione lossy si vede. Se l'editor del server non sa scrivere il formato, il core
 	 * tiene quello del file.
 	 *
-	 * @param array<string, string> $formats
-	 * @return array<string, string>
+	 * @param mixed $formats array<string, string>
+	 * @return mixed array<string, string>
 	 */
-	public static function image_format( array $formats ): array {
+	public static function image_format( mixed $formats ): mixed {
+		if ( ! is_array( $formats ) ) {
+			return $formats;
+		}
 		$format = self::settings()['image_format'];
 		return array_map(
-			static fn( string $to ): string => 'image/jpeg' === $to ? $format : $to,
+			static fn( mixed $to ): mixed => 'image/jpeg' === $to ? $format : $to,
 			$formats + [ 'image/jpeg' => 'image/jpeg' ]
 		);
 	}
@@ -182,12 +185,12 @@ final class Module {
 	 * l'accesso e senza permalink. Le esclusioni sono del core: wp-admin, wp-*.php (anche il logout) e, con i
 	 * permalink, ogni URL con una query (add-to-cart…).
 	 *
-	 * @param array<string, string>|null $config
-	 * @return array<string, string>|null
+	 * @param mixed $config array<string, string>|null
+	 * @return mixed array<string, string>|null
 	 */
-	public static function speculation( ?array $config ): ?array {
-		if ( null === $config ) {
-			return null;
+	public static function speculation( mixed $config ): mixed {
+		if ( ! is_array( $config ) ) {
+			return $config;
 		}
 		$settings = self::settings();
 		$chosen   = [

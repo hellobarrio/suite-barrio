@@ -29,13 +29,15 @@ trait PeriodRepository {
 	/**
 	 * Gli accesi non scaduti, i più recenti per primi: quelli che il sito può mostrare. Nel transient senza scadenza,
 	 * così nel sito non c'è nessuna query, con la versione del plugin: dopo un aggiornamento che cambia la forma delle
-	 * righe si rileggono.
+	 * righe si rileggono. E con la revisione letta prima della SELECT: una scrittura che cade tra la SELECT e
+	 * set_transient() la cambia, e queste righe, già vecchie, valgono solo per questa richiesta.
 	 *
 	 * @return list<T>
 	 */
 	public static function live(): array {
-		$live = get_transient( self::LIVE );
-		if ( is_array( $live ) && BARRIO_SUITE_VERSION === ( $live['version'] ?? null ) ) {
+		$version = BARRIO_SUITE_VERSION . '|' . get_option( self::revision() );
+		$live    = get_transient( self::LIVE );
+		if ( is_array( $live ) && ( $live['version'] ?? null ) === $version ) {
 			/** @var list<T> */
 			return $live['rows'];
 		}
@@ -44,7 +46,7 @@ trait PeriodRepository {
 		set_transient(
 			self::LIVE,
 			[
-				'version' => BARRIO_SUITE_VERSION,
+				'version' => $version,
 				'rows'    => $rows,
 			]
 		);
@@ -111,7 +113,14 @@ trait PeriodRepository {
 		return null;
 	}
 
+	// L'opzione, in autoload dalla migrazione 0004 di popup e banner.
+	private static function revision(): string {
+		return 'barrio_' . self::NAME . '_revision';
+	}
+
 	private static function changed(): void {
+		// Unica e non un numero che sale: due scritture insieme darebbero lo stesso.
+		update_option( self::revision(), uniqid( '', true ), true );
 		delete_transient( self::LIVE );
 		do_action( 'barrio_' . self::NAME . '_changed' );
 	}

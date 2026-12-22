@@ -130,7 +130,7 @@ final class Admin {
 		if ( is_wp_error( $site ) ) {
 			return $site;
 		}
-		set_transient( self::key(), $site['key'], 10 * MINUTE_IN_SECONDS );
+		set_transient( self::key(), Crypto::encrypt( $site['key'] ), 10 * MINUTE_IN_SECONDS );
 		/* translators: %s: name of the site */
 		return sprintf( __( '%s added.', 'barrio-whatsapp-router' ), trim( $name ) );
 	}
@@ -374,7 +374,7 @@ final class Admin {
 	private static function notices(): void {
 		$notices = get_transient( self::notices_key() ) ?: [];
 		delete_transient( self::notices_key() );
-		$key = get_transient( self::key() );
+		$key = Crypto::decrypt( (string) get_transient( self::key() ) );
 		delete_transient( self::key() );
 		if ( (int) get_option( Schema::OPTION ) < Schema::VERSION ) {
 			$notices[] = [
@@ -388,12 +388,18 @@ final class Admin {
 				'message' => __( 'WhatsApp is not set up yet: no message arrives or leaves until the Settings tab has the phone number ID, the access token, the app secret and the link template.', 'barrio-whatsapp-router' ),
 			];
 		}
+		if ( 'https' === wp_parse_url( home_url(), PHP_URL_SCHEME ) && ! is_ssl() ) {
+			$notices[] = [
+				'type'    => 'error',
+				'message' => __( 'PHP does not know that this site is in https, usually because of a proxy: the requests of the sites are refused. Make the server pass HTTPS to PHP, or set it in wp-config.php from X-Forwarded-Proto.', 'barrio-whatsapp-router' ),
+			];
+		}
 		foreach ( (array) $notices as $notice ) :
 			?>
 			<div class="hb-notice is-<?php echo esc_attr( 'success' === $notice['type'] ? 'success' : 'error' ); ?>"><p><?php echo esc_html( $notice['message'] ); ?></p></div>
 			<?php
 		endforeach;
-		if ( is_string( $key ) ) {
+		if ( null !== $key ) {
 			self::card( 'admin-network', __( 'Connection key', 'barrio-whatsapp-router' ), __( 'The connection key of the site, shown only now: paste it in the WhatsApp card of Barrio → AI → Agents, on that site.', 'barrio-whatsapp-router' ) );
 			?>
 			<div class="hb-row">

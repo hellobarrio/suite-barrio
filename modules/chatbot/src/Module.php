@@ -17,7 +17,7 @@ use WP_REST_Response;
  * scritti a mano), con l'AI del core. Se la risposta non è lì, lo dice e dà il contatto dell'assistenza.
  *
  * @phpstan-type Texts array{name: string, welcome: string, unknown: string, unavailable: string, notice: string, link_label: string, link_url: string}
- * @phpstan-type Settings array{enabled: bool, floating: bool, model: string, post_types: array<string, bool>, linked: bool, hours: bool, company: bool, rules: string, new_tab: bool, visitor_messages: int, save_conversations: bool, retention_days: int, texts: array<string, Texts>}
+ * @phpstan-type Settings array{enabled: bool, floating: bool, model: string, post_types: array<string, bool>, linked: bool, acf: bool, hours: bool, company: bool, rules: string, new_tab: bool, visitor_messages: int, save_conversations: bool, retention_days: int, texts: array<string, Texts>}
  */
 final class Module {
 
@@ -43,6 +43,8 @@ final class Module {
 		],
 		// I documenti della Libreria media linkati nei contenuti che sono fonti.
 		'linked'             => true,
+		// I campi di ACF dei contenuti, con l'estensione ACF: anche quelli che il tema non mostra.
+		'acf'                => false,
 		'hours'              => true,
 		'company'            => true,
 		'rules'              => '',
@@ -65,7 +67,7 @@ final class Module {
 		add_action( 'update_option_' . self::OPTION, [ Knowledge::class, 'schedule' ], 10, 0 );
 		add_action( 'update_option_' . self::OPTION, [ self::class, 'updated' ], 10, 2 );
 		add_action( 'update_option_' . Ai::OPTION, [ Knowledge::class, 'schedule' ], 10, 0 );
-		add_action( Knowledge::CRON, [ Knowledge::class, 'cron' ] );
+		add_action( Knowledge::CRON, [ Knowledge::class, 'cron' ], 10, 0 );
 		add_action( 'rest_api_init', [ Knowledge::class, 'register' ] );
 		add_action( 'rest_api_init', [ Answer::class, 'register' ] );
 		add_action( 'rest_api_init', [ Conversations::class, 'register' ] );
@@ -76,9 +78,9 @@ final class Module {
 		add_action( 'admin_menu', [ self::class, 'menu' ] );
 		add_filter( 'barrio_admin_data', [ self::class, 'admin_data' ] );
 		add_action( 'init', [ Usage::class, 'schedule' ] );
-		add_action( Usage::CRON, [ Conversations::class, 'purge' ] );
 		// Un documento collegato sovrascritto via FTP, o da un plugin che non chiama quei due filtri.
 		add_action( Usage::CRON, [ Documents::class, 'compare' ], 10, 0 );
+		add_action( Usage::CRON, [ SourceRepository::class, 'retry' ] );
 		// Un giro fermato da un errore di Google riparte da solo, il giorno dopo.
 		add_action( Usage::CRON, [ Knowledge::class, 'schedule' ], 10, 0 );
 		// Le estensioni del modulo (ACF) si collegano qui, come a barrio_company_loaded.
@@ -86,7 +88,8 @@ final class Module {
 	}
 
 	public static function deactivate(): void {
-		wp_clear_scheduled_hook( Knowledge::CRON );
+		// Anche con gli argomenti di Knowledge::AGAIN.
+		wp_unschedule_hook( Knowledge::CRON );
 		wp_clear_scheduled_hook( Usage::CRON );
 	}
 
@@ -184,16 +187,18 @@ final class Module {
 		}
 		$settings          = array_replace( $before, array_intersect_key( $request->get_params(), self::DEFAULTS ) );
 		$settings['rules'] = Knowledge::plain( $settings['rules'] );
-		// L'indirizzo come quelli di popup e banner: sanitize_text_field() toglierebbe i %20.
-		$settings['texts'] = array_map( static fn( array $texts ): array => array_replace( array_map( static fn( string $text ): string => Knowledge::plain( sanitize_text_field( $text ) ), $texts ), [ 'link_url' => esc_url_raw( $texts['link_url'] ) ] ), $settings['texts'] );
+		// L'indirizzo come quelli di popup e banner.
+		$settings['texts'] = array_map( static fn( array $texts ): array => array_replace( array_map( [ Knowledge::class, 'line' ], $texts ), [ 'link_url' => esc_url_raw( $texts['link_url'] ) ] ), $settings['texts'] );
 		update_option( self::OPTION, $settings, true );
 		return self::get();
 	}
 
-	// Riaccesi i documenti collegati, i contenuti già indicizzati si confrontano di nuovo per trovare i loro link: senza,
-	// tornerebbero solo modificandoli.
+	// Riaccesi i documenti collegati, o accesi e spenti i campi di ACF, i contenuti già indicizzati si confrontano di
+	// nuovo: senza, i link e i campi cambierebbero solo modificandoli.
 	public static function updated( mixed $before, mixed $after ): void {
-		if ( ! ( ( (array) $before )['linked'] ?? true ) && ( ( (array) $after )['linked'] ?? true ) ) {
+		$before = (array) $before + self::DEFAULTS;
+		$after  = (array) $after + self::DEFAULTS;
+		if ( ( ! $before['linked'] && $after['linked'] ) || $before['acf'] !== $after['acf'] ) {
 			update_option( SourceRepository::RELINK, gmdate( 'Y-m-d H:i:s' ), false );
 		}
 	}
@@ -271,6 +276,7 @@ final class Module {
 					'additionalProperties' => false,
 				],
 				'linked'             => $switch,
+				'acf'                => $switch,
 				'hours'              => $switch,
 				'company'            => $switch,
 				// Va nelle istruzioni di ogni messaggio, e si paga a ogni domanda.

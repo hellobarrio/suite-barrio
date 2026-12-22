@@ -126,7 +126,8 @@ final class RenderTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'name="campaign" data-param="utm_campaign"', $html );
 		$this->assertStringContainsString( 'name="source" value="landing"', $html );
 		$this->assertStringContainsString( '>Continue</button>', $html );
-		$this->assertStringContainsString( '>Send it</button>', $html );
+		// Prima che arrivi il JavaScript l'invio aprirebbe la risposta JSON della REST.
+		$this->assertStringContainsString( '<button type="submit" class="barrio-form__submit" disabled>Send it</button>', $html );
 		$this->assertTrue( wp_style_is( 'barrio-forms' ) );
 	}
 
@@ -143,6 +144,51 @@ final class RenderTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'data-barrio-step>', $html );
 		$this->assertStringNotContainsString( 'barrio-form__progress', $html );
+	}
+
+	// tests/js/form.test.js prova form.js in un browser su questo file: deve restare l'HTML vero.
+	public function test_the_fixture_of_the_browser_test_is_the_real_html(): void {
+		$conditions = [
+			'action' => 'show',
+			'logic'  => 'all',
+			'rules'  => [
+				[
+					'field'    => 'type',
+					'operator' => '=',
+					'value'    => 'company',
+				],
+			],
+		];
+		$form       = FormRepository::create(
+			'Three steps',
+			[ 'en' => [ 'submit_label' => 'Send it' ] ],
+			[],
+			new FormVersion(
+				[
+					new Field( 'type', 'radio', [ 'en' => [ 'label' => 'Type' ] ], true, [ 'choices' => [ 'person', 'company' ] ] ),
+					new Field( 'to_company', 'page_break', [ 'en' => [ 'label' => 'Next' ] ] ),
+					new Field(
+						'vat',
+						'text',
+						[ 'en' => [ 'label' => 'VAT number' ] ],
+						true,
+						conditions: $conditions
+					),
+					new Field( 'to_contact', 'page_break', [ 'en' => [ 'label' => 'Next' ] ] ),
+					new Field( 'name', 'text', [ 'en' => [ 'label' => 'Name' ] ], true ),
+					new Field( 'email', 'email', [ 'en' => [ 'label' => 'Email' ] ], true ),
+				]
+			)
+		);
+
+		$html = preg_replace(
+			// MySQL 8 riordina le chiavi degli oggetti JSON.
+			[ '/barrio-form-\d+/', '/action="[^"]*"/', '/(name="_barrio_version" value=")\d+/', '/data-conditions="[^"]*"/' ],
+			[ 'barrio-form-1', 'action="/send"', '${1}1', 'data-conditions="' . esc_attr( (string) wp_json_encode( $conditions ) ) . '"' ],
+			do_shortcode( "[barrio_form id=\"{$form->id}\"]" )
+		);
+
+		$this->assertStringEqualsFile( dirname( __DIR__ ) . '/fixtures/form.html', "{$html}\n" );
 	}
 
 	public function test_closed_trashed_and_missing_forms(): void {

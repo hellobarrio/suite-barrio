@@ -8,6 +8,7 @@ use BarrioSuite\Database\Db;
 use ReflectionProperty;
 use WP\MCP\Abilities\McpAbilityExposure;
 use WP\MCP\Core\McpAdapter;
+use WP_Abilities_Registry;
 use WP_REST_Request;
 use WP_UnitTestCase;
 
@@ -22,6 +23,8 @@ final class McpTest extends WP_UnitTestCase {
 		if ( ! class_exists( McpAdapter::class ) ) {
 			$this->markTestSkipped( 'Needs the MCP Adapter plugin (WP_MCP=1).' );
 		}
+		// Le abilities si registrano una volta per processo, con il tema di quel momento: un altro test può averne uno suo.
+		( new ReflectionProperty( WP_Abilities_Registry::class, 'instance' ) )->setValue( null, null );
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
 	}
 
@@ -50,6 +53,7 @@ final class McpTest extends WP_UnitTestCase {
 		$this->initialize();
 		$GLOBALS['wp']->query_vars['rest_route'] = '/wp/v2/posts';
 		$this->assertArrayNotHasKey( '/barrio/mcp', rest_get_server()->get_routes(), 'Another REST request does not pay for the tools.' );
+		$this->assertFalse( has_filter( 'mcp_adapter_tools_list' ), 'Nor are the lists of the other servers touched.' );
 
 		$this->assertSame( 200, $this->post( $this->initialize() )->get_status() );
 	}
@@ -57,8 +61,9 @@ final class McpTest extends WP_UnitTestCase {
 	public function test_the_page_of_the_agents_gets_the_address_of_the_server(): void {
 		$this->assertSame(
 			[
-				'url'     => rest_url( 'barrio/mcp' ),
-				'adapter' => true,
+				'url'      => rest_url( 'barrio/mcp' ),
+				'adapter'  => true,
+				'outdated' => false,
 			],
 			apply_filters( 'barrio_admin_data', [] )['mcp']
 		);
@@ -102,6 +107,10 @@ final class McpTest extends WP_UnitTestCase {
 	}
 
 	public function test_every_tool_has_the_schema_of_its_route(): void {
+		// In una rete il CSS del sito è del super admin.
+		if ( is_multisite() ) {
+			grant_super_admin( get_current_user_id() );
+		}
 		update_option( 'barrio_agents', [ 'mcp' => array_map( static fn( array $switches ): array => array_fill_keys( $switches, true ), Module::groups() ) ] );
 		$tools = array_column( $this->tools(), null, 'name' );
 

@@ -5,6 +5,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
+import { changes } from '../admin/changes.js';
 import {
 	Card,
 	Details,
@@ -12,6 +13,7 @@ import {
 	Select,
 	Text,
 	errorMessage,
+	idle,
 } from '../admin/ui.js';
 
 const PASSWORD_HELP = {
@@ -49,10 +51,13 @@ function SmtpFields( {
 			<Text
 				label={ __( 'Port', 'barrio-suite' ) }
 				type="number"
+				required
 				min={ 1 }
 				max={ 65535 }
 				value={ smtp.port }
-				onChange={ ( value ) => set( 'port' )( Number( value ) ) }
+				onChange={ ( value ) =>
+					set( 'port' )( '' === value ? '' : Number( value ) )
+				}
 			/>
 			<Select
 				label={ __( 'Encryption', 'barrio-suite' ) }
@@ -181,8 +186,7 @@ function TestEmail( { dirty, onNotice } ) {
 				<button
 					type="button"
 					className="barrio-button"
-					disabled={ busy || dirty }
-					onClick={ send }
+					{ ...idle( busy || dirty, send ) }
 				>
 					<Icon name="email-alt" />
 					<span className="barrio-button__text">
@@ -200,12 +204,12 @@ const smtp = {
 	id: 'smtp',
 	load: () => apiFetch( { path: '/barrio/v1/smtp' } ),
 	value: ( data ) => ( { smtp: data.smtp, password: '' } ),
-	save: ( draft ) =>
+	save: ( draft, saved ) =>
 		apiFetch( {
 			path: '/barrio/v1/smtp',
 			method: 'PUT',
 			data: {
-				smtp: draft.smtp,
+				smtp: changes( draft.smtp, saved.smtp ),
 				...( draft.password && { password: draft.password } ),
 			},
 		} ),

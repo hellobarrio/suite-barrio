@@ -230,6 +230,51 @@ final class RestEntriesTest extends WP_UnitTestCase {
 		$this->assertNotNull( EntryRepository::get( $c ) );
 	}
 
+	public function test_a_bulk_delete_says_which_entries_could_not_be_deleted(): void {
+		$stuck = $this->entry( [ 'name' => 'Ada' ], files: [ $this->file( 'cv.pdf' ) ] );
+		$this->entry( [ 'name' => 'Bob' ] );
+		add_filter( 'wp_delete_file', '__return_empty_string' );
+
+		$response = $this->request(
+			'POST',
+			"/forms/{$this->form->id}/entries/bulk",
+			[
+				'action' => 'delete',
+				'all'    => true,
+			]
+		);
+		remove_filter( 'wp_delete_file', '__return_empty_string' );
+
+		$this->assertSame( 500, $response->get_status() );
+		$this->assertStringStartsWith( '1 entry could not be deleted', $response->get_data()['message'] );
+		$this->assertStringNotContainsString( FileStore::dir(), $response->get_data()['message'] );
+		$this->assertSame( [ $stuck ], array_column( $this->list()['rows'], 'id' ) );
+	}
+
+	// L'indirizzo lo scrive chi invia: un link solo se porta al sito o al suo frontend.
+	public function test_the_page_is_a_link_only_on_the_site_or_its_frontend(): void {
+		$linked = fn( string $url ): bool => $this->request( 'GET', '/entries/' . $this->entry( [], source_url: $url ) )->get_data()['source_linked'];
+
+		$this->assertTrue( $linked( home_url( '/contatti/' ) ) );
+		$this->assertFalse( $linked( 'https://evil.example/x' ) );
+		$this->assertFalse( $linked( 'https://www.pizzeria.it/contatti/' ) );
+		update_option( 'barrio_frontend', [ 'url' => 'https://www.pizzeria.it' ] );
+		$this->assertTrue( $linked( 'https://www.pizzeria.it/contatti/' ) );
+		$this->assertFalse( $linked( 'https://evil.example/x' ) );
+	}
+
+	public function test_the_csv_export_has_no_time_limit(): void {
+		$limit    = (int) ini_get( 'max_execution_time' );
+		$response = $this->request( 'GET', "/forms/{$this->form->id}/entries/export" );
+		try {
+			set_time_limit( 300 );
+			$this->served( $response );
+			$this->assertSame( '0', ini_get( 'max_execution_time' ) );
+		} finally {
+			set_time_limit( $limit );
+		}
+	}
+
 	public function test_the_detail_has_every_field_of_the_compiled_version_and_the_history(): void {
 		$id    = $this->entry(
 			[
@@ -349,6 +394,15 @@ final class RestEntriesTest extends WP_UnitTestCase {
 		$this->assertSame( 'text/csv; charset=utf-8', $response->get_headers()['Content-Type'] );
 		$this->assertStringStartsWith( 'attachment; filename="contatti-preventivi-' . wp_date( 'Y-m-d' ) . '.csv"', $response->get_headers()['Content-Disposition'] );
 		$this->assertSame( 2, substr_count( $this->served( $response ), "\n" ), 'The header and one entry.' );
+
+		$name = function ( string $title ): string {
+			$GLOBALS['wpdb']->update( Db::table( 'forms' ), [ 'title' => $title ], [ 'id' => $this->form->id ] );
+			wp_cache_flush();
+			preg_match( '/filename="(.+?)-\d{4}-\d\d-\d\d\.csv"/', $this->request( 'GET', "/forms/{$this->form->id}/entries/export" )->get_headers()['Content-Disposition'], $found );
+			return $found[1];
+		};
+		$this->assertSame( 'contatti-casa', $name( 'Contatti 🏠 casa 🏠' ) );
+		$this->assertSame( "form-{$this->form->id}", $name( 'اتصل بنا' ) );
 	}
 
 	public function test_only_entry_managers_reach_the_entries(): void {
@@ -401,7 +455,7 @@ final class RestEntriesTest extends WP_UnitTestCase {
 	 * @param array<string, string> $values Per field_key, della versione corrente.
 	 * @param list<array{field_id: int, stored_path: string, original_name: string, mime_type: string, size_bytes: int}> $files
 	 */
-	private function entry( array $values, array $files = [], int $minutes_ago = 0, string $lang = 'en' ): int {
+	private function entry( array $values, array $files = [], int $minutes_ago = 0, string $lang = 'en', string $source_url = 'https://example.org/contatti/' ): int {
 		$ids = array_column( array_map( static fn( Field $f ): array => [ $f->key, $f->id ], $this->form->current->fields ), 1, 0 );
 		return (int) EntryRepository::create(
 			new Entry(
@@ -410,7 +464,7 @@ final class RestEntriesTest extends WP_UnitTestCase {
 				$lang,
 				array_combine( array_map( static fn( string $key ): int => (int) $ids[ $key ], array_keys( $values ) ), array_map( static fn( string $v ): array => [ $v ], $values ) ),
 				$files,
-				source_url: 'https://example.org/contatti/',
+				source_url: $source_url,
 				created_at: gmdate( 'Y-m-d H:i:s', time() - 60 * $minutes_ago ),
 			)
 		)->id;

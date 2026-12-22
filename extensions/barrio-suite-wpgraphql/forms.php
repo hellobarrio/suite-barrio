@@ -124,6 +124,7 @@ function barrio_wpgraphql_register(): void {
 				'databaseId' => barrio_wpgraphql_required( 'Int' ),
 				'versionId'  => barrio_wpgraphql_required( 'Int', 'The version of the fields and their texts: to submit with the form, so the entry records what the visitor read.' ),
 				'title'      => barrio_wpgraphql_string( 'Internal: only for users who can list the forms.' ),
+				'isOpen'     => barrio_wpgraphql_required( 'Boolean', 'False when the form is closed: every submission is rejected.' ),
 				'createdAt'  => barrio_wpgraphql_required( 'String', 'ISO 8601 in UTC.' ),
 				'updatedAt'  => barrio_wpgraphql_required( 'String', 'ISO 8601 in UTC.' ),
 				'fields'     => barrio_wpgraphql_list( 'HbFormField', 'All the fields, without page breaks.' ),
@@ -236,6 +237,7 @@ function barrio_wpgraphql_form( int $id, mixed $lang ): ?array {
 		'versionId'  => $form->current->id,
 		// Il titolo è interno, come in hbForms.
 		'title'      => Roles::writes() || current_user_can( 'barrio_manage_entries' ) ? $form->title : null,
+		'isOpen'     => FormStatus::Closed !== $form->status,
 		'createdAt'  => Period::iso( $form->created_at ),
 		'updatedAt'  => Period::iso( $form->updated_at ),
 		'fields'     => array_merge( ...array_column( $steps, 'fields' ) ),

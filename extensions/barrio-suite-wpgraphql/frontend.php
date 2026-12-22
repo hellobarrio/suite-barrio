@@ -5,7 +5,11 @@
 // collega sempre, anche con i moduli spenti: i tag di una richiesta partono alla fine, in una chiamata sola.
 
 use BarrioSuite\Banners\BannerRepository;
+use BarrioSuite\Content;
+use BarrioSuite\Crypto;
 use BarrioSuite\Popups\PopupRepository;
+use WpOrg\Requests\Exception as RequestsException;
+use WpOrg\Requests\Response;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -13,8 +17,12 @@ function barrio_wpgraphql_frontend_boot(): void {
 	// Con l'opzione che esiste, anche vuota, le richieste GraphQL non la cercano nel database finché il frontend non è
 	// configurato. Qui e non all'attivazione, come barrio_disabled_modules nel core: in una rete l'attivazione gira solo
 	// sul sito da cui parte.
-	if ( false === get_option( 'barrio_frontend' ) ) {
+	$frontend = get_option( 'barrio_frontend' );
+	if ( false === $frontend ) {
 		add_option( 'barrio_frontend', [], '', true );
+	} elseif ( isset( $frontend['token'] ) ) {
+		// Fino alla 0.1.7 il token era in chiaro.
+		barrio_wpgraphql_frontend_save( (string) ( $frontend['url'] ?? '' ), (string) $frontend['token'] );
 	}
 	add_action( 'rest_api_init', 'barrio_wpgraphql_frontend_rest' );
 	add_filter( 'barrio_admin_data', static fn( array $data ): array => $data + [ 'frontend' => current_user_can( 'manage_options' ) ] );
@@ -86,8 +94,19 @@ function barrio_wpgraphql_frontend(): array {
 	$frontend = (array) get_option( 'barrio_frontend', [] );
 	return [
 		'url'   => (string) ( $frontend['url'] ?? '' ),
-		'token' => (string) ( $frontend['token'] ?? '' ),
+		'token' => isset( $frontend['secret'] ) ? (string) Crypto::decrypt( (string) $frontend['secret'] ) : (string) ( $frontend['token'] ?? '' ),
 	];
+}
+
+function barrio_wpgraphql_frontend_save( string $url, string $token ): void {
+	update_option(
+		'barrio_frontend',
+		[
+			'url'    => $url,
+			'secret' => '' === $token ? '' : Crypto::encrypt( $token ),
+		],
+		true
+	);
 }
 
 /**
@@ -176,14 +195,7 @@ function barrio_wpgraphql_frontend_put( WP_REST_Request $request ): array|WP_Err
 	if ( ! preg_match( '#^[A-Za-z0-9._~+/=-]*$#D', $token ) ) {
 		return new WP_Error( 'barrio_frontend_token', __( 'The token can only have letters, numbers and the characters . _ ~ + / = - without spaces.', 'barrio-suite-wpgraphql' ), [ 'status' => 400 ] );
 	}
-	update_option(
-		'barrio_frontend',
-		[
-			'url'   => $clean,
-			'token' => $token,
-		],
-		true
-	);
+	barrio_wpgraphql_frontend_save( $clean, $token );
 	// Senza indirizzo non si manda più niente: l'errore resterebbe per sempre.
 	if ( '' === $clean ) {
 		delete_option( 'barrio_frontend_pending' );
@@ -232,11 +244,32 @@ function barrio_wpgraphql_revalidate( string ...$tags ): void {
 
 function barrio_wpgraphql_revalidate_shutdown(): void {
 	global $barrio_wpgraphql_tags;
-	// Chi salva non aspetta il frontend: con PHP-FPM la risposta parte prima della chiamata.
-	if ( $barrio_wpgraphql_tags && '' !== barrio_wpgraphql_frontend()['url'] && function_exists( 'fastcgi_finish_request' ) ) {
-		fastcgi_finish_request();
+	if ( ! $barrio_wpgraphql_tags || '' === barrio_wpgraphql_frontend()['url'] ) {
+		$barrio_wpgraphql_tags = [];
+		return;
 	}
-	barrio_wpgraphql_revalidate_send();
+	// Chi salva non aspetta il frontend: con PHP-FPM e LiteSpeed la risposta parte prima della chiamata. Senza, la aspetta
+	// per poco: ciò che non arriva resta in sospeso e riparte dopo 5 minuti.
+	$finish = current( array_filter( [ 'fastcgi_finish_request', 'litespeed_finish_request' ], 'function_exists' ) );
+	if ( $finish ) {
+		$finish();
+	}
+	barrio_wpgraphql_revalidate_send( false, $finish ? 5 : 2 );
+}
+
+/**
+ * Il token non segue un redirect verso un altro host; quello di Next.js per lo slash finale sì, e così il www.
+ *
+ * @param array<string, string> $headers
+ * @param mixed                 $data
+ * @param array<string, mixed>  $options
+ */
+function barrio_wpgraphql_same_host( string $location, array $headers, mixed $data, array $options, Response $from ): void {
+	$host = static fn( string $url ): string => (string) preg_replace( '/^www\./', '', strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) ) );
+	if ( $host( $location ) !== $host( $from->url ) ) {
+		/* translators: %s: host name, like www.example.com. */
+		throw new RequestsException( sprintf( __( 'It redirects to another host, %s: the token goes only to the address written here.', 'barrio-suite-wpgraphql' ), $host( $location ) ), 'barrio_frontend_redirect' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- lo mostra React, che fa già l'escape.
+	}
 }
 
 /**
@@ -246,7 +279,7 @@ function barrio_wpgraphql_revalidate_shutdown(): void {
  *
  * @return array<string, mixed>|WP_Error|null
  */
-function barrio_wpgraphql_revalidate_send( bool $retry = false ): array|WP_Error|null {
+function barrio_wpgraphql_revalidate_send( bool $retry = false, int $timeout = 5 ): array|WP_Error|null {
 	global $barrio_wpgraphql_tags;
 	$tags                  = (array) $barrio_wpgraphql_tags;
 	$barrio_wpgraphql_tags = [];
@@ -271,11 +304,15 @@ function barrio_wpgraphql_revalidate_send( bool $retry = false ): array|WP_Error
 	$get = is_multisite() ? 'wp_safe_remote_get' : 'wp_remote_get';
 	// Una chiamata ogni 100 tag: con una modifica in blocco di molti contenuti un URL oltre gli 8 KB si può rifiutare.
 	$chunks = array_chunk( $tags, 100 );
+	add_action( 'requests-requests.before_redirect', 'barrio_wpgraphql_same_host', 10, 5 );
 	while ( $chunks ) {
 		$chunk    = array_shift( $chunks );
 		$response = $get(
 			"{$frontend['url']}/api/revalidate/?" . http_build_query( [ 'tag' => implode( ',', $chunk ) ] ),
-			[ 'headers' => '' === $frontend['token'] ? [] : [ 'Authorization' => "Bearer {$frontend['token']}" ] ]
+			[
+				'timeout' => $timeout,
+				'headers' => '' === $frontend['token'] ? [] : [ 'Authorization' => "Bearer {$frontend['token']}" ],
+			]
 		);
 		if ( '' === barrio_wpgraphql_frontend_error( $response ) ) {
 			continue;
@@ -290,13 +327,21 @@ function barrio_wpgraphql_revalidate_send( bool $retry = false ): array|WP_Error
 			break;
 		}
 	}
+	remove_action( 'requests-requests.before_redirect', 'barrio_wpgraphql_same_host' );
+	if ( ! $failed && ! $pending['tags'] ) {
+		return $response;
+	}
+	// Riletti dal database: se intanto un'altra richiesta li ha cambiati i suoi restano, al più partono due volte.
+	wp_cache_delete( 'barrio_frontend_pending', 'options' );
+	wp_cache_delete( 'notoptions', 'options' );
+	$now = barrio_wpgraphql_pending();
 	// I tag non arrivati restano per la chiamata successiva, e l'errore per la card finché non arrivano: altrimenti
 	// il sito smette di aggiornarsi e in WordPress non lo dice niente.
 	if ( $failed ) {
 		update_option(
 			'barrio_frontend_pending',
 			[
-				'tags'  => $failed,
+				'tags'  => $now === $pending ? $failed : array_values( array_unique( [ ...$now['tags'], ...$failed ] ) ),
 				'error' => barrio_wpgraphql_frontend_error( $failure ),
 				'time'  => time(),
 			],
@@ -305,7 +350,7 @@ function barrio_wpgraphql_revalidate_send( bool $retry = false ): array|WP_Error
 		if ( ! $retry && ! wp_next_scheduled( 'barrio_wpgraphql_revalidate_retry' ) ) {
 			wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, 'barrio_wpgraphql_revalidate_retry' );
 		}
-	} elseif ( $pending['tags'] ) {
+	} elseif ( $now === $pending ) {
 		delete_option( 'barrio_frontend_pending' );
 	}
 	return $failure ?? $response;
@@ -315,7 +360,7 @@ function barrio_wpgraphql_revalidate_send( bool $retry = false ): array|WP_Error
  * I tag di un contenuto che il frontend legge, se era o è pubblico: l'URI di prima e quello di adesso, perché il
  * frontend tiene in cache anche la pagina che un cestino, una bozza o un nuovo slug tolgono; poi il tipo e l'ID.
  * Le bozze, le revisioni e i salvataggi automatici non cambiano il frontend; le immagini nemmeno, e ogni caricamento
- * sarebbe una chiamata.
+ * sarebbe una chiamata. Con un indirizzo nuovo anche i discendenti, che lo hanno nel loro.
  *
  * @return list<string>
  */
@@ -329,7 +374,22 @@ function barrio_wpgraphql_post_tags( WP_Post $post, ?WP_Post $before = null ): a
 			$tags[] = barrio_wpgraphql_uri_tag( (string) get_permalink( $item ) );
 		}
 	}
-	return $tags ? [ ...$tags, "wp:type:{$post->post_type}", "page_{$post->ID}" ] : [];
+	$tags = $tags ? [ ...$tags, "wp:type:{$post->post_type}", "page_{$post->ID}" ] : [];
+	$path = static fn( WP_Post $item ): string => str_replace( '/', '_', (string) get_page_uri( $item ) );
+	if ( $before && is_post_type_hierarchical( $post->post_type ) && $path( $before ) !== $path( $post ) ) {
+		try {
+			$pages = Content::below( $post );
+		} catch ( RuntimeException ) {
+			// Un errore del database non ferma il salvataggio: restano i tag della pagina.
+			$pages = [];
+		}
+		foreach ( $pages as $page ) {
+			$tag  = barrio_wpgraphql_uri_tag( (string) get_permalink( $page ) );
+			$old  = $path( $before ) . substr( $path( $page ), strlen( $path( $post ) ) );
+			$tags = [ ...$tags, substr( $tag, 0, -strlen( $path( $page ) ) ) . $old, $tag, "page_{$page->ID}" ];
+		}
+	}
+	return $tags;
 }
 
 /**
@@ -384,6 +444,30 @@ function barrio_wpgraphql_schedule( string $hook, callable $all ): void {
 			if ( $time > time() ) {
 				wp_schedule_single_event( $time, $hook, [ $time ] );
 			}
+		}
+	}
+}
+
+// Eliminando l'estensione: l'indirizzo e il token del frontend, i tag in sospeso, la sitemap in cache e gli eventi.
+function barrio_wpgraphql_uninstall(): void {
+	$sites = is_multisite() ? get_sites(
+		[
+			'fields' => 'ids',
+			'number' => 0,
+		]
+	) : [ 0 ];
+	foreach ( $sites as $site ) {
+		if ( $site ) {
+			switch_to_blog( (int) $site );
+		}
+		delete_option( 'barrio_frontend' );
+		delete_option( 'barrio_frontend_pending' );
+		delete_transient( 'barrio_wpgraphql_sitemap_entries' );
+		foreach ( [ 'barrio_wpgraphql_revalidate_retry', 'barrio_wpgraphql_popups_period', 'barrio_wpgraphql_banners_period' ] as $hook ) {
+			wp_unschedule_hook( $hook );
+		}
+		if ( $site ) {
+			restore_current_blog();
 		}
 	}
 }

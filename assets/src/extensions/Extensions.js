@@ -14,6 +14,7 @@ import {
 	Search,
 	errorMessage,
 	iconOf,
+	idle,
 } from '../admin/ui.js';
 
 // Le icone delle estensioni (iconOf): il catalogo ha anche quelle non installate. I loghi sono di Simple Icons (CC0).
@@ -144,10 +145,12 @@ export function Extensions() {
 				className={ `barrio-button ${ style }` }
 				// Con il nome dell'estensione: i bottoni delle card sono uguali.
 				aria-label={ `${ text } ${ short( extension.name ) }` }
-				disabled={ !! busy }
-				onClick={ () =>
-					confirmed( extension, action ) && act( extension, action )
-				}
+				{ ...idle(
+					busy,
+					() =>
+						confirmed( extension, action ) &&
+						act( extension, action )
+				) }
 			>
 				<Icon name={ icon } />
 				<span className="barrio-button__text">{ text }</span>
@@ -160,6 +163,9 @@ export function Extensions() {
 			.toLowerCase()
 			.includes( term )
 	);
+	// Senza elenco lo dice già l'errore.
+	const none =
+		! found.length && ( data.extensions.length > 0 || ! data.error );
 
 	return (
 		<div className="barrio-stack">
@@ -281,7 +287,7 @@ export function Extensions() {
 					</Card>
 				);
 			} ) }
-			{ ! found.length && (
+			{ none && (
 				<Card
 					description={
 						data.extensions.length

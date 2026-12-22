@@ -72,6 +72,11 @@ test( 'a wrong email or country is named before saving, with the operating offic
 		} ),
 		[ 'offices', 'country', 1 ]
 	);
+	const wrong = body( {
+		...saved,
+		address: { ...office, maps_url: 'via Roma 1' },
+	} );
+	assert.deepEqual( problem( wrong ), [ 'address', 'maps_url' ] );
 } );
 
 test( 'office contacts lose the spaces and the empty rows, and make an office filled', () => {

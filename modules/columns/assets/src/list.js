@@ -21,6 +21,7 @@ import {
 	Text,
 	discard,
 	errorMessage,
+	idle,
 	useScrollIntoView,
 	useUnsavedWarning,
 } from '../../../../assets/src/admin/ui.js';
@@ -181,8 +182,7 @@ function ColumnsModal( { onClose } ) {
 					<button
 						type="button"
 						className="barrio-button"
-						disabled={ busy }
-						onClick={ restore }
+						{ ...idle( busy, restore ) }
 					>
 						<Icon name="undo" />
 						<span className="barrio-button__text">

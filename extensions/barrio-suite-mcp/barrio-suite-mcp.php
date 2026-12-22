@@ -27,20 +27,43 @@ use WP\McpSchema\Schema;
 
 defined( 'ABSPATH' ) || exit;
 
+// Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
+// file: Barrio Suite si carica dopo (ordine alfabetico).
+const BARRIO_MCP_CORE = '0.1.7';
+
+function barrio_mcp_core(): bool {
+	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_MCP_CORE, '>=' ) ) {
+		return true;
+	}
+	add_action( 'admin_notices', 'barrio_mcp_core_notice' );
+	return false;
+}
+
+function barrio_mcp_core_notice(): void {
+	if ( current_user_can( 'manage_options' ) ) {
+		/* translators: 1: name of the extension, 2: version number. */
+		wp_admin_notice( esc_html( sprintf( __( '%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later.', 'barrio-suite-mcp' ), 'Barrio Suite MCP', BARRIO_MCP_CORE ) ), [ 'type' => 'error' ] );
+	}
+}
+
 const BARRIO_MCP_SERVER = 'barrio-suite';
 
 add_action(
 	'barrio_agents_loaded',
 	static function (): void {
+		if ( ! barrio_mcp_core() ) {
+			return;
+		}
 		add_action( 'mcp_adapter_init', 'barrio_mcp_server' );
-		add_filter( 'mcp_adapter_tools_list', 'barrio_mcp_tools', 10, 3 );
-		// Per la pagina degli Agenti AI: l'indirizzo del server e se c'è l'adapter, senza il quale il server non c'è.
+		// Per la pagina degli Agenti AI: l'indirizzo del server e se c'è l'adapter, senza il quale il server non c'è, o se
+		// è di prima della 0.7.
 		add_filter(
 			'barrio_admin_data',
 			static fn( array $data ): array => $data + [
 				'mcp' => [
-					'url'     => rest_url( 'barrio/mcp' ),
-					'adapter' => class_exists( McpAdapter::class ),
+					'url'      => rest_url( 'barrio/mcp' ),
+					'adapter'  => class_exists( Schema::class ) && class_exists( McpAdapter::class ),
+					'outdated' => ! class_exists( Schema::class ) && class_exists( McpAdapter::class ),
 				],
 			]
 		);
@@ -49,12 +72,17 @@ add_action(
 
 // La descrizione è ciò che il client legge per primo (instructions), come la chat. L'adapter crea i server a ogni
 // richiesta REST del sito, e con tutti i gruppi accesi i nostri strumenti costano 10-20 ms: il server nasce solo per
-// le richieste a barrio/mcp e da WP-CLI (STDIO).
+// le richieste a barrio/mcp e da WP-CLI (STDIO). Schema c'è da MCP Adapter 0.7: con uno di prima il filtro, che ha un
+// argomento in meno, romperebbe gli elenchi di tutti i server.
 function barrio_mcp_server( McpAdapter $adapter ): void {
 	global $wp;
+	if ( ! class_exists( Schema::class ) ) {
+		return;
+	}
 	if ( ! str_starts_with( (string) ( $wp->query_vars['rest_route'] ?? '' ), '/barrio/mcp' ) && ! ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 		return;
 	}
+	add_filter( 'mcp_adapter_tools_list', 'barrio_mcp_tools', 10, 3 );
 	$adapter->create_server(
 		BARRIO_MCP_SERVER,
 		'barrio',
@@ -77,11 +105,11 @@ function barrio_mcp_server( McpAdapter $adapter ): void {
  * rest_api_init, prima delle rotte di wp/v2, e lo schema di contenuti, media e menu sarebbe vuoto. Per eseguire,
  * l'abilità lo legge già da sé.
  *
- * @param list<Tool> $tools
- * @return list<Tool>
+ * @param mixed $tools list<Tool>
+ * @return mixed list<Tool>
  */
-function barrio_mcp_tools( array $tools, McpServer $server, Schema $schema ): array {
-	if ( BARRIO_MCP_SERVER !== $server->get_server_id() ) {
+function barrio_mcp_tools( mixed $tools, McpServer $server, Schema $schema ): mixed {
+	if ( ! is_array( $tools ) || BARRIO_MCP_SERVER !== $server->get_server_id() ) {
 		return $tools;
 	}
 	$rows = Abilities::rows();

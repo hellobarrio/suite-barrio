@@ -2,11 +2,12 @@
 // impostazioni. Fatto o no lo dice il server secondo le impostazioni vere (GET /barrio/v1/launch,
 // src/Launch.php); un passaggio si può saltare, e uno saltato non blocca la messa online.
 import apiFetch from '@wordpress/api-fetch';
-import { Fragment, useEffect, useState } from '@wordpress/element';
+import { Fragment, useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { formsStep } from '../../../modules/forms/assets/src/settings/Sections.js';
 import { seoStep } from '../../../modules/seo/assets/src/seo/Settings.js';
+import { merge, same } from '../admin/changes.js';
 import {
 	Bar,
 	Buttons,
@@ -19,6 +20,7 @@ import {
 	discard,
 	errorMessage,
 	useUnsavedWarning,
+	validNumbers,
 } from '../admin/ui.js';
 import { launchSteps } from '../extensions/Extensions.js';
 import { frontendStep } from '../general/Frontend.js';
@@ -42,7 +44,7 @@ const zones = ( saved ) =>
 /*
  * Un passaggio: id (la chiave di Launch::steps()), icon, title, description, load() per i suoi dati
  * (facoltativo), value( data, launch ) per i valori salvati nella forma dei campi, initial() se la
- * guida propone altro, save( draft ) e Fields, i campi, con draft, set, data, launch, dirty, onNotice e
+ * guida propone altro, save( draft, saved ) e Fields, i campi, con draft, set, data, launch, dirty, onNotice e
  * onData, che rilegge la guida dopo una chiamata che non salva i campi.
  */
 const timezoneStep = {
@@ -227,8 +229,22 @@ export function Launch() {
 	);
 	const [ notice, setNotice ] = useState( null );
 	const [ busy, setBusy ] = useState( false );
+	// draft com'è quando arriva la risposta di un salvataggio.
+	const latest = useRef();
+	latest.current = draft;
+	// Al passaggio successivo il fuoco va al titolo, che lo annuncia: il bottone premuto può non esserci più.
+	const heading = useRef();
+	const moved = useRef( false );
+	useEffect( () => {
+		if ( moved.current ) {
+			moved.current = false;
+			heading.current.focus();
+		}
+	}, [ current ] );
 
-	const load = () =>
+	// opened e sent, il passaggio aperto e i suoi valori alla partenza: se intanto sono cambiati restano quelli scritti,
+	// e typed lo dice.
+	const load = ( opened, sent ) =>
 		apiFetch( { path: '/barrio/v1/launch' } ).then( ( next ) => {
 			const present = STEPS.filter( ( { id } ) => id in next.steps );
 			return Promise.all(
@@ -237,23 +253,27 @@ export function Launch() {
 				const nextData = Object.fromEntries(
 					present.map( ( { id }, index ) => [ id, loaded[ index ] ] )
 				);
+				const values = Object.fromEntries(
+					present.map( ( step ) => [
+						step.id,
+						fresh( step, nextData[ step.id ], next ),
+					] )
+				);
+				const now = latest.current?.[ opened ];
+				const typed = opened in values && ! same( now, sent );
+				if ( typed ) {
+					values[ opened ] = merge( now, sent, values[ opened ] );
+				}
 				setLaunch( next );
 				setData( nextData );
-				setDraft(
-					Object.fromEntries(
-						present.map( ( step ) => [
-							step.id,
-							fresh( step, nextData[ step.id ], next ),
-						] )
-					)
-				);
-				return next;
+				setDraft( values );
+				return [ next, typed ];
 			} );
 		} );
 	useEffect( () => {
 		load()
 			// Senza ?step= dal primo da fare.
-			.then( ( first ) =>
+			.then( ( [ first ] ) =>
 				setCurrent(
 					( now ) => now ?? pending( first )[ 0 ]?.id ?? 'end'
 				)
@@ -287,10 +307,11 @@ export function Launch() {
 		setNotice( null );
 		window.history.replaceState( null, '', launchUrl( id ) );
 	};
-	// Ciò che si è scritto in un passaggio si perderebbe al primo salvataggio di un altro, che li ricarica tutti.
+	// Ciò che si è scritto in un passaggio si perderebbe al primo salvataggio di un altro, che li ricarica tutti. Per lo
+	// stesso motivo non si cambia passaggio durante un salvataggio.
 	const leave = ( id ) => {
 		const lost = touched && id !== step.id;
-		if ( ! discard( lost ) ) {
+		if ( busy || ! discard( lost ) ) {
 			return;
 		}
 		if ( lost ) {
@@ -299,18 +320,27 @@ export function Launch() {
 		go( id );
 	};
 	// Al passaggio successivo ancora da fare, poi a quelli lasciati indietro; se non ce n'è, alla fine.
-	const advance = ( promise ) => {
+	const advance = ( request, message ) => {
+		if ( busy ) {
+			return;
+		}
 		setBusy( true );
 		setNotice( null );
-		promise
-			.then( load )
-			.then( ( next ) => {
+		request()
+			.then( () => load( step.id, draft[ step.id ] ) )
+			.then( ( [ next, typed ] ) => {
+				// Con altro scritto durante il salvataggio si resta qui, a salvarlo.
+				if ( typed ) {
+					setNotice( message && { status: 'success', message } );
+					return;
+				}
 				const left = pending( next ).filter(
 					( { id } ) => id !== current
 				);
 				const after = steps.slice(
 					steps.findIndex( ( { id } ) => id === current ) + 1
 				);
+				moved.current = true;
 				go(
 					( after.find( ( s ) => left.includes( s ) ) ?? left[ 0 ] )
 						?.id ?? 'end'
@@ -349,7 +379,11 @@ export function Launch() {
 						>
 							<Icon name="arrow-left-alt2" />
 						</a>
-						<h2 className="barrio-bar__title">
+						<h2
+							className="barrio-bar__title"
+							ref={ heading }
+							tabIndex={ -1 }
+						>
 							{ step
 								? sprintf(
 										/* translators: 1: current step number; 2: total number of steps. */
@@ -361,6 +395,11 @@ export function Launch() {
 										steps.length
 									)
 								: __( 'Site launch', 'barrio-suite' ) }
+							{ step && (
+								<span className="screen-reader-text">
+									{ ` · ${ step.title }` }
+								</span>
+							) }
 						</h2>
 					</>
 				}
@@ -370,9 +409,9 @@ export function Launch() {
 						<button
 							type="button"
 							className="barrio-button"
-							disabled={ busy }
+							aria-disabled={ busy }
 							onClick={ () =>
-								advance(
+								advance( () =>
 									apiFetch( {
 										path: '/barrio/v1/launch',
 										method: 'PUT',
@@ -396,12 +435,22 @@ export function Launch() {
 						<button
 							type="button"
 							className="barrio-button is-primary"
-							disabled={ busy }
+							aria-disabled={ busy }
 							onClick={ () =>
+								validNumbers() &&
 								advance(
-									dirty
-										? step.save( draft[ step.id ] )
-										: Promise.resolve()
+									() =>
+										dirty
+											? step.save(
+													draft[ step.id ],
+													step.value(
+														data[ step.id ],
+														launch
+													)
+												)
+											: Promise.resolve(),
+									dirty &&
+										__( 'Settings saved.', 'barrio-suite' )
 								)
 							}
 						>
@@ -475,7 +524,9 @@ export function Launch() {
 						launch={ launch }
 						dirty={ dirty }
 						onNotice={ setNotice }
-						onData={ () => load().catch( () => {} ) }
+						onData={ () =>
+							load( step.id, start ).catch( () => {} )
+						}
 					/>
 				</Card>
 			) : (

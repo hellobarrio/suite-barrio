@@ -251,6 +251,24 @@ final class SchemaTest extends WP_UnitTestCase {
 		);
 	}
 
+	// Una chiave da 3072 byte: con COMPACT, il default di alcuni server, la tabella non si creerebbe.
+	public function test_the_redirects_do_not_depend_on_the_row_format_of_the_server(): void {
+		$sql = '';
+		add_filter(
+			'query',
+			static function ( string $query ) use ( &$sql ): string {
+				if ( ! str_contains( $query, 'CREATE' ) ) {
+					return $query;
+				}
+				$sql = $query;
+				return 'SELECT 1';
+			}
+		);
+		( require dirname( __DIR__, 2 ) . '/modules/seo/migrations/0001_redirects.php' )( $GLOBALS['wpdb'] );
+
+		$this->assertStringContainsString( 'ROW_FORMAT=DYNAMIC', $sql );
+	}
+
 	public function test_all_tables_exist_as_innodb(): void {
 		global $wpdb;
 		$engines = $wpdb->get_results(

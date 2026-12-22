@@ -107,7 +107,7 @@ function barrio_migration_popup( array $row, array $translations, string $main, 
 		$i18n[ $lang ] = PopupRepository::texts(
 			[
 				'title'        => $text['title'],
-				'content'      => wpautop( $text['content'] ),
+				'content'      => wpautop( str_replace( BARRIO_MIGRATION_FORM_SHORTCODES, '[barrio_form', $text['content'] ) ),
 				'button_label' => null === $link ? '' : $text['link_title'],
 				'link_url'     => $link,
 			]

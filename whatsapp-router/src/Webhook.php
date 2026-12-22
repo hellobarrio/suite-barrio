@@ -42,7 +42,7 @@ final class Webhook {
 	}
 
 	// Meta vuole hub.challenge com'è, non in JSON.
-	public static function challenge( bool $served, WP_HTTP_Response $result, WP_REST_Request $request, WP_REST_Server $server ): bool {
+	public static function challenge( mixed $served, WP_HTTP_Response $result, WP_REST_Request $request, WP_REST_Server $server ): mixed {
 		if ( $served || self::ROUTE !== $request->get_route() || 'GET' !== $request->get_method() || 200 !== $result->get_status() ) {
 			return $served;
 		}
@@ -59,7 +59,8 @@ final class Webhook {
 			: new WP_Error( 'hb_whatsapp_signature', 'The signature of WhatsApp is wrong.', [ 'status' => 401 ] );
 	}
 
-	// Meta ripete il webhook finché non riceve 200: un messaggio già in coda si ignora. La coda si lavora dopo.
+	// Meta ripete il webhook finché non riceve 200: un messaggio già in coda si ignora, uno che il database non ha preso
+	// lo si fa ripetere. La coda si lavora dopo.
 	public static function receive( WP_REST_Request $request ): WP_REST_Response {
 		$phone_id = Meta::settings()['phone_id'];
 		$phones   = [];
@@ -79,21 +80,38 @@ final class Webhook {
 			}
 		}
 		array_map( [ Queue::class, 'kick' ], array_unique( array_filter( $phones ) ) );
-		return new WP_REST_Response( null, 200 );
+		return new WP_REST_Response( null, in_array( false, $phones, true ) ? 500 : 200 );
 	}
 
 	/**
-	 * Il numero di un messaggio nuovo in coda.
+	 * Il numero di un messaggio nuovo in coda; null se non va in coda, false se il database non l'ha preso.
 	 *
 	 * @param array<string, mixed> $message
 	 */
-	private static function message( array $message ): ?string {
+	private static function message( array $message ): string|false|null {
 		global $wpdb;
 		$wamid = (string) ( $message['id'] ?? '' );
 		$from  = (string) ( $message['from'] ?? '' );
+		$id    = (string) ( $message['from_user_id'] ?? '' );
+		$id    = preg_match( '/^[A-Z]{2}\.[A-Za-z0-9]{1,128}$/', $id ) ? $id : '';
 		// I doppioni si riconoscono per un giorno (Schema::purge()): un messaggio più vecchio, ripetuto da Meta o da chi ne
 		// ha una copia firmata, non rientra come nuovo.
-		if ( '' === $wamid || ! preg_match( '/^[1-9][0-9]{6,14}$/', $from ) || (int) ( $message['timestamp'] ?? time() ) < time() - DAY_IN_SECONDS ) {
+		if ( '' === $wamid || (int) ( $message['timestamp'] ?? time() ) < time() - DAY_IN_SECONDS ) {
+			return null;
+		}
+		// Meta omette il numero di chi ha uno username e non scrive a questo da 30 giorni: resta il suo id di WhatsApp, letto
+		// dai messaggi di prima.
+		if ( preg_match( '/^[1-9][0-9]{6,14}$/', $from ) ) {
+			$phone = "+{$from}";
+			if ( $id ) {
+				Links::identify( $phone, $id );
+			}
+		} else {
+			$phone = $id ? Links::phone( $id ) : null;
+		}
+		if ( ! $phone ) {
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- per chi gestisce l'instradatore: mai l'id o il testo.
+			error_log( sprintf( 'Barrio WhatsApp Router: a message of type %s came without a phone number, from a WhatsApp user no link knows.', sanitize_key( (string) ( $message['type'] ?? '' ) ) ) );
 			return null;
 		}
 		$added = $wpdb->query(
@@ -101,12 +119,16 @@ final class Webhook {
 				'INSERT IGNORE INTO %i (wamid, phone, payload, status, created_at) VALUES (%s, %s, %s, %s, %s)',
 				Schema::table( 'messages' ),
 				$wamid,
-				"+{$from}",
-				(string) wp_json_encode( array_diff_key( $message, array_flip( [ 'id', 'from', 'context' ] ) ) ),
+				$phone,
+				(string) wp_json_encode( array_diff_key( $message, array_flip( [ 'id', 'from', 'from_user_id', 'from_parent_user_id', 'context' ] ) ) ),
 				'queued',
 				gmdate( 'Y-m-d H:i:s' )
 			)
 		);
-		return 1 === $added ? "+{$from}" : null;
+		return match ( $added ) {
+			false   => false,
+			1       => $phone,
+			default => null,
+		};
 	}
 }

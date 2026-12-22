@@ -7,7 +7,7 @@ namespace BarrioWhatsappRouter;
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- lo schema, con i nomi delle tabelle.
 final class Schema {
 
-	public const VERSION = 2;
+	public const VERSION = 3;
 	public const PURGE   = 'hb_whatsapp_purge';
 	public const OPTION  = 'hb_whatsapp_db_version';
 
@@ -52,6 +52,7 @@ final class Schema {
 				phone      VARCHAR(16)     {$bin} NOT NULL,
 				user_id    BIGINT UNSIGNED NOT NULL,
 				user_name  VARCHAR(60)     NULL,
+				wa_user_id VARCHAR(131)    {$bin} NULL,
 				token_hash CHAR(64)        {$bin} NULL,
 				expires_at DATETIME        NULL,
 				linked_at  DATETIME        NULL,
@@ -78,6 +79,10 @@ final class Schema {
 			if ( false === $wpdb->query( $sql ) ) {
 				return;
 			}
+		}
+		// Versione 3, l'id di WhatsApp di chi scrive. MySQL non ha ADD COLUMN IF NOT EXISTS.
+		if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$links} LIKE 'wa_user_id'" ) && false === $wpdb->query( "ALTER TABLE {$links} ADD COLUMN wa_user_id VARCHAR(131) {$bin} NULL AFTER user_name" ) ) {
+			return;
 		}
 		// Solo i segreti in chiaro della versione 1: un'installazione interrotta non li cifra due volte.
 		foreach ( $wpdb->get_results( "SELECT id, secret FROM {$sites} WHERE CHAR_LENGTH(secret) = 64", ARRAY_A ) as $row ) {

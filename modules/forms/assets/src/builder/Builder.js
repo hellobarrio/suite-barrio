@@ -1,9 +1,10 @@
 // Builder di un form: carica con GET /forms/{id}?context=edit e salva con PUT e base_version
 // (409 se nel frattempo qualcuno ha salvato) o, per un form nuovo, con POST /forms. Con più lingue
 // la barra sceglie quella dei testi: nelle altre si traducono solo i testi (texts.js).
+import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 import { TabPanel } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import {
@@ -33,7 +34,10 @@ import {
 } from '../../../../../assets/src/admin/ui.js';
 import { pageUrl, shortcode } from '../ui.js';
 import {
+	emailTag,
 	fillTranslations,
+	followEmail,
+	formProblem,
 	plainLabel,
 	ruleFields,
 	stable,
@@ -41,12 +45,28 @@ import {
 	withTexts,
 } from './model.js';
 import { Conditions } from './Conditions.js';
-import { FieldsTab, keyError } from './Fields.js';
+import { FieldsTab, KEY_ERROR, isInput } from './Fields.js';
 import { IntegrationsTab, formIntegrations } from './Integrations.js';
 import { TextIn, orNull } from '../../../../../assets/src/admin/texts.js';
 
 const { languages } = window.barrioAdmin;
 const main = languages[ 0 ];
+
+const adminNotification = ( fields ) => ( {
+	name: __( 'Admin notification', 'barrio-suite' ),
+	recipients: '{{admin_email}}',
+	reply_to: emailTag( fields ),
+	enabled: true,
+	attach_files: false,
+	conditions: null,
+	i18n: {
+		[ main ]: {
+			subject: __( 'New entry: {{form_title}}', 'barrio-suite' ),
+			heading: null,
+			body: '{{all_fields}}',
+		},
+	},
+} );
 
 const empty = () => ( {
 	title: '',
@@ -57,10 +77,97 @@ const empty = () => ( {
 			success_url: null,
 		},
 	},
-	notifications: [],
+	notifications: [ adminNotification( [] ) ],
 	fields: [],
 	integrations: [],
 } );
+
+// Le frasi per i codici di formProblem().
+function problemMessage( problem ) {
+	const { code, field, value, name, number } = problem;
+	const inField = ( error ) =>
+		sprintf(
+			/* translators: 1: field label; 2: what is wrong with the field. */
+			__( 'Field "%1$s": %2$s', 'barrio-suite' ),
+			plainLabel( field, main, main ),
+			error
+		);
+	const inNotification = ( error ) =>
+		sprintf(
+			/* translators: 1: name or number of the notification; 2: what is missing. */
+			__( 'Notification "%1$s": %2$s', 'barrio-suite' ),
+			name.trim() || number,
+			error
+		);
+	switch ( code ) {
+		case 'title':
+			return __(
+				'Give the form a name before saving it.',
+				'barrio-suite'
+			);
+		case 'key_format':
+		case 'key_taken':
+			return inField( KEY_ERROR[ code ] );
+		case 'choice_empty':
+			return inField(
+				__(
+					'a choice has no value. Write its label or remove it.',
+					'barrio-suite'
+				)
+			);
+		case 'choice_taken':
+			return inField(
+				sprintf(
+					/* translators: %s: value of a choice. */
+					__(
+						'two choices have the same value, "%s". Change one of them.',
+						'barrio-suite'
+					),
+					value
+				)
+			);
+		case 'submit':
+			return __(
+				'In Options, write the text of the submit button.',
+				'barrio-suite'
+			);
+		case 'url':
+			return __(
+				'In Options, the page to open starts with / or https://, like /thank-you/.',
+				'barrio-suite'
+			);
+		case 'notification_name':
+			return inNotification( __( 'write its name.', 'barrio-suite' ) );
+		case 'recipients':
+			return inNotification(
+				__( 'write who to send it to.', 'barrio-suite' )
+			);
+		default:
+			return inNotification( __( 'write its subject.', 'barrio-suite' ) );
+	}
+}
+
+// Un form già in una pagina resta nella cache con la versione di prima; senza campi non si invia niente.
+function savedNotice( form, isNew ) {
+	if ( ! form.fields.some( ( f ) => isInput( f.type ) ) ) {
+		return {
+			status: 'warning',
+			message: __(
+				'Form saved, but it has no fields to fill in: add at least one before you publish it.',
+				'barrio-suite'
+			),
+		};
+	}
+	return {
+		status: 'success',
+		message: isNew
+			? __( 'Form saved.', 'barrio-suite' )
+			: __(
+					'Form saved. If the site has a page cache, clear it.',
+					'barrio-suite'
+				),
+	};
+}
 
 export function Builder( { id } ) {
 	const [ form, setForm ] = useState( id ? null : empty );
@@ -128,35 +235,13 @@ export function Builder( { id } ) {
 			.catch( fail )
 			.finally( () => setBusy( null ) );
 	};
-	// Ciò che il server rifiuterebbe con il percorso del parametro ("fields[2][key] does not match…").
-	const problem = () => {
-		if ( ! form.title.trim() ) {
-			return __(
-				'Give the form a name before saving it.',
-				'barrio-suite'
-			);
-		}
-		const keys = form.fields.map( ( f ) => f.key );
-		for ( const [ i, field ] of form.fields.entries() ) {
-			const error = keyError(
-				field.key,
-				keys.filter( ( key, j ) => i !== j )
-			);
-			if ( error ) {
-				return sprintf(
-					/* translators: 1: field label; 2: what is wrong with the key of the field. */
-					__( 'Field "%1$s": %2$s', 'barrio-suite' ),
-					plainLabel( field, main, main ),
-					error
-				);
-			}
-		}
-		return null;
-	};
 	const save = ( base = form.version ) => {
-		const message = problem();
-		if ( message ) {
-			setNotice( { status: 'error', message } );
+		const problem = formProblem( form, main );
+		if ( problem ) {
+			setNotice( {
+				status: 'error',
+				message: problemMessage( problem ),
+			} );
 			return;
 		}
 		request(
@@ -177,10 +262,7 @@ export function Builder( { id } ) {
 						pageUrl( { form: data.id } )
 					);
 				}
-				setNotice( {
-					status: 'success',
-					message: __( 'Form saved.', 'barrio-suite' ),
-				} );
+				setNotice( savedNotice( data, ! form.id ) );
 			}
 		);
 	};
@@ -331,7 +413,16 @@ export function Builder( { id } ) {
 								lang={ lang }
 								selected={ selected }
 								onSelect={ setSelected }
-								onChange={ ( fields ) => update( { fields } ) }
+								onChange={ ( fields ) =>
+									update( {
+										fields,
+										notifications: followEmail(
+											form.notifications,
+											form.fields,
+											fields
+										),
+									} )
+								}
 							/>
 						) }
 						{ 'options' === tab.name && (
@@ -519,6 +610,7 @@ function OptionsTab( { form, lang, update } ) {
 function NotificationsTab( { form, lang, update, onPreview, busy } ) {
 	const translating = lang !== main;
 	const [ added, setAdded ] = useState( null );
+	const root = useRef();
 	const set = ( i, notification ) =>
 		update( {
 			notifications: form.notifications.map( ( n, j ) =>
@@ -530,24 +622,7 @@ function NotificationsTab( { form, lang, update, onPreview, busy } ) {
 		update( {
 			notifications: [
 				...form.notifications,
-				{
-					name: __( 'Admin notification', 'barrio-suite' ),
-					recipients: '{{admin_email}}',
-					reply_to: null,
-					enabled: true,
-					attach_files: false,
-					conditions: null,
-					i18n: {
-						[ main ]: {
-							subject: __(
-								'New entry: {{form_title}}',
-								'barrio-suite'
-							),
-							heading: null,
-							body: '{{all_fields}}',
-						},
-					},
-				},
+				adminNotification( form.fields ),
 			],
 		} );
 	};
@@ -564,7 +639,7 @@ function NotificationsTab( { form, lang, update, onPreview, busy } ) {
 	];
 
 	return (
-		<div className="barrio-stack">
+		<div className="barrio-stack" ref={ root }>
 			<SectionHead
 				title={ __( 'Emails sent after each entry', 'barrio-suite' ) }
 			>
@@ -594,6 +669,9 @@ function NotificationsTab( { form, lang, update, onPreview, busy } ) {
 								( x, j ) => i !== j
 							),
 						} );
+						// Il focus era sul cestino, che sparisce: torna su Aggiungi.
+						root.current.querySelector( 'button' ).focus();
+						speak( __( 'Notification removed.', 'barrio-suite' ) );
 					} }
 				/>
 			) ) }
@@ -627,6 +705,9 @@ function NotificationCard( {
 	const set = ( key, optional ) => ( value ) =>
 		onChange( { ...n, [ key ]: orNull( optional, value ) } );
 	const props = { item: n, lang, onChange };
+	const title = n.name || __( 'Notification', 'barrio-suite' );
+	// Gli stessi comandi su ogni notifica: chi non vede la card sente di quale sono.
+	const ofThis = <span className="screen-reader-text">: { title }</span>;
 
 	return (
 		<div ref={ ref } className="barrio-scroll-target">
@@ -635,11 +716,16 @@ function NotificationCard( {
 				collapsible
 				defaultOpen={ open }
 				icon="email"
-				title={ n.name || __( 'Notification', 'barrio-suite' ) }
+				title={ title }
 				actions={
 					<>
 						<Toggle
-							label={ __( 'Active', 'barrio-suite' ) }
+							label={
+								<>
+									{ __( 'Active', 'barrio-suite' ) }
+									{ ofThis }
+								</>
+							}
 							disabled={ translating }
 							checked={ n.enabled }
 							onChange={ set( 'enabled' ) }
@@ -654,13 +740,15 @@ function NotificationCard( {
 							<span className="barrio-button__text">
 								{ __( 'Preview', 'barrio-suite' ) }
 							</span>
+							{ ofThis }
 						</button>
 						<button
 							type="button"
 							className="barrio-icon-button is-danger"
-							aria-label={ __(
-								'Remove notification',
-								'barrio-suite'
+							aria-label={ sprintf(
+								/* translators: %s: name of the item to remove, for example of a field. */
+								__( 'Remove %s', 'barrio-suite' ),
+								title
 							) }
 							disabled={ translating }
 							onClick={ onRemove }
@@ -683,7 +771,7 @@ function NotificationCard( {
 					<Text
 						label={ __( 'Send to', 'barrio-suite' ) }
 						help={ __(
-							'Addresses separated by commas; merge tags are allowed, like {{admin_email}} or {{email}}.',
+							'Addresses separated by commas or semicolons; merge tags are allowed, like {{admin_email}} or {{email}}.',
 							'barrio-suite'
 						) }
 						value={ n.recipients }

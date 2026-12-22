@@ -13,6 +13,7 @@ import {
 } from '../../../modules/analytics/assets/src/Analytics.js';
 import { CHATBOT } from '../../../modules/chatbot/assets/src/Chatbot.js';
 import { SEO } from '../../../modules/seo/assets/src/seo/SeoCard.js';
+import { changes } from '../admin/changes.js';
 import {
 	Card,
 	Icon,
@@ -68,8 +69,9 @@ const sum = ( points, names, key ) =>
 function Usage( { from, to, wait } ) {
 	const [ usage, setUsage ] = useState( null );
 	const [ notice, setNotice ] = useState( null );
+	const valid = from && to && from <= to;
 	useEffect( () => {
-		if ( ! from || ! to || from > to ) {
+		if ( ! valid ) {
 			return;
 		}
 		let current = true;
@@ -101,8 +103,22 @@ function Usage( { from, to, wait } ) {
 		};
 	}, [ from, to ] ); // eslint-disable-line react-hooks/exhaustive-deps -- wait cambia solo con il periodo, che cambia le date.
 
-	if ( notice ) {
-		return <Notice notice={ notice } />;
+	if ( ! valid || notice ) {
+		return (
+			<Notice
+				notice={
+					valid
+						? notice
+						: {
+								status: 'info',
+								message: __(
+									'Choose two dates, the second not before the first.',
+									'barrio-suite'
+								),
+							}
+				}
+			/>
+		);
 	}
 	const names = Object.keys( FEATURES );
 	const total = ( key ) => sum( usage.points, names, key );
@@ -326,11 +342,11 @@ export const aiLimitsSection = {
 	id: 'ai-limits',
 	load: () => apiFetch( { path: '/barrio/v1/ai/limits' } ),
 	value: ( data ) => data.limits,
-	save: ( draft ) =>
+	save: ( draft, saved ) =>
 		apiFetch( {
 			path: '/barrio/v1/ai/limits',
 			method: 'PUT',
-			data: draft,
+			data: changes( draft, saved ),
 		} ),
 	Cards: ( { data, draft, set } ) => (
 		<Card
@@ -359,7 +375,10 @@ export const aiLimitsSection = {
 				) }
 				value={ draft.general }
 				onChange={ ( text ) =>
-					set( { ...draft, general: Number( text ) } )
+					set( {
+						...draft,
+						general: '' === text ? '' : Number( text ),
+					} )
 				}
 			/>
 			{ data.features.map( ( feature ) => (

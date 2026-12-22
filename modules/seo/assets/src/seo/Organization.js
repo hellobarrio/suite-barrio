@@ -163,6 +163,10 @@ function OrganizationCards( { seo, lang, texts, setSeo, setText } ) {
 					<Fixed lang={ lang }>
 						<Select
 							label={ __( 'Type', 'barrio-suite' ) }
+							help={ __(
+								'A local business needs an address: without the one of the registered office in Company details, search engines read Organization.',
+								'barrio-suite'
+							) }
 							value={ o.type }
 							options={ seoData.organizations.map(
 								( value ) => ( {

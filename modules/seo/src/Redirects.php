@@ -2,9 +2,11 @@
 
 namespace BarrioSuite\Seo;
 
+use BarrioSuite\Content;
 use BarrioSuite\Database\Db;
 use BarrioSuite\Seo\Repository\RedirectRepository;
 use RuntimeException;
+use WP_Post;
 
 /**
  * I redirect nel sito, e quelli automatici quando cambia l'URL di un contenuto pubblicato o di un termine
@@ -49,7 +51,8 @@ final class Redirects {
 	}
 
 	/**
-	 * Il redirect di una richiesta: prima con la query string, poi senza, e allora la query passa alla destinazione.
+	 * Il redirect di una richiesta: prima con la query string, poi senza, e allora la query passa alla destinazione. Non
+	 * per la home, se la query chiede altro a WordPress (?s=, ?p=, ?feed=, un'anteprima): la home è il percorso di tutti.
 	 *
 	 * @return Redirect|null
 	 */
@@ -60,10 +63,21 @@ final class Redirects {
 			return null;
 		}
 		$redirect = RedirectRepository::find( $source );
+		$path     = explode( '?', $source, 2 )[0];
 		$query    = (string) wp_parse_url( $request_uri, PHP_URL_QUERY );
-		if ( null === $redirect && '' !== $query ) {
-			$redirect = RedirectRepository::find( explode( '?', $source, 2 )[0] );
-			if ( null !== $redirect && null !== $redirect['target'] ) {
+		// Prima della 1.0.0 la query di una sorgente si salvava codificata, com'era scritta.
+		if ( null === $redirect && str_contains( $query, '%' ) ) {
+			$redirect = RedirectRepository::find( "{$path}?{$query}" );
+		}
+		wp_parse_str( $query, $asked );
+		$asks = self::base() === $path && array_intersect( array_map( 'strval', array_keys( $asked ) ), $GLOBALS['wp']->public_query_vars );
+		if ( null === $redirect && '' !== $query && ! $asks ) {
+			$redirect = RedirectRepository::find( $path );
+			// WooCommerce ha già aggiunto il prodotto (?add-to-cart=): sulla pagina nuova lo aggiungerebbe un'altra volta.
+			if ( null !== $redirect && null !== self::local( $redirect['target'] ) && did_action( 'woocommerce_add_to_cart' ) ) {
+				$query = ltrim( remove_query_arg( 'add-to-cart', "?{$query}" ), '?' );
+			}
+			if ( null !== $redirect && null !== $redirect['target'] && '' !== $query ) {
 				// Prima del frammento: dopo il # la query non arriverebbe al server.
 				$parts              = explode( '#', $redirect['target'], 2 );
 				$parts[0]          .= ( str_contains( $parts[0], '?' ) ? '&' : '?' ) . $query;
@@ -75,15 +89,33 @@ final class Redirects {
 
 	// Un URL o un percorso come la sorgente di un redirect: senza dominio, decodificato, senza / finale (la radice resta /), con la query string.
 	public static function path( string $url ): string {
-		$parts = wp_parse_url( $url ) ?: [];
+		// Con due / all'inizio il primo pezzo del percorso sarebbe il dominio.
+		$parts = wp_parse_url( (string) preg_replace( '#^/{2,}#', '/', $url ) ) ?: [];
 		$path  = '/' . trim( rawurldecode( $parts['path'] ?? '' ), '/' );
-		return $path . ( empty( $parts['query'] ) ? '' : "?{$parts['query']}" );
+		$query = $parts['query'] ?? '';
+		$plain = rawurldecode( $query );
+		return $path . ( '' === $query ? '' : '?' . ( wp_is_valid_utf8( $plain ) ? $plain : $query ) );
+	}
+
+	// Il percorso del sito: /, o /blog se WordPress è in quella cartella.
+	public static function base(): string {
+		return self::path( (string) get_option( 'home' ) );
+	}
+
+	/**
+	 * La sorgente di un redirect scritta da una persona. Null se diventerebbe la home senza dirlo: l'indirizzo di un altro
+	 * sito senza un percorso (https://vecchio-sito.example), o un testo che non è un indirizzo.
+	 */
+	public static function source( string $written ): ?string {
+		$source = self::path( $written );
+		$home   = '/' === $written || ( null !== wp_parse_url( $written, PHP_URL_HOST ) && null !== self::local( $written ) );
+		return '/' !== $source || $home ? $source : null;
 	}
 
 	// Il percorso del sito a cui porta una destinazione; null per il 410 e fuori dal sito.
 	public static function local( ?string $target ): ?string {
 		$host = null === $target ? false : wp_parse_url( $target, PHP_URL_HOST );
-		return null === $host || wp_parse_url( home_url(), PHP_URL_HOST ) === $host ? self::path( (string) $target ) : null;
+		return null === $host || strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) === strtolower( (string) $host ) ? self::path( (string) $target ) : null;
 	}
 
 	/**
@@ -103,15 +135,26 @@ final class Redirects {
 		return false;
 	}
 
-	// pre_post_update: gli URL si leggono prima del salvataggio.
-	public static function before_post( int $post_id ): void {
-		self::$before[ "post_{$post_id}" ] = self::post_urls( $post_id );
+	// pre_post_update: gli URL si leggono prima del salvataggio. Quelli dei discendenti solo se cambiano con il suo.
+	public static function before_post( int $post_id, mixed $data ): void {
+		$post = get_post( $post_id );
+		$deep = ! $post || ! is_array( $data ) || ( $data['post_name'] ?? null ) !== $post->post_name || (int) ( $data['post_parent'] ?? -1 ) !== $post->post_parent;
+
+		self::$before[ "post_{$post_id}" ] = self::post_urls( $post_id, $deep );
 	}
 
 	// post_updated: dopo clean_post_cache, quindi con i nuovi URL.
 	public static function after_post( int $post_id ): void {
-		self::moved( self::$before[ "post_{$post_id}" ] ?? [], self::post_urls( $post_id ) );
+		$before = self::$before[ "post_{$post_id}" ] ?? [];
 		unset( self::$before[ "post_{$post_id}" ] );
+		self::moved( $before, $before ? self::post_urls( $post_id, count( $before ) > 1 ) : [] );
+	}
+
+	// transition_post_status: anche alla creazione e quando esce un contenuto programmato, che non passa da post_updated.
+	public static function published( string $status, string $previous, WP_Post $post ): void {
+		if ( 'publish' === $status && 'publish' !== $previous ) {
+			self::freed( self::post_urls( $post->ID, true ) );
+		}
 	}
 
 	// edit_terms: prima che cambino slug e genitore.
@@ -123,6 +166,11 @@ final class Redirects {
 	public static function after_term( int $term_id, int $tt_id, string $taxonomy ): void {
 		self::moved( self::$before[ "term_{$term_id}" ] ?? [], self::term_urls( $term_id, $taxonomy ) );
 		unset( self::$before[ "term_{$term_id}" ] );
+	}
+
+	// created_term.
+	public static function created_term( int $term_id, int $tt_id, string $taxonomy ): void {
+		self::freed( self::term_urls( $term_id, $taxonomy ) );
 	}
 
 	/**
@@ -138,51 +186,75 @@ final class Redirects {
 		$moved = array_filter( array_intersect_key( $before, $after ), static fn( string $from, int $id ): bool => $from !== $after[ $id ], ARRAY_FILTER_USE_BOTH );
 		foreach ( $moved as $id => $from ) {
 			$to = $after[ $id ];
-			Db::transaction(
-				static function () use ( $from, $to ): void {
-					$stale = RedirectRepository::find( self::path( $to ) );
-					if ( null !== $stale ) {
-						RedirectRepository::delete( $stale['id'] );
+			self::quietly(
+				static fn() => Db::transaction(
+					static function () use ( $from, $to ): void {
+						$stale = RedirectRepository::find( self::path( $to ) );
+						if ( null !== $stale ) {
+							RedirectRepository::delete( $stale['id'] );
+						}
+						$origin = (string) preg_replace( '#^((https?:)?//[^/]+).*#i', '$1', home_url() );
+						RedirectRepository::retarget( [ $from, untrailingslashit( $from ), $origin . $from, $origin . untrailingslashit( $from ) ], $to );
+						if ( null === RedirectRepository::find( self::path( $from ) ) ) {
+							RedirectRepository::create( self::path( $from ), $to, RedirectCode::MovedPermanently, null, true );
+						}
 					}
-					$origin = (string) preg_replace( '#^((https?:)?//[^/]+).*#i', '$1', home_url() );
-					RedirectRepository::retarget( [ $from, untrailingslashit( $from ), $origin . $from, $origin . untrailingslashit( $from ) ], $to );
-					if ( null === RedirectRepository::find( self::path( $from ) ) ) {
-						RedirectRepository::create( self::path( $from ), $to, RedirectCode::MovedPermanently, null, true );
-					}
-				}
+				)
 			);
 		}
-		// Un contenuto appena pubblicato su un indirizzo lasciato da un altro: il redirect automatico che parte da lì lo nasconderebbe.
-		$freed = 0;
-		foreach ( array_diff_key( $after, $before ) as $to ) {
-			$stale  = RedirectRepository::find( self::path( $to ) );
-			$freed += null !== $stale && $stale['is_auto'] ? RedirectRepository::delete( $stale['id'] ) : 0;
-		}
-		if ( $moved || $freed ) {
+		if ( $moved ) {
 			do_action( 'barrio_seo_changed', 'redirects' );
 		}
 	}
 
-	/** @return array<int, string> Gli URL relativi di un contenuto pubblicato e dei suoi discendenti, per ID. */
-	private static function post_urls( int $post_id ): array {
+	/**
+	 * Un contenuto o un termine nuovo su un indirizzo lasciato da un altro: il redirect automatico che parte da lì lo
+	 * nasconderebbe.
+	 *
+	 * @param array<int, string> $urls
+	 */
+	private static function freed( array $urls ): void {
+		$freed = 0;
+		foreach ( $urls as $url ) {
+			self::quietly(
+				static function () use ( $url, &$freed ): void {
+					$stale  = RedirectRepository::find( self::path( $url ) );
+					$freed += null !== $stale && $stale['is_auto'] ? RedirectRepository::delete( $stale['id'] ) : 0;
+				}
+			);
+		}
+		if ( $freed ) {
+			do_action( 'barrio_seo_changed', 'redirects' );
+		}
+	}
+
+	/**
+	 * Un errore del database (Db) non ferma il salvataggio di un contenuto: salta quel redirect.
+	 *
+	 * @template T
+	 * @param callable(): T $run
+	 * @return T|null
+	 */
+	private static function quietly( callable $run ): mixed {
+		try {
+			return $run();
+		} catch ( RuntimeException $e ) {
+			if ( WP_DEBUG ) {
+				error_log( "Barrio Suite, automatic redirects: {$e->getMessage()}" ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- solo con WP_DEBUG: il redirect mancante non si vedrebbe.
+			}
+			return null;
+		}
+	}
+
+	/** @return array<int, string> Gli URL relativi di un contenuto pubblicato e, con $deep, dei suoi discendenti, per ID. */
+	private static function post_urls( int $post_id, bool $deep ): array {
 		$post = get_post( $post_id );
 		if ( ! $post || 'publish' !== $post->post_status || ! isset( Module::post_types()[ $post->post_type ] ) || ! Settings::get()['auto_redirects'] ) {
 			return [];
 		}
-		$posts = [ $post ];
-		if ( is_post_type_hierarchical( $post->post_type ) ) {
-			$posts = array_merge(
-				$posts,
-				get_pages(
-					[
-						'child_of'  => $post_id,
-						'post_type' => $post->post_type,
-					]
-				) ?: []
-			);
-		}
-		$urls = [];
-		foreach ( $posts as $item ) {
+		$below = $deep && is_post_type_hierarchical( $post->post_type ) ? self::quietly( static fn(): array => Content::below( $post ) ) : null;
+		$urls  = [];
+		foreach ( [ $post, ...( $below ?? [] ) ] as $item ) {
 			$urls[ $item->ID ] = wp_make_link_relative( (string) get_permalink( $item ) );
 		}
 		return $urls;

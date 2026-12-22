@@ -1,7 +1,7 @@
 <?php
 
 // Carica WordPress con Barrio Suite e le sue estensioni (e WPGraphQL se WP_GRAPHQL è impostata, MCP Adapter se lo è
-// WP_MCP, ACF se WP_ACF ne dà il file, come advanced-custom-fields/acf.php).
+// WP_MCP, ACF se WP_ACF ne dà il file, come advanced-custom-fields/acf.php, Gutenberg e WooCommerce con WP_WOOCOMMERCE).
 
 require dirname( __DIR__ ) . '/vendor/autoload.php'; // wp-phpunit imposta qui WP_PHPUNIT__DIR.
 
@@ -19,6 +19,11 @@ tests_add_filter(
 		}
 		if ( getenv( 'WP_ACF' ) ) {
 			require WP_PLUGIN_DIR . '/' . getenv( 'WP_ACF' );
+		}
+		if ( getenv( 'WP_WOOCOMMERCE' ) ) {
+			require WP_PLUGIN_DIR . '/gutenberg/gutenberg.php';
+			require WP_PLUGIN_DIR . '/woocommerce/woocommerce.php';
+			tests_add_filter( 'setup_theme', [ 'WC_Install', 'install' ] );
 		}
 		require dirname( __DIR__ ) . '/barrio-suite.php';
 		// Inerti finché un test non simula i filtri di WPML (WpmlTest) o non le configura.

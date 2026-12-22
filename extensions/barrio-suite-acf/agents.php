@@ -37,8 +37,12 @@ const BARRIO_ACF_DATES = [
 
 function barrio_acf_agents_boot(): void {
 	add_action( 'rest_api_init', 'barrio_acf_agents_rest' );
-	add_action( 'rest_api_init', 'barrio_acf_structure_rest' );
 	add_filter( 'barrio_agents_rows', 'barrio_acf_agents_rows' );
+	// Le funzioni della struttura sono di ACF 6.1.
+	if ( ! function_exists( 'acf_import_internal_post_type' ) ) {
+		return;
+	}
+	add_action( 'rest_api_init', 'barrio_acf_structure_rest' );
 	add_filter( 'barrio_agents_rows', 'barrio_acf_structure_rows' );
 	add_filter(
 		'barrio_agents_groups',
@@ -67,7 +71,7 @@ function barrio_acf_agents_rows( array $rows ): array {
 	$rows['content-update']['args'][]       = 'barrio_acf';
 	$rows['content-update']['description'] .= ' ' . __( 'The values of the ACF fields go in barrio_acf, only the ones to change.', 'barrio-suite-acf' );
 	// L'editor di ACF controlla i campi a ogni salvataggio di ciò che è online, non delle bozze.
-	$rows['content-update']['check']  = static fn( array $input ): ?WP_Error => Abilities::draft( (int) $input['id'] ) ? null : barrio_acf_agents_check( (int) $input['id'], (array) ( $input['barrio_acf'] ?? [] ) );
+	$rows['content-update']['check']  = static fn( array $input ): ?WP_Error => barrio_acf_agents_still( (int) $input['id'], (array) ( $input['barrio_acf'] ?? [] ) ) ?? ( Abilities::draft( (int) $input['id'] ) ? null : barrio_acf_agents_check( (int) $input['id'], (array) ( $input['barrio_acf'] ?? [] ) ) );
 	$rows['content-publish']['check'] = static fn( array $input ): ?WP_Error => barrio_acf_agents_check( (int) $input['id'] );
 	$usage                            = $rows['media-usage']['execute'];
 	$rows['media-usage']['execute']   = static fn( array $input ): mixed => barrio_acf_agents_usage( $usage( $input ) );
@@ -248,6 +252,69 @@ function barrio_acf_agents_groups( array $filter ): array {
  */
 function barrio_acf_agents_fields( string $type, int $id ): array {
 	return array_merge( ...array_column( barrio_acf_agents_groups( $id ? [ 'post_id' => $id ] : [ 'post_type' => $type ] ), 'fields' ) );
+}
+
+/**
+ * ACF scrive le righe per posizione, e le password, che l'AI non vede, restano dov'erano: con una riga tolta, aggiunta o
+ * spostata finirebbero in quella sbagliata. Solo per l'AI: Annulla rimette le righe di prima.
+ *
+ * @param array<string, mixed> $values
+ */
+function barrio_acf_agents_still( int $id, array $values ): ?WP_Error {
+	$old = $values ? barrio_acf_agents_values( [ 'id' => $id ] ) : null;
+	foreach ( null === $old ? [] : acf_get_field_groups( [ 'post_id' => $id ] ) as $group ) {
+		/** @var array<string, mixed> $field */
+		foreach ( acf_get_fields( $group ) as $field ) {
+			if ( barrio_acf_agents_moved( $field, $old[ $field['name'] ] ?? null, $values[ $field['name'] ] ?? null ) ) {
+				/* translators: %s: the name of a field. */
+				return new WP_Error( 'barrio_acf_rows', sprintf( __( 'The rows of %s have passwords inside, which you do not see and would end up in the wrong row: change the values of the rows, all in the same order, but do not add, remove or move any. Who edits the content can do it in the editor.', 'barrio-suite-acf' ), $field['name'] ), [ 'status' => 400 ] );
+			}
+		}
+	}
+	return null;
+}
+
+/**
+ * Se $now toglie, aggiunge o sposta delle righe di $old che hanno dentro una password, anche in un gruppo o in altre
+ * righe. Le righe si riempiono e si svuotano tutte insieme.
+ *
+ * @param array<string, mixed> $field Come lo dà ACF, con le password.
+ */
+function barrio_acf_agents_moved( array $field, mixed $old, mixed $now ): bool {
+	if ( ! $old || ! $now || ! is_array( $old ) || ! is_array( $now ) || ! barrio_acf_agents_secret( $field ) ) {
+		return false;
+	}
+	[ $old, $now ] = in_array( $field['type'], [ 'repeater', 'flexible_content' ], true ) ? [ array_values( $old ), array_values( $now ) ] : [ [ $old ], [ $now ] ];
+	if ( count( $old ) !== count( $now ) ) {
+		return true;
+	}
+	foreach ( $now as $i => $row ) {
+		// Una riga può avere solo i campi da cambiare.
+		$same = array_filter( $old, static fn( mixed $was ): bool => array_intersect_key( (array) $was, (array) $row ) == $row ); // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- senza l'ordine delle chiavi, e con i numeri anche come testo.
+		$kind = $row['acf_fc_layout'] ?? null;
+		if ( ( $same && ! isset( $same[ $i ] ) ) || ( $old[ $i ]['acf_fc_layout'] ?? null ) !== $kind ) {
+			return true;
+		}
+		$layout = array_column( $field['layouts'] ?? [], null, 'name' )[ $kind ] ?? $field;
+		foreach ( $layout['sub_fields'] ?? [] as $inside ) {
+			if ( barrio_acf_agents_moved( $inside, $old[ $i ][ $inside['name'] ] ?? null, $row[ $inside['name'] ] ?? null ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/** @param array<string, mixed> $field */
+function barrio_acf_agents_secret( array $field ): bool {
+	foreach ( [ $field['sub_fields'] ?? [], ...array_column( $field['layouts'] ?? [], 'sub_fields' ) ] as $fields ) {
+		foreach ( $fields as $inside ) {
+			if ( 'password' === $inside['type'] || barrio_acf_agents_secret( $inside ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 /**
@@ -453,6 +520,8 @@ function barrio_acf_structure_rows( array $rows ): array {
 			'route'       => '/barrio/v1/acf',
 			'method'      => 'POST',
 			'undo'        => 'trash',
+			// Un tipo o una tassonomia ha subito menu e indirizzi, un gruppo di campi è subito nell'editor.
+			'live'        => true,
 			'idempotent'  => false,
 			'object'      => ObjectType::Post,
 		],

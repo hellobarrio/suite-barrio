@@ -29,6 +29,7 @@ final class BannersTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- il server REST di WordPress.
 		wp_dequeue_style( 'barrio-banners' );
 		parent::tear_down();
+		self::flush_cache();
 		wp_roles()->for_site();
 	}
 
@@ -122,7 +123,7 @@ final class BannersTest extends WP_UnitTestCase {
 		$id   = $this->create();
 		$page = get_permalink( self::factory()->post->create( [ 'post_type' => 'page' ] ) );
 
-		$this->assertStringContainsString( '<div class="barrio-banner__body" tabindex="0"><span class="barrio-banner__track"><span class="barrio-banner__text">Saldi</span>', $this->page( $page ), 'Without a link it still takes the focus, which stops the text.' );
+		$this->assertStringContainsString( '<div class="barrio-banner__body"><span class="barrio-banner__track"><span class="barrio-banner__text">Saldi</span>', $this->page( $page ) );
 		$this->assertTrue( wp_style_is( 'barrio-banners' ) );
 		$this->lang = 'en';
 		$this->assertStringContainsString( '<a class="barrio-banner__body" href="/en/sale/"><span class="barrio-banner__track"><span class="barrio-banner__text">Sale</span>', $this->page( home_url( '/' ) ) );
@@ -238,6 +239,18 @@ final class BannersTest extends WP_UnitTestCase {
 			],
 			$this->attributes( $html, 'a' )
 		);
+		$this->assertSame(
+			[
+				'aria-label'  => 'Pause',
+				'class'       => 'barrio-banner__pause',
+				'data-resume' => 'Resume',
+				'hidden'      => true,
+				'type'        => 'button',
+			],
+			$this->attributes( $html, 'button' ),
+			'Shown by the script, only when the text scrolls.'
+		);
+		$this->assertStringContainsString( '="0 0 24 24"', $html, 'wp_kses() keeps the icons.' );
 		$this->assertSame( 1, substr_count( $html, 'Saldi estivi' ), 'The copies of the scrolling text are added by the script, hidden from screen readers.' );
 	}
 

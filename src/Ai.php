@@ -306,6 +306,15 @@ final class Ai {
 	}
 
 	/**
+	 * @param array<string, mixed>|WP_Error $answer La risposta di ask().
+	 * @return array{int, int} I token in ingresso e in uscita, anche di una risposta vuota o troncata (empty()).
+	 */
+	public static function used( array|WP_Error $answer ): array {
+		$data = is_wp_error( $answer ) ? (array) $answer->get_error_data() : $answer;
+		return [ (int) ( $data['input'] ?? 0 ), (int) ( $data['output'] ?? 0 ) ];
+	}
+
+	/**
 	 * Il ragionamento più basso che il modello $model (vuoto: quello scelto) accetta, da mettere in generationConfig, per
 	 * un compito che non ne chiede molto: senza, i pensieri sono la parte più cara e più lenta di una risposta. Gemini 2.5
 	 * vuole un budget (512 va bene per Pro, Flash e Flash-Lite), i successivi un livello (LOW c'è in tutti, MINIMAL non
@@ -422,7 +431,7 @@ final class Ai {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 			$temp = wp_tempnam( 'barrio-ai' );
 			// Prestazioni trasformerebbe il JPEG in WebP o AVIF: questa copia resta JPEG.
-			$jpeg  = static fn( array $formats ): array => array_diff_key( $formats, [ 'image/jpeg' => true ] );
+			$jpeg  = static fn( mixed $formats ): mixed => is_array( $formats ) ? array_diff_key( $formats, [ 'image/jpeg' => true ] ) : $formats;
 			add_filter( 'image_editor_output_format', $jpeg, PHP_INT_MAX );
 			$saved = $editor->save( $temp, 'image/jpeg' );
 			remove_filter( 'image_editor_output_format', $jpeg, PHP_INT_MAX );
@@ -475,14 +484,15 @@ final class Ai {
 	}
 
 	/**
-	 * Bloccata dai filtri di sicurezza o troncata: il motivo è in blockReason o finishReason.
+	 * Bloccata dai filtri di sicurezza o troncata: il motivo è in blockReason o finishReason. I token si pagano lo stesso,
+	 * e sono nei dati dell'errore.
 	 *
 	 * @param array<string, mixed> $body
 	 */
 	private static function empty( array $body ): WP_Error {
 		$reason = (string) ( $body['promptFeedback']['blockReason'] ?? $body['candidates'][0]['finishReason'] ?? '' );
 		/* translators: %s: reason given by Google, for example SAFETY or MAX_TOKENS. */
-		return new WP_Error( 'barrio_ai_empty', sprintf( __( 'Google returned no text (%s). Try again, or choose another model.', 'barrio-suite' ), $reason ), [ 'status' => 502 ] );
+		return new WP_Error( 'barrio_ai_empty', sprintf( __( 'Google returned no text (%s). Try again, or choose another model.', 'barrio-suite' ), $reason ), self::tokens( $body ) + [ 'status' => 502 ] );
 	}
 
 	/**
@@ -509,7 +519,7 @@ final class Ai {
 	}
 
 	/**
-	 * GET senza $body, POST con, con il token del service account.
+	 * GET senza $body, POST con, con il token del service account. Nei dati dell'errore il codice HTTP di Google (code).
 	 *
 	 * @param array<string, mixed>|null $body
 	 * @return array<string, mixed>|WP_Error
@@ -545,7 +555,7 @@ final class Ai {
 			// Per esempio l'API di Vertex AI non attiva nel progetto, o il ruolo che manca al service account.
 			$message = is_array( $json ) ? (string) ( $json['error']['message'] ?? '' ) : '';
 			/* translators: 1: HTTP status code, 2: error message from Google. */
-			return new WP_Error( 'barrio_ai_http', trim( sprintf( __( 'Google answered with error %1$d. %2$s', 'barrio-suite' ), $code, $message ) ), [ 'status' => 502 ] );
+			return new WP_Error( 'barrio_ai_http', trim( sprintf( __( 'Google answered with error %1$d. %2$s', 'barrio-suite' ), $code, $message ) ), compact( 'code' ) + [ 'status' => 502 ] );
 		}
 		return $json;
 	}

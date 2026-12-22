@@ -156,11 +156,14 @@ final class Editor {
 		$context  = [
 			'lang'        => I18n::current(),
 			'ai'          => Ai::is_ready(),
+			// L'altro plugin SEO che scrive l'head al posto del modulo.
+			'rival'       => Module::outputs() ? null : Module::rival(),
 			'site'        => [
 				'name'      => Meta::text( get_bloginfo( 'name' ) ),
 				'separator' => $settings['title']['separator'],
 				'order'     => $settings['title']['order'],
 				'home'      => home_url( '/' ),
+				'front'     => Meta::home_title(),
 			],
 			'description' => Meta::default_description(),
 			'image'       => (int) $settings['default_image'],

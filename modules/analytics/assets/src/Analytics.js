@@ -11,6 +11,7 @@ import {
 } from '@wordpress/element';
 import { __, _x, sprintf } from '@wordpress/i18n';
 
+import { changes } from '../../../../assets/src/admin/changes.js';
 import {
 	Bar,
 	Card,
@@ -183,14 +184,15 @@ export const daysBefore = ( date, days ) => {
 };
 
 /**
- * GET /analytics/report, una richiesta per parte, tutte insieme (Module::PARTS): { report } con le parti arrivate,
- * { notice } con un errore, {} mentre si carica. Senza query non chiama Google.
+ * GET /analytics/report, una richiesta per parte, tutte insieme (Module::PARTS): report con le parti arrivate, notice
+ * con l'ultimo errore, che non toglie le altre parti, e left, le richieste senza risposta: a 0 una parte che manca non
+ * arriva più. Senza query non chiama Google.
  *
  * @param {Object|null} query period, e from e to con custom.
  * @param {string}      parts Le parti, separate da spazi.
  */
 function useReport( query, parts = 'numbers trend lists people' ) {
-	const [ state, setState ] = useState( {} );
+	const [ state, setState ] = useState( { left: 1 } );
 	const path =
 		query &&
 		`/barrio/v1/analytics/report?${ new URLSearchParams( query ) }`;
@@ -199,38 +201,36 @@ function useReport( query, parts = 'numbers trend lists people' ) {
 			return;
 		}
 		let current = true;
-		setState( {} );
+		const all = parts.split( ' ' );
+		setState( { left: all.length } );
 		// Mentre si scrive una data di Personalizzato parte una sola richiesta.
 		const timer = setTimeout(
 			() =>
-				parts.split( ' ' ).forEach( ( part ) =>
+				all.forEach( ( part ) =>
 					apiFetch( { path: `${ path }&part=${ part }` } )
+						.then( ( data ) => ( { data } ) )
+						.catch( ( error ) => ( {
+							notice: {
+								status: 'error',
+								message: errorMessage( error ),
+							},
+						} ) )
 						.then(
-							( data ) =>
+							( { data, notice } ) =>
 								current &&
-								setState( ( { report, notice } ) =>
-									notice
-										? { notice }
-										: {
-												report: {
-													...report,
-													...data,
-													thresholded:
-														report?.thresholded ||
-														data.thresholded,
-												},
+								setState( ( now ) => ( {
+									left: now.left - 1,
+									notice: notice ?? now.notice,
+									report: data
+										? {
+												...now.report,
+												...data,
+												thresholded:
+													now.report?.thresholded ||
+													data.thresholded,
 											}
-								)
-						)
-						.catch(
-							( error ) =>
-								current &&
-								setState( {
-									notice: {
-										status: 'error',
-										message: errorMessage( error ),
-									},
-								} )
+										: now.report,
+								} ) )
 						)
 				),
 			path.includes( 'period=custom' ) ? 400 : 0
@@ -390,6 +390,8 @@ export function Chart( { trend, height = 240, series = SERIES } ) {
 			</ul>
 			{ width > 0 && (
 				<svg
+					// Il tempo va da sinistra a destra anche in arabo.
+					style={ { direction: 'ltr' } }
 					width={ width }
 					height={ height }
 					role="slider"
@@ -544,10 +546,13 @@ export function Chart( { trend, height = 240, series = SERIES } ) {
  * @param {string}                  props.icon
  * @param {string}                  props.title
  * @param {string}                  props.metric Cosa contano i numeri.
- * @param {Array}                   props.rows   { name, value, url? }; undefined mentre si caricano.
+ * @param {Array}                   props.rows   { name, value, url? }; undefined mentre si caricano, null se non arrivano.
  * @param {(row: Object) => Object} props.name   Il testo di una riga.
  */
 function List( { icon, title, metric, rows, name } ) {
+	if ( null === rows ) {
+		return null;
+	}
 	const max = Math.max( 1, ...( rows ?? [] ).map( ( row ) => row.value ) );
 	return (
 		<Card
@@ -646,52 +651,56 @@ function Setup( { missing } ) {
 	);
 }
 
-// Numeri, andamento ed elenchi del periodo; le card ci sono subito, i dati quando arrivano.
-function Report( { report } ) {
+// Numeri, andamento ed elenchi del periodo; le card ci sono subito, i dati quando arrivano. Finite le richieste (left)
+// una parte che manca non si mostra: l'errore è nell'avviso.
+function Report( { report, left } ) {
+	const rows = ( key ) => report?.[ key ] ?? ( left ? undefined : null );
 	return (
 		<>
 			<Numbers numbers={ report?.numbers } compare />
-			<Card icon="chart-line" title={ __( 'Trend', 'barrio-suite' ) }>
-				{ report?.trend ? (
-					<Chart trend={ report.trend } />
-				) : (
-					<Loading />
-				) }
-			</Card>
+			{ null !== rows( 'trend' ) && (
+				<Card icon="chart-line" title={ __( 'Trend', 'barrio-suite' ) }>
+					{ report?.trend ? (
+						<Chart trend={ report.trend } />
+					) : (
+						<Loading />
+					) }
+				</Card>
+			) }
 			<div className="barrio-lists">
 				<List
 					icon="admin-page"
 					title={ __( 'Most viewed pages', 'barrio-suite' ) }
 					metric={ __( 'Views', 'barrio-suite' ) }
-					rows={ report?.pages }
+					rows={ rows( 'pages' ) }
 					name={ pageName }
 				/>
 				<List
 					icon="randomize"
 					title={ __( 'Channels', 'barrio-suite' ) }
 					metric={ __( 'Sessions', 'barrio-suite' ) }
-					rows={ report?.channels }
+					rows={ rows( 'channels' ) }
 					name={ ( row ) => CHANNELS[ row.name ] ?? row.name }
 				/>
 				<List
 					icon="admin-links"
 					title={ __( 'Sources', 'barrio-suite' ) }
 					metric={ __( 'Sessions', 'barrio-suite' ) }
-					rows={ report?.sources }
+					rows={ rows( 'sources' ) }
 					name={ ( row ) => source( row.name ) }
 				/>
 				<List
 					icon="admin-site-alt3"
 					title={ __( 'Countries', 'barrio-suite' ) }
 					metric={ __( 'Users', 'barrio-suite' ) }
-					rows={ report?.countries }
+					rows={ rows( 'countries' ) }
 					name={ ( row ) => country( row.name ) }
 				/>
 				<List
 					icon="groups"
 					title={ __( 'New and returning', 'barrio-suite' ) }
 					metric={ __( 'Users', 'barrio-suite' ) }
-					rows={ report?.visitors }
+					rows={ rows( 'visitors' ) }
 					name={ ( row ) =>
 						VISITORS[ row.name ] ?? __( 'Unknown', 'barrio-suite' )
 					}
@@ -700,7 +709,7 @@ function Report( { report } ) {
 					icon="smartphone"
 					title={ __( 'Devices', 'barrio-suite' ) }
 					metric={ __( 'Users', 'barrio-suite' ) }
-					rows={ report?.devices }
+					rows={ rows( 'devices' ) }
 					name={ ( row ) => DEVICES[ row.name ] ?? row.name }
 				/>
 			</div>
@@ -743,7 +752,7 @@ export function Overview() {
 				? { period, ...dates }
 				: null;
 	}
-	const { report, notice } = useReport( query );
+	const { report, notice, left } = useReport( query );
 
 	return (
 		<div className="barrio-stack">
@@ -784,31 +793,49 @@ export function Overview() {
 					/>
 				</div>
 			) }
-			<Notice notice={ notice } />
-			{ ! missing && ! notice && <Report report={ report } /> }
+			{ ! missing && ! query && (
+				<Notice
+					notice={ {
+						status: 'warning',
+						message: __(
+							'Choose a start and an end date from 2019 to yesterday, the end not before the start.',
+							'barrio-suite'
+						),
+					} }
+				/>
+			) }
+			<Notice notice={ query && notice } />
+			{ query && ( report || left > 0 ) && (
+				<Report report={ report } left={ left } />
+			) }
 		</div>
 	);
 }
 
 // Il widget della Bacheca di WordPress (widget.js): numeri, con il confronto, e andamento degli ultimi 28 giorni.
 export function Widget() {
-	const { report, notice } = useReport( { period: '28' }, 'numbers trend' );
+	const { report, notice, left } = useReport(
+		{ period: '28' },
+		'numbers trend'
+	);
 	return (
 		<div className="barrio-admin barrio-widget">
 			<p className="barrio-note">
 				{ __( 'Last 28 days', 'barrio-suite' ) }
 			</p>
 			<Notice notice={ notice } />
-			{ ! notice && (
+			{ ( report || left > 0 ) && (
 				<>
 					<Numbers numbers={ report?.numbers } compare />
-					<div className="barrio-widget__chart">
-						{ report?.trend ? (
-							<Chart trend={ report.trend } height={ 160 } />
-						) : (
-							<Loading />
-						) }
-					</div>
+					{ ( report?.trend || left > 0 ) && (
+						<div className="barrio-widget__chart">
+							{ report?.trend ? (
+								<Chart trend={ report.trend } height={ 160 } />
+							) : (
+								<Loading />
+							) }
+						</div>
+					) }
 				</>
 			) }
 			<a className="barrio-button" href="admin.php?page=barrio-analytics">
@@ -936,11 +963,11 @@ export const analyticsSection = {
 		property,
 		replace_dashboard: replace,
 	} ),
-	save: ( draft ) =>
+	save: ( draft, saved ) =>
 		apiFetch( {
 			path: '/barrio/v1/analytics',
 			method: 'PUT',
-			data: draft,
+			data: changes( draft, saved ),
 		} ),
 	Cards: ( { data, draft, set, onNotice } ) => (
 		<>

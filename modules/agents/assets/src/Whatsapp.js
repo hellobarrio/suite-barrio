@@ -14,6 +14,7 @@ import {
 	Notice,
 	Text,
 	errorMessage,
+	idle,
 } from '../../../../assets/src/admin/ui.js';
 
 const PATH = '/barrio/v1/whatsapp/link';
@@ -134,6 +135,17 @@ function WhatsappCard( { data, draft, set, onData, onNotice } ) {
 					</>
 				) }
 			</div>
+			{ data.proxy && (
+				<Notice
+					notice={ {
+						status: 'warning',
+						message: __(
+							'PHP does not know that this site is in https, usually because of a proxy: the requests of the router are refused. Make the server pass HTTPS to PHP, or set it in wp-config.php from X-Forwarded-Proto.',
+							'barrio-suite'
+						),
+					} }
+				/>
+			) }
 			{ ! connected && (
 				<Text
 					label={ __( 'Connection key', 'barrio-suite' ) }
@@ -284,8 +296,7 @@ export function WhatsappChat( { onError } ) {
 					<button
 						type="button"
 						className="barrio-button"
-						disabled={ busy }
-						onClick={ () => send( status.pending.phone ) }
+						{ ...idle( busy, () => send( status.pending.phone ) ) }
 					>
 						<Icon name="arrow-right-alt" />
 						<span className="barrio-button__text">
@@ -356,7 +367,7 @@ export function WhatsappChat( { onError } ) {
 							<button
 								type="submit"
 								className="barrio-button is-primary"
-								disabled={ busy }
+								{ ...idle( busy ) }
 							>
 								<Icon name="whatsapp" />
 								<span className="barrio-button__text">

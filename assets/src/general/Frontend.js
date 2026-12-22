@@ -12,6 +12,7 @@ import {
 	Notice,
 	Text,
 	errorMessage,
+	idle,
 } from '../admin/ui.js';
 
 // Senza tag rimanda quelli in sospeso. Poi la card rilegge quanti ne restano.
@@ -68,8 +69,7 @@ function Clear( { dirty, onNotice, onData } ) {
 				<button
 					type="button"
 					className="barrio-button"
-					disabled={ busy || dirty || ! tags.trim() }
-					onClick={ clear }
+					{ ...idle( busy || dirty || ! tags.trim(), clear ) }
 				>
 					<Icon name="update" />
 					<span className="barrio-button__text">
@@ -89,13 +89,12 @@ function Retry( { dirty, onNotice, onData } ) {
 		<button
 			type="button"
 			className="barrio-button"
-			disabled={ busy || dirty }
-			onClick={ () => {
+			{ ...idle( busy || dirty, () => {
 				setBusy( true );
 				send( '', { onNotice, onData } ).finally( () =>
 					setBusy( false )
 				);
-			} }
+			} ) }
 		>
 			<Icon name="update" />
 			<span className="barrio-button__text">
@@ -106,6 +105,10 @@ function Retry( { dirty, onNotice, onData } ) {
 		</button>
 	);
 }
+
+// http verso un host che non è di questo computer né di una rete di sviluppo.
+const insecure =
+	/^\s*http:\/\/(?!(localhost|127\.[\d.]+|\[::1\]|[^/:]+\.(localhost|local|test))([:/]|\s*$))/i;
 
 // Indirizzo, token e i tag in sospeso, nella card e nella messa online.
 function Fields( { data, draft, set, dirty, onData, onNotice } ) {
@@ -121,6 +124,17 @@ function Fields( { data, draft, set, dirty, onData, onNotice } ) {
 				value={ draft.url }
 				onChange={ ( url ) => set( { ...draft, url } ) }
 			/>
+			{ insecure.test( draft.url ) && (
+				<Notice
+					notice={ {
+						status: 'warning',
+						message: __(
+							'With http the token travels unencrypted, and anyone on the way can read it: use an https address.',
+							'barrio-suite'
+						),
+					} }
+				/>
+			) }
 			<Text
 				label={ __( 'Revalidation token', 'barrio-suite' ) }
 				help={ __(

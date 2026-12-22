@@ -77,15 +77,36 @@ export const withChoices = ( field, lang, rows ) => ( {
 	},
 } );
 
+// Con un alfabeto diverso dal latino toValue non lascia niente: "option". 255 è il limite del server.
+const choiceBase = ( label ) =>
+	label.trim() ? toValue( label ).slice( 0, 250 ) || 'option' : '';
+
+// Il valore di una scelta dalla sua etichetta, diverso da quelli delle altre (others): si, si_2…
+export function choiceValue( label, others = [] ) {
+	const base = choiceBase( label );
+	let value = base;
+	for ( let n = 2; value && others.includes( value ); n++ ) {
+		value = `${ base }_${ n }`;
+	}
+	return value;
+}
+
 // Finché il valore è quello ricavato dall'etichetta, la segue; non dopo il salvataggio (saved),
 // perché registrazioni e condizioni usano il vecchio.
-export const renameChoice = ( row, label, saved = [] ) => ( {
-	label,
-	value:
-		row.value === toValue( row.label ) && ! saved.includes( row.value )
-			? toValue( label )
-			: row.value,
-} );
+export function renameChoice( row, label, saved = [], others = [] ) {
+	const base = choiceBase( row.label );
+	const derived =
+		row.value === base ||
+		( row.value.startsWith( `${ base }_` ) &&
+			/^\d+$/.test( row.value.slice( base.length + 1 ) ) );
+	return {
+		label,
+		value:
+			derived && ! saved.includes( row.value )
+				? choiceValue( label, others )
+				: row.value,
+	};
+}
 
 // Le scelte di un preset. Con intl i nomi li dà il browser, nella lingua principale del form.
 export function presetRows( { choices, intl }, lang ) {
@@ -194,6 +215,123 @@ export const ruleFields = ( fields, main ) =>
 			label: plainLabel( f, main, main ),
 			choices: f.config.choices ? choiceRows( f, main ) : null,
 		} ) );
+
+// Il segnaposto del primo campo email, dove rispondere a chi ha compilato.
+export const emailTag = ( fields ) => {
+	const field = fields.find( ( f ) => 'email' === f.type );
+	return field ? `{{${ field.key }}}` : null;
+};
+
+// "Rispondi a" segue il primo campo email quando nasce, cambia chiave o sparisce; ciò che l'utente ha
+// scelto resta, e una notifica a chi ha compilato non risponde a lui stesso.
+export function followEmail( notifications, before, after ) {
+	const old = emailTag( before );
+	if ( old && after.some( ( f ) => old === `{{${ f.key }}}` ) ) {
+		return notifications;
+	}
+	const tag = emailTag( after );
+	return notifications.map( ( n ) =>
+		( n.reply_to ?? null ) === old && ! n.recipients.includes( tag )
+			? { ...n, reply_to: tag }
+			: n
+	);
+}
+
+// Cosa compila il browser in un campo di testo (WCAG 1.3.5), per le sole etichette certe.
+const AUTOFILL = {
+	nome: 'name',
+	name: 'name',
+	nome_e_cognome: 'name',
+	full_name: 'name',
+	first_name: 'given-name',
+	cognome: 'family-name',
+	last_name: 'family-name',
+	surname: 'family-name',
+	azienda: 'organization',
+	company: 'organization',
+	cap: 'postal-code',
+	zip: 'postal-code',
+	postal_code: 'postal-code',
+	citta: 'address-level2',
+	city: 'address-level2',
+};
+
+const suggestions = ( fields, main ) => {
+	const tokens = fields.map( ( f ) =>
+		'text' === f.type
+			? AUTOFILL[ toValue( f.i18n[ main ].label ) ]
+			: undefined
+	);
+	// Con il cognome in un campo suo, "Nome" è solo il nome.
+	return tokens.map( ( token ) =>
+		'name' === token && tokens.includes( 'family-name' )
+			? 'given-name'
+			: token
+	);
+};
+
+// I campi dopo una modifica (gli stessi, nello stesso ordine): finché autocomplete è quello proposto
+// segue l'etichetta, scelto o tolto a mano resta.
+export function withAutofill( before, after, main ) {
+	const old = suggestions( before, main );
+	return suggestions( after, main ).map( ( token, i ) => {
+		const { autocomplete, ...config } = after[ i ].config;
+		return token === autocomplete ||
+			autocomplete !== before[ i ].config.autocomplete ||
+			autocomplete !== old[ i ]
+			? after[ i ]
+			: {
+					...after[ i ],
+					config: token ? { ...config, autocomplete: token } : config,
+				};
+	} );
+}
+
+// Ciò che il server rifiuterebbe con il percorso del parametro ("i18n[it][submit_label] deve avere…"):
+// un codice, che Builder.js trasforma in una frase, con il campo o la notifica.
+export function formProblem( form, main ) {
+	if ( ! form.title.trim() ) {
+		return { code: 'title' };
+	}
+	const keys = form.fields.map( ( f ) => f.key );
+	for ( const [ i, field ] of form.fields.entries() ) {
+		const key = keyProblem(
+			field.key,
+			keys.filter( ( other, j ) => i !== j )
+		);
+		if ( key ) {
+			return { code: `key_${ key }`, field };
+		}
+		const choices = field.config.choices ?? [];
+		if ( choices.includes( '' ) ) {
+			return { code: 'choice_empty', field };
+		}
+		const value = choices.find( ( x, j ) => choices.indexOf( x ) !== j );
+		if ( value ) {
+			return { code: 'choice_taken', field, value };
+		}
+	}
+	if ( ! form.i18n[ main ].submit_label?.trim() ) {
+		return { code: 'submit' };
+	}
+	if (
+		Object.values( form.i18n ).some(
+			( { success_url: url } ) => url && ! /^(\/|https?:\/\/)/.test( url )
+		)
+	) {
+		return { code: 'url' };
+	}
+	for ( const [ i, n ] of form.notifications.entries() ) {
+		const code =
+			( ! n.name.trim() && 'notification_name' ) ||
+			( ! n.recipients.trim() && 'recipients' ) ||
+			( ! n.i18n[ main ].subject?.trim() && 'subject' );
+		if ( code ) {
+			return { code, name: n.name, number: i + 1 };
+		}
+	}
+	return null;
+}
 
 // Il form come testo, con le chiavi in ordine: togliere un testo e riscriverlo uguale lo rimette in
 // fondo all'oggetto, e non è una modifica.

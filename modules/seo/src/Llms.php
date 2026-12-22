@@ -2,6 +2,7 @@
 
 namespace BarrioSuite\Seo;
 
+use BarrioSuite\Content;
 use BarrioSuite\I18n;
 use WP;
 use WP_Post;
@@ -33,13 +34,14 @@ final class Llms {
 
 	/**
 	 * Il testo dalla cache, con il momento in cui è stato generato. Una copia per indirizzo del sito, perché
-	 * l'estensione WPGraphQL porta i link sul frontend headless (barrio_seo_url) e WordPress no.
+	 * l'estensione WPGraphQL porta i link sul frontend headless (barrio_seo_url) e WordPress no, e per versione del
+	 * plugin: una precedente poteva contenere testi riservati.
 	 *
 	 * @return array{text: string, time: int}
 	 */
 	public static function get( bool $full ): array {
 		$key   = $full ? 'barrio_seo_llms_full' : 'barrio_seo_llms';
-		$home  = Meta::url( home_url( '/' ) );
+		$home  = Meta::url( home_url( '/' ) ) . ' ' . BARRIO_SUITE_VERSION;
 		$cache = get_transient( $key );
 		$cache = is_array( $cache ) ? $cache : [];
 		// Al più un giorno, per ciò che cambia senza passare dagli hook di flush().
@@ -53,9 +55,10 @@ final class Llms {
 		return $cache[ $home ];
 	}
 
-	// Su ogni clean_post_cache: con la cache già vuota, nessuna query.
+	// Con i conteggi (RestContents) e gli elenchi dei contenuti (Schema), che cambiano con le stesse cose. Su ogni
+	// clean_post_cache: con la cache già vuota, nessuna query.
 	public static function flush(): void {
-		foreach ( [ 'barrio_seo_llms', 'barrio_seo_llms_full' ] as $key ) {
+		foreach ( [ 'barrio_seo_llms', 'barrio_seo_llms_full', 'barrio_seo_stats', 'barrio_seo_lists' ] as $key ) {
 			if ( false !== get_transient( $key ) ) {
 				delete_transient( $key );
 			}
@@ -64,25 +67,27 @@ final class Llms {
 
 	/**
 	 * Includi, Solo link o Escludi, senza una scelta. Dei tipi diversi da articoli e pagine solo i link: il loro
-	 * testo non passa da the_content, e può essere riservato (corsi, aree per gli iscritti, modelli dei page builder).
+	 * testo può essere riservato senza che the_content lo dica (corsi, aree per gli iscritti, modelli dei page builder).
 	 */
 	public static function preset( string $group, string $name ): string {
 		return 'post_types' === $group && ! in_array( $name, [ 'post', 'page' ], true ) ? 'links' : 'include';
 	}
 
-	// Con più lingue un blocco per lingua, la principale per prima.
+	// Con più lingue un blocco per lingua, la principale per prima. Come lo vede chi non ha un account, chiunque lo chieda.
 	public static function build( bool $full ): string {
 		$languages = I18n::languages();
-		return implode(
-			"---\n\n",
-			array_map( static fn( string $lang ): string => I18n::in( $lang, static fn(): string => self::language( $full, count( $languages ) > 1 ? $lang : '' ) ), $languages )
+		return Content::as_visitor(
+			static fn(): string => implode(
+				"---\n\n",
+				array_map( static fn( string $lang ): string => I18n::in( $lang, static fn(): string => self::language( $full, count( $languages ) > 1 ? $lang : '' ) ), $languages )
+			)
 		);
 	}
 
 	/**
 	 * Intestazione e introduzione, una sezione per tipo e per tassonomia secondo le impostazioni (Includi,
 	 * Solo link, Escludi), poi i menu, nella lingua attuale. llms.txt ha 10 voci per sezione e i riassunti,
-	 * llms-full.txt 500 contenuti per tipo, tutti i termini e i contenuti.
+	 * llms-full.txt 500 contenuti per tipo, 500 termini per tassonomia e i contenuti.
 	 *
 	 * @param string $lang Il codice nel titolo, con più lingue.
 	 */
@@ -125,7 +130,7 @@ final class Llms {
 			$terms = 'exclude' === $mode ? [] : get_terms(
 				[
 					'taxonomy' => $taxonomy->name,
-					'number'   => $full ? 0 : $limit,
+					'number'   => $limit,
 				] + Meta::indexable( 'taxonomies', $taxonomy->name )
 			);
 			if ( is_array( $terms ) && $terms ) {
@@ -148,7 +153,7 @@ final class Llms {
 				$post   = 'post_type' === $item->type ? get_post( (int) $item->object_id ) : null;
 				$term   = 'taxonomy' === $item->type ? get_term( (int) $item->object_id, $item->object ) : null;
 				$hidden = match ( $item->type ) {
-					'post_type' => ! $post || ! is_post_publicly_viewable( $post ) || '' !== $post->post_password || ! Meta::post( $post )['index'],
+					'post_type' => ! $post || ! is_post_publicly_viewable( $post ) || '' !== $post->post_password || ! Meta::post( $post, false )['index'],
 					'taxonomy'  => ! $term instanceof WP_Term || ! is_taxonomy_viewable( $term->taxonomy ) || ! Meta::term( $term )['index'],
 					default     => false,
 				};
@@ -167,7 +172,7 @@ final class Llms {
 		if ( 'links' === $mode ) {
 			return "- {$link}\n";
 		}
-		$text = $full ? mb_substr( Meta::text( $post->post_content ), 0, 4000 ) : Meta::post( $post )['description'];
+		$text = $full ? Meta::content( $post, 4000 ) : Meta::post( $post )['description'];
 		$info = 'post' === $post->post_type ? '**' . __( 'Date', 'barrio-suite' ) . ':** ' . get_the_date( 'Y-m-d', $post ) . "  \n" : '';
 		foreach ( array_intersect_key( get_object_taxonomies( $post, 'objects' ), Module::taxonomies() ) as $taxonomy ) {
 			$tax_mode = $tax_modes[ $taxonomy->name ] ?? self::preset( 'taxonomies', $taxonomy->name );

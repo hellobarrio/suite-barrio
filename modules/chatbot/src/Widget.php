@@ -72,21 +72,26 @@ final class Widget {
 	}
 
 	/**
-	 * Nascosto finché lo script non parte: senza JavaScript non si può scrivere. Tutto dentro un form, che il testo di
-	 * un contenuto per la conoscenza (Knowledge::text()) lascia fuori.
+	 * Nascosto finché lo script non parte: senza JavaScript non si può scrivere, e nella pagina resta il contatto. Tutto
+	 * dentro un form, che il testo di un contenuto per la conoscenza (Knowledge::text()) lascia fuori.
 	 */
 	private static function html( bool $floating ): string {
 		$lang  = I18n::current();
 		$texts = Module::texts( $lang );
 		$id    = wp_unique_id( 'barrio-chatbot-' );
 		$data  = [
-			'url'   => rest_url( 'barrio/v1/chatbot/messages' ),
-			'lang'  => $lang,
-			'error' => __( 'The message could not be sent. Please try again.', 'barrio-suite' ),
+			'url'    => rest_url( 'barrio/v1/chatbot/messages' ),
+			'lang'   => $lang,
+			'error'  => __( 'The message could not be sent. Please try again.', 'barrio-suite' ),
+			// Per il lettore di schermo, che non vede chi scrive dal lato e dal colore.
+			'you'    => __( 'You:', 'barrio-suite' ),
+			'name'   => "{$texts['name']}:",
+			/* translators: %s: name of the chatbot, for example "Assistant". */
+			'typing' => sprintf( __( '%s is typing…', 'barrio-suite' ), $texts['name'] ),
 		];
 		$chat  = sprintf(
 			'<form class="barrio-chatbot__chat"><div class="barrio-chatbot__head"><p id="%1$s-title" class="barrio-chatbot__title">%2$s</p>%3$s</div>'
-			. '<div class="barrio-chatbot__log" role="log" aria-live="polite" tabindex="0"><div class="barrio-chatbot__message is-model"><p>%4$s</p></div></div>'
+			. '<div class="barrio-chatbot__log" role="log" aria-live="polite" aria-label="%10$s" tabindex="0"><div class="barrio-chatbot__message is-model"><p><span class="barrio-chatbot__hidden">%2$s: </span>%4$s</p></div></div>'
 			. '<p class="barrio-chatbot__error" role="alert" hidden></p>'
 			. '<div class="barrio-chatbot__field"><textarea name="question" rows="1" maxlength="500" enterkeyhint="send" aria-label="%5$s" aria-describedby="%1$s-note" placeholder="%5$s"%6$s></textarea>'
 			. '<button type="submit" class="barrio-chatbot__send" aria-label="%7$s">%8$s</button></div>'
@@ -100,11 +105,13 @@ final class Widget {
 			$floating ? ' autofocus' : '',
 			esc_attr__( 'Send', 'barrio-suite' ),
 			self::icon( 'm5 12 7-7 7 7M12 19V5' ),
-			esc_html( self::notice( $texts ) )
+			esc_html( self::notice( $texts ) ),
+			esc_attr__( 'Conversation', 'barrio-suite' )
 		);
 		$attrs = sprintf( ' data-barrio-chatbot="%s" hidden', esc_attr( (string) wp_json_encode( $data ) ) );
 		if ( ! $floating ) {
-			return sprintf( '<section class="barrio-chatbot is-inline" aria-labelledby="%s-title"%s>%s</section>', esc_attr( $id ), $attrs, $chat );
+			return sprintf( '<section class="barrio-chatbot is-inline" aria-labelledby="%s-title"%s>%s</section>', esc_attr( $id ), $attrs, $chat )
+				. ( '' === $texts['link_url'] ? '' : sprintf( '<noscript class="barrio-chatbot-contact"><p><a href="%s">%s</a></p></noscript>', esc_url( $texts['link_url'] ), esc_html( $texts['link_label'] ) ) );
 		}
 		return sprintf(
 			'<div class="barrio-chatbot is-floating"%1$s><button type="button" class="barrio-chatbot__toggle" popovertarget="%2$s" aria-label="%3$s">%4$s</button>'
@@ -118,13 +125,17 @@ final class Widget {
 	}
 
 	/**
-	 * La nota sotto il campo, anche per hbChatbot: che risponde un'AI non si toglie (AI Act, art. 50).
+	 * La nota sotto il campo, anche per hbChatbot: che risponde un'AI non si toglie (AI Act, art. 50), e neanche che la
+	 * conversazione si salva, se si salva.
 	 *
 	 * @param Texts $texts
 	 */
 	public static function notice( array $texts ): string {
-		/* translators: %s: the note of the chatbot, such as "Do not write personal data." */
-		return sprintf( __( 'An AI answers. %s', 'barrio-suite' ), $texts['notice'] );
+		return Module::settings()['save_conversations']
+			/* translators: %s: the note of the chatbot, such as "Do not write personal data." */
+			? sprintf( __( 'An AI answers, and the conversation is saved. %s', 'barrio-suite' ), $texts['notice'] )
+			/* translators: %s: the note of the chatbot, such as "Do not write personal data." */
+			: sprintf( __( 'An AI answers. %s', 'barrio-suite' ), $texts['notice'] );
 	}
 
 	// Le icone di Lucide.

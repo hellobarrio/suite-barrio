@@ -28,6 +28,7 @@ type HbForm {
   createdAt: String!
   databaseId: Int!
   fields: [HbFormField!]!
+  isOpen: Boolean!
   settings: HbFormSettings!
   steps: [HbFormStep!]!
   title: String

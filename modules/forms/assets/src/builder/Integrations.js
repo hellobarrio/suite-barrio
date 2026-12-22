@@ -4,8 +4,9 @@
 // con le scelte), array, number, boolean e i formati del plugin field, field:tipi e field_map; il resto è un
 // testo (le password le gestisce Settings.js). In un'altra lingua si cambiano solo le impostazioni
 // translatable.
+import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import {
@@ -58,6 +59,7 @@ function fieldOptions( fields, types, value ) {
 
 export function IntegrationsTab( { form, lang, update } ) {
 	const [ added, setAdded ] = useState( null );
+	const root = useRef();
 	const fields = ruleFields( form.fields, main );
 	const used = form.integrations.map( ( integration ) => integration.slug );
 	const available = formIntegrations.filter(
@@ -86,7 +88,7 @@ export function IntegrationsTab( { form, lang, update } ) {
 	};
 
 	return (
-		<div className="barrio-stack">
+		<div className="barrio-stack" ref={ root } tabIndex={ -1 }>
 			<SectionHead
 				title={ __(
 					'Services that receive each entry',
@@ -127,6 +129,9 @@ export function IntegrationsTab( { form, lang, update } ) {
 								( x, j ) => i !== j
 							),
 						} );
+						// Il focus era sul cestino, che sparisce.
+						root.current.focus();
+						speak( __( 'Integration removed.', 'barrio-suite' ) );
 					} }
 				/>
 			) ) }
@@ -154,6 +159,7 @@ function IntegrationCard( {
 } ) {
 	const ref = useScrollIntoView( isNew );
 	const definition = integrations[ integration.slug ];
+	const title = definition?.label ?? integration.slug;
 	const translating = lang !== main;
 	const set = ( changes ) => onChange( { ...integration, ...changes } );
 	const setSetting = ( name ) => ( value ) => {
@@ -171,7 +177,7 @@ function IntegrationCard( {
 				collapsible
 				defaultOpen={ open }
 				icon={ iconOf( definition?.icon ) }
-				title={ definition?.label ?? integration.slug }
+				title={ title }
 				description={
 					definition
 						? definition.description
@@ -183,7 +189,14 @@ function IntegrationCard( {
 				actions={
 					<>
 						<Toggle
-							label={ __( 'Active', 'barrio-suite' ) }
+							label={
+								<>
+									{ __( 'Active', 'barrio-suite' ) }
+									<span className="screen-reader-text">
+										: { title }
+									</span>
+								</>
+							}
 							disabled={ translating || ! definition }
 							checked={ integration.enabled }
 							onChange={ ( enabled ) => set( { enabled } ) }
@@ -191,9 +204,10 @@ function IntegrationCard( {
 						<button
 							type="button"
 							className="barrio-icon-button is-danger"
-							aria-label={ __(
-								'Remove integration',
-								'barrio-suite'
+							aria-label={ sprintf(
+								/* translators: %s: name of the item to remove, for example of a field. */
+								__( 'Remove %s', 'barrio-suite' ),
+								title
 							) }
 							disabled={ translating }
 							onClick={ onRemove }
@@ -458,11 +472,23 @@ function FieldMap( { label, help, value, fields, onChange } ) {
 								onChange={ ( v ) => set( i, [ remote, v ] ) }
 							/>
 							<RemoveButton
-								onClick={ () =>
+								label={ sprintf(
+									/* translators: %s: name of the item to remove, for example of a field. */
+									__( 'Remove %s', 'barrio-suite' ),
+									remote || i + 1
+								) }
+								onClick={ ( { currentTarget } ) => {
+									// L'ultima riga porta con sé il focus: va su Aggiungi.
+									currentTarget
+										.closest( '.barrio-choices' )
+										.previousElementSibling.querySelector(
+											'button'
+										)
+										.focus();
 									onChange(
 										value.filter( ( p, j ) => i !== j )
-									)
-								}
+									);
+								} }
 							/>
 						</div>
 					) ) }

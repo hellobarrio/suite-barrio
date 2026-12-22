@@ -159,6 +159,26 @@ final class NotificationsTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'error', 'Notification "Nobody" could not be sent: no valid recipient.' ], array_slice( $this->notes()[1], 1, 2 ) );
 	}
 
+	public function test_addresses_can_be_written_as_in_a_mail_program(): void {
+		$sent_to = function ( string $recipients, string $reply_to ): array {
+			reset_phpmailer_instance();
+			$text       = [
+				'it' => [
+					'subject' => 'x',
+					'body'    => 'x',
+				],
+			];
+			$this->form = FormRepository::create( 'Contact', [], [ new Notification( 'Admin', $recipients, $text, $reply_to ) ], new FormVersion( self::fields() ) );
+			$this->post( self::VALID );
+			$sent = tests_retrieve_phpmailer_instance()->get_sent();
+			return false === $sent ? [] : [ array_column( $sent->to, 0 ), preg_match( '/^Reply-To: (.*)$/m', $sent->header, $found ) ? trim( $found[1] ) : '' ];
+		};
+
+		$this->assertSame( [ [ 'a@x.it', 'b@x.it' ], 'ada@example.com' ], $sent_to( 'a@x.it; b@x.it', '{{name}} <{{email}}>' ) );
+		$this->assertSame( [ [ 'a@x.it', 'admin@example.org' ], 'b@x.it' ], $sent_to( 'Mario <a@x.it>, Sito <{{admin_email}}>', 'b@x.it; c@x.it' ) );
+		$this->assertSame( [], $sent_to( 'non-una-mail', '' ) );
+	}
+
 	// Il testo della notifica si filtra prima dei merge tag: un valore in un href lo ripulisce solo il template.
 	public function test_a_value_in_a_link_of_the_body_keeps_only_allowed_protocols(): void {
 		FormRepository::save(

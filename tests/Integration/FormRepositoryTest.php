@@ -323,6 +323,25 @@ final class FormRepositoryTest extends WP_UnitTestCase {
 		$this->assertSame( 2, FormRepository::get( $form->id )?->current->version );
 	}
 
+	// Chi legge il form mentre un altro lo salva non deve rimettere in cache quello di prima.
+	public function test_a_read_that_started_before_a_save_does_not_cache_the_old_form(): void {
+		$form = FormRepository::create( 'A', [], [], self::fields( 'name' ) );
+		wp_cache_delete( $form->id, FormRepository::CACHE_GROUP );
+		$save = static function ( string $query ) use ( &$save, $form ): string {
+			// La riga del form è già letta: adesso le sue notifiche.
+			if ( str_contains( $query, Db::table( 'form_notifications' ) ) ) {
+				remove_filter( 'query', $save );
+				FormRepository::save( $form->id, 1, 'B', [], [], self::fields( 'name' ) );
+			}
+			return $query;
+		};
+		add_filter( 'query', $save );
+
+		FormRepository::get( $form->id );
+
+		$this->assertSame( [ 'B', 2 ], [ FormRepository::get( $form->id )?->title, FormRepository::get( $form->id )?->current->version ] );
+	}
+
 	private static function fields( string ...$keys ): FormVersion {
 		return new FormVersion( array_map( static fn( string $key ): Field => new Field( $key, 'text', [ 'it' => [ 'label' => ucfirst( $key ) ] ] ), $keys ) );
 	}

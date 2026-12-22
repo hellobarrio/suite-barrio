@@ -28,6 +28,7 @@
 		"test:php:mcp": "wp-env run tests-cli --env-cwd=wp-content/plugins/barrio-suite env WP_MCP=1 vendor/bin/phpunit",
 		"test:php:acf": "wp-env run tests-cli --env-cwd=wp-content/plugins/barrio-suite env WP_ACF=advanced-custom-fields/acf.php vendor/bin/phpunit",
 		"test:php:router": "wp-env run tests-cli --env-cwd=wp-content/plugins/barrio-suite vendor/bin/phpunit -c whatsapp-router/phpunit.xml.dist",
+		"test:upgrade": "wp-env run tests-cli --env-cwd=wp-content/plugins/barrio-suite tests/upgrade.sh",
 		"lint:php": "wp-env run tests-cli --env-cwd=wp-content/plugins/barrio-suite composer lint",
 		"form": "wp-env run cli --env-cwd=wp-content/plugins/barrio-suite wp --require=dev/cli.php --user=admin barrio forms create",
 		"seed": "wp-env run cli --env-cwd=wp-content/plugins/barrio-suite wp --require=dev/cli.php barrio forms seed",

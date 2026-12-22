@@ -33,7 +33,10 @@ import {
 import { General } from '../general/General.js';
 import { aiSection } from '../general/Google.js';
 
-const { canManageOptions, chatbot, alt, whatsapp, mcp } = window.barrioAdmin;
+// aiUsage solo con le tabelle del core aggiornate: senza, le rotte dei consumi e dei limiti non ci sono, e nessun modulo
+// dell'AI è acceso.
+const { aiUsage, canManageOptions, chatbot, alt, whatsapp, mcp } =
+	window.barrioAdmin;
 
 const AI = {
 	icon: 'superhero-alt',
@@ -71,6 +74,7 @@ const level = ( value, label, tabs ) => {
 
 const TABS = [
 	canManageOptions &&
+		aiUsage &&
 		general( '', __( 'Overview', 'barrio-suite' ), [ aiUsageSection ] ),
 	agentsData?.chat && [ 'chat', __( 'Chat', 'barrio-suite' ), AgentsChat ],
 	chatbot &&
@@ -103,7 +107,10 @@ const TABS = [
 			canManageOptions && general( 'settings', SETTINGS, [ altSection ] ),
 		] ),
 	canManageOptions &&
-		general( 'settings', SETTINGS, [ aiSection, aiLimitsSection ] ),
+		general( 'settings', SETTINGS, [
+			aiSection,
+			...( aiUsage ? [ aiLimitsSection ] : [] ),
+		] ),
 ].filter( Boolean );
 
 export const aiPage = {
@@ -125,8 +132,10 @@ export function AiCard() {
 	const [ loaded, setLoaded ] = useState( null );
 	const [ notice, setNotice ] = useState( null );
 
+	const shown = aiUsage && TABS.length > 0;
+
 	useEffect( () => {
-		if ( TABS.length ) {
+		if ( shown ) {
 			Promise.all( [
 				canManageOptions &&
 					apiFetch( { path: '/barrio/v1/ai/limits' } ),
@@ -143,9 +152,9 @@ export function AiCard() {
 					} )
 				);
 		}
-	}, [] );
+	}, [ shown ] );
 
-	if ( ! TABS.length ) {
+	if ( ! shown ) {
 		return null;
 	}
 	const { limits, images } = loaded ?? {};

@@ -4,6 +4,8 @@ namespace BarrioSuite\Chatbot;
 
 use BarrioSuite\Admin;
 use BarrioSuite\Ai;
+use BarrioSuite\AiUsage;
+use BarrioSuite\Content;
 use BarrioSuite\I18n;
 use BarrioSuite\Period;
 use BarrioSuite\Vectors;
@@ -26,7 +28,10 @@ final class Knowledge {
 
 	public const CRON = 'barrio_chatbot_index';
 
-	// Le fonti da indicizzare e i vettori da calcolare in un giro di WP-Cron: the_content e una richiesta a Google ciascuno.
+	// L'argomento dell'evento che fa ripartire un giro fermato a metà.
+	private const AGAIN = [ 'again' ];
+
+	// Le fonti da indicizzare e i vettori da calcolare in un blocco: the_content e una richiesta a Google ciascuno.
 	private const BATCH = 20;
 
 	private const RESULTS = 8;
@@ -52,6 +57,15 @@ final class Knowledge {
 					'callback'            => static fn( WP_REST_Request $request ): WP_REST_Response|WP_Error => self::save( null, $request ),
 					'permission_callback' => [ Module::class, 'can' ],
 				],
+			]
+		);
+		register_rest_route(
+			'barrio/v1',
+			'/chatbot/sources/status',
+			[
+				'methods'             => 'GET',
+				'callback'            => [ self::class, 'status' ],
+				'permission_callback' => [ Module::class, 'can' ],
 			]
 		);
 		register_rest_route(
@@ -106,9 +120,11 @@ final class Knowledge {
 		return array_values( array_intersect( array_keys( array_filter( Module::settings()['post_types'] ) ), array_column( Admin::content_types()['post_types'], 'name' ) ) );
 	}
 
-	// save_post, anche nel cestino e fuori: WP-Cron controlla il contenuto, che può non essere più una fonte.
-	public static function saved( int $id, WP_Post $post ): void {
-		if ( Module::configured() && in_array( $post->post_type, self::types(), true ) ) {
+	// save_post, anche nel cestino e fuori: WP-Cron controlla il contenuto, che può non essere più una fonte. Qualche
+	// plugin lo chiama con il solo ID.
+	public static function saved( int $id, mixed $post = null ): void {
+		$post = $post instanceof WP_Post ? $post : get_post( $id );
+		if ( $post && Module::configured() && in_array( $post->post_type, self::types(), true ) ) {
 			self::schedule();
 		}
 	}
@@ -119,18 +135,38 @@ final class Knowledge {
 		}
 	}
 
-	// WP-Cron: allinea le fonti dei contenuti, indicizza, allinea i documenti collegati ai link trovati, estrae un passo
-	// di un documento (anche di uno appena linkato), calcola i vettori; se ne restano, un altro giro, ma non dopo un
-	// errore di Google nei vettori: uno su un documento può essere solo suo.
-	public static function cron(): void {
+	/**
+	 * WP-Cron, per circa $seconds secondi: allinea le fonti dei contenuti, poi a blocchi indicizza, allinea i documenti
+	 * collegati ai link trovati, calcola i vettori ed estrae un passo di un documento, anche di uno appena linkato; se ne
+	 * restano, un altro giro, ma non dopo un errore di Google nei vettori: uno su un documento può essere solo suo.
+	 */
+	public static function cron( int $seconds = 20 ): void {
+		$ends     = microtime( true ) + $seconds;
+		$settings = Module::settings();
+		SourceRepository::stopped( __( 'PHP stopped while reading this source: a block or shortcode that ends the page, or a file too large for the memory of the server. It is read again tomorrow, or when it changes. If it happens again, turn it off.', 'barrio-suite' ) );
+		// Se una fonte ferma PHP anche questa volta, qui sotto non si arriva: le altre ripartono da questo evento.
+		wp_schedule_single_event( time() + 5 * MINUTE_IN_SECONDS, self::CRON, self::AGAIN );
 		if ( Module::configured() ) {
 			SourceRepository::sync_posts( self::types(), I18n::languages()[0] );
 		}
-		$more = self::index();
-		SourceRepository::sync_links( Module::settings()['linked'] );
-		$read  = Documents::extract();
-		$embed = self::embed();
-		if ( ! is_wp_error( $embed ) && ( true === $read || $embed || $more ) ) {
+		$index = true;
+		// Le fonti che hanno un errore in questo giro: si riprovano nei prossimi.
+		$failed = [];
+		do {
+			if ( $index ) {
+				$index = self::index( $ends, $failed );
+				SourceRepository::sync_links( $settings['linked'] );
+			}
+			$embed = self::embed( $ends, $failed );
+			$index = Documents::extract( self::types(), $settings['linked'] && $settings['enabled'], $failed ) || $index;
+			// Le fonti lette in un giro lungo riempirebbero la memoria.
+			if ( wp_cache_supports( 'flush_runtime' ) ) {
+				wp_cache_flush_runtime();
+			}
+			$more = ! is_wp_error( $embed ) && ( $embed || $index );
+		} while ( $more && microtime( true ) < $ends );
+		wp_clear_scheduled_hook( self::CRON, self::AGAIN );
+		if ( $more ) {
 			self::schedule();
 		}
 	}
@@ -145,6 +181,20 @@ final class Knowledge {
 			self::schedule();
 		}
 		return new WP_REST_Response( $rows );
+	}
+
+	/**
+	 * Solo a che punto è l'indicizzazione, per l'admin che la segue: di migliaia di fonti l'elenco pesa megabyte. Come
+	 * l'elenco, fa ripartire WP-Cron. late: WP-Cron non parte da più di un'ora.
+	 */
+	public static function status(): WP_REST_Response {
+		$settings = Module::settings();
+		$progress = SourceRepository::progress( self::types(), $settings['linked'], $settings['enabled'], AiUsage::full( 'chatbot' ), Ai::embedding() );
+		$next     = wp_next_scheduled( self::CRON );
+		if ( $progress['pending'] ) {
+			self::schedule();
+		}
+		return new WP_REST_Response( $progress + [ 'late' => $next && $next < time() - HOUR_IN_SECONDS ] );
 	}
 
 	public static function delete( WP_REST_Request $request ): WP_REST_Response|WP_Error {
@@ -203,6 +253,7 @@ final class Knowledge {
 			}
 			$post      = null === $chunk['post_id'] ? null : get_post( $chunk['post_id'] );
 			$link      = SourceType::Link->value === $chunk['type'];
+			$read      = get_date_from_gmt( $chunk['updated_at'], 'Y-m-d' );
 			$results[] = [
 				'source'  => $chunk['source_id'],
 				'title'   => $post ? self::text( get_the_title( $post ) ) : $chunk['title'],
@@ -213,8 +264,9 @@ final class Knowledge {
 					is_post_type_viewable( $post->post_type ) => (string) get_permalink( $post ),
 					default => '',
 				},
-				// Di un documento collegato la fine dell'estrazione.
-				'date'    => $post && ! $link ? (string) get_post_modified_time( 'Y-m-d', false, $post ) : get_date_from_gmt( $chunk['updated_at'], 'Y-m-d' ),
+				// Di un documento collegato la fine dell'estrazione. Di un contenuto modificato e non ancora riletto l'ultimo
+				// confronto: il testo è quello di prima, e per il modello il più recente vale di più.
+				'date'    => $post && ! $link ? min( (string) get_post_modified_time( 'Y-m-d', false, $post ), $read ) : $read,
 				'context' => $chunk['context'],
 				'text'    => $chunk['text'],
 				'score'   => $hit['score'],
@@ -225,16 +277,24 @@ final class Knowledge {
 
 	/**
 	 * Testo semplice, a righe come lo dà the_content: senza tag, entità, spazi ripetuti e righe vuote, né i form e le
-	 * icone, che sarebbero rumore. Un tag separa le parole.
+	 * icone, che sarebbero rumore, né ciò che è per chi non ha JavaScript. Un tag separa le parole.
 	 */
 	public static function text( string $html ): string {
-		$html = (string) preg_replace( '#<(form|svg)\b.*?</\1>#is', ' ', $html );
+		$html = (string) preg_replace( '#<(form|svg|noscript)\b.*?</\1>#is', ' ', $html );
 		return self::lines( html_entity_decode( wp_strip_all_tags( str_replace( '<', ' <', $html ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 	}
 
-	// Un testo scritto o ricevuto, senza tag: sanitize_textarea_field() codifica un "<" e gli apostrofi che lo seguono.
+	// Un testo scritto o ricevuto, senza tag, come sanitize_textarea_field(), che però toglie i %20 degli indirizzi e su un
+	// testo enorme ci mette secondi. Un "<" che non apre un tag resta, codificato: le entità si tolgono alla fine.
 	public static function plain( string $text ): string {
-		return html_entity_decode( sanitize_textarea_field( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$text = wp_check_invalid_utf8( $text );
+		$text = str_contains( $text, '<' ) ? wp_strip_all_tags( wp_pre_kses_less_than( $text ) ) : trim( $text );
+		return html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	}
+
+	// Lo stesso, su una riga sola.
+	public static function line( string $text ): string {
+		return trim( (string) preg_replace( '/\s+/u', ' ', self::plain( $text ) ) );
 	}
 
 	// Senza spazi ripetuti e righe vuote: gli a capo restano, perché i pezzi si tagliano tra una riga e l'altra.
@@ -243,22 +303,31 @@ final class Knowledge {
 	}
 
 	/**
-	 * Indicizza fino a BATCH fonti: un contenuto con the_content, come lo vede chi visita il sito nella sua lingua.
+	 * Indicizza fino a BATCH fonti, fino a $ends: un contenuto con the_content, come lo vede chi visita il sito nella sua
+	 * lingua.
 	 *
+	 * @param list<int> $failed Le fonti che in questo giro hanno già avuto un errore.
 	 * @return bool Se ne possono restare altre.
 	 */
-	private static function index(): bool {
-		$sources = SourceRepository::pending( self::types(), self::BATCH );
-		$failed  = 0;
-		foreach ( $sources as $source ) {
+	private static function index( float $ends, array &$failed ): bool {
+		$sources = SourceRepository::pending( self::types(), self::BATCH, $failed );
+		$errors  = 0;
+		foreach ( $sources as $i => $source ) {
+			if ( $i && microtime( true ) > $ends ) {
+				return true;
+			}
 			// Di un documento collegato post_id è l'allegato: il suo testo è quello estratto, come di un documento.
 			$post = SourceType::Post->value === $source['type'] ? get_post( (int) $source['post_id'] ) : null;
 			try {
 				if ( SourceType::Post->value !== $source['type'] ) {
 					SourceRepository::write( $source['id'] );
 				} elseif ( null !== $post ) {
+					SourceRepository::start( $source['id'] );
 					$lang    = I18n::post( $post );
-					$content = I18n::in( $lang, static fn(): array => self::content( $post ) );
+					$content = apply_filters( 'barrio_chatbot_source', true, $post ) ? I18n::in( $lang, static fn(): array => self::content( $post ) ) : [
+						'text'  => '',
+						'files' => [],
+					];
 					SourceRepository::write(
 						$source['id'],
 						[
@@ -266,40 +335,64 @@ final class Knowledge {
 							'text'  => $content['text'],
 							'lang'  => $lang,
 							'files' => $content['files'],
-						]
+						],
+						$source['before']['hash']
 					);
 				}
 			} catch ( Throwable $error ) {
 				// Un blocco o uno shortcode del sito che lancia un errore fuori dalla sua pagina: resta sulla fonte, e
 				// le altre si indicizzano.
-				SourceRepository::fail( $source['id'], $error->getMessage() );
-				++$failed;
+				SourceRepository::fail( $source['id'], $error->getMessage(), $source['before'] );
+				$failed[] = $source['id'];
+				++$errors;
 			}
 		}
 		// Le fonti con un errore tornano per ultime: un giro fatto solo di loro non ne chiede un altro.
-		return self::BATCH === count( $sources ) && $failed < self::BATCH;
+		return self::BATCH === count( $sources ) && $errors < self::BATCH;
 	}
 
 	/**
-	 * Calcola fino a BATCH vettori che mancano, o di un altro modello, con il titolo della fonte. Al primo errore lo
-	 * scrive sulla fonte e si ferma: gli altri restano per quando qualcuno salva un contenuto o apre l'elenco delle fonti,
-	 * o per il giorno dopo (Usage::CRON).
+	 * Calcola fino a BATCH vettori che mancano, o di un altro modello, con il titolo della fonte, fino a $ends. Un errore
+	 * di Google si scrive sulla fonte: se riguarda solo quel pezzo si va avanti, altrimenti gli altri restano per quando
+	 * qualcuno salva un contenuto o apre l'elenco delle fonti, o per il giorno dopo (Usage::CRON).
 	 *
+	 * @param list<int> $failed Le fonti che in questo giro hanno già avuto un errore.
 	 * @return bool|WP_Error Se ne possono restare altri.
 	 */
-	private static function embed(): bool|WP_Error {
+	private static function embed( float $ends, array &$failed ): bool|WP_Error {
 		$model  = Ai::embedding();
-		$chunks = SourceRepository::unembedded( $model, self::BATCH );
-		foreach ( $chunks as $chunk ) {
+		$chunks = SourceRepository::unembedded( $model, self::BATCH, $failed );
+		$left   = count( $chunks );
+		$more   = self::BATCH === $left;
+		$errors = [];
+		$stop   = null;
+		foreach ( $chunks as $i => $chunk ) {
+			if ( null !== $stop || ( $i && microtime( true ) > $ends ) ) {
+				break;
+			}
+			--$left;
 			$title  = null === $chunk['post_id'] ? $chunk['title'] : self::text( get_the_title( $chunk['post_id'] ) );
 			$vector = Vectors::of( $chunk['text'], false, $title );
 			if ( is_wp_error( $vector ) ) {
-				SourceRepository::fail( $chunk['source_id'], $vector->get_error_message() );
-				return $vector;
+				$errors[ $chunk['source_id'] ] = $vector->get_error_message();
+				$stop                          = self::refused( $vector ) ? null : $vector;
+				continue;
 			}
 			SourceRepository::embedded( $chunk['id'], $chunk['source_id'], $model, $vector );
 		}
-		return self::BATCH === count( $chunks );
+		// Alla fine: un altro pezzo della stessa fonte, andato bene, toglierebbe l'errore.
+		foreach ( $errors as $source => $error ) {
+			SourceRepository::fail( $source, $error );
+			$failed[] = $source;
+		}
+		// Un blocco fatto solo di rifiuti non ne chiede un altro.
+		return $stop ?? ( ( $more || $left ) && count( $chunks ) - $left > count( $errors ) );
+	}
+
+	// Se l'errore può essere solo di ciò che si è mandato a Google, e il resto può andare bene. Non gli altri 4xx: il
+	// ruolo del service account, il modello, la quota.
+	public static function refused( WP_Error $error ): bool {
+		return in_array( ( (array) $error->get_error_data() )['code'] ?? 0, [ 400, 413 ], true ) || in_array( $error->get_error_code(), [ 'barrio_ai_empty', 'barrio_ai_json', 'barrio_ai_embedding' ], true );
 	}
 
 	/**
@@ -311,37 +404,24 @@ final class Knowledge {
 	 * @return array{text: string, files: list<int>}
 	 */
 	private static function content( WP_Post $post ): array {
-		$block     = static fn( ?string $pre, array $block ): ?string => in_array( $block['blockName'], [ 'barrio/hours', 'barrio/company' ], true ) ? '' : $pre;
-		$shortcode = static fn( false|string $pre, string $tag ): false|string => in_array( $tag, [ 'barrio_hours', 'barrio_company' ], true ) ? '' : $pre;
+		$block     = static fn( mixed $pre, array $block ): mixed => in_array( $block['blockName'], [ 'barrio/hours', 'barrio/company' ], true ) ? '' : $pre;
+		$shortcode = static fn( mixed $pre, string $tag ): mixed => in_array( $tag, [ 'barrio_hours', 'barrio_company' ], true ) ? '' : $pre;
 		add_filter( 'pre_render_block', $block, 10, 2 );
 		add_filter( 'pre_do_shortcode_tag', $shortcode, 10, 2 );
-		$previous = $GLOBALS['post'] ?? null;
-		// Come un visitatore: con ALTERNATE_WP_CRON il giro parte nella richiesta di chi naviga, anche collegato.
-		$user = get_current_user_id();
-		wp_set_current_user( 0 );
-		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- il contenuto corrente, ripristinato subito dopo.
-		$GLOBALS['post'] = $post;
-		setup_postdata( $post );
 		try {
-			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- il filtro di WordPress.
-			$html = (string) apply_filters( 'the_content', $post->post_content );
-			// Anche le estensioni con gli shortcode spenti: un campo WYSIWYG di ACF li esegue.
-			$text  = (string) apply_filters( 'barrio_chatbot_text', self::text( $html ), $post );
-			$files = Module::settings()['linked'] ? self::files( $html, $post ) : [];
+			// Come un visitatore: con ALTERNATE_WP_CRON il giro parte nella richiesta di chi naviga, anche collegato.
+			return Content::read(
+				$post,
+				static fn( string $html ): array => [
+					// Anche le estensioni con gli shortcode spenti: un campo WYSIWYG di ACF li esegue.
+					'text'  => self::lines( (string) apply_filters( 'barrio_chatbot_text', self::text( $html ), $post ) ),
+					'files' => Module::settings()['linked'] ? self::files( $html, $post ) : [],
+				]
+			);
 		} finally {
 			remove_filter( 'pre_render_block', $block );
 			remove_filter( 'pre_do_shortcode_tag', $shortcode );
-			wp_set_current_user( $user );
-			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- come prima.
-			$GLOBALS['post'] = $previous;
-			if ( $previous instanceof WP_Post ) {
-				setup_postdata( $previous );
-			}
 		}
-		return [
-			'text'  => self::lines( $text ),
-			'files' => $files,
-		];
 	}
 
 	/**

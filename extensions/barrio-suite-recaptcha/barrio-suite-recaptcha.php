@@ -21,6 +21,25 @@ use BarrioSuite\Google;
 
 defined( 'ABSPATH' ) || exit;
 
+// Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
+// file: Barrio Suite si carica dopo (ordine alfabetico).
+const BARRIO_RECAPTCHA_CORE = '0.1.7';
+
+function barrio_recaptcha_core(): bool {
+	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_RECAPTCHA_CORE, '>=' ) ) {
+		return true;
+	}
+	add_action( 'admin_notices', 'barrio_recaptcha_core_notice' );
+	return false;
+}
+
+function barrio_recaptcha_core_notice(): void {
+	if ( current_user_can( 'manage_options' ) ) {
+		/* translators: 1: name of the extension, 2: version number. */
+		wp_admin_notice( esc_html( sprintf( __( '%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later.', 'barrio-suite-recaptcha' ), 'Barrio Suite reCAPTCHA', BARRIO_RECAPTCHA_CORE ) ), [ 'type' => 'error' ] );
+	}
+}
+
 // Impostazioni → Privacy: il testo suggerito per l'informativa del sito.
 add_action(
 	'admin_init',
@@ -43,6 +62,9 @@ const BARRIO_RECAPTCHA_ERROR = 'barrio_recaptcha_error';
 add_action(
 	'barrio_forms_loaded',
 	static function (): void {
+		if ( ! barrio_recaptcha_core() ) {
+			return;
+		}
 		barrio_forms_register_integration(
 			'recaptcha',
 			[
@@ -176,6 +198,7 @@ function barrio_recaptcha_enqueue(): void {
 			[
 				'siteKey' => $site_key,
 				'action'  => BARRIO_RECAPTCHA_ACTION,
+				'blocked' => __( 'This form needs Google reCAPTCHA. Accept the cookies or turn off the ad blocker, then reload the page.', 'barrio-suite-recaptcha' ),
 			]
 		) . ';',
 		'before'

@@ -68,6 +68,8 @@ final class FieldTypesTest extends TestCase {
 		] as $what => $definition ) {
 			$this->assertIsString( FieldTypes::check( new Field( 'a', $definition[0], [], config: $definition[1], conditions: $definition[2] ?? null ) ), $what );
 		}
+		// WordPress la legge dal corpo della richiesta come rotta: l'invio darebbe sempre 404.
+		$this->assertIsString( FieldTypes::check( new Field( 'rest_route', 'text', [] ) ) );
 	}
 
 	/** @dataProvider normalized */
@@ -165,6 +167,7 @@ final class FieldTypesTest extends TestCase {
 			// Come l'attributo HTML: deve corrispondere tutto il valore.
 			'partial pattern'             => [ 'tel', [ 'pattern' => '[0-9]+' ], [ '123abc' ], 'Please match the requested format.' ],
 			'pattern with hash'           => [ 'text', [ 'pattern' => '#[0-9]+' ], [ '#12' ], null ],
+			'pattern with escaped hash'   => [ 'text', [ 'pattern' => 'a\#[\#b]' ], [ 'a##' ], null ],
 			'file size checked elsewhere' => [ 'file', [], [ str_repeat( 'x', 300 ) . '.pdf' ], null ],
 		];
 	}

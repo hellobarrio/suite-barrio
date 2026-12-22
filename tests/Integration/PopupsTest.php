@@ -33,6 +33,7 @@ final class PopupsTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- il server REST di WordPress.
 		wp_dequeue_style( 'barrio-popups' );
 		parent::tear_down();
+		self::flush_cache();
 		wp_roles()->for_site();
 	}
 
@@ -232,6 +233,19 @@ final class PopupsTest extends WP_UnitTestCase {
 
 		Modules::set( 'popups', false );
 		$this->assertFalse( get_transient( PopupRepository::LIVE ), 'Off, the module takes it out of autoload.' );
+	}
+
+	public function test_a_change_during_the_read_is_not_covered_by_the_old_rows(): void {
+		$id   = $this->create();
+		$turn = static function ( mixed $live ) use ( $id, &$turn ): mixed {
+			remove_filter( 'pre_set_transient_' . PopupRepository::LIVE, $turn );
+			PopupRepository::set_enabled( false, $id );
+			return $live;
+		};
+		add_filter( 'pre_set_transient_' . PopupRepository::LIVE, $turn );
+
+		$this->assertCount( 1, PopupRepository::live(), 'Read before the change.' );
+		$this->assertSame( [], PopupRepository::live() );
 	}
 
 	public function test_an_error_of_the_database_hides_the_popup_and_the_site_stays_up(): void {

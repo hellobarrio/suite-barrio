@@ -1,6 +1,7 @@
 // Barrio → Migration: i passaggi che un'estensione di importazione (barrio-suite-migration) dà con barrio_admin_data,
 // in window.barrioAdmin.migration, una card ciascuno con le sue rotte REST. Migra si apre solo dopo la prova a vuoto
-// del passaggio, in questa pagina. Gli item di un passaggio (i form) vanno uno per richiesta, poi una senza item chiude.
+// del passaggio, in questa pagina. Gli item di un passaggio (i form, i blocchi di contenuti del SEO) vanno uno per
+// richiesta, poi una senza item chiude.
 import apiFetch from '@wordpress/api-fetch';
 import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
@@ -99,6 +100,20 @@ function Report( { step, report } ) {
 	);
 }
 
+// I conteggi dello stesso dato (data) arrivano da ogni item: una riga sola, con la somma.
+const addRow = ( rows, row ) => {
+	const same = row.data && rows.find( ( { data } ) => data === row.data );
+	if ( ! same ) {
+		rows.push( row );
+		return;
+	}
+	for ( const [ key, value ] of Object.entries( row ) ) {
+		if ( 'number' === typeof value ) {
+			same[ key ] += value;
+		}
+	}
+};
+
 export function Migration() {
 	const [ steps, setSteps ] = useState( window.barrioAdmin.migration ?? [] );
 	// Per passaggio: { dryRun, rows, notes, warnings, error }.
@@ -139,9 +154,14 @@ export function Migration() {
 				method: 'POST',
 				data: { dry_run: dryRun, ...( item && { item } ) },
 			} );
-			report.rows.push( ...response.rows );
+			response.rows.forEach( ( row ) => addRow( report.rows, row ) );
 			report.notes.push( ...response.notes );
-			report.warnings.push( ...response.warnings );
+			// Un avviso su tutto il sito torna uguale da più item.
+			report.warnings.push(
+				...response.warnings.filter(
+					( warning ) => ! report.warnings.includes( warning )
+				)
+			);
 			return response;
 		};
 		try {

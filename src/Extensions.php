@@ -69,7 +69,7 @@ final class Extensions {
 		return new WP_REST_Response(
 			[
 				'extensions'  => $extensions,
-				'error'       => $catalog instanceof WP_Error ? $catalog->get_error_message() : null,
+				'error'       => $catalog instanceof WP_Error ? wp_strip_all_tags( $catalog->get_error_message() ) : null,
 				'can_install' => current_user_can( 'install_plugins' ),
 				'can_delete'  => current_user_can( 'delete_plugins' ),
 				'upload_url'  => self_admin_url( 'plugin-install.php?tab=upload' ),

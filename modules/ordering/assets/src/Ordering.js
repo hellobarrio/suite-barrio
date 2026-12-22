@@ -4,18 +4,20 @@
 import apiFetch from '@wordpress/api-fetch';
 import { __ } from '@wordpress/i18n';
 
+import { changes } from '../../../../assets/src/admin/changes.js';
 import { TypeCards } from '../../../../assets/src/admin/ui.js';
 
 // Anche nella card Moduli di Barrio → Impostazioni.
 export const ORDERING = {
 	title: __( 'Ordering', 'barrio-suite' ),
 	description: __(
-		'A manual order for contents and terms, by drag and drop, wherever the site does not ask for another order.',
+		'A manual order for contents and terms, by drag and drop. It also replaces the date order in the lists of the latest contents.',
 		'barrio-suite'
 	),
 };
 
-// Module::admin_data(): gli elenchi in ordine manuale. Con il modulo spento manca.
+// Module::admin_data(): gli elenchi in ordine manuale (manual) e le tassonomie che un altro plugin ordina già da solo
+// (sorted), da non offrire. Con il modulo spento manca.
 export const orderingData = window.barrioAdmin.ordering;
 
 const CARDS = {
@@ -64,16 +66,20 @@ export const orderingSection = {
 		post_types: sorted( settings.post_types ),
 		taxonomies: sorted( settings.taxonomies ),
 	} ),
-	save: ( draft ) =>
+	save: ( draft, saved ) =>
 		apiFetch( {
 			path: '/barrio/v1/ordering/settings',
 			method: 'PUT',
-			data: draft,
+			data: changes( draft, saved ),
 		} ),
 	Cards: ( { draft, set } ) => (
 		<TypeCards
 			cards={ CARDS }
 			checked={ ( group, name ) => draft[ group ].includes( name ) }
+			offered={ ( group, name ) =>
+				! orderingData.sorted.includes( name ) ||
+				draft[ group ].includes( name )
+			}
 			onChange={ ( group, names, on ) =>
 				set( {
 					...draft,

@@ -1,6 +1,7 @@
 // Le pagine Barrio (src/Admin.php): l'intestazione e la pagina scelta da ?page=. Bacheca, Estensioni e
 // Impostazioni sono della suite; ogni modulo acceso ha la sua pagina, con le sue schede. Ogni vista è
 // un URL: link normali, niente router.
+import apiFetch from '@wordpress/api-fetch';
 import { createRoot, useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
@@ -41,7 +42,7 @@ import { Roles } from '../general/Roles.js';
 import { Launch } from '../launch/Launch.js';
 import { Migration } from '../migration/Migration.js';
 import { crumbs } from './trail.js';
-import { Tabs, TrailProvider } from './ui.js';
+import { SESSION_EXPIRED, Tabs, TrailProvider } from './ui.js';
 import './admin.css';
 
 const params = new URLSearchParams( window.location.search );
@@ -145,7 +146,7 @@ const PAGES = {
 	'barrio-banners': {
 		title: BANNERS.title,
 		description: __(
-			'Announcements in a scrolling line at the top of every page, each with its period.',
+			'Announcements in a line at the top of every page, each with its period.',
 			'barrio-suite'
 		),
 		page: <BannersTab />,
@@ -275,5 +276,35 @@ function Admin() {
 		</div>
 	);
 }
+
+// I download (restLink in ui.js) sono link con il nonce di quando si è aperta la pagina, che dopo 12-24 ore non vale
+// più: al clic se ne chiede uno nuovo, come fa apiFetch. Senza sessione WordPress non lo dà.
+document.addEventListener( 'click', ( event ) => {
+	const link = event.target.closest( 'a[href*="_wpnonce="]' );
+	if (
+		! link?.href.startsWith( window.barrioAdmin.rest.url ) ||
+		event.ctrlKey ||
+		event.metaKey ||
+		event.shiftKey
+	) {
+		return;
+	}
+	event.preventDefault();
+	window
+		.fetch( apiFetch.nonceEndpoint )
+		.then( ( response ) => ( response.ok ? response.text() : null ) )
+		.then( ( nonce ) => {
+			if ( ! nonce ) {
+				// eslint-disable-next-line no-alert -- un link non ha un avviso della pagina in cui dirlo.
+				window.alert( SESSION_EXPIRED );
+				return;
+			}
+			const url = new URL( link.href );
+			url.searchParams.set( '_wpnonce', nonce );
+			window.location.assign( url );
+		} )
+		// Senza rete lo dice il browser, come per ogni link.
+		.catch( () => window.location.assign( link.href ) );
+} );
 
 createRoot( document.getElementById( 'barrio-admin' ) ).render( <Admin /> );

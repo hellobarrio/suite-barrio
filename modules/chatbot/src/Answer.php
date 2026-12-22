@@ -115,7 +115,7 @@ final class Answer {
 	/**
 	 * Una domanda nella lingua $lang della pagina. Con il chatbot spento o senza l'AI risponde il messaggio fisso con il
 	 * contatto; fermata da un limite o da un errore di Google, il testo di non disponibile, anche lui con il contatto. Si
-	 * contano solo i messaggi arrivati a Google.
+	 * contano solo i messaggi per cui si chiama Google.
 	 *
 	 * @param list<Message> $history Dal browser, che potrebbe inventarla: riguarda solo la conversazione di chi la inventa.
 	 * @param string        $token   La conversazione salvata, se c'è.
@@ -127,7 +127,8 @@ final class Answer {
 	 * @return Reply|Tested|WP_Error
 	 */
 	public static function ask( string $question, string $lang, array $history, string $token, ?string $ip, bool $test = false ): array|WP_Error {
-		$question = trim( Knowledge::plain( $question ) );
+		// La lunghezza prima di pulire: di un testo enorme anche la pulizia costa, e la chiede chiunque.
+		$question = strlen( $question ) > 4 * self::LENGTH ? '' : trim( Knowledge::plain( $question ) );
 		if ( '' === $question || mb_strlen( $question ) > self::LENGTH ) {
 			/* translators: %d: maximum number of characters. */
 			return new WP_Error( 'barrio_chatbot_question', sprintf( __( 'Write a question of up to %d characters.', 'barrio-suite' ), self::LENGTH ), [ 'status' => 400 ] );
@@ -137,22 +138,23 @@ final class Answer {
 		if ( ! $test && ( ! $settings['enabled'] || ! Ai::is_ready() ) ) {
 			return self::reply( 'unknown', $texts );
 		}
-		if ( ! $test && ( Visitor::limited( 'chatbot', $ip, $settings['visitor_messages'], DAY_IN_SECONDS ) || AiUsage::full( 'chatbot' ) ) ) {
-			return self::reply( 'unknown', $texts, $texts['unavailable'] );
-		}
-		if ( $test && AiUsage::full( 'chatbot' ) ) {
-			return self::reply( 'unknown', $texts, $texts['unavailable'] ) + [
+		// Con il limite spento non si tiene neanche l'hash dell'IP. Si conta prima di chiamare Google: dopo, tante domande
+		// insieme passerebbero i limiti. Senza l'AI pronta, che qui arriva solo da Prova, Google non si chiama.
+		$limit   = $settings['visitor_messages'];
+		$ip      = $limit ? $ip : null;
+		$stopped = Visitor::limited( 'chatbot', $ip, $limit ) || AiUsage::full( 'chatbot' ) || Visitor::count( 'chatbot', $ip, DAY_IN_SECONDS ) > $limit;
+		$day     = $stopped || ! Ai::is_ready() ? null : AiUsage::reserve( 'chatbot' );
+		if ( $stopped || ( null === $day && Ai::is_ready() ) ) {
+			return self::reply( 'unknown', $texts, $texts['unavailable'] ) + ( $test ? [
 				'pieces' => [],
 				'error'  => __( 'The AI requests of this month are used up, and Try counts in them like the visitors: an administrator can raise the limits in Barrio → AI → Settings.', 'barrio-suite' ),
-			];
+			] : [] );
 		}
-		// Con il limite spento non si tiene neanche l'hash dell'IP.
-		Visitor::count( 'chatbot', $settings['visitor_messages'] ? $ip : null, DAY_IN_SECONDS );
 
 		$history = array_map(
 			static fn( array $message ): array => [
 				'role' => $message['role'],
-				'text' => mb_substr( trim( Knowledge::plain( $message['text'] ) ), 0, self::LENGTH ),
+				'text' => trim( Knowledge::plain( mb_substr( $message['text'], 0, self::LENGTH ) ) ),
 			],
 			array_slice( $history, -self::HISTORY )
 		);
@@ -194,9 +196,8 @@ final class Answer {
 			},
 			$used
 		);
-		// Senza l'AI pronta, che qui arriva solo da Prova, Google non è stato chiamato.
-		if ( ! is_wp_error( $answer ) || 'barrio_ai_setup' !== $answer->get_error_code() ) {
-			AiUsage::count( 'chatbot', 1, is_wp_error( $answer ) ? 0 : $answer['input'], is_wp_error( $answer ) ? 0 : $answer['output'], unanswered: ! $test && 'unknown' === $type );
+		if ( null !== $day ) {
+			AiUsage::spent( 'chatbot', $day, ...[ ...Ai::used( $answer ), ! $test && 'unknown' === $type ] );
 		}
 		if ( $test ) {
 			$found = [];

@@ -3,6 +3,8 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Database\Db;
+use BarrioSuite\Forms\Admin;
+use BarrioSuite\Forms\FieldTypes;
 use BarrioSuite\Forms\Model\Entry;
 use BarrioSuite\Forms\Model\Field;
 use BarrioSuite\Forms\Model\Form;
@@ -178,12 +180,13 @@ final class SubmissionTest extends WP_UnitTestCase {
 		try {
 			$_SERVER['REMOTE_ADDR'] = '203.0.113.5';
 			$key                    = 'barrio_rate_forms_' . hash_hmac( 'md5', '203.0.113.5', wp_salt() );
-			// Nove tentativi, in una finestra che finisce tra 5 secondi.
-			set_transient( $key, [ 9, time() + 5 ], 5 );
+			// Nove tentativi, in una finestra che finisce tra un minuto.
+			$ends = time() + 60;
+			add_option( $key, "{$ends}000009", '', false );
 
 			$this->assertSame( 201, $this->post( self::VALID )->get_status() );
 			$this->assertSame( 429, $this->post( self::VALID )->get_status() );
-			$this->assertLessThanOrEqual( time() + 5, (int) get_option( "_transient_timeout_{$key}" ) );
+			$this->assertSame( "{$ends}000011", Db::var( 'SELECT option_value FROM ' . $GLOBALS['wpdb']->options . " WHERE option_name = '{$key}'" ) );
 		} finally {
 			$_SERVER['REMOTE_ADDR'] = $remote_addr;
 		}
@@ -226,6 +229,133 @@ final class SubmissionTest extends WP_UnitTestCase {
 		} finally {
 			$_SERVER['REMOTE_ADDR'] = $remote_addr;
 		}
+	}
+
+	public function test_a_field_called_id_does_not_choose_the_form(): void {
+		$other = FormRepository::create( 'Other', [], [], new FormVersion( [ new Field( 'phone', 'text', [ 'en' => [ 'label' => 'Phone' ] ] ) ] ) );
+		$this->save( [ ...self::fields(), new Field( 'id', 'text', [ 'en' => [ 'label' => 'ID' ] ], true ) ] );
+
+		foreach ( [ 'ABC', (string) $other->id ] as $id ) {
+			$this->assertSame( 201, $this->post( [ 'id' => $id ] + self::VALID )->get_status() );
+			$entry = $this->last_entry();
+			$this->assertSame( (string) $this->form->id, $entry['form_id'] );
+			$this->assertSame( [ $id ], $this->saved( (int) $entry['id'] )['id'] );
+		}
+	}
+
+	// Dietro un proxy che non ripristina l'IP del visitatore l'indirizzo è lo stesso per tutti.
+	public function test_the_address_of_a_private_proxy_has_no_limit(): void {
+		$remote_addr = $_SERVER['REMOTE_ADDR'] ?? null;
+		try {
+			foreach ( [ '10.0.0.1', '127.0.0.1', '::ffff:172.18.0.1', 'fd00::1' ] as $ip ) {
+				$_SERVER['REMOTE_ADDR'] = $ip;
+				for ( $i = 0; $i < 10; $i++ ) {
+					$this->assertSame( 400, $this->post( [ '_barrio_js' => '' ] )->get_status() );
+				}
+				$this->assertSame( 201, $this->post( self::VALID )->get_status(), $ip );
+			}
+			// Un IPv4 pubblico scritto come IPv6 resta quello di un visitatore.
+			$_SERVER['REMOTE_ADDR'] = '::ffff:203.0.113.10';
+			for ( $i = 0; $i < 10; $i++ ) {
+				$this->post( [ '_barrio_js' => '' ] );
+			}
+			$this->assertSame( 429, $this->post( self::VALID )->get_status() );
+		} finally {
+			$_SERVER['REMOTE_ADDR'] = $remote_addr;
+		}
+	}
+
+	public function test_admins_are_told_when_cloudflare_hides_the_visitors(): void {
+		$remote_addr = $_SERVER['REMOTE_ADDR'] ?? null;
+		$admin       = self::factory()->user->create( [ 'role' => 'administrator' ] );
+		// L'avviso che vede un amministratore dopo un invio di un visitatore.
+		$notice = function () use ( $admin ): string {
+			wp_set_current_user( 0 );
+			$this->assertSame( 201, $this->post( self::VALID )->get_status() );
+			wp_set_current_user( $admin );
+			return get_echo( [ Admin::class, 'notices' ] );
+		};
+		set_current_screen( 'dashboard' );
+		try {
+			$_SERVER['REMOTE_ADDR'] = '203.0.113.11';
+			$this->assertSame( '', $notice() );
+
+			$_SERVER['HTTP_CF_CONNECTING_IP'] = '203.0.113.12';
+			$this->assertStringContainsString( 'Cloudflare', $notice() );
+			$this->assertStringNotContainsString( '203.0.113', $notice() );
+
+			// L'hosting ora ripristina l'IP: l'avviso se ne va da solo.
+			$_SERVER['REMOTE_ADDR'] = '203.0.113.12';
+			$this->assertSame( '', $notice() );
+		} finally {
+			$_SERVER['REMOTE_ADDR'] = $remote_addr;
+			unset( $_SERVER['HTTP_CF_CONNECTING_IP'] );
+			set_current_screen( 'front' );
+		}
+	}
+
+	public function test_sending_the_same_filling_again_does_not_save_it_twice(): void {
+		$sent = 0;
+		add_action(
+			'barrio_forms_after_submission',
+			static function () use ( &$sent ): void {
+				++$sent;
+			}
+		);
+		$first = $this->post( [ '_barrio_id' => 'a' ] + self::VALID );
+		$entry = $this->last_entry()['id'];
+
+		$again = $this->post( [ '_barrio_id' => 'a' ] + self::VALID );
+		$this->assertSame( [ 201, $first->get_data() ], [ $again->get_status(), $again->get_data() ] );
+		$this->assertSame( [ $entry, 1 ], [ $this->last_entry()['id'], $sent ] );
+
+		// Un'altra compilazione, o un client che non manda la chiave.
+		foreach ( [ [ '_barrio_id' => 'b' ], [], [] ] as $i => $key ) {
+			$this->assertSame( 201, $this->post( $key + self::VALID )->get_status() );
+			$this->assertSame( $i + 2, $sent );
+		}
+	}
+
+	// La risposta si è persa mentre il server spediva le notifiche: chi riprova trova già la registrazione.
+	public function test_a_retry_during_the_notifications_finds_the_entry(): void {
+		$sent  = 0;
+		$retry = null;
+		add_action(
+			'barrio_forms_after_submission',
+			function () use ( &$sent, &$retry ): void {
+				if ( 1 === ++$sent ) {
+					$retry = $this->post( [ '_barrio_id' => 'a' ] + self::VALID );
+				}
+			}
+		);
+		$this->post( [ '_barrio_id' => 'a' ] + self::VALID );
+
+		$this->assertSame( [ 201, 1 ], [ $retry?->get_status(), $sent ] );
+		$this->assertSame( 1, FormRepository::all()[0]['entries'] );
+	}
+
+	public function test_a_list_of_files_is_an_error_not_a_lost_file(): void {
+		$upload = self::upload( 'note.txt', 'Hello' );
+		$list   = array_map( static fn( mixed $value ): array => [ $value ], $upload );
+
+		$this->assertSame( [ 'cv' => 'The file could not be uploaded. Please try again.' ], $this->errors( $this->post( self::VALID, [ 'cv' => $list ] ) ) );
+		// Un elenco vuoto è un campo lasciato vuoto.
+		$this->assertSame( 201, $this->post( self::VALID, [ 'cv' => [ 'error' => [ UPLOAD_ERR_NO_FILE ] ] + $list ] )->get_status() );
+		wp_delete_file( $upload['tmp_name'] );
+	}
+
+	// Telefoni e WhatsApp salvano le foto come .jpeg.
+	public function test_an_extension_stands_for_the_others_of_its_type(): void {
+		$this->save( self::replace( self::fields(), new Field( 'cv', 'file', [ 'en' => [ 'label' => 'CV' ] ], false, [ 'extensions' => [ 'pdf', 'jpg' ] ] ) ) );
+		$jpeg = (string) file_get_contents( DIR_TESTDATA . '/images/test-image.jpg' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		foreach ( [ 'photo.jpg', 'photo.jpeg', 'photo.JPE' ] as $name ) {
+			$this->assertSame( 201, $this->post( self::VALID, [ 'cv' => self::upload( $name, $jpeg ) ] )->get_status(), $name );
+		}
+
+		$gif   = (string) file_get_contents( DIR_TESTDATA . '/images/test-image.gif' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$error = $this->errors( $this->post( self::VALID, [ 'cv' => self::upload( 'photo.gif', $gif ) ] ) )['cv'];
+		$this->assertStringEndsWith( 'Accepted formats: PDF, JPG.', $error );
+		$this->assertStringContainsString( 'accept=".pdf,.jpg,.jpeg,.jpe"', FieldTypes::render( $this->form->current->fields[6], [], 'cv' ) );
 	}
 
 	public function test_closed_trashed_and_missing_forms(): void {
@@ -284,38 +414,33 @@ final class SubmissionTest extends WP_UnitTestCase {
 		wp_delete_file( $png['tmp_name'] );
 	}
 
-	// La migrazione 0005: la cartella di prima passa sotto quella con lo slug del plugin, senza archivi e codice.
-	public function test_the_old_files_folder_moves_to_the_one_named_after_the_plugin_without_archives_and_code(): void {
+	// La migrazione 0005: la cartella di prima passa sotto quella con lo slug del plugin, anche con gli archivi che le
+	// versioni di allora accettavano.
+	public function test_the_old_files_folder_moves_to_the_one_named_after_the_plugin_with_every_file(): void {
 		global $wpdb;
 		$base = get_temp_dir() . 'barrio-uploads-' . wp_generate_password( 8, false );
 		add_filter( 'upload_dir', static fn( array $dirs ): array => [ 'basedir' => $base ] + $dirs );
 		$this->post( self::VALID, [ 'cv' => self::upload( 'cv.txt', 'curriculum' ) ] );
 		$cv = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i ORDER BY id DESC LIMIT 1', Db::table( 'entry_files' ) ), ARRAY_A );
 		unset( $cv['id'] );
-		// Com'era prima, con un archivio accettato dalle versioni di allora.
+		// Com'era prima, con un archivio.
 		rename( FileStore::dir(), "{$base}/barrio-forms-private" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
 		file_put_contents( "{$base}/barrio-forms-private/{$cv['stored_path']}-zip", 'PK' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		// E con un tipo che aggiunge il tema, non ancora caricato quando gira la migrazione.
-		file_put_contents( "{$base}/barrio-forms-private/{$cv['stored_path']}-p7m", 'firma' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		foreach ( [
-			'zip' => 'tools.zip',
-			'p7m' => 'contratto.pdf.p7m',
-		] as $suffix => $name ) {
-			$wpdb->insert(
-				Db::table( 'entry_files' ),
-				[
-					'stored_path'   => "{$cv['stored_path']}-{$suffix}",
-					'original_name' => $name,
-				] + $cv
-			);
-		}
+		file_put_contents( "{$base}/barrio-forms-private/{$cv['stored_path']}-orfano", '?' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$wpdb->insert(
+			Db::table( 'entry_files' ),
+			[
+				'stored_path'   => "{$cv['stored_path']}-zip",
+				'original_name' => 'tools.zip',
+			] + $cv
+		);
 
 		( require dirname( __DIR__, 2 ) . '/modules/forms/migrations/0005_files_folder.php' )();
 
 		$this->assertSame( "{$base}/barrio-suite/forms", FileStore::dir() );
 		$this->assertStringEqualsFile( FileStore::dir() . "/{$cv['stored_path']}", 'curriculum' );
-		$this->assertFileDoesNotExist( FileStore::dir() . "/{$cv['stored_path']}-zip", 'Archives and code are no longer accepted.' );
-		$this->assertStringEqualsFile( FileStore::dir() . "/{$cv['stored_path']}-p7m", 'firma', 'Only archives and code go.' );
+		$this->assertStringEqualsFile( FileStore::dir() . "/{$cv['stored_path']}-zip", 'PK', 'No longer accepted, but this one was received.' );
+		$this->assertFileDoesNotExist( FileStore::dir() . "/{$cv['stored_path']}-orfano", 'A file of no entry.' );
 		$this->assertFileExists( FileStore::dir() . '/index.php', 'Protected.' );
 		$this->assertDirectoryDoesNotExist( "{$base}/barrio-forms-private" );
 		$this->rmdir( $base );
