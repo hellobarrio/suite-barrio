@@ -164,6 +164,28 @@ final class MailchimpTest extends WP_UnitTestCase {
 		$this->assertSame( [ [ 'mailchimp', 'error', 'Could not send to Mailchimp: the API key is missing or not valid (Settings).' ] ], $this->notes() );
 	}
 
+	// Chi si è disiscritto riceve i tag ma resta disiscritto: la nota non deve dire "Inviata".
+	public function test_a_contact_that_stays_unsubscribed_is_noted(): void {
+		$answer = static fn( string $status ): array => [
+			[
+				'code' => 200,
+				'body' => [ 'status' => $status ],
+			],
+		];
+
+		$this->responses = $answer( 'unsubscribed' );
+		$this->post( $this->form() );
+		$this->assertCount( 2, $this->requests, 'The tags are added anyway.' );
+		$this->assertSame( [ [ 'mailchimp', 'error', 'Could not send to Mailchimp: the contact is in the audience but does not receive emails (unsubscribed).' ] ], $this->notes() );
+		$this->assertFalse( get_transient( 'barrio_forms_integration_errors' ), 'Only that contact: nothing to fix.' );
+
+		foreach ( [ 'subscribed', 'pending' ] as $status ) {
+			$this->responses = $answer( $status );
+			$this->post( $this->form() );
+			$this->assertSame( [ [ 'mailchimp', 'success', 'Sent to Mailchimp.' ] ], $this->notes(), $status );
+		}
+	}
+
 	/** @param array<string, string> $settings */
 	private function form( array $settings = [] ): Form {
 		$text = static fn( string $it, string $en, array $options = [] ): array => [

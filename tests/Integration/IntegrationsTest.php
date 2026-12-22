@@ -3,6 +3,7 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Database\Db;
+use BarrioSuite\Forms\Admin;
 use BarrioSuite\Forms\Model\Entry;
 use BarrioSuite\Forms\Model\Form;
 use BarrioSuite\Forms\Repository\FormRepository;
@@ -203,6 +204,31 @@ final class IntegrationsTest extends WP_UnitTestCase {
 		$this->assertSame( [ [ 'crm', 'error', 'Could not send to CRM: the integration did not say whether it sent the entry.' ] ], $this->notes( $this->last_entry() ) );
 	}
 
+	public function test_admins_see_the_last_failure_until_a_submission_goes_through(): void {
+		$form   = $this->create();
+		$notice = function ( true|WP_Error $result ) use ( $form ): string {
+			self::$result = $result;
+			$this->submit( $form );
+			return get_echo( [ Admin::class, 'notices' ] );
+		};
+		set_current_screen( 'dashboard' );
+
+		$this->assertSame( '', $notice( true ) );
+		$this->assertStringContainsString( 'CRM: HTTP 401 Unauthorized', $notice( new WP_Error( 'crm_http', 'HTTP 401 Unauthorized' ) ) );
+		// Un errore di quel contatto non dice niente del servizio.
+		$contact = new WP_Error( 'crm_contact', 'no email address.', [ 'entry_only' => true ] );
+		$this->assertStringContainsString( 'HTTP 401', $notice( $contact ) );
+		$this->assertSame( 'error', $this->notes( $this->last_entry() )[0][1] );
+		$this->assertSame( '', $notice( true ) );
+		$this->assertSame( '', $notice( $contact ) );
+
+		// Solo a chi può sistemare la chiave.
+		$notice( new WP_Error( 'crm_http', 'HTTP 401 Unauthorized' ) );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		$this->assertSame( '', get_echo( [ Admin::class, 'notices' ] ) );
+		set_current_screen( 'front' );
+	}
+
 	public function test_a_test_copy_does_not_call_process(): void {
 		add_filter( 'barrio_outbound', '__return_false' );
 
@@ -234,6 +260,12 @@ final class IntegrationsTest extends WP_UnitTestCase {
 		// Un segreto vuoto resta quello salvato.
 		$this->request( 'PUT', '/settings', [ 'integrations' => [ 'crm' => [ 'token' => '' ] ] ] );
 		$this->assertSame( 's3cret', barrio_forms_integration_settings( 'crm' )['token'] );
+
+		// null lo toglie, e le altre impostazioni restano.
+		$removed = $this->json( $this->request( 'PUT', '/settings', [ 'integrations' => [ 'crm' => [ 'token' => null ] ] ] )->get_data() );
+		$this->assertSame( [ 'none', 'https://crm.example.com' ], [ $removed['secrets']['crm']['token'], $removed['integrations']['crm']['endpoint'] ] );
+		$this->assertSame( [ 'endpoint' ], array_keys( get_option( 'barrio_forms_integrations' )['crm'] ) );
+		$this->assertSame( 400, $this->request( 'PUT', '/settings', [ 'integrations' => [ 'crm' => [ 'endpoint' => null ] ] ] )->get_status() );
 
 		// Salvato con altri salt: non si legge più e va inserito di nuovo.
 		update_option( 'barrio_forms_integrations', [ 'crm' => [ 'token' => base64_encode( str_repeat( 'x', 64 ) ) ] ] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode

@@ -6,6 +6,7 @@ use BarrioSuite\Admin;
 use BarrioSuite\Duplicate\Module;
 use BarrioSuite\Modules;
 use BarrioSuite\Plugin;
+use RuntimeException;
 use WP_Error;
 use WP_Hook;
 use WP_REST_Request;
@@ -272,6 +273,89 @@ final class DuplicateTest extends WP_UnitTestCase {
 		$this->assertFalse( get_term_by( 'name', 'Rotta (copy)', 'category' ) );
 	}
 
+	public function test_an_object_of_a_removed_plugin_is_skipped_and_the_rest_is_copied(): void {
+		global $wpdb;
+		$object = 'O:12:"RemovedClass":1:{s:4:"name";s:1:"x";}';
+		$post   = self::factory()->post->create();
+		$term   = self::factory()->category->create();
+		// Come nel database di un sito: add_metadata() con l'oggetto fallirebbe già qui.
+		foreach ( [ [ $wpdb->postmeta, 'post_id', $post ], [ $wpdb->termmeta, 'term_id', $term ] ] as [ $table, $column, $id ] ) {
+			foreach ( [ $object, 'a:1:{i:0;' . $object . '}', 'resta' ] as $value ) {
+				$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+					$table,
+					[
+						$column      => $id,
+						'meta_key'   => 'layout', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+						'meta_value' => $value, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+					]
+				);
+			}
+		}
+		add_post_meta( $post, 'price', '10' );
+		add_term_meta( $term, 'color', 'red' );
+
+		$copy = Module::post( $post );
+		$this->assertIsInt( $copy );
+		$this->assertSame( [ [ 'resta' ], '10' ], [ get_post_meta( $copy, 'layout', false ), get_post_meta( $copy, 'price', true ) ] );
+		$copy = Module::term( $term );
+		$this->assertIsInt( $copy );
+		$this->assertSame( [ [ 'resta' ], 'red' ], [ get_term_meta( $copy, 'layout', false ), get_term_meta( $copy, 'color', true ) ] );
+	}
+
+	// WordPress toglie dalla copia l'HTML che chi duplica non può scrivere: resta così, ma con un avviso.
+	public function test_who_cannot_save_all_the_html_is_told_that_the_copy_is_different(): void {
+		$author   = self::factory()->user->create( [ 'role' => 'author' ] );
+		$original = self::factory()->post->create( [ 'post_author' => $author ] );
+		$plain    = self::factory()->post->create(
+			[
+				'post_author'  => $author,
+				'post_content' => '<p>Testo</p>',
+			]
+		);
+		// L'iframe l'ha messo un amministratore.
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, [ 'post_content' => '<p>Mappa</p><iframe src="https://example.org/"></iframe>' ], [ 'ID' => $original ] ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		clean_post_cache( $original );
+		wp_set_current_user( $author );
+		kses_init();
+		Module::admin_init();
+
+		$this->assertSame( 'edit.php?barrio_duplicated=2&barrio_not_duplicated=0&barrio_filtered=1', Module::handle_bulk( 'edit.php', 'barrio_duplicate', [ $original, $plain ] ) );
+
+		// Dal link di una riga la copia si apre nel suo editor, che lo dice.
+		$_REQUEST['_wpnonce'] = wp_create_nonce( "barrio_duplicate-post-{$original}" );
+		$_GET['post']         = (string) $original;
+		$location             = '';
+		add_filter(
+			'wp_redirect',
+			static function ( string $url ) use ( &$location ): never {
+				$location = $url;
+				throw new RuntimeException( 'redirect' );
+			}
+		);
+		try {
+			Module::handle();
+		} catch ( RuntimeException $e ) {
+			$this->assertSame( 'redirect', $e->getMessage() );
+		}
+		unset( $_REQUEST['_wpnonce'], $_GET['post'] );
+		parse_str( (string) wp_parse_url( $location, PHP_URL_QUERY ), $query );
+		$this->assertSame( '1', $query['barrio_filtered'] ?? null );
+		$copy = get_post( (int) ( $query['post'] ?? 0 ) );
+		$this->assertStringNotContainsString( '<iframe', $copy->post_content ?? '<iframe' );
+
+		$_GET['barrio_filtered'] = '1';
+		ob_start();
+		Module::notice();
+		$notice = (string) ob_get_clean();
+		set_current_screen( 'post' );
+		$GLOBALS['post'] = $copy; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		Module::block_editor();
+		set_current_screen( 'front' );
+		unset( $GLOBALS['post'], $_GET['barrio_filtered'] );
+		$this->assertStringContainsString( 'In 1 copy WordPress removed or changed the HTML', $notice );
+		$this->assertStringContainsString( '"notice":"In 1 copy WordPress removed', implode( '', (array) wp_scripts()->get_data( 'barrio-duplicate', 'before' ) ) );
+	}
+
 	public function test_duplicate_is_in_the_rows_in_the_bulk_actions_and_in_the_editors(): void {
 		$post    = get_post( self::factory()->post->create( [ 'post_title' => 'Chi siamo' ] ) );
 		$actions = Module::post_row_actions( [ 'edit' => '' ], $post );
@@ -301,7 +385,7 @@ final class DuplicateTest extends WP_UnitTestCase {
 		$other  = self::factory()->post->create( [ 'post_author' => $this->editor ] );
 		wp_set_current_user( $author );
 		$this->assertSame( 10, has_filter( 'handle_bulk_actions-edit-post', [ Module::class, 'handle_bulk' ] ) );
-		$this->assertSame( 'edit.php?paged=2&barrio_duplicated=1&barrio_not_duplicated=1', Module::handle_bulk( 'edit.php?paged=2', 'barrio_duplicate', [ $own, $other ] ) );
+		$this->assertSame( 'edit.php?paged=2&barrio_duplicated=1&barrio_not_duplicated=1&barrio_filtered=0', Module::handle_bulk( 'edit.php?paged=2', 'barrio_duplicate', [ $own, $other ] ) );
 		$this->assertSame( 'edit.php', Module::handle_bulk( 'edit.php', 'trash', [ $own ] ), 'The other actions are not touched.' );
 		$_GET['barrio_duplicated']     = '1';
 		$_GET['barrio_not_duplicated'] = '1';
@@ -352,6 +436,13 @@ final class DuplicateTest extends WP_UnitTestCase {
 		$this->put( [ 'post_types' => [ 'note' => true ] ] );
 		$this->assertArrayHasKey( 'barrio_duplicate', Module::post_row_actions( [], $note ), 'Turned on by hand.' );
 
+		// WooCommerce duplica già i prodotti, con le variazioni: il nostro solo a chi lo sceglie.
+		register_post_type( 'product', [ 'public' => true ] );
+		$product = get_post( self::factory()->post->create( [ 'post_type' => 'product' ] ) );
+		$this->assertSame( [], Module::post_row_actions( [], $product ), 'WooCommerce has its own.' );
+		$this->put( [ 'post_types' => [ 'product' => true ] ] );
+		$this->assertArrayHasKey( 'barrio_duplicate', Module::post_row_actions( [], $product ) );
+
 		$pattern = get_post( self::factory()->post->create( [ 'post_type' => 'wp_block' ] ) );
 		$this->put( [ 'post_types' => [ 'wp_block' => true ] ] );
 		$this->assertSame( [], Module::post_row_actions( [], $pattern ), 'Not a pattern, an internal type, even turned on.' );
@@ -382,6 +473,7 @@ final class DuplicateTest extends WP_UnitTestCase {
 		$this->assertNotFalse( has_filter( 'bulk_actions-edit-post', [ Module::class, 'bulk_actions' ] ) );
 
 		wp_set_current_user( $this->editor );
+		$this->assertSame( [], Module::admin_data( [] ), 'The page and its card are for administrators.' );
 		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/duplicate' ) )->get_status() );
 		$this->assertSame( 403, $this->put( [ 'post_types' => [] ] )->get_status() );
 	}

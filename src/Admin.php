@@ -155,7 +155,8 @@ final class Admin {
 		/** @var array{dependencies: list<non-empty-string>, version: string} $asset */
 		$asset = require $asset_file;
 		wp_enqueue_script( 'barrio-admin', plugins_url( 'build/barrio-admin.js', $root ), $asset['dependencies'], $asset['version'], true );
-		wp_add_inline_script( 'barrio-admin', 'window.barrioAdmin = ' . wp_json_encode( self::data() ) . ';', 'before' );
+		// Un'etichetta con <!--<script non deve lasciare aperto il tag: JSON_HEX_TAG.
+		wp_add_inline_script( 'barrio-admin', 'window.barrioAdmin = ' . wp_json_encode( self::data(), JSON_HEX_TAG ) . ';', 'before' );
 		wp_set_script_translations( 'barrio-admin', 'barrio-suite', dirname( __DIR__ ) . '/languages' );
 		self::style();
 		// La messa online sceglie le immagini (il logo delle email…); i moduli caricano la libreria sul loro hook.

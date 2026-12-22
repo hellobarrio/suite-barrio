@@ -25,7 +25,7 @@ Any MCP client with the HTTP transport that sends a header can connect: the addr
 
 The name of the server comes from the address of the site, so Claude Code can connect to more sites. Barrio → AI → Agents shows the address of the server and this command, and installs MCP Adapter with one click.
 
-It needs Barrio Suite and the MCP Adapter plugin. Without MCP Adapter it does nothing.
+It needs Barrio Suite and the MCP Adapter plugin, 0.7 or later. Without MCP Adapter it does nothing, and with an older version Barrio → AI → Agents asks to update it.
 
 == External services ==
 

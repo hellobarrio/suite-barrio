@@ -372,11 +372,20 @@ final class RestRedirects {
 	 */
 	private static function save( string $source, ?string $target, int $code, ?string $note, ?int $id ): array|WP_Error {
 		$code   = RedirectCode::from( $code );
-		$source = Redirects::path( trim( $source ) );
+		$source = Redirects::source( trim( $source ) );
+		$base   = Redirects::base();
 		$target = RedirectCode::Gone === $code ? null : trim( (string) $target );
 		$note   = trim( (string) $note );
 		$error  = static fn( string $message ): WP_Error => new WP_Error( 'barrio_invalid_redirect', $message, [ 'status' => 400 ] );
 
+		if ( null === $source ) {
+			/* translators: %s: the path of the home page, usually /. */
+			return $error( sprintf( __( 'The source has no path, so it would redirect the home page. If that is what you want, write %s.', 'barrio-suite' ), $base ) );
+		}
+		if ( '/' !== $base && ! preg_match( '#^' . preg_quote( $base, '#' ) . '(?=$|[/?])#', $source ) ) {
+			/* translators: %s: the folder of the site, such as /blog/. */
+			return $error( sprintf( __( 'The source must start with %s, the folder of this site.', 'barrio-suite' ), "{$base}/" ) );
+		}
 		// Byte non UTF-8 (/caf%E9): nessuna richiesta lo troverebbe, e wpdb ne rifiuta la query.
 		if ( ! wp_is_valid_utf8( $source ) ) {
 			return $error( __( 'The source has characters that are not valid: write accented letters as they are, like é, not as percent codes.', 'barrio-suite' ) );

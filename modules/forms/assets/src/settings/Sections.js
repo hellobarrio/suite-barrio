@@ -4,6 +4,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { __ } from '@wordpress/i18n';
 import { MediaUpload } from '@wordpress/media-utils';
 
+import { changes } from '../../../../../assets/src/admin/changes.js';
 import {
 	Group,
 	Icon,
@@ -99,10 +100,30 @@ export const RetentionField = ( { privacy, onChange } ) => (
 		max={ 3650 }
 		value={ privacy.retention_days }
 		onChange={ ( value ) =>
-			onChange( { ...privacy, retention_days: Number( value ) } )
+			onChange( {
+				...privacy,
+				retention_days: '' === value ? '' : Number( value ),
+			} )
 		}
 	/>
 );
+
+// Una durata vuota non vale 0, che conserva le registrazioni per sempre: si chiede.
+export const saveSettings = ( draft, saved ) =>
+	'' === draft.privacy.retention_days
+		? Promise.reject(
+				new Error(
+					__(
+						'Write after how many days the entries are deleted, or 0 to keep them.',
+						'barrio-suite'
+					)
+				)
+			)
+		: apiFetch( {
+				path: '/barrio/v1/settings',
+				method: 'PUT',
+				data: changes( draft, saved ),
+			} );
 
 /**
  * Le impostazioni globali di un'integrazione (le chiavi API di un'estensione).
@@ -112,12 +133,14 @@ export const RetentionField = ( { privacy, onChange } ) => (
  * @param {Object}                   props.values     I valori; i segreti solo se appena scritti.
  * @param {Object}                   props.secrets    Lo stato di ogni segreto: none, saved, unreadable.
  * @param {(values: Object) => void} props.onChange
+ * @param {(name: string) => void}   props.onRemove   Toglie subito un segreto salvato.
  */
 export function GlobalFields( {
 	definition,
 	values = {},
 	secrets = {},
 	onChange,
+	onRemove,
 } ) {
 	// Un segreto vuoto non si invia: resta quello salvato, e la pagina torna senza modifiche.
 	const set = ( name, secret ) => ( value ) => {
@@ -146,6 +169,32 @@ export function GlobalFields( {
 					}
 					value={ values[ name ] ?? '' }
 					onChange={ set( name, true ) }
+					actions={
+						[ 'saved', 'unreadable' ].includes(
+							secrets[ name ]
+						) && (
+							<button
+								type="button"
+								className="barrio-button is-danger"
+								onClick={ ( { currentTarget } ) => {
+									// Tolto il segreto il bottone sparisce, con il focus.
+									currentTarget
+										.closest( '.barrio-field' )
+										.querySelector( 'input' )
+										.focus();
+									onRemove( name );
+								} }
+							>
+								<Icon name="trash" />
+								<span className="barrio-button__text">
+									{ __( 'Remove', 'barrio-suite' ) }
+									<span className="screen-reader-text">
+										: { schema.title ?? name }
+									</span>
+								</span>
+							</button>
+						)
+					}
 				/>
 			) : (
 				<SettingControl
@@ -171,8 +220,7 @@ export const formsStep = {
 	),
 	load: () => apiFetch( { path: '/barrio/v1/settings' } ),
 	value: ( { email, privacy } ) => ( { email, privacy } ),
-	save: ( draft ) =>
-		apiFetch( { path: '/barrio/v1/settings', method: 'PUT', data: draft } ),
+	save: saveSettings,
 	Fields: ( { draft, set } ) => (
 		<>
 			<SectionHead

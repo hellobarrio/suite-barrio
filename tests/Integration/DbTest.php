@@ -55,6 +55,29 @@ final class DbTest extends WP_UnitTestCase {
 		Db::query( 'INSERT INTO barrio_missing_table VALUES (1)' );
 	}
 
+	// Un plugin che copia contenuti da un sito all'altro della rete: lì Barrio Suite può non esserci.
+	public function test_on_another_site_without_the_tables_nothing_happens(): void {
+		$this->skipWithoutMultisite();
+		global $wpdb;
+		$wpdb->suppress_errors();
+		switch_to_blog( get_current_blog_id() );
+		$wpdb->prefix = 'missing_';
+		$table        = Db::table( 'redirects' );
+		$this->assertSame( 0, Db::query( "DELETE FROM {$table}" ) );
+		$this->assertSame( 0, Db::insert( $table, [ 'source' => '/a' ] ) );
+		$this->assertSame( 0, Db::update( $table, [ 'source' => '/a' ], [ 'id' => 1 ] ) );
+		$this->assertSame( [ null, [], [] ], [ Db::var( "SELECT id FROM {$table}" ), Db::col( "SELECT id FROM {$table}" ), Db::rows( "SELECT id FROM {$table}" ) ] );
+		try {
+			Db::query( 'SELECT nonsense FROM' );
+			$this->fail( 'Every other error stays an error.' );
+		} catch ( RuntimeException $e ) {
+			$this->assertNotSame( Db::NO_SUCH_TABLE, $e->getCode() );
+		}
+		restore_current_blog();
+		$this->expectExceptionCode( Db::NO_SUCH_TABLE );
+		Db::query( 'DELETE FROM barrio_missing_table' );
+	}
+
 	private function fail_inside( callable $work ): void {
 		try {
 			Db::transaction(

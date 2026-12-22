@@ -58,7 +58,20 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 
 	public function tear_down(): void {
 		parent::tear_down();
+		self::flush_cache();
 		wp_roles()->for_site();
+	}
+
+	// Il caso più comune, l'iscrizione alla newsletter: senza l'estensione lo shortcode del prototipo è solo testo.
+	public function test_the_form_of_a_popup_gets_the_shortcode_of_barrio_suite(): void {
+		global $wpdb;
+		$wpdb->update( "{$wpdb->prefix}wpb_popups", [ 'content' => 'Iscriviti: [suite_barrio_form id="7"]' ], [ 'active' => 1 ] );
+		$wpdb->update( "{$wpdb->prefix}wpb_popups_translations", [ 'content' => 'Subscribe: [wpb_form id="7"]' ], [ 'lang' => 'en' ] );
+
+		$this->migrate( 'popups' );
+
+		$i18n = PopupRepository::live()[0]['i18n'];
+		$this->assertSame( [ '<p>Subscribe: [barrio_form id="7"]</p>', '<p>Iscriviti: [barrio_form id="7"]</p>' ], [ $i18n['en']['content'], $i18n['it']['content'] ] );
 	}
 
 	public function test_popups_keep_the_active_one_with_complete_translations(): void {
@@ -202,7 +215,7 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 		$editor = $blocks['roles']['editor'];
 
 		$this->assertArrayNotHasKey( 'administrator', $blocks['roles'] );
-		$this->assertSame( [ 'editor', 'author', 'contributor', 'subscriber' ], array_keys( $blocks['roles'] ) );
+		$this->assertSame( array_values( array_diff( array_keys( wp_roles()->roles ), [ 'administrator' ] ) ), array_keys( $blocks['roles'] ) );
 		$this->assertContains( 'core/image', $editor['disabled'] );
 		$this->assertNotContains( 'core/paragraph', $editor['disabled'] );
 		// Un elenco ha di nuovo le sue voci.
@@ -323,8 +336,9 @@ final class ModulesMigrationTest extends WP_UnitTestCase {
 
 		$this->assertSame(
 			[
-				'on_upload' => true,
-				'title'     => false,
+				'on_upload'  => true,
+				'title'      => false,
+				'in_content' => false,
 			],
 			get_option( 'barrio_alt' )
 		);

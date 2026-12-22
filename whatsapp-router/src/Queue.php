@@ -272,7 +272,7 @@ final class Queue {
 			}
 			if ( isset( $step['undone'] ) ) {
 				/* translators: %s: the change undone, such as "Create a banner: Sale" */
-				Meta::text( $phone, sprintf( __( 'Done: "%s" is undone.', 'barrio-whatsapp-router' ), (string) ( $step['change'] ?? '' ) ) );
+				Meta::text( $phone, trim( sprintf( __( 'Done: "%s" is undone.', 'barrio-whatsapp-router' ), (string) ( $step['change'] ?? '' ) ) . ' ' . (string) ( $step['notice'] ?? '' ) ) );
 				return;
 			}
 			foreach ( Reply::messages( $step, $link['site_id'], $sources ) as $message ) {

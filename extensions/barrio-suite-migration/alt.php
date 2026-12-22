@@ -18,7 +18,9 @@ function barrio_migration_alt_run( bool $dry_run, array &$report ): ?WP_Error {
 	if ( array_diff_key( array_filter( $saved ), array_flip( [ 'auto_upload', 'log_enabled' ] ) ) ) {
 		$report['warnings'][] = 'Alt text: the provider, the API keys, the model, the language, the tone, the style, the context and the keywords of Auto Alt are not migrated. Barrio Suite uses the AI of Barrio → Settings and Barrio → AI → Settings: the service account, the model and the description of the site, in the main language of the site.';
 	}
-	if ( false !== get_option( 'barrio_alt' ) ) {
+	// L'opzione c'è sempre, dalle migrazioni di Barrio Suite: le impostazioni sono salvate se ha questa chiave.
+	$settings = (array) get_option( 'barrio_alt', [] );
+	if ( isset( $settings['on_upload'] ) ) {
 		$report['notes'][] = 'Alt text: Barrio Suite already has its settings, they stay as they are.';
 		return null;
 	}
@@ -30,8 +32,8 @@ function barrio_migration_alt_run( bool $dry_run, array &$report ): ?WP_Error {
 			[
 				'on_upload' => $on_upload,
 				'title'     => false,
-			],
-			false
+			] + $settings,
+			true
 		);
 	}
 	return null;

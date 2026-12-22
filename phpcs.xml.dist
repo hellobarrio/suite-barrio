@@ -57,6 +57,7 @@
 				<element value="barrio-suite-migration"/>
 				<element value="barrio-suite-recaptcha"/>
 				<element value="barrio-suite-wpgraphql"/>
+				<element value="barrio-suite-wpml"/>
 				<element value="barrio-suite-whatsapp"/>
 				<element value="barrio-whatsapp-router"/>
 			</property>

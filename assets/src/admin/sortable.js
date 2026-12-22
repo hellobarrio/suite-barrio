@@ -13,6 +13,7 @@ import {
 	useSortable,
 	verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
+import { speak } from '@wordpress/a11y';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { Icon } from './ui.js';
@@ -102,6 +103,18 @@ export function Sortable( { ids, items, label, onMove, children } ) {
 		to >= 0 && to < ids.length
 			? ( button ) => {
 					onMove( from, to );
+					speak(
+						sprintf(
+							/* translators: 1: name of the item; 2: new position; 3: number of items. */
+							__(
+								'%1$s moved to position %2$d of %3$d.',
+								'barrio-suite'
+							),
+							label( items[ from ] ),
+							to + 1,
+							ids.length
+						)
+					);
 					if ( 0 === to || ids.length - 1 === to ) {
 						const other =
 							to < from

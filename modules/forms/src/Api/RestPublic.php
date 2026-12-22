@@ -83,8 +83,7 @@ final class RestPublic {
 		if ( $form instanceof WP_Error ) {
 			return $form;
 		}
-		// Non get_params(): l'id della rotta coprirebbe un campo con chiave "id". Un JSON che non è un
-		// oggetto diventa un array senza campi di servizio, che l'antispam respinge.
+		// Un JSON che non è un oggetto diventa un array senza campi di servizio, che l'antispam respinge.
 		$input = (array) ( $request->get_json_params() ?: $request->get_body_params() );
 		// Oltre post_max_size PHP scarta tutto il corpo, campi e file: senza questo risponderebbe l'antispam.
 		$limit = wp_convert_hr_to_bytes( (string) ini_get( 'post_max_size' ) );
@@ -135,7 +134,8 @@ final class RestPublic {
 	}
 
 	private static function find( WP_REST_Request $request ): Form|WP_Error {
-		$form = FormRepository::get( (int) $request['id'] );
+		// Non $request['id']: un campo del form con chiave "id" lo coprirebbe.
+		$form = FormRepository::get( (int) $request->get_url_params()['id'] );
 		if ( null === $form || FormStatus::Trash === $form->status ) {
 			return new WP_Error( 'barrio_form_not_found', __( 'Form not found.', 'barrio-suite' ), [ 'status' => 404 ] );
 		}

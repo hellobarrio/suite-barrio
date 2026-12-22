@@ -365,10 +365,16 @@ final class RestForms {
 	private static function write( WP_REST_Request $request, ?int $id ): WP_REST_Response|WP_Error {
 		$notifications = self::notifications( $request['notifications'] );
 		$integrations  = self::integrations( $request['integrations'] );
+		$version       = self::version( $request['fields'] );
+		// Non in FormRepository: una copia o una migrazione di un form già salvato così deve riuscire.
+		$error = Notifications::check( $notifications, $version );
+		if ( null !== $error ) {
+			return new WP_Error( 'barrio_invalid_form', $error, [ 'status' => 400 ] );
+		}
 		try {
 			$form = null === $id
-				? FormRepository::create( $request['title'], $request['i18n'], $notifications, self::version( $request['fields'] ), $integrations )
-				: FormRepository::save( $id, $request['base_version'], $request['title'], $request['i18n'], $notifications, self::version( $request['fields'] ), $integrations );
+				? FormRepository::create( $request['title'], $request['i18n'], $notifications, $version, $integrations )
+				: FormRepository::save( $id, $request['base_version'], $request['title'], $request['i18n'], $notifications, $version, $integrations );
 		} catch ( InvalidArgumentException $e ) {
 			return self::invalid( $e );
 		}

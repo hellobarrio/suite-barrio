@@ -2,6 +2,9 @@
 
 namespace BarrioSuite\Agents;
 
+use WP_REST_Request;
+use WP_REST_Response;
+
 /**
  * Annulla su tutto: prima di una scrittura si legge ciò che serve, e dopo il registro tiene le
  * richieste REST che la disfano, che Log::undo() ripete con i permessi di chi annulla. Per tipo (undo nella riga di
@@ -10,7 +13,7 @@ namespace BarrioSuite\Agents;
  * - write, ogni scrittura senza un tipo suo: i campi scritti tornano come prima, con la stessa rotta;
  * - trash e delete, una creazione: ciò che è nato va nel cestino (un contenuto, un tipo di ACF) o si elimina;
  * - restore, il cestino: il contenuto torna nel suo stato;
- * - add, un'eliminazione per sempre: i record tornano, con un id nuovo;
+ * - add, un'eliminazione per sempre: i record tornano, con un id nuovo, tranne le voci dei menu, che le figlie citano;
  * - toggle, accendere o spegnere: tornano come prima quelli che sono cambiati;
  * - copy, sostituire o eliminare un media: torna dalla sua copia (Library), con lo stesso id;
  * - template, un template o una parte: uno nuovo si elimina, uno che c'era torna come prima e, alla prima modifica di
@@ -23,6 +26,8 @@ namespace BarrioSuite\Agents;
  * @phpstan-type Revert non-empty-list<array{string, string, array<string, mixed>}>
  */
 final class Undo {
+
+	private const MENU_ITEMS = '/wp/v2/menu-items';
 
 	/**
 	 * Lo stato prima della scrittura che serve per annullarla. Un errore nel leggerlo ferma la scrittura.
@@ -95,7 +100,7 @@ final class Undo {
 			'delete'   => [ ObjectType::Post === ( $row['object'] ?? null ) ? [ 'DELETE', rest_get_route_for_post( $id ), [ 'force' => true ] ] : [ 'DELETE', "{$path}/{$id}", 'taxonomy' === ( $row['typed'] ?? null ) ? [ 'force' => true ] : [] ] ],
 			'add'      => array_values(
 				array_map(
-					static fn( array $record ): array => [ 'POST', $collection, array_intersect_key( $record, Abilities::route_args( $collection, 'POST' ) ) ],
+					static fn( array $record ): array => [ 'POST', $collection, array_intersect_key( $record, Abilities::route_args( $collection, 'POST' ) + ( self::MENU_ITEMS === $collection ? [ 'id' => true ] : [] ) ) ],
 					(array) $before
 				)
 			),
@@ -123,6 +128,30 @@ final class Undo {
 			default    => [],
 		};
 		return $revert ?: null;
+	}
+
+	/**
+	 * Ripete una richiesta di un annullamento. Di una voce di menu la rotta rifiuta l'id, per una che torna, e l'ordine 0,
+	 * che hanno quelle create da codice: si rimettono mentre WordPress la salva.
+	 *
+	 * @param array<string, mixed> $params
+	 */
+	public static function replay( string $method, string $path, array $params ): WP_REST_Response {
+		$exact = [];
+		if ( str_starts_with( $path, self::MENU_ITEMS ) ) {
+			$exact  = ( isset( $params['id'] ) && ! get_post( $params['id'] ) ? [ 'ID' => (int) $params['id'] ] : [] )
+				+ ( 0 === ( $params['menu_order'] ?? null ) ? [ 'menu_order' => 0 ] : [] );
+			$params = array_diff_key( $params, [ 'id' => true ] + $exact );
+		}
+		$restore = static fn( mixed $data ): mixed => is_array( $data ) && 'nav_menu_item' === ( $data['post_type'] ?? '' ) ? $exact + $data : $data;
+		$request = new WP_REST_Request( $method, $path );
+		$request->set_body_params( $params );
+		add_filter( 'wp_insert_post_data', $restore );
+		try {
+			return rest_do_request( $request );
+		} finally {
+			remove_filter( 'wp_insert_post_data', $restore );
+		}
 	}
 
 	/**

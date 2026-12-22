@@ -12,6 +12,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_UnitTestCase;
 use WP_User;
+use WP_User_Query;
 
 // Barrio → Impostazioni → Ruoli (src/Roles.php): i permessi propri di un tipo che usa quelli degli articoli, i livelli,
 // l'elenco chiuso delle capability, i ruoli nuovi, rinominati ed eliminati, e un ruolo che scrive solo il suo tipo.
@@ -362,6 +363,52 @@ final class RolesTest extends WP_UnitTestCase {
 		);
 		$this->request( 'PUT', '/barrio/v1/roles/capo', [ 'caps' => [] ] );
 		$this->assertSame( [ false, true ], [ get_role( 'capo' )->has_cap( 'level_1' ), get_role( 'capo' )->has_cap( 'level_7' ) ] );
+	}
+
+	// Il level_1 di un ruolo che un altro plugin ha creato senza permessi di scrittura.
+	public function test_a_role_that_the_tab_does_not_change_keeps_its_level(): void {
+		$cashier = [
+			'read'    => true,
+			'level_1' => true,
+		];
+		add_role( 'cassa', 'Cassa', $cashier );
+
+		$this->own( 'vino', true );
+		$this->assertSame( $cashier, get_role( 'cassa' )->capabilities );
+		$this->own( 'vino', false );
+		$this->assertSame( $cashier, get_role( 'cassa' )->capabilities );
+		$this->own( 'vino', true );
+		Roles::uninstall();
+		$this->assertSame( $cashier, get_role( 'cassa' )->capabilities );
+	}
+
+	public function test_the_users_of_a_role_are_read_a_few_at_a_time(): void {
+		add_role( 'sommelier', 'Sommelier', [ 'read' => true ] );
+		$users   = self::factory()->user->create_many( 3, [ 'role' => 'sommelier' ] );
+		$numbers = [];
+		add_action(
+			'pre_get_users',
+			static function ( WP_User_Query $query ) use ( &$numbers ): void {
+				$numbers[] = $query->get( 'number' );
+				$query->set( 'number', 1 );
+			}
+		);
+
+		$this->request( 'PUT', '/barrio/v1/roles/sommelier', [ 'caps' => [ 'edit_posts' ] ] );
+
+		$this->assertSame( [ 500 ], array_values( array_unique( $numbers ) ) );
+		foreach ( $users as $user ) {
+			$this->assertSame( '1', get_user_meta( $user, $GLOBALS['wpdb']->get_blog_prefix() . 'user_level', true ) );
+		}
+	}
+
+	public function test_a_taxonomy_registered_with_named_keys_follows_its_type(): void {
+		$this->own( 'vino', true );
+		$this->next_request();
+		register_taxonomy( 'vitigno', [ 'type' => 'vino' ] );
+
+		$this->assertSame( 'edit_vinos', get_taxonomy( 'vitigno' )->cap->assign_terms );
+		unregister_taxonomy( 'vitigno' );
 	}
 
 	public function test_uninstalling_removes_the_caps_of_own_types_and_keeps_the_roles(): void {

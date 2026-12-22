@@ -6,22 +6,26 @@
 const SPEED = 50;
 
 /**
- * La scritta che scorre: copie del testo, nascoste agli screen reader, fino a riempire la barra più una, e una Web
- * Animation lunga quanto il testo con il suo spazio, così il giro non salta. Si rifà quando cambiano le misure (i font
- * caricati, la finestra). Col mouse, il focus e il tocco rallenta fino a fermarsi, e poi riparte. Con
- * prefers-reduced-motion resta ferma (banner.css).
+ * La scritta che scorre, solo se non sta nella barra: copie del testo, nascoste agli screen reader, fino a riempire la
+ * barra più una, e una Web Animation lunga quanto il testo con il suo spazio, così il giro non salta. Si rifà quando
+ * cambiano le misure (i font caricati, la finestra). Col mouse, il focus e il tocco rallenta fino a fermarsi, e poi
+ * riparte; il bottone di pausa la ferma finché non lo si preme di nuovo. Con prefers-reduced-motion resta ferma
+ * (banner.css).
  *
  * @param {HTMLElement} banner
  * @return {() => void} Toglie animazione e copie.
  */
 export function start( banner ) {
-	const track = banner.querySelector( '.barrio-banner__track' );
-	const text = track.firstElementChild;
 	if ( window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
 		return () => {};
 	}
+	const body = banner.querySelector( '.barrio-banner__body' );
+	const track = banner.querySelector( '.barrio-banner__track' );
+	const text = track.firstElementChild;
+	// Manca in una pagina in cache da prima della 1.0.0.
+	const pause = banner.querySelector( '.barrio-banner__pause' );
 	let animation;
-	// Mouse e focus, ognuno per conto suo: il focus resta anche quando il mouse esce.
+	// Mouse, focus e bottone, ognuno per conto suo: il focus resta anche quando il mouse esce.
 	const holds = new Set();
 	let rate = 1;
 	let frame;
@@ -41,10 +45,25 @@ export function start( banner ) {
 		ease();
 	};
 	const run = () => {
-		const width = text.offsetWidth;
-		if ( ! width ) {
+		const { paddingLeft, paddingRight } = window.getComputedStyle( body );
+		// Con il bottone nascosto: la larghezza della barra, non quella che lascia lui.
+		const room =
+			banner.clientWidth -
+			parseFloat( paddingLeft ) -
+			parseFloat( paddingRight );
+		const gap = parseFloat(
+			window.getComputedStyle( text ).paddingInlineEnd
+		);
+		const scrolls = text.offsetWidth - gap > room;
+		animation?.cancel();
+		animation = null;
+		banner.classList.toggle( 'is-scrolling', scrolls );
+		pause?.toggleAttribute( 'hidden', ! scrolls );
+		if ( ! scrolls ) {
+			track.replaceChildren( text );
 			return;
 		}
+		const width = text.offsetWidth;
 		const copies = Math.ceil( banner.offsetWidth / width ) + 1;
 		while ( track.children.length < copies ) {
 			const copy = text.cloneNode( true );
@@ -58,7 +77,6 @@ export function start( banner ) {
 			'rtl' === window.getComputedStyle( banner ).direction
 				? width
 				: -width;
-		animation?.cancel();
 		animation = track.animate(
 			[
 				{ transform: 'translateX(0)' },
@@ -79,10 +97,21 @@ export function start( banner ) {
 		}
 		sync();
 	};
-	banner.addEventListener( 'pointerenter', hold( 'pointer', true ) );
-	banner.addEventListener( 'pointerleave', hold( 'pointer', false ) );
-	banner.addEventListener( 'focusin', hold( 'focus', true ) );
-	banner.addEventListener( 'focusout', hold( 'focus', false ) );
+	// Non sul bottone: premuto Riprendi, la scritta resterebbe ferma finché non lo si lascia.
+	body.addEventListener( 'pointerenter', hold( 'pointer', true ) );
+	body.addEventListener( 'pointerleave', hold( 'pointer', false ) );
+	body.addEventListener( 'focusin', hold( 'focus', true ) );
+	body.addEventListener( 'focusout', hold( 'focus', false ) );
+	const label = pause?.getAttribute( 'aria-label' );
+	pause?.addEventListener( 'click', () => {
+		const paused = ! holds.has( 'button' );
+		hold( 'button', paused )();
+		pause.classList.toggle( 'is-paused', paused );
+		pause.setAttribute(
+			'aria-label',
+			paused ? pause.dataset.resume : label
+		);
+	} );
 	return () => {
 		observer.disconnect();
 		window.cancelAnimationFrame( frame );

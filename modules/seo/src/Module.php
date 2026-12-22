@@ -24,6 +24,15 @@ final class Module {
 	// I meta SEO di contenuti e termini, con il prefisso _barrio_seo_. Un meta assente vuol dire "eredita".
 	public const META = [ 'title', 'description', 'image', 'keywords', 'index', 'follow', 'collection' ];
 
+	// Gli altri plugin SEO, dalla costante che definiscono quando si caricano.
+	private const RIVALS = [
+		'WPSEO_VERSION'             => 'Yoast SEO',
+		'RANK_MATH_VERSION'         => 'Rank Math',
+		'AIOSEO_VERSION'            => 'All in One SEO',
+		'SEOPRESS_VERSION'          => 'SEOPress',
+		'THE_SEO_FRAMEWORK_VERSION' => 'The SEO Framework',
+	];
+
 	public static function boot(): void {
 		// Dopo i post type e le tassonomie dei temi e degli altri plugin, che si registrano su init.
 		add_action( 'init', [ self::class, 'register_meta' ], 20 );
@@ -36,19 +45,13 @@ final class Module {
 		add_filter( 'barrio_launch_steps', [ self::class, 'launch_steps' ] );
 		add_filter( 'rest_request_before_callbacks', [ self::class, 'rest_meta' ], 10, 3 );
 
-		add_filter( 'pre_get_document_title', [ Head::class, 'title' ] );
-		add_filter( 'wp_robots', [ Head::class, 'robots' ] );
-		add_action( 'wp_head', [ Head::class, 'print' ], 1 );
-
-		add_filter( 'wp_sitemaps_posts_query_args', [ Sitemaps::class, 'posts' ], 10, 2 );
-		add_filter( 'wp_sitemaps_taxonomies_query_args', [ Sitemaps::class, 'terms' ], 10, 2 );
-		add_filter( 'wp_sitemaps_add_provider', [ Sitemaps::class, 'provider' ], 10, 2 );
-
 		add_action( 'template_redirect', [ Redirects::class, 'run' ], 0 );
-		add_action( 'pre_post_update', [ Redirects::class, 'before_post' ] );
+		add_action( 'pre_post_update', [ Redirects::class, 'before_post' ], 10, 2 );
 		add_action( 'post_updated', [ Redirects::class, 'after_post' ] );
+		add_action( 'transition_post_status', [ Redirects::class, 'published' ], 10, 3 );
 		add_action( 'edit_terms', [ Redirects::class, 'before_term' ], 10, 2 );
 		add_action( 'edited_term', [ Redirects::class, 'after_term' ], 10, 3 );
+		add_action( 'created_term', [ Redirects::class, 'created_term' ], 10, 3 );
 
 		foreach ( [ 'post', 'term' ] as $type ) {
 			foreach ( [ 'added', 'updated', 'deleted' ] as $change ) {
@@ -71,14 +74,42 @@ final class Module {
 		add_action( 'load-term.php', [ Editor::class, 'term_screen' ] );
 		add_action( 'edited_term', [ Editor::class, 'save_term' ], 10, 3 );
 
-		add_action( 'parse_request', [ Llms::class, 'serve' ] );
 		// I menu sono termini e le loro voci sono post.
-		foreach ( [ 'clean_post_cache', 'clean_term_cache', 'add_option_barrio_seo', 'update_option_barrio_seo', 'update_option_blogname' ] as $hook ) {
+		foreach ( [ 'clean_post_cache', 'clean_term_cache', 'barrio_seo_changed', 'add_option_barrio_seo', 'update_option_barrio_seo', 'update_option_blogname' ] as $hook ) {
 			add_action( $hook, [ Llms::class, 'flush' ] );
 		}
 
+		add_action( 'init', [ self::class, 'start' ], 5 );
+	}
+
+	// Su init, quando gli altri plugin e il tema sono caricati. Ciò che il modulo scrive nel sito, tranne i redirect.
+	public static function start(): void {
+		if ( self::outputs() ) {
+			add_filter( 'pre_get_document_title', [ Head::class, 'title' ] );
+			add_filter( 'wp_robots', [ Head::class, 'robots' ] );
+			add_action( 'wp_head', [ Head::class, 'print' ], 1 );
+			Sitemaps::hook();
+			add_filter( 'wp_sitemaps_add_provider', [ Sitemaps::class, 'provider' ], 10, 2 );
+			add_action( 'parse_request', [ Llms::class, 'serve' ] );
+		}
 		// Le estensioni del modulo si collegano qui, come a barrio_forms_loaded.
-		add_action( 'init', static fn() => do_action( 'barrio_seo_loaded' ), 5 );
+		do_action( 'barrio_seo_loaded' );
+	}
+
+	// L'altro plugin SEO attivo, se c'è: scrive lo stesso head e la stessa sitemap.
+	public static function rival(): ?string {
+		foreach ( self::RIVALS as $constant => $name ) {
+			if ( defined( $constant ) ) {
+				return $name;
+			}
+		}
+		return null;
+	}
+
+	// Titolo, head, sitemap e llms.txt: con un altro plugin SEO li scrive lui, e qui restano i redirect e i dati per GraphQL.
+	public static function outputs(): bool {
+		$rival = self::rival();
+		return (bool) apply_filters( 'barrio_seo_output', null === $rival, $rival );
 	}
 
 	public static function deactivate(): void {}
@@ -86,11 +117,15 @@ final class Module {
 	/**
 	 * Messa online (src/Launch.php): fatto quando le pagine senza testi e immagini loro hanno quelli
 	 * predefiniti, e lo schema ha il nome (in Dati aziendali, se il modulo è acceso) e il logo dell'organizzazione.
+	 * Se li scrive un altro plugin SEO il passaggio non c'è.
 	 *
 	 * @param array<string, bool> $steps
 	 * @return array<string, bool>
 	 */
 	public static function launch_steps( array $steps ): array {
+		if ( ! self::outputs() ) {
+			return $steps;
+		}
 		$settings = Settings::get();
 		return $steps + [
 			'seo' => '' !== trim( Settings::text( 'default_description', I18n::languages()[0] ) ) && $settings['default_image'] > 0
@@ -168,10 +203,10 @@ final class Module {
 	 * rifiuta un meta assente il cui valore vuoto non rispetta lo schema (index, follow…). Un meta assente
 	 * che resta assente non è una modifica, e il contenuto si deve salvare.
 	 *
-	 * @param array<string, mixed> $handler
+	 * @param mixed $handler array<string, mixed>
 	 */
-	public static function rest_meta( mixed $response, array $handler, WP_REST_Request $request ): mixed {
-		$controller = is_array( $handler['callback'] ?? null ) ? $handler['callback'][0] : null;
+	public static function rest_meta( mixed $response, mixed $handler, WP_REST_Request $request ): mixed {
+		$controller = is_array( $handler ) && is_array( $handler['callback'] ?? null ) ? $handler['callback'][0] : null;
 		$type       = match ( true ) {
 			$controller instanceof WP_REST_Posts_Controller => 'post',
 			$controller instanceof WP_REST_Terms_Controller => 'term',
@@ -245,7 +280,7 @@ final class Module {
 			static fn( array $args ): array => $args + [
 				'single'        => true,
 				'show_in_rest'  => true,
-				'auth_callback' => static fn( bool $allowed, string $meta_key, int $object_id, int $user_id ): bool => user_can( $user_id, 'barrio_edit_seo' ),
+				'auth_callback' => static fn( mixed $allowed, mixed $meta_key, mixed $object_id, mixed $user_id ): bool => is_numeric( $user_id ) && user_can( (int) $user_id, 'barrio_edit_seo' ),
 			],
 			$meta
 		);

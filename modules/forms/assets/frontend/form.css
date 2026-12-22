@@ -52,7 +52,7 @@
 	font: inherit;
 }
 
-.barrio-form [aria-invalid="true"] {
+.barrio-form :is(input, select, textarea)[aria-invalid="true"] {
 	border-color: var(--barrio-form-error);
 	outline-color: var(--barrio-form-error);
 }
@@ -102,7 +102,7 @@
 }
 
 .barrio-form__nav :last-child {
-	margin-left: auto;
+	margin-inline-start: auto;
 }
 
 .barrio-form button {
@@ -115,11 +115,12 @@
 	cursor: pointer;
 }
 
-.barrio-form__back {
+.barrio-form .barrio-form__back {
 	background: transparent;
 	color: inherit;
 }
 
+.barrio-form button:disabled,
 .barrio-form[aria-busy="true"] button {
 	opacity: 0.6;
 	cursor: progress;

@@ -7,6 +7,7 @@ use BarrioSuite\Ai;
 use BarrioSuite\AiUsage;
 use BarrioSuite\Chatbot\Documents;
 use BarrioSuite\Chatbot\Knowledge;
+use BarrioSuite\Chatbot\Module;
 use BarrioSuite\Chatbot\SourceRepository;
 use BarrioSuite\Chatbot\Usage;
 use BarrioSuite\Database\Db;
@@ -95,7 +96,7 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$request = new WP_REST_Request( 'PUT', '/barrio/v1/ai' );
 		$request->set_body_params( [ 'model' => 'publishers/google/models/gemini-2.5-flash' ] );
 		rest_do_request( $request );
-		update_option( 'barrio_chatbot', [ 'enabled' => false ] );
+		update_option( 'barrio_chatbot', [ 'enabled' => true ] );
 		// I documenti in una cartella a parte, non negli uploads del sito di prova.
 		add_filter( 'upload_dir', static fn( array $dir ): array => [ 'basedir' => get_temp_dir() . 'barrio-suite-chatbot' ] + $dir );
 	}
@@ -469,7 +470,7 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$this->assertSame( '1', Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'chatbot_sources' ) ) );
 	}
 
-	public function test_wp_cron_does_20_at_a_time_and_stops_at_the_first_error_of_google(): void {
+	public function test_wp_cron_goes_on_until_its_time_is_over_and_stops_at_an_error_of_google(): void {
 		foreach ( range( 1, 25 ) as $i ) {
 			SourceRepository::save(
 				null,
@@ -501,13 +502,18 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 
 		$this->embeddings = PHP_INT_MAX;
 		wp_clear_scheduled_hook( Knowledge::CRON );
-		do_action( 'barrio_chatbot_index' );
-		$this->assertCount( 21, $this->embedded );
+		Knowledge::cron( 0 );
+		$this->assertCount( 2, $this->embedded, 'Its time is over: one at least.' );
 		$this->assertNotFalse( wp_next_scheduled( Knowledge::CRON ), 'Another round for the rest.' );
+		wp_schedule_single_event( time() + HOUR_IN_SECONDS, Knowledge::CRON, [ 'again' ] );
 		Plugin::deactivate();
 		$this->assertFalse( wp_next_scheduled( Knowledge::CRON ), 'Nor when the plugin is off.' );
+		$this->assertFalse( wp_next_scheduled( Knowledge::CRON, [ 'again' ] ) );
 
-		$this->cron();
+		do_action( 'barrio_chatbot_index' );
+		$this->assertCount( 26, $this->embedded, 'All in one round, not 20 at a time.' );
+		$this->assertFalse( wp_next_scheduled( Knowledge::CRON ) );
+		$this->assertFalse( wp_next_scheduled( Knowledge::CRON, [ 'again' ] ), 'The round got to its end.' );
 		$this->assertSame( [ 'ready' ], array_values( array_unique( array_column( $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data(), 'status' ) ) ) );
 		$this->assertSame( 25, (int) Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'chatbot_chunks' ) . " WHERE model = 'gemini-embedding-2' AND LENGTH(embedding) = 768" ) );
 
@@ -532,10 +538,6 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 			);
 		}
 		$this->answers = array_fill( 0, 5, 400 );
-		wp_clear_scheduled_hook( Knowledge::CRON );
-		do_action( 'barrio_chatbot_index' );
-
-		$this->assertNotFalse( wp_next_scheduled( Knowledge::CRON ), 'The texts go on.' );
 		$this->cron();
 		$this->assertCount( 21, $this->documents() );
 		$this->assertEquals(
@@ -545,6 +547,349 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 			],
 			array_count_values( array_column( $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data(), 'status' ) )
 		);
+	}
+
+	// exit, la memoria finita e il tempo scaduto non passano da nessun catch: ciò che resta nel database in quel momento è
+	// ciò che trova il giro dopo, che qui parte da dentro lo shortcode.
+	public function test_a_content_that_stops_php_is_an_error_of_its_row_and_the_others_go_on(): void {
+		$runs   = 0;
+		$states = fn(): array => array_column( $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data(), 'status', 'title' );
+		$found  = [];
+		$user   = get_current_user_id();
+		add_shortcode(
+			'soci',
+			function () use ( &$runs, &$found, $states, $user ): string {
+				if ( 1 === ++$runs ) {
+					// Un contenuto si legge da anonimo.
+					wp_set_current_user( $user );
+					$found[] = false !== wp_next_scheduled( Knowledge::CRON, [ 'again' ] );
+					$found[] = $states()['Soci'];
+					$this->cron();
+					$found[] = $states();
+					$found[] = array_column( $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data(), 'error', 'title' )['Soci'];
+					$found[] = $runs;
+				}
+				return 'Il torneo dei soci.';
+			}
+		);
+		$page = $this->page( 'Soci', '[soci]' );
+		$this->page( 'Orari', '<p>Aperto la sera.</p>' );
+		do_action( 'barrio_chatbot_index' );
+
+		$this->assertTrue( $found[0], 'Another round is already on its way.' );
+		$this->assertSame( 'pending', $found[1], 'Not an error while it is read.' );
+		$this->assertEquals(
+			[
+				'Soci'  => 'error',
+				'Orari' => 'ready',
+			],
+			$found[2]
+		);
+		$this->assertStringStartsWith( 'PHP stopped while reading this source', $found[3] );
+		$this->assertSame( 1, $found[4], 'It is not read again at every round.' );
+		$this->assertSame( [ 'ready', 'ready' ], array_values( $states() ), 'Read to its end, the error goes.' );
+
+		$stop = static fn() => Db::update(
+			Db::table( 'chatbot_sources' ),
+			[
+				'hash'       => str_repeat( '0', 32 ),
+				'updated_at' => gmdate( 'Y-m-d H:i:s', time() + 5 ),
+			],
+			[ 'post_id' => $page ]
+		);
+		$this->assertCount( 1, $this->search( 'torneo dei soci' ) );
+		$stop();
+		$this->assertSame( [], $this->search( 'torneo dei soci' ), 'A content that now sends the visitors away is not in the answers.' );
+		$this->cron();
+		$this->assertSame( 1, $runs );
+		do_action( 'barrio_chatbot_purge' );
+		$this->cron();
+		$this->assertSame( [ 2, 'ready' ], [ $runs, $states()['Soci'] ], 'The day after.' );
+
+		$stop();
+		Db::query( 'UPDATE ' . $GLOBALS['wpdb']->posts . " SET post_modified_gmt = UTC_TIMESTAMP() + INTERVAL 1 MINUTE WHERE ID = {$page}" );
+		Knowledge::cron( 0 );
+		$this->assertSame( 3, $runs, 'Or once changed.' );
+	}
+
+	public function test_a_content_that_throws_keeps_its_pieces_with_their_date_and_costs_nothing_once_it_works(): void {
+		$broken = false;
+		add_shortcode(
+			'prezzi',
+			static function () use ( &$broken ): string {
+				if ( $broken ) {
+					throw new RuntimeException( 'Listino non raggiungibile.' );
+				}
+				return 'Pizza margherita 8 euro.';
+			}
+		);
+		$page = $this->page( 'Prezzi', '[prezzi]' );
+		$this->cron();
+		$before = time() - 3 * DAY_IN_SECONDS;
+		Db::update(
+			Db::table( 'chatbot_sources' ),
+			[
+				'created_at' => gmdate( 'Y-m-d H:i:s', $before ),
+				'updated_at' => gmdate( 'Y-m-d H:i:s', $before ),
+			],
+			[ 'post_id' => $page ]
+		);
+		$broken = true;
+		$this->cron();
+		$row = $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data()[0];
+		$this->assertSame( [ 'error', 'Listino non raggiungibile.' ], [ $row['status'], $row['error'] ] );
+		$found = $this->search( 'pizza margherita euro' );
+		$this->assertSame( [ 'Pizza margherita 8 euro.', wp_date( 'Y-m-d', $before ) ], [ $found[0]['text'], $found[0]['date'] ], 'The text of three days ago, with its date.' );
+
+		$broken = false;
+		$count  = count( $this->documents() );
+		$this->cron();
+		$this->assertSame( 'ready', $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data()[0]['status'] );
+		$this->assertCount( $count, $this->documents() );
+	}
+
+	public function test_a_document_that_stops_php_is_an_error_of_its_row_and_the_others_go_on(): void {
+		$this->upload( 'enorme.md', 'Un file enorme.' );
+		$this->upload( 'orari.md', 'Aperto la sera.' );
+		$this->answers = [ 'Gli orari.', 'Il file enorme.' ];
+		$found         = [];
+		$stopping      = function ( mixed $pre, array $args, string $url ) use ( &$found, &$stopping ): mixed {
+			if ( str_ends_with( $url, ':generateContent' ) ) {
+				remove_filter( 'pre_http_request', $stopping, 5 );
+				$this->cron();
+				$found = array_column( $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data(), 'status', 'title' );
+			}
+			return $pre;
+		};
+		add_filter( 'pre_http_request', $stopping, 5, 3 );
+		do_action( 'barrio_chatbot_index' );
+
+		$this->assertEquals(
+			[
+				'enorme' => 'error',
+				'orari'  => 'ready',
+			],
+			$found
+		);
+	}
+
+	public function test_a_filter_leaves_a_content_out_of_the_knowledge_without_reading_it(): void {
+		$runs = 0;
+		add_shortcode(
+			'soci',
+			static function () use ( &$runs ): string {
+				++$runs;
+				return 'Il torneo dei soci.';
+			}
+		);
+		$menu = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$page = $this->page( 'Soci', '[soci] <a href="' . wp_get_attachment_url( $menu ) . '">Menu</a>' );
+		$this->cron();
+		$this->assertCount( 1, $this->search( 'torneo dei soci' ) );
+		$this->assertSame( [ $menu ], $this->linked() );
+
+		add_filter( 'barrio_chatbot_source', static fn( bool $source, WP_Post $post ): bool => $source && $post->ID !== $page, 10, 2 );
+		wp_update_post( [ 'ID' => $page ] );
+		$runs = 0;
+		$this->cron();
+		$this->assertSame( [ 0, [], [] ], [ $runs, $this->search( 'torneo dei soci' ), $this->linked() ] );
+		$this->assertSame( '0', Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'chatbot_chunks' ) ) );
+	}
+
+	// Il modello preferisce il più recente: il testo vecchio di un contenuto appena modificato non deve sembrarlo.
+	public function test_a_content_changed_and_not_read_again_has_the_date_of_its_text(): void {
+		$page = $this->page( 'Prezzi', '<p>Pizza margherita 8 euro.</p>' );
+		$this->cron();
+		$this->assertSame( get_post_modified_time( 'Y-m-d', false, $page ), $this->search( 'pizza margherita euro' )[0]['date'] );
+		Db::update(
+			Db::table( 'chatbot_sources' ),
+			[
+				'created_at' => '2026-01-02 12:00:00',
+				'updated_at' => '2026-01-02 12:00:00',
+			],
+			[ 'post_id' => $page ]
+		);
+		$this->assertSame( '2026-01-02', $this->search( 'pizza margherita euro' )[0]['date'] );
+	}
+
+	public function test_a_piece_that_google_refuses_does_not_stop_the_other_ones(): void {
+		add_filter(
+			'pre_http_request',
+			static fn( mixed $response, array $args, string $url ): mixed => str_ends_with( $url, ':embedContent' ) && str_contains( $args['body'], 'Il pezzo rifiutato.' ) ? [ 'response' => [ 'code' => 400 ] ] + $response : $response,
+			20,
+			3
+		);
+		$this->page( 'Rifiutata', '<p>Il pezzo rifiutato.</p>' );
+		foreach ( range( 1, 3 ) as $i ) {
+			$this->page( "Pagina {$i}", "<p>Il testo numero {$i}.</p>" );
+		}
+		do_action( 'barrio_chatbot_index' );
+		$this->assertEquals(
+			[
+				'Rifiutata' => 'error',
+				'Pagina 1'  => 'ready',
+				'Pagina 2'  => 'ready',
+				'Pagina 3'  => 'ready',
+			],
+			array_column( $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data(), 'status', 'title' )
+		);
+
+		$this->page( 'Pagina 4', '<p>Il testo numero 4.</p>' );
+		$this->embedded = [];
+		do_action( 'barrio_chatbot_index' );
+		$this->assertStringContainsString( 'Pagina 4', $this->embedded[0], 'The one with an error goes last.' );
+	}
+
+	public function test_a_linked_pdf_that_google_refuses_does_not_stop_the_others_nor_come_first_every_night(): void {
+		$add     = function ( string $title ): int {
+			$file = $this->attachment( strtolower( $title ) . '.pdf', 'application/pdf', $title );
+			$this->write( $file, "%PDF-1.7\n{$title}\n%%EOF\n" );
+			$this->page( "Pagina {$title}", '<p><a href="' . wp_get_attachment_url( $file ) . '">file</a></p>' );
+			return $file;
+		};
+		$read    = [
+			'lines'   => [ 'Pizza margherita | 8 euro' ],
+			'pages'   => 1,
+			'context' => 'Il listino.',
+		];
+		$refused = $add( 'Protetto' );
+		$add( 'Listino' );
+		$add( 'Menu' );
+		$states        = fn(): array => array_column( array_filter( $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data(), static fn( array $row ): bool => 'link' === $row['type'] ), 'status', 'title' );
+		$this->answers = [ 400, $read, $read ];
+		do_action( 'barrio_chatbot_index' );
+		$this->assertEquals(
+			[
+				'Protetto' => 'error',
+				'Listino'  => 'ready',
+				'Menu'     => 'ready',
+			],
+			$states()
+		);
+		$this->assertCount( 3, $this->generated, 'Once each: the one refused waits for the day after.' );
+
+		$add( 'Nuovo' );
+		do_action( 'barrio_chatbot_purge' );
+		$this->assertSame( md5_file( (string) get_attached_file( $refused ) ), $this->link( $refused )['checksum'] );
+		$this->assertNotNull( $this->link( $refused )['error'], 'The night does not take it for a new file.' );
+		$this->answers = [ $read, 400 ];
+		do_action( 'barrio_chatbot_index' );
+		$this->assertSame( [ 'ready', 'error' ], [ $states()['Nuovo'], $states()['Protetto'] ] );
+		$this->assertCount( 5, $this->generated, 'Once a round, after the others.' );
+	}
+
+	public function test_documents_with_an_error_try_again_in_turn(): void {
+		$first         = $this->upload( 'primo.md', 'Il primo.' )->get_data()['id'];
+		$second        = $this->upload( 'secondo.md', 'Il secondo.' )->get_data()['id'];
+		$table         = Db::table( 'chatbot_sources' );
+		$tried         = static function () use ( $table ): int {
+			// Un'ora fa: due tentativi nello stesso secondo non hanno un ordine.
+			Db::query( "UPDATE {$table} SET created_at = '2020-01-01', updated_at = updated_at - INTERVAL 1 HOUR" );
+			do_action( 'barrio_chatbot_index' );
+			return (int) Db::var( "SELECT id FROM {$table} ORDER BY updated_at DESC LIMIT 1" );
+		};
+		$this->answers = array_fill( 0, 4, 503 );
+		$this->assertSame( [ $first, $second, $first, $second ], [ $tried(), $tried(), $tried(), $tried() ] );
+	}
+
+	public function test_no_document_is_read_with_the_chatbot_off_or_with_the_month_used_up(): void {
+		$menu = $this->attachment( 'menu.pdf', 'application/pdf', 'Menu' );
+		$this->write( $menu, "%PDF-1.7\n%%EOF\n" );
+		$page          = $this->page( 'Ristorante', '<p>Il <a href="' . wp_get_attachment_url( $menu ) . '">menu</a>.</p>' );
+		$status        = fn(): array => $this->rest( '/barrio/v1/chatbot/sources/status', [], 'GET' )->get_data();
+		$this->answers = [
+			[
+				'lines'   => [ 'Pizza margherita | 8 euro' ],
+				'pages'   => 1,
+				'context' => 'Il menu.',
+			],
+		];
+		$waits         = [
+			'pending' => 0,
+			'page'    => 0,
+			'waiting' => 1,
+			'late'    => false,
+		];
+		$this->chatbot( [ 'enabled' => false ] );
+		$this->cron();
+		$this->assertSame( [ $menu ], $this->linked() );
+		$this->assertSame( [], $this->generated, 'Off: found, but not read.' );
+		$this->assertSame( $waits, $status() );
+
+		$this->chatbot();
+		update_option( 'barrio_ai_limits', [ 'general' => 1 ] );
+		AiUsage::count( 'chat', 1 );
+		$this->cron();
+		$this->assertSame( [], $this->generated, 'The month is used up.' );
+		$this->assertSame( $waits, $status() );
+
+		delete_option( 'barrio_ai_limits' );
+		$source = (int) Db::var( 'SELECT id FROM ' . Db::table( 'chatbot_sources' ) . " WHERE post_id = {$page}" );
+		SourceRepository::set_enabled( false, $source );
+		$this->cron();
+		$this->assertSame( [], $this->generated, 'The content that links it is off.' );
+		$this->assertSame( $waits, $status() );
+
+		SourceRepository::set_enabled( true, $source );
+		$this->assertSame(
+			[
+				'pending' => 1,
+				'page'    => 1,
+				'waiting' => 0,
+				'late'    => false,
+			],
+			$status()
+		);
+		$this->cron();
+		$this->assertCount( 1, $this->generated );
+		$this->assertSame( [ 0, 0, 0, false ], array_values( $status() ) );
+	}
+
+	public function test_the_status_says_what_is_left_and_when_wp_cron_does_not_start(): void {
+		$status           = fn(): array => $this->rest( '/barrio/v1/chatbot/sources/status', [], 'GET' )->get_data();
+		$this->page( 'Orari', '<p>Aperto la sera.</p>' );
+		$this->embeddings = 0;
+		$this->cron();
+		$this->assertSame( 0, $status()['pending'], 'One with an error does not go on by itself.' );
+		$this->assertFalse( wp_next_scheduled( Knowledge::CRON ) );
+
+		SourceRepository::save(
+			null,
+			[
+				'title'   => 'Resi',
+				'content' => 'Entro 30 giorni.',
+			]
+		);
+		$this->assertSame( [ 1, false ], [ $status()['pending'], $status()['late'] ] );
+		$this->assertNotFalse( wp_next_scheduled( Knowledge::CRON ), 'It starts WP-Cron.' );
+		wp_clear_scheduled_hook( Knowledge::CRON );
+		wp_schedule_single_event( time() - 2 * HOUR_IN_SECONDS, Knowledge::CRON );
+		$this->assertTrue( $status()['late'] );
+	}
+
+	public function test_a_pdf_of_too_many_pages_is_refused_after_the_first_ones(): void {
+		$this->answers = [
+			[
+				'lines'   => [ 'Catalogo' ],
+				'pages'   => 201,
+				'context' => 'Il catalogo.',
+			],
+		];
+		$this->upload( 'catalogo.pdf', "%PDF-1.7\n%%EOF\n" );
+		$this->cron();
+		$row = $this->rest( '/barrio/v1/chatbot/sources', [], 'GET' )->get_data()[0];
+		$this->assertSame( [ 'error', 'This PDF has 201 pages, and the chatbot reads up to 200: split it into shorter files.', null ], [ $row['status'], $row['error'], $row['page'] ] );
+		$this->assertCount( 1, $this->generated );
+		$this->assertSame( [], $this->files() );
+	}
+
+	// Qualche plugin chiama gli hook di WordPress con un argomento solo.
+	public function test_the_hooks_of_wordpress_called_with_one_argument_do_not_stop_the_site(): void {
+		$page = $this->page( 'Orari', '<p>Aperto la sera.</p>' );
+		wp_clear_scheduled_hook( Knowledge::CRON );
+		Knowledge::saved( $page );
+		$this->assertNotFalse( wp_next_scheduled( Knowledge::CRON ) );
+		$this->assertSame( 'menu.pdf', Documents::attached( 'menu.pdf' ) );
 	}
 
 	public function test_a_long_content_is_cut_in_pieces_and_its_text_is_plain_in_lines(): void {
@@ -798,6 +1143,8 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$rows = Db::rows( 'SELECT type, title, lang, page, content, error FROM ' . Db::table( 'chatbot_sources' ) . " WHERE post_id = {$menu}" );
 		$this->assertSame( [ 'link', null, 'it', null, null, 'The file is missing.' ], array_values( $rows[0] ), 'Read at once where it is, in uploads: here there is no file.' );
 		$this->assertSame( [ "{$this->source( $page )}" ], Db::col( 'SELECT DISTINCT source_id FROM ' . Db::table( 'chatbot_links' ) ) );
+		// Una volta prima: utente e opzioni non sono più nella cache.
+		Knowledge::linked( '<a href="' . wp_get_attachment_url( $photo ) . '">La sala</a>' );
 		$queries = $GLOBALS['wpdb']->num_queries;
 		$this->assertSame( [], Knowledge::linked( '<a href="' . wp_get_attachment_url( $photo ) . '">La sala</a>' ) );
 		$this->assertSame( $queries, $GLOBALS['wpdb']->num_queries, 'The photos of a gallery cost no query.' );
@@ -1066,6 +1413,12 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		do_action( 'barrio_chatbot_purge' );
 		$this->cron();
 		$this->assertSame( 'The file is too large. Maximum size: 20 MB.', $this->link( $scan )['error'], 'The same file is not read again.' );
+		file_put_contents( $large, str_repeat( '1', 20 * MB_IN_BYTES + 1 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		do_action( 'barrio_chatbot_purge' );
+		$this->assertNull( $this->link( $scan )['page'], 'Nor another one too large, whose checksum is not computed every night.' );
+		$this->write( $scan, "%PDF-1.7\n%%EOF\n" );
+		do_action( 'barrio_chatbot_purge' );
+		$this->assertSame( '1', $this->link( $scan )['page'], 'A smaller one is.' );
 	}
 
 	public function test_an_uploaded_document_is_read_before_the_linked_ones(): void {
@@ -1073,7 +1426,7 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		SourceRepository::link( $this->source( $this->page( 'Ristorante', '<p>Il menu.</p>' ) ), [ $menu ] );
 		$hours = $this->upload( 'orari.md', "# Orari\nAperto la sera." )->get_data()['id'];
 
-		$this->assertSame( $hours, SourceRepository::waiting()['id'] ?? null );
+		$this->assertSame( $hours, SourceRepository::waiting( [ 'page' ], true, [] )['id'] ?? null );
 	}
 
 	public function test_a_linked_document_replaced_by_the_ai_agents_or_over_ftp_is_read_again_without_its_old_pieces(): void {
@@ -1334,7 +1687,7 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 
 	public function test_a_visitor_has_a_limit_of_messages_a_day_unless_they_write_contents(): void {
 		$this->chatbot( [ 'visitor_messages' => 2 ] );
-		$this->answers = array_fill( 0, 8, self::answer( 'chat', 'Ciao!' ) );
+		$this->answers = array_fill( 0, 9, self::answer( 'chat', 'Ciao!' ) );
 		$server        = $_SERVER;
 		try {
 			wp_set_current_user( 0 );
@@ -1342,8 +1695,16 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 			$this->assertSame( 'chat', $this->ask( 'Ciao' )['type'] );
 			$this->assertSame( 'chat', $this->ask( 'Ciao' )['type'] );
 			$this->stopped( 'The third message of the day.' );
-			$key = 'barrio_rate_chatbot_' . hash_hmac( 'md5', '203.0.113.20', wp_salt() );
-			$this->assertLessThanOrEqual( time() + DAY_IN_SECONDS, (int) get_option( "_transient_timeout_{$key}" ), 'Only a hash of the IP, for a day.' );
+			$rates = static fn(): array => Db::col( 'SELECT option_name FROM ' . $GLOBALS['wpdb']->options . " WHERE option_name LIKE 'barrio_rate_chatbot_%'" );
+			$this->assertSame( [ 'barrio_rate_chatbot_' . hash_hmac( 'md5', '203.0.113.20', wp_salt() ) ], $rates(), 'Only a hash of the IP.' );
+			do_action( 'barrio_ai_purge' );
+			$this->assertCount( 1, $rates() );
+			$this->stopped( 'The day is not over.' );
+			Db::query( 'UPDATE ' . $GLOBALS['wpdb']->options . ' SET option_value = ' . ( time() - 1 ) . "000002 WHERE option_name LIKE 'barrio_rate_chatbot_%'" );
+			$this->assertSame( 'chat', $this->ask( 'Ciao' )['type'], 'A day after the first message.' );
+			Db::query( 'UPDATE ' . $GLOBALS['wpdb']->options . ' SET option_value = ' . ( time() - 1 ) . "000001 WHERE option_name LIKE 'barrio_rate_chatbot_%'" );
+			do_action( 'barrio_ai_purge' );
+			$this->assertSame( [], $rates(), 'And the hash goes.' );
 
 			$_SERVER['REMOTE_ADDR'] = '203.0.113.21';
 			$this->assertSame( 'chat', $this->ask( 'Ciao' )['type'], 'Another visitor.' );
@@ -1360,7 +1721,7 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 			$this->assertSame( 'chat', $this->ask( 'Ciao' )['type'], '0 turns it off.' );
 			$_SERVER['REMOTE_ADDR'] = '203.0.113.22';
 			$this->ask( 'Ciao' );
-			$this->assertFalse( get_transient( 'barrio_rate_chatbot_' . hash_hmac( 'md5', '203.0.113.22', wp_salt() ) ), 'Not even the hash of the IP.' );
+			$this->assertNotContains( 'barrio_rate_chatbot_' . hash_hmac( 'md5', '203.0.113.22', wp_salt() ), $rates(), 'Not even the hash of the IP.' );
 		} finally {
 			$_SERVER = $server;
 		}
@@ -1380,6 +1741,92 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 			]
 		)->get_data();
 		$this->assertSame( [ 'Prezzi < 10 €', "Bambini < 6 anni: l'ingresso è gratis." ], [ $text['title'], $text['content'] ] );
+	}
+
+	public function test_the_addresses_keep_their_encoded_spaces(): void {
+		$url = 'https://example.org/Modulo%20iscrizione.pdf';
+		$this->chatbot();
+		$this->answers = [ self::answer( 'chat', "Ecco: {$url}" ) ];
+		$this->assertSame( "Ecco: {$url}", $this->ask( "Che cos'è {$url}?" )['text'] );
+		$this->assertStringContainsString( "Che cos'è {$url}?", $this->read() );
+		$text = $this->rest(
+			'/barrio/v1/chatbot/sources',
+			[
+				'title'   => "Modulo\n {$url}",
+				'content' => "Il modulo:\n{$url} <b>da</b> 5 < 6",
+			]
+		)->get_data();
+		$this->assertSame( [ "Modulo {$url}", "Il modulo:\n{$url} da 5 < 6" ], [ $text['title'], $text['content'] ] );
+	}
+
+	// Pulire un testo così costa secondi, e lo può mandare chiunque. Si misura il testo che arriva alla pulizia, non il
+	// tempo.
+	public function test_an_enormous_question_or_history_is_cut_before_it_is_cleaned(): void {
+		$enormous = '<' . str_repeat( '%4', 50000 ) . str_repeat( '1', 50000 );
+		$this->chatbot();
+		$this->answers = [ self::answer( 'chat', 'Ciao!' ) ];
+		$longest       = 0;
+		// esc_html(), che la pulizia chiama su un "<" senza ">".
+		add_filter(
+			'esc_html',
+			static function ( string $safe, string $text ) use ( &$longest ): string {
+				$longest = max( $longest, strlen( $text ) );
+				return $safe;
+			},
+			10,
+			2
+		);
+		$this->assertSame( 400, $this->rest( '/barrio/v1/chatbot/messages', [ 'question' => $enormous ] )->get_status() );
+		$this->assertSame( 0, $longest );
+		$this->ask(
+			'Ciao',
+			[
+				'history' => [
+					[
+						'role' => 'user',
+						'text' => $enormous,
+					],
+				],
+			]
+		);
+		$this->assertStringContainsString( 'Visitor: ' . substr( $enormous, 0, 500 ) . "\n", $this->read() );
+		$this->assertSame( 500, $longest );
+	}
+
+	// Le domande di prima stanno ancora aspettando Google quando arrivano le altre.
+	public function test_questions_together_do_not_pass_the_limits(): void {
+		$server        = $_SERVER;
+		$types         = [];
+		$left          = 5;
+		$this->answers = array_fill( 0, 9, self::answer( 'chat', 'Ciao!' ) );
+		add_filter(
+			'pre_http_request',
+			function ( mixed $pre, array $args, string $url ) use ( &$types, &$left ): mixed {
+				if ( str_ends_with( $url, ':embedContent' ) && --$left > 0 ) {
+					$types[] = $this->ask( 'Ciao' )['type'];
+				}
+				return $pre;
+			},
+			5,
+			3
+		);
+		try {
+			wp_set_current_user( 0 );
+			$_SERVER['REMOTE_ADDR'] = '203.0.113.30';
+			$this->chatbot( [ 'visitor_messages' => 2 ] );
+			$types[] = $this->ask( 'Ciao' )['type'];
+			$this->assertSame( [ 'unknown', 'chat', 'chat' ], $types, 'The limit of the visitor.' );
+
+			$this->chatbot( [ 'visitor_messages' => 0 ] );
+			update_option( 'barrio_ai_limits', [ 'chatbot' => 3 ] );
+			$types   = [];
+			$left    = 5;
+			$types[] = $this->ask( 'Ciao' )['type'];
+			$this->assertSame( [ 'unknown', 'chat' ], $types, 'The limit of the month, with the two of before.' );
+			$this->assertSame( 3, $this->counted()['messages'] );
+		} finally {
+			$_SERVER = $server;
+		}
 	}
 
 	public function test_the_history_is_cut_to_its_last_6_messages_and_the_question_before_is_searched_too(): void {
@@ -1436,6 +1883,11 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 		$this->assertSame( 'Servizio non disponibile.', $this->ask( 'Avete il wifi?' )['text'], 'Google did not answer.' );
 		$this->assertSame( $this->month( 3, 2, 7000, 350 ), $this->counted(), 'An error of Google is a message without an answer.' );
 		$this->assertSame( [ wp_date( 'Y-m-d' ) ], Db::col( 'SELECT day FROM ' . Db::table( 'ai_usage' ) ), 'One row a day, in the time zone of the site.' );
+
+		// Troncata prima del testo, o fermata dai filtri: si paga lo stesso.
+		$this->answers = [ '' ];
+		$this->assertSame( 'unknown', $this->ask( 'Avete la sauna?' )['type'] );
+		$this->assertSame( $this->month( 4, 3, 10000, 400 ), $this->counted() );
 	}
 
 	public function test_the_pieces_reach_the_model_with_their_source_date_and_context_once_with_hours_and_company(): void {
@@ -1551,9 +2003,9 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 
 		$old = gmdate( 'Y-m-d H:i:s', time() - 91 * DAY_IN_SECONDS );
 		Db::query( "UPDATE {$table} SET created_at = '{$old}', updated_at = '{$old}' WHERE token = '{$token}'" );
-		$this->assertNotFalse( wp_next_scheduled( Usage::CRON ) );
-		do_action( 'barrio_chatbot_purge' );
-		$this->assertSame( [ $other ], Db::col( "SELECT token FROM {$table}" ), 'After 90 days from the last message.' );
+		Module::deactivate();
+		do_action( 'barrio_ai_purge' );
+		$this->assertSame( [ $other ], Db::col( "SELECT token FROM {$table}" ), 'After 90 days from the last message, also with the module off: the core does it.' );
 
 		$this->chatbot(
 			[
@@ -1562,7 +2014,7 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 			]
 		);
 		Db::query( "UPDATE {$table} SET created_at = '{$old}', updated_at = '{$old}'" );
-		do_action( 'barrio_chatbot_purge' );
+		do_action( 'barrio_ai_purge' );
 		$this->assertSame( [ $other ], Db::col( "SELECT token FROM {$table}" ), '0: until they are deleted.' );
 	}
 
@@ -1750,6 +2202,8 @@ final class ChatbotKnowledgeTest extends WP_UnitTestCase {
 				'post_type'    => 'page',
 				'post_title'   => $title,
 				'post_content' => $content,
+				// Confrontato nello stesso secondo in cui è creato, un contenuto si confronta ancora.
+				'post_date'    => wp_date( 'Y-m-d H:i:s', time() - 2 ),
 			]
 		);
 	}

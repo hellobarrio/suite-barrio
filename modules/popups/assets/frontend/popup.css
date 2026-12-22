@@ -60,15 +60,20 @@ html:has(.barrio-popup:modal) {
 	position: relative;
 }
 
-/* Con i colori del popup, leggibile anche sopra l'immagine. */
+/*
+ * Con i colori del popup, leggibile anche sopra l'immagine. Resta in vista
+ * mentre il popup scorre, senza occupare spazio.
+ */
 .barrio-popup__close {
 	display: grid;
-	position: absolute;
+	position: sticky;
+	z-index: 1;
 	inset-block-start: 0.5rem;
-	inset-inline-end: 0.5rem;
 	place-items: center;
 	width: 2.5rem;
 	height: 2.5rem;
+	margin-block: 0 -2.5rem;
+	margin-inline: auto 0.5rem;
 	padding: 0;
 	border: 0;
 	border-radius: 50%;

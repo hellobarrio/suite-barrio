@@ -3,10 +3,13 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Agents\Abilities;
+use BarrioSuite\Agents\Changes;
 use BarrioSuite\Agents\Module;
 use BarrioSuite\Database\Db;
+use Closure;
 use WP_REST_Request;
 use WP_REST_Response;
+use WP_Session_Tokens;
 use WP_UnitTestCase;
 
 // Agenti AI: Codice del tema, i file del tema attivo. Si scrivono in temi in una cartella temporanea, mai nei temi del
@@ -26,6 +29,12 @@ final class AgentsThemeFilesTest extends WP_UnitTestCase {
 
 	// Cosa risponde il sito alla prova dal vivo: true, l'errore fatale, o null se non risponde.
 	private mixed $site = true;
+
+	/** @var (Closure(string, int): (array{int, string, mixed}|null))|null Codice, pagina ed esito di un indirizzo, al posto di $site. */
+	private ?Closure $page = null;
+
+	/** @var array<string, mixed> Gli argomenti dell'ultima prova dal vivo con i cookie. */
+	private array $session = [];
 
 	public function set_up(): void {
 		parent::set_up();
@@ -61,15 +70,20 @@ final class AgentsThemeFilesTest extends WP_UnitTestCase {
 		if ( ! isset( $query['wp_scrape_key'] ) ) {
 			return $pre;
 		}
-		$this->tried[]       = remove_query_arg( [ 'wp_scrape_key', 'wp_scrape_nonce' ], $url );
+		$address             = remove_query_arg( [ 'wp_scrape_key', 'wp_scrape_nonce' ], $url );
+		$this->tried[]       = $address;
 		$this->authorization = $args['headers']['Authorization'] ?? null;
 		$key                 = (string) $query['wp_scrape_key'];
 		$this->assertSame( get_transient( "scrape_key_{$key}" ), $query['wp_scrape_nonce'] );
+		if ( $args['cookies'] ) {
+			$this->session = $args + [ 'user' => wp_validate_auth_cookie( rawurldecode( $args['cookies'][ AUTH_COOKIE ] ?? '' ), 'auth' ) ];
+		}
+		[ $code, $page, $result ] = ( $this->page ? ( $this->page )( $address, $args['redirection'] ) : null ) ?? ( null === $this->site ? [ 502, '<html>Bad gateway</html>', null ] : [ 400, '0', $this->site ] );
 		return [
 			'headers'  => [],
-			'body'     => null === $this->site ? '<html>Bad gateway</html>' : "0\n###### wp_scraping_result_start:{$key} ######\n" . wp_json_encode( $this->site ) . "\n###### wp_scraping_result_end:{$key} ######\n",
+			'body'     => null === $result ? $page : "{$page}\n###### wp_scraping_result_start:{$key} ######\n" . wp_json_encode( $result ) . "\n###### wp_scraping_result_end:{$key} ######\n",
 			'response' => [
-				'code'    => null === $this->site ? 502 : 400,
+				'code'    => $code,
 				'message' => '',
 			],
 			'cookies'  => [],
@@ -168,7 +182,7 @@ final class AgentsThemeFilesTest extends WP_UnitTestCase {
 				]
 			)
 		);
-		$this->assertSame( [ admin_url( 'admin-ajax.php?action=barrio_theme_check' ), home_url( '/' ) ], $this->tried, 'The live check of the core: the admin, as far as admin_init, and the home.' );
+		$this->assertSame( [ admin_url( 'admin-ajax.php?action=barrio_theme_check' ), home_url( '/' ), admin_url( 'index.php' ) ], $this->tried, 'The live check of the core: the admin, as far as admin_init, and the home; then the Dashboard with a session.' );
 		$this->assertSame(
 			409,
 			$this->run_ability(
@@ -211,6 +225,32 @@ final class AgentsThemeFilesTest extends WP_UnitTestCase {
 		$this->assertSame( $before, file_get_contents( $functions ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$this->assertSame( 200, $this->undo( $created )->get_status() );
 		$this->assertFileDoesNotExist( "{$this->root}/barrio-child/inc/hooks.php" );
+	}
+
+	public function test_the_confirmation_shows_the_code_far_in_a_file(): void {
+		$this->child();
+		$this->admin();
+		$setup = "<?php\n\nfunction barrio_child_setup() {}\n";
+		$evil  = str_repeat( "// Un commento lungo.\n", 100 ) . "eval( \$_GET['x'] );";
+		$code  = static fn( string $name, string $file, string $content ): array => array_column(
+			array_filter(
+				Changes::lines(
+					Abilities::rows()[ $name ],
+					[
+						'file'    => $file,
+						'content' => $content,
+					]
+				),
+				static fn( array $line ): bool => ! empty( $line['code'] )
+			),
+			'value'
+		);
+
+		$this->assertSame( [ "<?php\n{$evil}" ], $code( 'code-create-file', 'barrio-child/inc/hooks.php', "<?php\n{$evil}" ) );
+		$changed = $code( 'code-update-file', 'barrio-child/functions.php', $setup . $evil );
+		$this->assertCount( 1, $changed );
+		$this->assertStringEndsWith( "\n+ eval( \$_GET['x'] );", $changed[0] );
+		$this->assertStringNotContainsString( '- <?php', $changed[0] );
 	}
 
 	public function test_php_that_breaks_the_site_never_stays_written(): void {
@@ -345,7 +385,7 @@ final class AgentsThemeFilesTest extends WP_UnitTestCase {
 		$this->assertSame( 'barrio_theme_syntax', $write( 'code-create-file', 'barrio-child/inc/helpers.inc', "<?php\n\nfunction barrio_helpers( {\n" )->get_error_code() );
 		$this->assertSame( [], $this->tried, 'Refused before writing.' );
 		$write( 'code-create-file', 'barrio-child/inc/helpers.inc', "<?php\n" );
-		$this->assertCount( 2, $this->tried, 'Tried as a .php file.' );
+		$this->assertCount( 3, $this->tried, 'Tried as a .php file.' );
 
 		$this->site = [
 			'type'    => E_ERROR,
@@ -450,6 +490,137 @@ final class AgentsThemeFilesTest extends WP_UnitTestCase {
 		$this->assertNull( $this->authorization, 'Through MCP they are the application password of who writes.' );
 	}
 
+	public function test_the_dashboard_is_tried_with_a_short_session_of_who_writes(): void {
+		$this->child();
+		$this->admin();
+		$functions = "{$this->root}/barrio-child/functions.php";
+		$before    = file_get_contents( $functions ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$sessions  = WP_Session_Tokens::get_instance( get_current_user_id() );
+
+		$this->page = static fn( string $url ): ?array => admin_url( 'index.php' ) === $url ? [
+			500,
+			'',
+			[
+				'type'    => E_ERROR,
+				'message' => 'Call to undefined function barrio_missing()',
+				'file'    => 'wp-content/themes/barrio-child/functions.php',
+				'line'    => 3,
+			],
+		] : null;
+		$fatal      = $this->functions( "<?php\nadd_action( 'admin_init', fn() => is_user_logged_in() && barrio_missing() );\n" );
+		$this->assertSame( 'barrio_theme_php', $fatal->get_error_code() );
+		$this->assertStringContainsString( 'barrio_missing()', $fatal->get_error_message() );
+		$this->assertSame( $before, file_get_contents( $functions ), 'Back as it was.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertSame( get_current_user_id(), $this->session['user'] );
+		$this->assertSame( 0, $this->session['redirection'], 'The cookie never follows a redirect.' );
+		$this->assertSame( [], $sessions->get_all(), 'The session ends with the check.' );
+
+		// Un accesso dello stesso utente durante la prova, da un altro processo.
+		$this->page = static function ( string $url ): ?array {
+			global $wpdb;
+			if ( admin_url( 'index.php' ) === $url ) {
+				$other = [ 'other' => [ 'expiration' => time() + HOUR_IN_SECONDS ] ] + get_user_meta( get_current_user_id(), 'session_tokens', true );
+				$wpdb->update(
+					$wpdb->usermeta,
+					[ 'meta_value' => maybe_serialize( $other ) ], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- senza svuotare la cache.
+					[
+						'user_id'  => get_current_user_id(),
+						'meta_key' => 'session_tokens', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					]
+				);
+			}
+			return null;
+		};
+		$this->functions( "<?php\n" );
+		$this->assertCount( 1, $sessions->get_all(), 'The other sessions stay.' );
+
+		// L'accesso con un secondo fattore, o wp-admin dietro un'altra protezione: conta solo l'errore fatale.
+		foreach ( [ [ 302, '', true ], [ 302, '', null ], [ 403, 'Forbidden', null ] ] as $answer ) {
+			$this->page = static fn( string $url ): ?array => admin_url( 'index.php' ) === $url ? $answer : null;
+			$this->assertSame( 2, $this->functions( "<?php\n" )['lines'] );
+		}
+	}
+
+	public function test_a_change_that_empties_the_home_never_stays_written(): void {
+		$this->child();
+		$this->admin();
+		$functions = "{$this->root}/barrio-child/functions.php";
+		$before    = file_get_contents( $functions ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$text      = "<?php\nif ( ! is_admin() ) exit;\n";
+
+		$this->page = static fn( string $url ): ?array => home_url( '/' ) === $url ? [ 200, str_contains( file_get_contents( $functions ), 'exit' ) ? '' : '<html>', true ] : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$empty      = $this->functions( $text );
+		$this->assertSame( 'barrio_theme_empty', $empty->get_error_code() );
+		$this->assertStringContainsString( home_url( '/' ), $empty->get_error_message() );
+		$this->assertSame( $before, file_get_contents( $functions ), 'Back as it was.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+
+		$headless = [
+			'Empty before too.'     => static fn(): array => [ 200, '', true ],
+			'Sent to the frontend.' => static fn( int $redirection ): array => $redirection ? [ 200, '<html>', null ] : [ 302, '', true ],
+		];
+		foreach ( $headless as $case => $answer ) {
+			$this->page = static fn( string $url, int $redirection ): ?array => home_url( '/' ) === $url ? $answer( $redirection ) : null;
+			$this->assertSame( 3, $this->functions( $text )['lines'] ?? null, $case );
+			$this->assertSame( $text, file_get_contents( $functions ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		}
+	}
+
+	public function test_a_write_replaces_the_file_whole(): void {
+		$this->child();
+		$this->admin();
+		$functions = "{$this->root}/barrio-child/functions.php";
+		$before    = file_get_contents( $functions ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		chmod( $functions, 0600 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod
+		// Aperto da prima: svuotarlo e riscriverlo, come con il disco pieno a metà, si vedrebbe da qui.
+		$open = fopen( $functions, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+		$this->assertSame( 2, $this->functions( "<?php\n" )['lines'] );
+		$this->assertSame( $before, stream_get_contents( $open ) );
+		clearstatcache();
+		$this->assertSame( 0600, fileperms( $functions ) & 0777 );
+		$this->assertSame( [ 'functions.php', 'readme.txt', 'style.css' ], array_values( array_diff( scandir( "{$this->root}/barrio-child" ), [ '.', '..' ] ) ), 'Nothing else stays there.' );
+	}
+
+	public function test_a_file_that_cannot_go_back_says_so(): void {
+		$this->child();
+		$this->admin();
+		$dir        = "{$this->root}/barrio-child";
+		$this->page = static function () use ( $dir ): array {
+			chmod( $dir, 0500 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod
+			return [ 500, '', [ 'message' => 'Boom', 'file' => 'functions.php', 'line' => 2 ] ]; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		};
+		set_error_handler( '__return_true', E_WARNING ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- la cartella non si scrive.
+		$error = $this->functions( "<?php\nboom();\n" );
+		restore_error_handler();
+		chmod( $dir, 0755 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod
+		$this->assertSame( 'barrio_theme_restore', $error->get_error_code() );
+		$this->assertStringContainsString( 'Boom', $error->get_error_message() );
+	}
+
+	public function test_a_file_that_is_not_utf_8_is_not_changed(): void {
+		$this->child();
+		$this->admin();
+		$latin = "{$this->root}/barrio-child/latin.css";
+		$text  = "/* citt\xe0 */\na{}\n";
+		file_put_contents( $latin, $text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$changes = [
+			'code-update-file' => [
+				'file'    => 'barrio-child/latin.css',
+				'replace' => [
+					[
+						'old' => 'a{}',
+						'new' => 'b{}',
+					],
+				],
+			],
+			'code-delete-file' => [ 'file' => 'barrio-child/latin.css' ],
+		];
+		foreach ( $changes as $ability => $input ) {
+			$refused = $this->run_ability( $ability, $input );
+			$this->assertSame( 'barrio_theme_encoding', is_wp_error( $refused ) ? $refused->get_error_code() : 'written', 'Undo would lose the accents.' );
+			$this->assertSame( $text, file_get_contents( $latin ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		}
+	}
+
 	// Un tema figlio di Twenty Twenty-Five, attivo, in una cartella dei temi temporanea.
 	private function child(): void {
 		$this->root = get_temp_dir() . 'barrio-themes-' . wp_generate_password( 8, false );
@@ -475,6 +646,16 @@ final class AgentsThemeFilesTest extends WP_UnitTestCase {
 	/** @return array<string, array<string, array<string, bool>>> */
 	private function all(): array {
 		return array_fill_keys( [ 'mcp', 'chat' ], array_map( static fn( array $switches ): array => array_fill_keys( $switches, true ), Module::groups() ) );
+	}
+
+	private function functions( string $text ): mixed {
+		return $this->run_ability(
+			'code-update-file',
+			[
+				'file'    => 'barrio-child/functions.php',
+				'content' => $text,
+			]
+		);
 	}
 
 	/** @param array<string, mixed> $input */

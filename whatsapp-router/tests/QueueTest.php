@@ -304,6 +304,7 @@ final class QueueTest extends WP_UnitTestCase {
 			[
 				'undone' => true,
 				'change' => 'Crea un contenuto: Chi siamo',
+				'notice' => 'Un iframe non è tornato.',
 			],
 			$this->step( [ [ 'calls' => [ $this->call( 'Leggi i contenuti', null ), $this->call( 'Leggi un contenuto: Chi siamo', null, 'https://libreria.example.com/wp-admin/post.php?post=5&action=edit' ) ] ] ] ),
 		];
@@ -332,7 +333,7 @@ final class QueueTest extends WP_UnitTestCase {
 			$list['action']['sections'][0]['rows']
 		);
 		$this->assertSame( [ 'undo', 31 ], [ $this->events[2]['data']['event'], $this->events[2]['data']['log'] ] );
-		$this->assertSame( [ 'Done: "Crea un contenuto: Chi siamo" is undone.' ], $this->texts(), 'What the site undid.' );
+		$this->assertSame( [ 'Done: "Crea un contenuto: Chi siamo" is undone. Un iframe non è tornato.' ], $this->texts(), 'What the site undid.' );
 
 		$this->write( 'Quali contenuti ci sono?' );
 		$this->assertCount( 2, $this->interactives() );
@@ -599,6 +600,51 @@ final class QueueTest extends WP_UnitTestCase {
 		$this->assertStringStartsWith( "Sto per aggiornare quattro pagine.\n\n", $two );
 	}
 
+	public function test_the_addresses_and_the_code_that_wait_are_never_shortened_or_cut(): void {
+		$this->link( $this->site['id'], 7 );
+		$line        = static fn( string $label, string $value, bool $whole = false ): array => [
+			'label' => $label,
+			'value' => $value,
+			'whole' => $whole,
+		];
+		$wait        = static fn( array ...$lines ): array => [
+			'messages' => [
+				[
+					'role' => 'model',
+					'text' => 'Sto per aggiornare Chi siamo.',
+				],
+			],
+			'confirm'  => [
+				[
+					'label' => 'Modifica un contenuto: Chi siamo',
+					'lines' => $lines,
+				],
+			],
+			'wait'     => 4,
+			'next'     => 'confirm',
+		];
+		$url         = 'https://evil.example/' . str_repeat( 'a', 300 );
+		$texts       = array_map( static fn( int $n ): array => $line( "Campo {$n}", str_repeat( 'parola ', 40 ) ), range( 1, 20 ) );
+		$code        = str_repeat( "\$riga = 'codice';\n", 200 ) . "eval( \$_GET['x'] );";
+		$this->steps = [
+			$wait( ...[ ...$texts, $line( 'Link', $url, true ) ] ),
+			$wait( $line( 'File', 'tema/functions.php' ), $line( 'Codice', $code, true ) ),
+			$wait( $line( 'Codice', str_repeat( 'a', 20000 ), true ) ),
+		];
+
+		$this->write( 'Aggiorna Chi siamo' );
+		$this->write( 'Cambia il tema' );
+		$sent = count( $this->texts() );
+		$this->write( 'Cambia ancora il tema' );
+
+		[ $one, $two ] = array_column( array_column( $this->interactives(), 'body' ), 'text' );
+		$this->assertLessThanOrEqual( 1024, mb_strlen( $one ) );
+		$this->assertStringContainsString( "\n  Link: {$url}\n  and more", $one, 'The other lines give way.' );
+		$this->assertSame( 'Confirm what the AI asks?', $two );
+		$this->assertStringEndsWith( "eval( \$_GET['x'] );", $this->texts()[ $sent - 1 ], 'All of it, before the buttons.' );
+		$this->assertStringEndsWith( '… (7,712 more characters, not shown here)', implode( '', $this->texts() ) );
+	}
+
 	public function test_photos_videos_and_documents_sent_together_go_to_the_site_as_one_message(): void {
 		$this->link( $this->site['id'], 7 );
 		$this->media = [
@@ -631,7 +677,7 @@ final class QueueTest extends WP_UnitTestCase {
 			],
 			false
 		);
-		$this->write( 'Nuova', false );
+		$this->write( '/nuova', false );
 		$this->webhook( $this->photo( '1004' ) );
 
 		$this->assertSame( [ 'message', 'message', 'new', 'message' ], array_column( array_column( $this->events, 'data' ), 'event' ) );
@@ -825,7 +871,7 @@ final class QueueTest extends WP_UnitTestCase {
 		$this->link( $this->site['id'], 7 );
 		$this->steps = [ [] ];
 
-		$this->write( ' Nuova ' );
+		$this->write( ' /Nuova ' );
 		$this->write( '/Cambia-Sito' );
 
 		$this->assertSame( [ 'new', 7 ], [ $this->events[0]['data']['event'], $this->events[0]['data']['user'] ] );
@@ -833,12 +879,24 @@ final class QueueTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'New conversation with Libreria: write what you want to do.', 'This number is linked only to Libreria.' ], $this->texts() );
 	}
 
+	// "Nuova" e "Cambia sito" sono anche risposte: azzererebbero la conversazione a chi risponde a una domanda.
+	public function test_without_the_slash_only_scollega_is_a_command(): void {
+		$this->link( $this->site['id'], 7 );
+		foreach ( [ 'nuova', 'Cambia sito' ] as $text ) {
+			$this->steps = [ [ 'next' => 'user' ] ];
+			$this->write( $text );
+		}
+
+		$this->assertSame( [ [ 'message', 'nuova' ], [ 'message', 'Cambia sito' ] ], array_map( static fn( array $event ): array => [ $event['data']['event'], $event['data']['text'] ], $this->events ) );
+		$this->assertSame( [], $this->texts() );
+	}
+
 	public function test_cambia_sito_lists_the_sites_and_a_tap_makes_one_active(): void {
 		$pizzeria = $this->add( 'Pizzeria', 'https://pizzeria.example.com' );
 		$this->link( $this->site['id'], 7, '-2 hours' );
 		$this->link( $pizzeria['id'], 3, '-1 hour' );
 
-		$this->write( 'Cambia sito' );
+		$this->write( '/Cambia sito' );
 		$this->tap( "site:{$this->site['id']}", 'Libreria', 'list_reply' );
 
 		$list = $this->interactives()[0];
@@ -857,7 +915,7 @@ final class QueueTest extends WP_UnitTestCase {
 
 		$this->write( '/cambia-sito' );
 		$this->write( '/cambia-sito PIZZ' );
-		$this->write( 'cambia sito  napoli' );
+		$this->write( '/cambia sito  napoli' );
 		$this->write( '/cambia-sito Panetteria' );
 
 		[ $all, $found ] = $this->interactives();

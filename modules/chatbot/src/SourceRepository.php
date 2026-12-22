@@ -21,8 +21,13 @@ final class SourceRepository {
 	public const LENGTH = 1000000;
 
 	// I contenuti confrontati con WordPress fino a questo momento (GMT) si confrontano di nuovo, per trovare i loro
-	// documenti collegati, senza ricalcolare i pezzi che non cambiano: dalla migrazione 0005 e quando si riaccendono.
+	// documenti collegati e i campi di ACF, senza ricalcolare i pezzi che non cambiano: quando si accendono o si spengono
+	// (Module::updated()).
 	public const RELINK = 'barrio_chatbot_relink';
+
+	// L'hash di una fonte da quando si comincia a leggerla a quando si finisce (start()): se resta, PHP si è fermato lì,
+	// per un exit o per la memoria, e la fonte non si legge più fino al giorno dopo o a quando cambia.
+	private const STOPPED = '00000000000000000000000000000000';
 
 	private const FIELDS = [ 'title', 'content', 'context', 'lang', 'is_enabled' ];
 
@@ -122,27 +127,57 @@ final class SourceRepository {
 
 	/**
 	 * Fino a $limit fonti accese da indicizzare: senza hash, o contenuti da confrontare di nuovo con WordPress (stale()).
+	 * Quelle con un errore per ultime, e mai quelle di $skip, che l'hanno avuto in questo giro.
 	 *
 	 * @param list<string> $types
-	 * @return list<array{id: int, type: string, post_id: int|null}>
+	 * @param list<int>    $skip
+	 * @return list<array{id: int, type: string, post_id: int|null, before: array{hash: string|null, updated_at: string}}>
 	 */
-	public static function pending( array $types, int $limit ): array {
+	public static function pending( array $types, int $limit, array $skip ): array {
 		global $wpdb;
 		$eligible = self::eligible( $types );
 		$rows     = Db::rows(
-			$wpdb->prepare( 'SELECT s.id, s.type, s.post_id FROM %i s LEFT JOIN %i p ON p.ID = s.post_id', Db::table( 'chatbot_sources' ), $wpdb->posts )
+			$wpdb->prepare( 'SELECT s.id, s.type, s.post_id, s.hash, s.updated_at FROM %i s LEFT JOIN %i p ON p.ID = s.post_id', Db::table( 'chatbot_sources' ), $wpdb->posts )
 			. " WHERE s.is_enabled = 1 AND ((s.type = 'post' AND {$eligible} AND (s.hash IS NULL OR " . self::stale() . '))'
 			. " OR (s.type <> 'post' AND s.hash IS NULL AND s.content IS NOT NULL AND s.page IS NULL))"
-			. $wpdb->prepare( ' ORDER BY s.error IS NOT NULL, s.id LIMIT %d', $limit )
+			. self::without( $skip ) . $wpdb->prepare( ' ORDER BY s.error IS NOT NULL, s.id LIMIT %d', $limit )
 		);
 		return array_map(
 			static fn( array $row ): array => [
 				'id'      => (int) $row['id'],
 				'type'    => (string) $row['type'],
 				'post_id' => null === $row['post_id'] ? null : (int) $row['post_id'],
+				'before'  => [
+					'hash'       => $row['hash'],
+					'updated_at' => (string) $row['updated_at'],
+				],
 			],
 			$rows
 		);
+	}
+
+	// Prima di leggere una fonte che può fermare PHP: il contenuto di una pagina, o un file.
+	public static function start( int $id ): void {
+		Db::update(
+			Db::table( 'chatbot_sources' ),
+			[
+				'hash'       => self::STOPPED,
+				'updated_at' => gmdate( 'Y-m-d H:i:s' ),
+			],
+			[ 'id' => $id ]
+		);
+	}
+
+	// All'inizio di un giro, l'errore delle fonti che hanno fermato quelli prima.
+	public static function stopped( string $error ): void {
+		global $wpdb;
+		Db::query( $wpdb->prepare( 'UPDATE %i SET error = %s WHERE hash = %s AND error IS NULL', Db::table( 'chatbot_sources' ), mb_substr( $error, 0, 255 ), self::STOPPED ) );
+	}
+
+	// Ogni giorno quelle fonti si riprovano, dopo le altre: a fermarle può essere stato un plugin, nel frattempo corretto.
+	public static function retry(): void {
+		global $wpdb;
+		Db::query( $wpdb->prepare( 'UPDATE %i SET hash = NULL WHERE hash = %s', Db::table( 'chatbot_sources' ), self::STOPPED ) );
 	}
 
 	/**
@@ -152,14 +187,15 @@ final class SourceRepository {
 	 * possono cambiare senza di lui.
 	 *
 	 * @param array{title: string, text: string, lang: string, files: list<int>}|null $post
+	 * @param string|null                                                             $before L'hash prima di start().
 	 * @return bool Se i pezzi sono cambiati.
 	 */
-	public static function write( int $id, ?array $post = null ): bool {
+	public static function write( int $id, ?array $post = null, ?string $before = null ): bool {
 		global $wpdb;
 		$sources = Db::table( 'chatbot_sources' );
 		$chunks  = Db::table( 'chatbot_chunks' );
 		return Db::transaction(
-			static function () use ( $wpdb, $sources, $chunks, $id, $post ): bool {
+			static function () use ( $wpdb, $sources, $chunks, $id, $post, $before ): bool {
 				// Il lock aspetta una modifica del testo in corso, che altrimenti resterebbe senza indice.
 				$row = Db::rows( $wpdb->prepare( 'SELECT title, content, hash FROM %i WHERE id = %d FOR UPDATE', $sources, $id ) )[0] ?? null;
 				if ( null === $row ) {
@@ -167,7 +203,7 @@ final class SourceRepository {
 				}
 				$text    = $post['text'] ?? (string) $row['content'];
 				$hash    = md5( ( $post['title'] ?? $row['title'] ) . "\n" . $text );
-				$changed = $hash !== $row['hash'];
+				$changed = ( self::STOPPED === $row['hash'] ? $before : $row['hash'] ) !== $hash;
 				if ( $changed ) {
 					// ponytail: i pezzi nuovi sono senza vettore, e la fonte non si trova finché WP-Cron non li calcola, per
 					// qualche secondo; tenere i vecchi fino ai vettori nuovi, se serve.
@@ -208,13 +244,18 @@ final class SourceRepository {
 
 	/**
 	 * Fino a $limit pezzi delle fonti accese senza il vettore del modello $model, con il titolo della loro fonte (di un
-	 * contenuto e di un documento collegato lo dà WordPress).
+	 * contenuto e di un documento collegato lo dà WordPress). Quelli delle fonti con un errore per ultimi, e mai quelli
+	 * di $skip: uno che Google rifiuta non ferma gli altri.
 	 *
+	 * @param list<int> $skip
 	 * @return list<array{id: int, source_id: int, text: string, post_id: int|null, title: string}>
 	 */
-	public static function unembedded( string $model, int $limit ): array {
+	public static function unembedded( string $model, int $limit, array $skip ): array {
 		global $wpdb;
-		$rows = Db::rows( $wpdb->prepare( 'SELECT c.id, c.source_id, c.text, s.post_id, s.title FROM %i c JOIN %i s ON s.id = c.source_id WHERE s.is_enabled = 1 AND (c.model IS NULL OR c.model <> %s) ORDER BY c.id LIMIT %d', Db::table( 'chatbot_chunks' ), Db::table( 'chatbot_sources' ), $model, $limit ) );
+		$rows = Db::rows(
+			$wpdb->prepare( 'SELECT c.id, c.source_id, c.text, s.post_id, s.title FROM %i c JOIN %i s ON s.id = c.source_id WHERE s.is_enabled = 1 AND (c.model IS NULL OR c.model <> %s)', Db::table( 'chatbot_chunks' ), Db::table( 'chatbot_sources' ), $model )
+			. self::without( $skip ) . $wpdb->prepare( ' ORDER BY s.error IS NOT NULL, c.id LIMIT %d', $limit )
+		);
 		return array_map(
 			static fn( array $row ): array => [
 				'id'        => (int) $row['id'],
@@ -240,20 +281,28 @@ final class SourceRepository {
 		Db::query( $wpdb->prepare( 'UPDATE %i SET error = NULL WHERE id = %d AND error IS NOT NULL', Db::table( 'chatbot_sources' ), $source ) );
 	}
 
-	public static function fail( int $source, string $error ): void {
-		Db::update( Db::table( 'chatbot_sources' ), [ 'error' => mb_substr( trim( $error ), 0, 255 ) ?: 'Error.' ], [ 'id' => $source ] );
+	/** @param array<string, string|null> $before Ciò che start() ha cambiato, da rimettere, e l'MD5 di un documento collegato. */
+	public static function fail( int $source, string $error, array $before = [] ): void {
+		Db::update( Db::table( 'chatbot_sources' ), [ 'error' => mb_substr( trim( $error ), 0, 255 ) ?: 'Error.' ] + $before, [ 'id' => $source ] );
 	}
 
 	/**
-	 * Il primo documento acceso che aspetta l'estrazione, con i caratteri già estratti. Quelli con un errore per ultimi:
-	 * riprovano quando gli altri hanno finito. Prima di quelli collegati i documenti caricati, che non aspettano dietro
-	 * centinaia di PDF del sito.
+	 * Il primo documento acceso che aspetta l'estrazione, con i caratteri già estratti: di quelli collegati, con $linked,
+	 * solo uno che un contenuto acceso linka. Quelli con un errore per ultimi, dal tentativo più vecchio, e mai quelli di
+	 * $skip: riprovano quando gli altri hanno finito, a turno. Prima di quelli collegati i documenti caricati, che non
+	 * aspettano dietro centinaia di PDF del sito.
 	 *
-	 * @return array{id: int, type: string, post_id: int|null, file: string|null, page: int, checksum: string|null, length: int}|null
+	 * @phpstan-impure
+	 * @param list<string> $types
+	 * @param list<int>    $skip
+	 * @return array{id: int, type: string, post_id: int|null, file: string|null, page: int, checksum: string|null, length: int, failed: bool}|null
 	 */
-	public static function waiting(): ?array {
+	public static function waiting( array $types, bool $linked, array $skip ): ?array {
 		global $wpdb;
-		$row = Db::rows( $wpdb->prepare( "SELECT id, type, post_id, file, page, checksum, COALESCE(CHAR_LENGTH(content), 0) AS length FROM %i WHERE page IS NOT NULL AND is_enabled = 1 ORDER BY error IS NOT NULL, type <> 'file', id LIMIT 1", Db::table( 'chatbot_sources' ) ) )[0] ?? null;
+		$row = Db::rows(
+			$wpdb->prepare( 'SELECT s.id, s.type, s.post_id, s.file, s.page, s.checksum, COALESCE(CHAR_LENGTH(s.content), 0) AS length, s.error IS NOT NULL AS failed FROM %i s LEFT JOIN %i p ON p.ID = s.post_id WHERE s.page IS NOT NULL AND s.is_enabled = 1 AND NOT (s.hash <=> %s) AND ', Db::table( 'chatbot_sources' ), $wpdb->posts, self::STOPPED )
+			. self::valid( $types, $linked, true ) . self::without( $skip ) . " ORDER BY failed, IF(s.error IS NULL, NULL, s.updated_at), s.type <> 'file', s.id LIMIT 1"
+		)[0] ?? null;
 		return null === $row ? null : [
 			'id'       => (int) $row['id'],
 			'type'     => (string) $row['type'],
@@ -262,6 +311,7 @@ final class SourceRepository {
 			'page'     => (int) $row['page'],
 			'checksum' => $row['checksum'],
 			'length'   => (int) $row['length'],
+			'failed'   => (bool) $row['failed'],
 		];
 	}
 
@@ -274,7 +324,7 @@ final class SourceRepository {
 	 */
 	public static function extracted( int $id, int $page, string $text, ?string $context, ?int $next, ?string $checksum ): bool {
 		global $wpdb;
-		$set = [ 'error = NULL' ];
+		$set = [ 'error = NULL', 'hash = NULL' ];
 		if ( null !== $checksum ) {
 			$set[] = $wpdb->prepare( 'checksum = %s', $checksum );
 		}
@@ -284,7 +334,7 @@ final class SourceRepository {
 		if ( null !== $context ) {
 			$set[] = $wpdb->prepare( 'context = COALESCE(context, %s)', $context );
 		}
-		$set[] = null === $next ? $wpdb->prepare( 'file = NULL, page = NULL, hash = NULL, updated_at = %s', gmdate( 'Y-m-d H:i:s' ) ) : $wpdb->prepare( 'page = %d', $next );
+		$set[] = null === $next ? $wpdb->prepare( 'file = NULL, page = NULL, updated_at = %s', gmdate( 'Y-m-d H:i:s' ) ) : $wpdb->prepare( 'page = %d', $next );
 		return 1 === Db::query( $wpdb->prepare( 'UPDATE %i SET ', Db::table( 'chatbot_sources' ) ) . implode( ', ', $set ) . $wpdb->prepare( ' WHERE id = %d AND page = %d', $id, $page ) );
 	}
 
@@ -361,7 +411,7 @@ final class SourceRepository {
 	/**
 	 * I pezzi accesi delle lingue $langs e di tutte le lingue con il coseno con $query di almeno $min, dal più vicino. Un
 	 * contenuto si controlla qui, non solo in WP-Cron: cestinato o chiuso da una password non si trova più da subito, e
-	 * con lui i documenti che solo lui linka.
+	 * con lui i documenti che solo lui linka. Né uno che adesso ferma PHP: può rimandare altrove chi non è un socio.
 	 *
 	 * @param list<string> $langs
 	 * @param list<string> $types
@@ -374,11 +424,13 @@ final class SourceRepository {
 		$hits   = [];
 		$last   = 0;
 		// ponytail: il coseno con ogni pezzo in PHP, a blocchi di 1000 righe, regge fino a circa 20.000 pezzi. Oltre, un
-		// indice vettoriale (il tipo VECTOR di MariaDB 11.7, che oggi non è tra i requisiti).
+		// indice vettoriale (il tipo VECTOR di MariaDB 11.7, che oggi non è tra i requisiti). STRAIGHT_JOIN: i pezzi
+		// nell'ordine in cui servono; partendo dalle fonti il database li ordinerebbe tutti a ogni blocco, nel doppio del
+		// tempo.
 		do {
 			$rows = Db::rows(
 				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- un %s per ogni lingua.
-				$wpdb->prepare( 'SELECT c.id, s.lang, c.embedding FROM %i c JOIN %i s ON s.id = c.source_id LEFT JOIN %i p ON p.ID = s.post_id WHERE c.model = %s AND c.id > %d AND s.is_enabled = 1 AND (s.lang IS NULL OR s.lang IN (' . implode( ', ', array_fill( 0, count( $langs ), '%s' ) ) . '))', Db::table( 'chatbot_chunks' ), Db::table( 'chatbot_sources' ), $wpdb->posts, $model, $last, ...$langs )
+				$wpdb->prepare( 'SELECT STRAIGHT_JOIN c.id, s.lang, c.embedding FROM %i c JOIN %i s ON s.id = c.source_id LEFT JOIN %i p ON p.ID = s.post_id WHERE c.model = %s AND c.id > %d AND s.is_enabled = 1 AND NOT (s.hash <=> %s) AND (s.lang IS NULL OR s.lang IN (' . implode( ', ', array_fill( 0, count( $langs ), '%s' ) ) . '))', Db::table( 'chatbot_chunks' ), Db::table( 'chatbot_sources' ), $wpdb->posts, $model, $last, self::STOPPED, ...$langs )
 				. " AND {$valid} ORDER BY c.id LIMIT 1000"
 			);
 			$read = count( $rows );
@@ -436,8 +488,8 @@ final class SourceRepository {
 	public static function all( array $types, bool $linked, string $model ): array {
 		global $wpdb;
 		$rows = Db::rows(
-			"SELECT s.id, s.type, s.post_id, p.post_type, s.lang, COALESCE(s.title, p.post_title) AS title, s.is_enabled, s.error, s.page, IF(s.type = 'post', p.post_modified_gmt, s.updated_at) AS updated_at, s.hash IS NULL OR (s.type = 'post' AND " . self::stale() . ')'
-			. $wpdb->prepare( ' OR EXISTS (SELECT 1 FROM %i c WHERE c.source_id = s.id AND (c.model IS NULL OR c.model <> %s)) AS pending, (SELECT COUNT(*) FROM %i c WHERE c.source_id = s.id) AS chunks FROM %i s LEFT JOIN %i p ON p.ID = s.post_id', Db::table( 'chatbot_chunks' ), $model, Db::table( 'chatbot_chunks' ), Db::table( 'chatbot_sources' ), $wpdb->posts )
+			"SELECT s.id, s.type, s.post_id, p.post_type, s.lang, COALESCE(s.title, p.post_title) AS title, s.is_enabled, s.error, s.page, IF(s.type = 'post', p.post_modified_gmt, s.updated_at) AS updated_at, " . self::unfinished( $model )
+			. $wpdb->prepare( ' AS pending, (SELECT COUNT(*) FROM %i c WHERE c.source_id = s.id) AS chunks FROM %i s LEFT JOIN %i p ON p.ID = s.post_id', Db::table( 'chatbot_chunks' ), Db::table( 'chatbot_sources' ), $wpdb->posts )
 			. ' WHERE ' . self::valid( $types, $linked, false ) . ' ORDER BY s.id DESC'
 		);
 		return array_map(
@@ -459,6 +511,29 @@ final class SourceRepository {
 			],
 			$rows
 		);
+	}
+
+	/**
+	 * Quante fonti accese un giro di WP-Cron può ancora indicizzare (pending, senza quelle con un errore), con le pagine
+	 * a cui sono i documenti (page), e quanti documenti non può leggere (waiting): tutti con $full, e quelli collegati
+	 * con $enabled spento o che nessun contenuto acceso linka.
+	 *
+	 * @param list<string> $types
+	 * @return array{pending: int, page: int, waiting: int}
+	 */
+	public static function progress( array $types, bool $linked, bool $enabled, bool $full, string $model ): array {
+		global $wpdb;
+		$read = '(s.page IS NULL OR ' . ( $full ? '0' : self::valid( $types, $linked && $enabled, true ) ) . ')';
+		$row  = Db::rows(
+			"SELECT SUM({$read}) AS pending, SUM(IF({$read}, s.page, 0)) AS page, SUM(NOT {$read}) AS waiting"
+			. $wpdb->prepare( ' FROM %i s LEFT JOIN %i p ON p.ID = s.post_id WHERE s.is_enabled = 1 AND s.error IS NULL AND ', Db::table( 'chatbot_sources' ), $wpdb->posts )
+			. self::valid( $types, $linked, false ) . ' AND ' . self::unfinished( $model )
+		)[0];
+		return [
+			'pending' => (int) $row['pending'],
+			'page'    => (int) $row['page'],
+			'waiting' => (int) $row['waiting'],
+		];
 	}
 
 	/** @return Source|null */
@@ -584,11 +659,16 @@ final class SourceRepository {
 	 */
 	private static function clean( array $input ): array {
 		foreach ( array_filter( $input, 'is_string' ) as $key => $value ) {
-			$value         = 'title' === $key ? Knowledge::plain( sanitize_text_field( $value ) ) : $value;
+			$value         = 'title' === $key ? Knowledge::line( $value ) : $value;
 			$value         = in_array( $key, [ 'content', 'context' ], true ) ? trim( Knowledge::plain( $value ) ) : $value;
 			$input[ $key ] = '' === $value && in_array( $key, [ 'context', 'lang' ], true ) ? null : $value;
 		}
 		return $input;
+	}
+
+	/** @param list<int> $sources */
+	private static function without( array $sources ): string {
+		return $sources ? ' AND s.id NOT IN (' . implode( ', ', array_map( 'intval', $sources ) ) . ')' : '';
 	}
 
 	/**
@@ -611,6 +691,13 @@ final class SourceRepository {
 		global $wpdb;
 		$relink = (string) get_option( self::RELINK, '' );
 		return '(s.updated_at <= p.post_modified_gmt' . ( '' === $relink ? '' : $wpdb->prepare( ' OR s.updated_at <= %s', $relink ) ) . ')';
+	}
+
+	// Le condizioni su s e p di una fonte da leggere o da indicizzare, o con pezzi senza il vettore del modello $model.
+	private static function unfinished( string $model ): string {
+		global $wpdb;
+		return $wpdb->prepare( '(s.hash IS NULL OR s.hash = %s', self::STOPPED ) . " OR (s.type = 'post' AND " . self::stale() . ')'
+			. $wpdb->prepare( ' OR EXISTS (SELECT 1 FROM %i c WHERE c.source_id = s.id AND (c.model IS NULL OR c.model <> %s)))', Db::table( 'chatbot_chunks' ), $model );
 	}
 
 	/**

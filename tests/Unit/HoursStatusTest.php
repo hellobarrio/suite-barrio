@@ -23,7 +23,7 @@ final class HoursStatusTest extends TestCase {
 		$cases   = [];
 		foreach ( $fixture['cases'] as $case ) {
 			$data                   = [
-				'days' => $fixture['days'],
+				'days' => $case['days'] ?? $fixture['days'],
 				'open' => $case['open'],
 				'text' => $fixture['text'],
 			];

@@ -53,10 +53,13 @@ final class Roles {
 	 * Un tipo che usa le capability degli articoli (capability_type post, nessuna capabilities sua) e ha i permessi
 	 * propri riceve capability_type uguale al suo nome: edit_libros, publish_libros…
 	 *
-	 * @param array<string, mixed> $args
-	 * @return array<string, mixed>
+	 * @param mixed $args array<string, mixed>
+	 * @return mixed array<string, mixed>
 	 */
-	public static function post_type_args( array $args, string $type ): array {
+	public static function post_type_args( mixed $args, string $type ): mixed {
+		if ( ! is_array( $args ) ) {
+			return $args;
+		}
 		unset( self::$shared[ $type ] );
 		if ( ! empty( $args['_builtin'] ) || ! in_array( $args['capability_type'] ?? 'post', [ 'post', [ 'post', 'posts' ] ], true ) || ! empty( $args['capabilities'] ) || false === ( $args['map_meta_cap'] ?? null ) ) {
 			return $args;
@@ -75,11 +78,15 @@ final class Roles {
 	 * Assegnare i termini chiede edit_posts: per una tassonomia di un solo tipo, con i permessi propri, quella del tipo,
 	 * così chi scrive solo quel tipo sceglie i suoi termini. Gestirli resta manage_categories.
 	 *
-	 * @param array<string, mixed> $args
-	 * @param list<string>         $object_type
-	 * @return array<string, mixed>
+	 * @param mixed                    $args array<string, mixed>
+	 * @param array<array-key, string> $object_type
+	 * @return mixed array<string, mixed>
 	 */
-	public static function taxonomy_args( array $args, string $taxonomy, array $object_type ): array {
+	public static function taxonomy_args( mixed $args, string $taxonomy, array $object_type ): mixed {
+		if ( ! is_array( $args ) ) {
+			return $args;
+		}
+		$object_type  = array_values( $object_type );
 		$capabilities = (array) ( $args['capabilities'] ?? [] );
 		if ( empty( $args['_builtin'] ) && 1 === count( $object_type ) && in_array( $object_type[0], self::own(), true ) && 'edit_posts' === ( $capabilities['assign_terms'] ?? 'edit_posts' ) ) {
 			$args['capabilities'] = [ 'assign_terms' => self::created( $object_type[0] )['edit_posts'] ] + $capabilities;
@@ -91,20 +98,20 @@ final class Roles {
 	 * Un allegato proprio chiede le capability degli articoli: a chi scrive solo un tipo con i permessi propri basta
 	 * upload_files, o caricherebbe un'immagine senza poterne scrivere il testo alternativo né eliminarla.
 	 *
-	 * @param array<int, string> $caps
-	 * @param array<int, mixed>  $args
-	 * @return array<int, string>
+	 * @param mixed $caps array<int, string>
+	 * @param mixed $args array<int, mixed>
+	 * @return mixed array<int, string>
 	 */
-	public static function media_caps( array $caps, string $cap, int $user_id, array $args ): array {
-		if ( ! in_array( $cap, [ 'edit_post', 'delete_post' ], true ) || ! in_array( $caps, [ [ 'edit_posts' ], [ 'delete_posts' ] ], true ) || ! self::own() ) {
+	public static function media_caps( mixed $caps, mixed $cap, mixed $user_id, mixed $args ): mixed {
+		if ( ! is_array( $caps ) || ! is_array( $args ) || ! is_numeric( $user_id ) || ! in_array( $cap, [ 'edit_post', 'delete_post' ], true ) || ! in_array( $caps, [ [ 'edit_posts' ], [ 'delete_posts' ] ], true ) || ! self::own() ) {
 			return $caps;
 		}
 		$post = get_post( (int) ( $args[0] ?? 0 ) );
-		if ( ! $post || 'attachment' !== $post->post_type || (int) $post->post_author !== $user_id || user_can( $user_id, $caps[0] ) ) {
+		if ( ! $post || 'attachment' !== $post->post_type || (int) $post->post_author !== (int) $user_id || user_can( (int) $user_id, $caps[0] ) ) {
 			return $caps;
 		}
 		foreach ( self::own() as $type ) {
-			if ( user_can( $user_id, self::created( $type )['edit_posts'] ) ) {
+			if ( user_can( (int) $user_id, self::created( $type )['edit_posts'] ) ) {
 				return [ 'upload_files' ];
 			}
 		}
@@ -196,8 +203,8 @@ final class Roles {
 		return $levels;
 	}
 
-	/** @return array<string, list<string>> Per modulo acceso le sue capability, nell'ordine del menu. */
-	public static function modules(): array {
+	/** @return array<string, list<string>> Per modulo acceso, o per tutti, le sue capability, nell'ordine del menu. */
+	public static function modules( bool $all = false ): array {
 		$caps = [
 			'analytics'   => [ Analytics\Module::CAP ],
 			'forms'       => Forms\Api\RestAdmin::CAPS,
@@ -214,7 +221,7 @@ final class Roles {
 			'agents'      => [ Agents\Module::CAP, Agents\Module::CHAT_CAP ],
 			'chatbot'     => [ Chatbot\Module::CAP ],
 		];
-		return array_filter( $caps, [ Modules::class, 'is_enabled' ], ARRAY_FILTER_USE_KEY );
+		return $all ? $caps : array_filter( $caps, [ Modules::class, 'is_enabled' ], ARRAY_FILTER_USE_KEY );
 	}
 
 	/** @return list<string> Le sole capability che la scheda cambia. */
@@ -467,18 +474,21 @@ final class Roles {
 				return new WP_Error( 'barrio_roles_taken', sprintf( __( '%1$s already uses the permission %2$s: this content type cannot have its own.', 'barrio-suite' ), $other->labels->name, $caps['edit_posts'] ), [ 'status' => 409 ] );
 			}
 		}
-		$posts = self::caps_of( 'post' );
-		foreach ( wp_roles()->role_objects as $role ) {
+		$posts   = self::caps_of( 'post' );
+		$changed = [];
+		foreach ( wp_roles()->role_objects as $slug => $role ) {
 			foreach ( array_merge( ...array_values( self::LEVELS ) ) as $key ) {
-				if ( ! $on ) {
+				if ( ! $on && isset( $role->capabilities[ $caps[ $key ] ] ) ) {
 					$role->remove_cap( $caps[ $key ] );
-				} elseif ( $role->has_cap( $posts[ $key ] ) ) {
+					$changed[ $slug ] = true;
+				} elseif ( $on && $role->has_cap( $posts[ $key ] ) ) {
 					$role->add_cap( $caps[ $key ] );
+					$changed[ $slug ] = true;
 				}
 			}
 		}
 		update_option( self::OPTION, $on ? [ ...$own, $type ] : array_values( array_diff( $own, [ $type ] ) ) );
-		foreach ( array_keys( wp_roles()->roles ) as $slug ) {
+		foreach ( array_keys( $changed ) as $slug ) {
 			self::author( (string) $slug );
 		}
 		return self::list();
@@ -487,7 +497,8 @@ final class Roles {
 	/**
 	 * level_1 a un ruolo che scrive almeno un tipo, e a nessun altro: l'editor elenca come autori (who=authors) gli
 	 * utenti con user_level, che un ruolo creato qui non avrebbe. WordPress ricalcola user_level quando cambiano il ruolo
-	 * o le capability di un utente, non quelle del ruolo: lo si ricalcola per i suoi utenti. level_2… restano com'erano.
+	 * o le capability di un utente, non quelle del ruolo: lo si ricalcola per i suoi utenti, pochi alla volta. level_2…
+	 * restano com'erano. Solo per un ruolo a cui la scheda ha cambiato qualcosa: gli altri sono di altri plugin.
 	 */
 	private static function author( string $slug ): void {
 		$role = get_role( $slug );
@@ -499,8 +510,23 @@ final class Roles {
 			return;
 		}
 		$writes ? $role->add_cap( 'level_1' ) : $role->remove_cap( 'level_1' );
-		foreach ( get_users( [ 'role' => $slug ] ) as $user ) {
-			$user->update_user_level_from_caps();
+		for ( $page = 1; ; $page++ ) {
+			$users = get_users(
+				[
+					'role'    => $slug,
+					'orderby' => 'ID',
+					'number'  => 500,
+					'paged'   => $page,
+				]
+			);
+			if ( ! $users ) {
+				return;
+			}
+			foreach ( $users as $user ) {
+				$user->update_user_level_from_caps();
+				// O resterebbero tutti in memoria.
+				clean_user_cache( $user );
+			}
 		}
 	}
 
@@ -513,12 +539,9 @@ final class Roles {
 			$caps = [ ...$caps, ...self::levels( self::created( $type ) )['all'] ];
 		}
 		foreach ( wp_roles()->role_objects as $slug => $role ) {
-			foreach ( array_keys( $role->capabilities ) as $cap ) {
-				if ( in_array( $cap, $caps, true ) ) {
-					$role->remove_cap( (string) $cap );
-				}
-			}
-			if ( $role->has_cap( 'level_1' ) ) {
+			$own = array_intersect( array_map( 'strval', array_keys( $role->capabilities ) ), $caps );
+			array_map( [ $role, 'remove_cap' ], $own );
+			if ( $own && $role->has_cap( 'level_1' ) ) {
 				self::author( (string) $slug );
 			}
 		}

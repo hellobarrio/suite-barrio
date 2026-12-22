@@ -9,6 +9,7 @@ use BarrioSuite\I18n;
 use BarrioSuite\Modules;
 use BarrioSuite\Period;
 use BarrioSuite\Popups\PopupRepository;
+use Throwable;
 use WP_Block_Editor_Context;
 use WP_Error;
 use WP_Post_Type;
@@ -23,11 +24,12 @@ use WP_REST_Request;
  * bozza chiede l'interruttore publish (published); ogni modifica lascia una revisione (revision); si cestina, mai
  * force, tranne i media, che si eliminano dopo una copia (Library); ogni scrittura riuscita lascia nel registro come
  * annullarla (undo, Undo.php). Nella chat aspettano la Conferma le
- * destructive e ciò che va online subito (live: sempre, o solo con l'argomento che lo accende).
+ * destructive, ciò che va online subito (live: sempre, o solo con l'argomento che lo accende), un file da un indirizzo,
+ * che può portare fuori ciò che il modello ha letto (live url), e ciò che aggiunge codice (Changes::has_code()).
  *
  * @phpstan-type Args array<string, array<string, mixed>>
  * @phpstan-type File array{name: non-empty-string, type: non-empty-string, size: int<0, max>, tmp_name: non-empty-string, error: int<0, 8>, full_path?: non-empty-string}
- * @phpstan-type Row array{group: string, label: string, description: string, module?: key-of<Modules::ALL>, cap?: string, route?: string, method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', toggle?: 'publish'|'read', typed?: 'type'|'taxonomy', lang?: bool, args?: list<string>, schema?: callable(Args): Args, query?: array<string, scalar>, keep?: list<string>, published?: bool, revision?: bool, undo?: 'trash'|'delete'|'restore'|'add'|'toggle'|'copy'|'template'|'file', destructive?: bool, live?: true|'is_enabled', idempotent?: bool, object?: ObjectType, check?: callable(array<string, mixed>): ?WP_Error, then?: callable(mixed): mixed, execute?: callable(array<string, mixed>): mixed}
+ * @phpstan-type Row array{group: string, label: string, description: string, module?: key-of<Modules::ALL>, cap?: string, route?: string, method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', toggle?: 'publish'|'read', typed?: 'type'|'taxonomy', lang?: bool, args?: list<string>, schema?: callable(Args): Args, query?: array<string, scalar>, keep?: list<string>, published?: bool, revision?: bool, undo?: 'trash'|'delete'|'restore'|'add'|'toggle'|'copy'|'template'|'file', destructive?: bool, live?: true|'is_enabled'|'url', idempotent?: bool, object?: ObjectType, check?: callable(array<string, mixed>): ?WP_Error, then?: callable(mixed): mixed, execute?: callable(array<string, mixed>): mixed}
  */
 final class Abilities {
 
@@ -200,6 +202,7 @@ final class Abilities {
 				'schema'      => $url,
 				'execute'     => [ self::class, 'upload' ],
 				'undo'        => 'delete',
+				'live'        => 'url',
 				'idempotent'  => false,
 				'object'      => ObjectType::Post,
 			],
@@ -912,18 +915,30 @@ final class Abilities {
 			isset( $input['replace'] ) => self::replace( $path, $input ),
 			default => $input,
 		};
-		$input  = is_wp_error( $edited ) ? $input : $edited;
-		$before = is_wp_error( $edited ) ? $edited : Undo::before( $row, $path, $input );
-		// Un controllo dell'estensione prima della scrittura, come i campi obbligatori di ACF prima di pubblicare.
-		$check  = isset( $row['check'] ) ? ( $row['check'] )( $input ) : null;
-		$result = match ( true ) {
-			is_wp_error( $before )                => $before,
-			self::blocked( $row, $input )
-				=> new WP_Error( 'barrio_agents_published', __( 'This content is no longer a draft: it changes only with the Publish switch of the AI agents on.', 'barrio-suite' ), [ 'status' => 403 ] ),
-			is_wp_error( $check )                 => $check,
-			isset( $row['execute'] )              => ( $row['execute'] )( $input ),
-			default                               => self::request( $row, $input ),
-		};
+		$input = is_wp_error( $edited ) ? $input : $edited;
+		// Con la sua data nel futuro WordPress lo lascerebbe programmato.
+		if ( 'publish' === self::toggle( $row ) && 'future' === get_post_status( $id ) ) {
+			$input['date'] = current_time( 'Y-m-d\TH:i:s' );
+		}
+		$before = null;
+		try {
+			$before = is_wp_error( $edited ) ? $edited : Undo::before( $row, $path, $input );
+			// Un controllo dell'estensione prima della scrittura, come i campi obbligatori di ACF prima di pubblicare.
+			$check  = isset( $row['check'] ) ? ( $row['check'] )( $input ) : null;
+			$result = match ( true ) {
+				is_wp_error( $before )   => $before,
+				self::blocked( $row, $input )
+					=> new WP_Error( 'barrio_agents_published', __( 'This content is no longer a draft: it changes only with the Publish switch of the AI agents on.', 'barrio-suite' ), [ 'status' => 403 ] ),
+				is_wp_error( $check )    => $check,
+				isset( $row['execute'] ) => ( $row['execute'] )( $input ),
+				default                  => self::request( $row, $input ),
+			};
+		} catch ( Throwable $e ) {
+			// Di un altro plugin, anche a scrittura già fatta: resta nel registro, e la copia di un media non si butta.
+			$before = null;
+			/* translators: %s: the message of a PHP error. */
+			$result = new WP_Error( 'barrio_agents_exception', sprintf( __( 'It stopped with an error (%s): the change may be there all the same, check before you try again.', 'barrio-suite' ), $e->getMessage() ), [ 'status' => 500 ] );
+		}
 		if ( ! is_wp_error( $result ) && mb_strlen( (string) wp_json_encode( $result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) ) > self::MAX_CHARS ) {
 			// Una scrittura riuscita resta riuscita, senza i campi lunghi.
 			$result = 'read' === self::toggle( $row ) || ! is_array( $result )
@@ -958,7 +973,8 @@ final class Abilities {
 	}
 
 	/**
-	 * Se una chiamata mette qualcosa online subito: live sempre, o con il nome di un argomento solo se nasce acceso.
+	 * Se una chiamata mette qualcosa online subito: live sempre, o con il nome di un argomento solo se c'è: un popup che
+	 * nasce acceso, un file da un indirizzo.
 	 *
 	 * @param Row                  $row
 	 * @param array<string, mixed> $input
@@ -1121,39 +1137,49 @@ final class Abilities {
 		if ( is_wp_error( $file ) ) {
 			return $file;
 		}
+		// Dalle abilità la rotta prende un file solo dal corpo della richiesta: uno di PHP deve arrivare dal browser.
+		wp_raise_memory_limit();
 		$request = new WP_REST_Request( 'POST', '/wp/v2/media' );
 		$request->set_header( 'Content-Type', $file['type'] );
 		$request->set_header( 'Content-Disposition', "attachment; filename=\"{$file['name']}\"" );
-		$request->set_body( $file['body'] );
+		$request->set_body( (string) file_get_contents( $file['tmp'] ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- il file temporaneo di download().
+		wp_delete_file( $file['tmp'] );
 		$request->set_query_params( array_diff_key( $input, [ 'url' => true ] ) );
 		return self::call( $request );
 	}
 
 	/**
-	 * Un file da un indirizzo pubblico, con wp_safe_remote_get(), che non va agli indirizzi della rete interna. Senza
-	 * estensione nell'indirizzo, quella del Content-Type.
+	 * Un file da un indirizzo pubblico in un file temporaneo, che elimina chi chiama, con wp_safe_remote_get(), che non
+	 * va agli indirizzi della rete interna. Senza estensione nell'indirizzo, quella del Content-Type.
 	 *
-	 * @return array{body: string, name: string, type: string}|WP_Error
+	 * @return array{tmp: string, name: string, type: string}|WP_Error
 	 */
 	public static function download( string $url ): array|WP_Error {
+		// wp_tempnam() non c'è nella REST.
+		require_once ABSPATH . 'wp-admin/includes/file.php';
 		$max      = wp_max_upload_size();
+		$tmp      = wp_tempnam();
 		$response = wp_safe_remote_get(
 			$url,
 			[
 				'timeout'             => 30,
 				'limit_response_size' => $max + 1,
+				'stream'              => true,
+				'filename'            => $tmp,
 			]
 		);
-		if ( is_wp_error( $response ) ) {
-			return new WP_Error( 'barrio_agents_download', $response->get_error_message(), [ 'status' => 400 ] );
-		}
-		$body = wp_remote_retrieve_body( $response );
-		if ( 200 !== wp_remote_retrieve_response_code( $response ) || '' === $body ) {
-			return new WP_Error( 'barrio_agents_download', __( 'The file could not be downloaded from this address.', 'barrio-suite' ), [ 'status' => 400 ] );
-		}
-		if ( strlen( $body ) > $max ) {
+		clearstatcache( true, $tmp );
+		$size  = (int) filesize( $tmp );
+		$error = match ( true ) {
+			is_wp_error( $response ) => new WP_Error( 'barrio_agents_download', $response->get_error_message(), [ 'status' => 400 ] ),
+			200 !== wp_remote_retrieve_response_code( $response ) || ! $size => new WP_Error( 'barrio_agents_download', __( 'The file could not be downloaded from this address.', 'barrio-suite' ), [ 'status' => 400 ] ),
 			/* translators: %s: the largest file size allowed, like 64 MB. */
-			return new WP_Error( 'barrio_agents_too_big', sprintf( __( 'The file is larger than %s.', 'barrio-suite' ), size_format( $max ) ), [ 'status' => 400 ] );
+			$size > $max => new WP_Error( 'barrio_agents_too_big', sprintf( __( 'The file is larger than %s.', 'barrio-suite' ), size_format( $max ) ), [ 'status' => 400 ] ),
+			default => null,
+		};
+		if ( $error ) {
+			wp_delete_file( $tmp );
+			return $error;
 		}
 		$type = trim( (string) strtok( (string) ( (array) wp_remote_retrieve_header( $response, 'content-type' ) )[0], ';' ) ) ?: 'application/octet-stream';
 		$name = sanitize_file_name( wp_basename( (string) wp_parse_url( $url, PHP_URL_PATH ) ) ) ?: 'file';
@@ -1162,7 +1188,7 @@ final class Abilities {
 			$name .= ".{$ext}";
 		}
 		return [
-			'body' => $body,
+			'tmp'  => $tmp,
 			'name' => $name,
 			'type' => $type,
 		];
@@ -1190,6 +1216,8 @@ final class Abilities {
 		$meta['properties'] = array_filter( $meta['properties'] ?? [], static fn( string $key ): bool => str_starts_with( $key, '_barrio_seo_' ), ARRAY_FILTER_USE_KEY );
 		return [
 			'meta' => [
+				// Non c'è se chi chiede non modifica nessun tipo: la rotta degli articoli non è tra le sue.
+				'type'                 => 'object',
 				'required'             => true,
 				'additionalProperties' => false,
 			] + $meta,
@@ -1286,7 +1314,7 @@ final class Abilities {
 		// chi non modifica i contenuti degli altri di quel tipo, come un autore, chiede solo i suoi.
 		$type = 'edit' === $request['context'] && $request->is_method( 'GET' ) ? self::listed( $path ) : null;
 		$hook = $type && ! current_user_can( $type->cap->edit_others_posts ) ? "rest_{$type->name}_query" : null; // phpcs:ignore WordPress.WP.Capabilities.Undetermined -- la capability del tipo.
-		$mine = static fn( array $args ): array => [ 'author' => get_current_user_id() ] + $args;
+		$mine = static fn( mixed $args ): array => [ 'author' => get_current_user_id() ] + (array) $args;
 		if ( $hook ) {
 			add_filter( $hook, $mine );
 		}
@@ -1396,8 +1424,11 @@ final class Abilities {
 		if ( doing_action( 'init' ) ) {
 			return [];
 		}
-		$args = [];
-		foreach ( rest_get_server()->get_routes()[ $route ] ?? [] as $endpoint ) {
+		$args   = [];
+		$routes = rest_get_server()->get_routes();
+		// Il plugin Gutenberg registra gli stili globali con un'altra espressione per l'id: conta il nome del parametro.
+		$named = static fn( string $path ): string => (string) preg_replace( '/\(\?P<(\w+)>.*\)$/', '$1', $path );
+		foreach ( $routes[ $route ] ?? ( current( array_filter( $routes, static fn( string $path ): bool => $named( $path ) === $named( $route ), ARRAY_FILTER_USE_KEY ) ) ?: [] ) as $endpoint ) {
 			if ( ! empty( $endpoint['methods'][ $method ] ) ) {
 				$args += $endpoint['args'];
 			}

@@ -17,6 +17,7 @@ import {
 	Text,
 	errorMessage,
 	useUnsavedWarning,
+	validNumbers,
 } from '../../../../../assets/src/admin/ui.js';
 
 export const main = window.barrioAdmin.languages[ 0 ];
@@ -149,22 +150,27 @@ export function SettingsPage( { title, render } ) {
 			site: { ...now.site, [ name ]: value },
 		} ) );
 	// Una traduzione tutta vuota non si salva: vale la lingua principale.
-	const setText = ( name ) => ( value ) => {
-		const next = {
-			...seo.texts,
-			[ lang ]: { ...TEXTS, ...seo.texts[ lang ], [ name ]: value },
-		};
-		if (
-			lang !== main &&
-			! Object.values( next[ lang ] ).some( Boolean )
-		) {
-			delete next[ lang ];
-		}
-		setSeo( 'texts' )( next );
-	};
+	const setText = ( name ) => ( value ) =>
+		setDraft( ( now ) => {
+			const { texts: all } = now.seo;
+			const next = {
+				...all,
+				[ lang ]: { ...TEXTS, ...all[ lang ], [ name ]: value },
+			};
+			if (
+				lang !== main &&
+				! Object.values( next[ lang ] ).some( Boolean )
+			) {
+				delete next[ lang ];
+			}
+			return { ...now, seo: { ...now.seo, texts: next } };
+		} );
 
 	// Ciò che si scrive durante il salvataggio resta, da salvare.
 	const save = () => {
+		if ( ! validNumbers() ) {
+			return;
+		}
 		setBusy( true );
 		setNotice( null );
 		const before = editable( saved.seo );

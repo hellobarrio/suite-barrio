@@ -17,6 +17,7 @@ import {
 	Search,
 	errorMessage,
 	iconOf,
+	idle,
 } from '../admin/ui.js';
 import { newer, updatesSection, updatesStep } from './Updates.js';
 
@@ -38,7 +39,9 @@ const ICONS = {
 
 // Passaggi della messa online (assets/src/launch) e sezioni delle Impostazioni (assets/src/general).
 export const launchSteps = [ updatesStep ];
-export const settingsSections = [ updatesSection ];
+export const settingsSections = window.barrioAdmin?.canActivatePlugins
+	? [ updatesSection ]
+	: [];
 
 const DONE = {
 	install: ( name ) =>
@@ -127,10 +130,12 @@ export function Extensions() {
 				className={ `barrio-button ${ style }` }
 				// Con il nome dell'estensione: i bottoni delle card sono uguali.
 				aria-label={ `${ text } ${ short( extension.name ) }` }
-				disabled={ !! busy }
-				onClick={ () =>
-					confirmed( extension, action ) && act( extension, action )
-				}
+				{ ...idle(
+					busy,
+					() =>
+						confirmed( extension, action ) &&
+						act( extension, action )
+				) }
 			>
 				<Icon name={ icon } />
 				<span className="barrio-button__text">{ text }</span>
@@ -143,6 +148,9 @@ export function Extensions() {
 			.toLowerCase()
 			.includes( term )
 	);
+	// Senza elenco lo dice già l'errore.
+	const none =
+		! found.length && ( data.extensions.length > 0 || ! data.error );
 
 	return (
 		<div className="barrio-stack">
@@ -166,12 +174,11 @@ export function Extensions() {
 					<button
 						type="button"
 						className="barrio-button"
-						disabled={ !! busy }
-						onClick={ () =>
+						{ ...idle( busy, () =>
 							request( 'refresh', {
 								path: '/barrio/v1/extensions?refresh=1',
 							} )
-						}
+						) }
 					>
 						<Icon name="update" />
 						<span className="barrio-button__text">
@@ -284,7 +291,7 @@ export function Extensions() {
 					</Card>
 				);
 			} ) }
-			{ ! found.length && (
+			{ none && (
 				<Card
 					description={
 						data.extensions.length

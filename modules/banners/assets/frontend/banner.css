@@ -44,30 +44,67 @@
 }
 
 /*
- * Le copie una dopo l'altra, ognuna con il suo spazio: il giro dura quanto
- * una copia e non salta.
+ * Il bottone di pausa, che il JavaScript mostra solo se la scritta scorre: i
+ * colori del banner, più forti dei temi che colorano ogni bottone (Twenty
+ * Twenty-One).
+ */
+.barrio-banner .barrio-banner__pause {
+	display: grid;
+	box-sizing: border-box;
+	flex: none;
+	place-items: center;
+	width: 2rem;
+	min-width: 0;
+	height: 2rem;
+	min-height: 0;
+	margin: 0;
+	margin-inline-end: 0.5rem;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: none !important;
+	box-shadow: none;
+	color: inherit !important;
+	cursor: pointer;
+}
+
+.barrio-banner .barrio-banner__pause[hidden] {
+	display: none;
+}
+
+.barrio-banner .barrio-banner__pause:focus-visible {
+	outline: 2px solid currentcolor;
+	outline-offset: -2px;
+}
+
+/* In pausa il triangolo, altrimenti le due barre. */
+.barrio-banner__pause:not(.is-paused) path:last-child,
+.barrio-banner__pause.is-paused path:first-child {
+	display: none;
+}
+
+/*
+ * Un testo che ci sta è fermo al centro. Se scorre, le copie sono una dopo
+ * l'altra, ognuna con il suo spazio: il giro dura quanto una copia e non salta.
  */
 .barrio-banner__track {
 	display: flex;
 	width: max-content;
+	margin-inline: auto;
 	white-space: nowrap;
 }
 
-.barrio-banner__text {
+.barrio-banner.is-scrolling .barrio-banner__text {
 	padding-inline-end: var(--barrio-banner-gap);
 }
 
-/* Ferma, il testo va a capo. */
-@media (prefers-reduced-motion: reduce) {
+/* Senza movimento, o senza JavaScript, il testo va a capo. */
+@media (prefers-reduced-motion: reduce), (scripting: none) {
 
 	.barrio-banner__track {
 		display: block;
 		width: auto;
 		text-align: center;
 		white-space: normal;
-	}
-
-	.barrio-banner__text {
-		padding: 0;
 	}
 }

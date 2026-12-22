@@ -7,7 +7,11 @@ use BarrioSuite\Mail\Smtp;
 
 final class Plugin {
 
+	private const UNMET = 'barrio_unmet_server';
+
 	public static function activate(): void {
+		// Chi ha aggiornato il database e riattiva il plugin non aspetta l'ora.
+		delete_option( self::UNMET );
 		self::boot();
 	}
 
@@ -41,27 +45,54 @@ final class Plugin {
 		Uninstall::boot();
 		Roles::boot();
 		$server = null;
+		$errors = [];
 		// Prima dei moduli, che scrivono nelle sue tabelle: la 0004 del chatbot ci sposta i suoi contatori.
 		$core = new Migrator( 'core', dirname( __DIR__ ) . '/migrations' );
-		self::migrate( $core, $server );
+		self::migrate( $core, $server, $errors );
 		// Una volta sola: is_current() rilegge la cartella delle migrazioni. Senza la tabella dei consumi niente rotte
 		// né pulizia giornaliera.
 		$ready = $core->is_current();
 		if ( $ready ) {
 			AiUsage::boot();
 		}
-		foreach ( Modules::ALL as $module => $module_class ) {
+		$behind = ! $ready;
+		// Senza i requisiti e con il core non aggiornato nessun modulo migra né parte: leggere la versione di ognuno
+		// costerebbe una query a ogni richiesta.
+		foreach ( $ready || self::met( $server ) ? Modules::ALL : [] as $module => $module_class ) {
 			$migrator = Modules::migrator( $module );
 			// Anche di un modulo spento: le sue tabelle restano nei dump del sito, e con lo schema vecchio un dump può
 			// non importarsi.
-			self::migrate( $migrator, $server );
+			self::migrate( $migrator, $server, $errors );
+			$enabled = Modules::is_enabled( $module );
 			// Finché lo schema, suo e del core, non è aggiornato il modulo resta spento: per esempio non accetta invii.
-			if ( Modules::is_enabled( $module ) && $migrator->is_current() && $ready ) {
+			if ( ! $ready || ! $migrator->is_current() ) {
+				$behind = $behind || $enabled;
+				continue;
+			}
+			// I dati di un modulo spento restano, e scadono lo stesso.
+			if ( method_exists( $module_class, 'retention' ) ) {
+				$module_class::retention();
+			}
+			if ( $enabled ) {
 				$module_class::boot();
 			}
 		}
-		if ( $server && ! Requirements::met( ...$server ) ) {
+		foreach ( array_unique( $errors ) as $message ) {
+			self::notice(
+				static fn(): string => sprintf(
+					/* translators: %s: database error message. */
+					__( 'Barrio Suite could not update its database tables: %s. It will try again in a minute.', 'barrio-suite' ),
+					$message
+				)
+			);
+		}
+		if ( $server && ! self::met( $server ) ) {
 			self::notice( static fn(): string => implode( ' ', Requirements::database_errors( ...$server ) ) );
+		} elseif ( $behind ) {
+			// La pagina di adesso esce senza un modulo acceso: una cache di pagina non la deve tenere. Non senza i
+			// requisiti, o il sito resterebbe senza cache per sempre.
+			defined( 'DONOTCACHEPAGE' ) || define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- la leggono i plugin di cache.
+			add_action( 'send_headers', 'nocache_headers' );
 		}
 		// Senza il suo modulo (spento, o con lo schema non aggiornato) uno shortcode non resta come testo nella
 		// pagina. Dopo i moduli, che registrano il loro su init.
@@ -82,23 +113,49 @@ final class Plugin {
 	 * Lo schema chiede MySQL o MariaDB recenti: i requisiti si controllano solo prima di migrare.
 	 *
 	 * @param array{string, string|null}|null $server
+	 * @param list<string>                    $errors
 	 */
-	private static function migrate( Migrator $migrator, ?array &$server ): void {
+	private static function migrate( Migrator $migrator, ?array &$server, array &$errors ): void {
 		if ( $migrator->is_current() ) {
 			return;
 		}
-		$server ??= Requirements::server();
-		$error    = Requirements::met( ...$server ) ? $migrator->run() : null;
+		$server ??= self::server();
+		$error    = self::met( $server ) ? $migrator->run() : null;
 		if ( $error ) {
-			$message = $error->get_error_message();
-			self::notice(
-				static fn(): string => sprintf(
-					/* translators: %s: database error message. */
-					__( 'Barrio Suite could not update its database tables: %s. It will try again in a minute.', 'barrio-suite' ),
-					$message
-				)
-			);
+			$errors[] = $error->get_error_message();
 		}
+	}
+
+	/** @param array{string, string|null}|null $server */
+	private static function met( ?array $server ): bool {
+		return $server && Requirements::met( ...$server );
+	}
+
+	/**
+	 * Un server senza i requisiti si ricontrolla ogni ora, non a ogni richiesta. In un'opzione in autoload: un transient
+	 * con la scadenza costerebbe una query.
+	 *
+	 * @return array{string, string|null}
+	 */
+	private static function server(): array {
+		$known = get_option( self::UNMET );
+		if ( is_array( $known ) && $known['until'] > time() ) {
+			return $known['server'];
+		}
+		$server = Requirements::server();
+		if ( ! self::met( $server ) ) {
+			update_option(
+				self::UNMET,
+				[
+					'server' => $server,
+					'until'  => time() + HOUR_IN_SECONDS,
+				],
+				true
+			);
+		} elseif ( false !== $known ) {
+			delete_option( self::UNMET );
+		}
+		return $server;
 	}
 
 	/**

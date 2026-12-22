@@ -2,6 +2,7 @@
 // Il SEO in GraphQL: seo su contenuti e termini, hbSeoSettings, hbSeoSchema, hbSitemap, hbRedirects, hbLlms e
 // hbLlmsFull, sopra la risoluzione unica del modulo (Seo\Meta), con i link sull'indirizzo del frontend.
 
+use BarrioSuite\Database\Db;
 use BarrioSuite\Seo\Llms;
 use BarrioSuite\Seo\Meta;
 use BarrioSuite\Seo\Module;
@@ -10,6 +11,7 @@ use BarrioSuite\Seo\Schema;
 use BarrioSuite\Seo\Settings;
 use BarrioSuite\Seo\Sitemaps;
 use GraphQL\Deferred;
+use GraphQL\Error\UserError;
 use WPGraphQL\AppContext;
 use WPGraphQL\Model\Post;
 use WPGraphQL\Model\PostType;
@@ -22,7 +24,7 @@ function barrio_wpgraphql_seo_boot(): void {
 	add_action( 'graphql_register_types', 'barrio_wpgraphql_register_seo', 9 );
 	add_filter( 'barrio_seo_url', 'barrio_wpgraphql_frontend_url' );
 	// Gli hook che svuotano llms.txt (Seo\Module::boot()): con quelli cambia anche la sitemap.
-	foreach ( [ 'clean_post_cache', 'clean_term_cache', 'add_option_barrio_seo', 'update_option_barrio_seo', 'update_option_blogname' ] as $hook ) {
+	foreach ( [ 'clean_post_cache', 'clean_term_cache', 'barrio_seo_changed', 'add_option_barrio_seo', 'update_option_barrio_seo', 'update_option_blogname' ] as $hook ) {
 		add_action( $hook, 'barrio_wpgraphql_sitemap_flush' );
 	}
 }
@@ -314,8 +316,10 @@ function barrio_wpgraphql_schema( mixed $node ): array {
  * Gli indirizzi di wp-sitemap.xml in tutte le lingue (Seo\Sitemaps::each()), con il contenuto, il termine o
  * l'autore che il core passa ai filtri delle voci. loc è relativo: il frontend aggiunge il suo dominio.
  *
- * Il campo è pubblico e leggere tutti gli URL costa: dalla cache, per un giorno al più, come llms.txt.
- * ponytail: tutta la sitemap in un transient; con decine di migliaia di URL serve una cache per pagina.
+ * Il campo è pubblico e leggere tutti gli URL costa: dalla cache, per un giorno al più, come llms.txt, e la prepara una
+ * richiesta alla volta.
+ * ponytail: tutta la sitemap in una risposta e in un transient: 30.000 URL stanno in 80 MB dei 128 di PHP, con centinaia
+ * di migliaia servono gli argomenti page e perPage e una cache per pagina.
  *
  * @return list<array<string, mixed>>
  */
@@ -325,27 +329,49 @@ function barrio_wpgraphql_sitemap(): array {
 	if ( is_array( $entries ) ) {
 		return $entries;
 	}
+	global $wpdb;
+	$lock = 'barrio_sitemap_' . md5( DB_NAME . '.' . $wpdb->prefix ); // @phpstan-ignore constant.notFound (definita in wp-config.php)
+	if ( '1' !== Db::var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $lock ) ) ) {
+		throw new UserError( 'The sitemap is being prepared: try again in a few seconds.' );
+	}
+	try {
+		// Chi ha aspettato la trova pronta: senza la cache della richiesta, che ricorda che non c'era.
+		wp_cache_delete( 'notoptions', 'options' );
+		/** @var list<array<string, mixed>>|false $entries */
+		$entries = get_transient( 'barrio_wpgraphql_sitemap_entries' );
+		if ( ! is_array( $entries ) ) {
+			$entries = barrio_wpgraphql_sitemap_entries();
+			set_transient( 'barrio_wpgraphql_sitemap_entries', $entries, DAY_IN_SECONDS );
+		}
+		return $entries;
+	} finally {
+		Db::var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+	}
+}
+
+/** @return list<array<string, mixed>> */
+function barrio_wpgraphql_sitemap_entries(): array {
 	$filters = [
-		'wp_sitemaps_posts_entry'               => static fn( array $entry, WP_Post $post ): array => $entry + [
+		'wp_sitemaps_posts_entry'               => static fn( mixed $entry, WP_Post $post ): array => (array) $entry + [
 			'type'       => 'post',
 			'subtype'    => $post->post_type,
 			'databaseId' => $post->ID,
 			'title'      => Meta::text( $post->post_title ),
 		],
 		// La home con gli ultimi articoli, prima delle pagine.
-		'wp_sitemaps_posts_show_on_front_entry' => static fn( array $entry ): array => $entry + [
+		'wp_sitemaps_posts_show_on_front_entry' => static fn( mixed $entry ): array => (array) $entry + [
 			'type'       => 'post',
 			'subtype'    => 'page',
 			'databaseId' => 0,
 			'title'      => Meta::text( get_bloginfo( 'name' ) ),
 		],
-		'wp_sitemaps_taxonomies_entry'          => static fn( array $entry, int $term_id, string $taxonomy, WP_Term $term ): array => $entry + [
+		'wp_sitemaps_taxonomies_entry'          => static fn( mixed $entry, int $term_id, string $taxonomy, WP_Term $term ): array => (array) $entry + [
 			'type'       => 'term',
 			'subtype'    => $taxonomy,
 			'databaseId' => $term_id,
 			'title'      => Meta::text( $term->name ),
 		],
-		'wp_sitemaps_users_entry'               => static fn( array $entry, WP_User $user ): array => $entry + [
+		'wp_sitemaps_users_entry'               => static fn( mixed $entry, WP_User $user ): array => (array) $entry + [
 			'type'       => 'user',
 			'subtype'    => 'author',
 			'databaseId' => $user->ID,
@@ -356,9 +382,15 @@ function barrio_wpgraphql_sitemap(): array {
 		add_filter( $hook, $filter, 10, 4 );
 	}
 	$entries = [];
+	// Altrimenti ogni contenuto letto resterebbe in memoria fino alla fine: la cache della richiesta si svuota a ogni
+	// pagina di URL, o non si riempie se l'object cache del sito non la sa svuotare (più lento: ogni antenato di una
+	// pagina è una query).
+	$flush     = wp_cache_supports( 'flush_runtime' );
+	$suspended = wp_suspend_cache_addition();
+	wp_suspend_cache_addition( ! $flush );
 	try {
 		Sitemaps::each(
-			static function ( string $provider, string $subtype, array $urls ) use ( &$entries ): void {
+			static function ( string $provider, string $subtype, array $urls ) use ( &$entries, $flush ): void {
 				foreach ( $urls as $url ) {
 					$entries[] = [
 						'loc'        => wp_make_link_relative( (string) $url['loc'] ),
@@ -369,14 +401,17 @@ function barrio_wpgraphql_sitemap(): array {
 						'title'      => $url['title'] ?? null,
 					];
 				}
+				if ( $flush ) {
+					wp_cache_flush_runtime();
+				}
 			}
 		);
 	} finally {
 		foreach ( $filters as $hook => $filter ) {
 			remove_filter( $hook, $filter );
 		}
+		wp_suspend_cache_addition( $suspended );
 	}
-	set_transient( 'barrio_wpgraphql_sitemap_entries', $entries, DAY_IN_SECONDS );
 	return $entries;
 }
 

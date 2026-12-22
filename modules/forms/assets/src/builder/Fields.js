@@ -23,6 +23,7 @@ import {
 import { formsData } from '../ui.js';
 import {
 	choiceRows,
+	choiceValue,
 	keyProblem,
 	patternIgnored,
 	plainLabel,
@@ -32,6 +33,7 @@ import {
 	setTranslation,
 	textIn,
 	uniqueKey,
+	withAutofill,
 	withChoices,
 } from './model.js';
 import { Conditions } from './Conditions.js';
@@ -69,21 +71,30 @@ const fieldTitle = ( field, lang ) =>
 		? types[ field.type ].label
 		: plainLabel( field, lang, main );
 
-// Le scelte con cui nasce un campo: un preset le sostituisce senza chiedere.
-const firstChoices = () => [
-	{ value: 'option_1', label: __( 'Option 1', 'barrio-suite' ) },
-	{ value: 'option_2', label: __( 'Option 2', 'barrio-suite' ) },
-];
+export const isInput = ( type ) => ! NO_INPUT.includes( type );
 
-// Gli stessi controlli del server sulla chiave, detti prima di salvare.
-export const keyError = ( key, others ) =>
-	( {
-		format: __(
-			'A key starts with a lowercase letter and has only lowercase letters, digits and underscores.',
-			'barrio-suite'
-		),
-		taken: __( 'Another field already uses this key.', 'barrio-suite' ),
-	} )[ keyProblem( key, others ) ];
+// Le scelte con cui nasce un campo: un preset le sostituisce senza chiedere. Il valore viene
+// dall'etichetta tradotta, o non la seguirebbe quando si scrive quella vera.
+const firstChoices = () => {
+	const labels = [
+		__( 'Option 1', 'barrio-suite' ),
+		__( 'Option 2', 'barrio-suite' ),
+	];
+	const first = choiceValue( labels[ 0 ] );
+	return [
+		{ value: first, label: labels[ 0 ] },
+		{ value: choiceValue( labels[ 1 ], [ first ] ), label: labels[ 1 ] },
+	];
+};
+
+// Gli stessi controlli del server sulla chiave, detti prima di salvare. I codici sono di keyProblem().
+export const KEY_ERROR = {
+	key_format: __(
+		'A key starts with a lowercase letter and has only lowercase letters, digits and underscores.',
+		'barrio-suite'
+	),
+	key_taken: __( 'Another field already uses this key.', 'barrio-suite' ),
+};
 
 function newField( type, keys ) {
 	const label =
@@ -94,7 +105,10 @@ function newField( type, keys ) {
 		key: uniqueKey( label, keys ),
 		type,
 		required: 'consent' === type,
-		config: 'file' === type ? { extensions: [ 'pdf', 'jpg', 'png' ] } : {},
+		config:
+			'file' === type
+				? { extensions: [ 'pdf', 'jpg', 'png' ], max_size_mb: 10 }
+				: {},
 		conditions: null,
 		i18n: {
 			[ main ]: {
@@ -195,8 +209,12 @@ export function FieldsTab( {
 					.map( ( f ) => f.key ) }
 				onChange={ ( changed ) =>
 					onChange(
-						fields.map( ( f, i ) =>
-							i === selected ? changed : f
+						withAutofill(
+							fields,
+							fields.map( ( f, i ) =>
+								i === selected ? changed : f
+							),
+							main
 						)
 					)
 				}
@@ -344,7 +362,7 @@ function FieldCard( {
 					type="button"
 					className="barrio-icon-button is-danger"
 					aria-label={ sprintf(
-						/* translators: %s: name of the field or of the choice to remove. */
+						/* translators: %s: name of the item to remove, for example of a field. */
 						__( 'Remove %s', 'barrio-suite' ),
 						fieldTitle( field, lang )
 					) }
@@ -491,8 +509,8 @@ function FieldPanel( { field, saved, lang, previous, keys, onChange } ) {
 		}
 		set( { config } );
 	};
-	const input = ! NO_INPUT.includes( field.type );
-	const badKey = keyError( field.key, keys );
+	const input = isInput( field.type );
+	const badKey = KEY_ERROR[ `key_${ keyProblem( field.key, keys ) }` ];
 	const setting = ( [ name, prop ] ) =>
 		'choices' === name ? (
 			<Choices
@@ -739,63 +757,85 @@ function Choices( { field, saved, lang, onChange } ) {
 									? { disabled: true }
 									: handle ) }
 							/>
-							<Text
-								label={ sprintf(
-									/* translators: %d: number of the choice. */
-									__( 'Label of choice %d', 'barrio-suite' ),
-									i + 1
-								) }
-								hideLabel
-								placeholder={
-									translating
-										? row.label || row.value
-										: __( 'Label', 'barrio-suite' )
-								}
-								value={
-									translating ? own[ row.value ] : row.label
-								}
-								onChange={ ( label ) =>
-									translating
-										? onChange(
-												setTranslation(
-													field,
-													lang,
-													'options',
-													{
-														...own,
-														[ row.value ]: label,
-													}
+							<div className="barrio-choice__texts">
+								<Text
+									label={ sprintf(
+										/* translators: %d: number of the choice. */
+										__(
+											'Label of choice %d',
+											'barrio-suite'
+										),
+										i + 1
+									) }
+									hideLabel
+									placeholder={
+										translating
+											? row.label || row.value
+											: __( 'Label', 'barrio-suite' )
+									}
+									value={
+										translating
+											? own[ row.value ]
+											: row.label
+									}
+									onChange={ ( label ) =>
+										translating
+											? onChange(
+													setTranslation(
+														field,
+														lang,
+														'options',
+														{
+															...own,
+															[ row.value ]:
+																label,
+														}
+													)
 												)
-											)
-										: edit(
-												i,
-												renameChoice(
-													row,
-													label,
-													saved
+											: edit(
+													i,
+													renameChoice(
+														row,
+														label,
+														saved,
+														rows
+															.filter(
+																( x, j ) =>
+																	i !== j
+															)
+															.map(
+																( x ) => x.value
+															)
+													)
 												)
-											)
-								}
-							/>
-							<Text
-								label={ sprintf(
-									/* translators: %d: number of the choice. */
-									__( 'Value of choice %d', 'barrio-suite' ),
-									i + 1
-								) }
-								hideLabel
-								placeholder={ __( 'Value', 'barrio-suite' ) }
-								disabled={ translating }
-								value={ row.value }
-								onChange={ ( value ) =>
-									edit( i, { ...row, value } )
-								}
-							/>
+									}
+								/>
+								<Text
+									label={ sprintf(
+										/* translators: %d: number of the choice. */
+										__(
+											'Value of choice %d',
+											'barrio-suite'
+										),
+										i + 1
+									) }
+									hideLabel
+									placeholder={ __(
+										'Value',
+										'barrio-suite'
+									) }
+									disabled={ translating }
+									value={ row.value }
+									onChange={ ( value ) =>
+										edit( i, { ...row, value } )
+									}
+								/>
+							</div>
 							<button
 								type="button"
 								className="barrio-icon-button is-danger"
 								aria-label={ sprintf(
-									/* translators: %s: name of the field or of the choice to remove. */
+									/* translators: %s: name of the item to remove, for example of a field. */
 									__( 'Remove %s', 'barrio-suite' ),
 									row.label || row.value || i + 1
 								) }
@@ -817,7 +857,7 @@ function Choices( { field, saved, lang, onChange } ) {
 			</div>
 			<p className="barrio-field__help">
 				{ __(
-					'The value is what entries and exports save: it stays the same in every language.',
+					'The value is what conditions, integrations and the API use, the same in every language. Entries and exports show the label.',
 					'barrio-suite'
 				) }
 			</p>

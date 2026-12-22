@@ -105,8 +105,8 @@ const TEXTS = {
 		),
 };
 
-// Una finestra del browser con il banner in cima a una pagina finta, come nel prototipo. Il banner ha lo stile e lo
-// script del sito (Module::admin_data()): scorre, e rallenta fino a fermarsi sotto il mouse.
+// Una finestra del browser con il banner in cima a una pagina finta, come nel prototipo. Il banner ha l'HTML di
+// Module::html(), lo stile e lo script del sito (Module::admin_data()): scorre se non ci sta, e si ferma allo stesso modo.
 function Preview( { banner, lang } ) {
 	const ref = useRef();
 	const { text, link_url: link } = textIn( banner, lang, main );
@@ -154,6 +154,22 @@ function Preview( { banner, lang } ) {
 							</span>
 						</span>
 					</Body>
+					<button
+						type="button"
+						className="barrio-banner__pause"
+						tabIndex={ -1 }
+						hidden
+					>
+						<svg
+							viewBox="0 0 24 24"
+							width="16"
+							height="16"
+							fill="currentColor"
+						>
+							<path d="M7 5h3v14H7zM14 5h3v14h-3z" />
+							<path d="M8 5v14l11-7z" />
+						</svg>
+					</button>
 				</div>
 				<div className="barrio-browser__page">
 					<span />

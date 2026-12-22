@@ -1,8 +1,9 @@
 // La scheda Duplicazione di Barrio → Funzionalità (modules/duplicate/src/Module.php): su quali tipi di contenuto e
-// tassonomie compare Duplica, e quali ruoli possono duplicare. E i suoi numeri nella card Funzionalità della Bacheca.
+// tassonomie compare Duplica. E i suoi numeri nella card Funzionalità della Bacheca.
 import apiFetch from '@wordpress/api-fetch';
 import { __ } from '@wordpress/i18n';
 
+import { changes } from '../../../../assets/src/admin/changes.js';
 import { TypeCards } from '../../../../assets/src/admin/ui.js';
 
 // Anche nella card Moduli di Barrio → Impostazioni.
@@ -20,8 +21,9 @@ export const duplicateData = window.barrioAdmin.duplicate;
 // Admin::content_types(): i tipi e le tassonomie con l'interfaccia.
 const { contentTypes } = window.barrioAdmin;
 
-// Senza una scelta, Duplica c'è dove il tipo ha pagine nel sito (Module::enabled()).
+// Senza una scelta, Duplica c'è dove il tipo ha pagine nel sito, tranne i prodotti (Module::enabled()).
 const byDefault = ( group, name ) =>
+	'product' !== name &&
 	contentTypes[ group ].find( ( type ) => type.name === name ).viewable;
 
 const isOn = ( chosen, group, name ) =>
@@ -33,7 +35,7 @@ const CARDS = {
 		icon: 'admin-page',
 		title: __( 'Content types', 'barrio-suite' ),
 		description: __(
-			'Duplicate in the list, in the bulk actions and in the editor. The copy is a draft of whoever duplicates it, with the content, the custom fields and the terms of the original. On by default for the types with pages on the site: other plugins may keep the data of their own types elsewhere, and the copy would miss it.',
+			'Duplicate in the list, in the bulk actions and in the editor. The copy is a draft of whoever duplicates it, with the content, the custom fields and the terms of the original. On by default for the types with pages on the site, except the products, which WooCommerce already duplicates: other plugins may keep the data of their own types elsewhere, and the copy would miss it.',
 			'barrio-suite'
 		),
 	},
@@ -62,17 +64,16 @@ export const duplicateStats = () => [
 	],
 ];
 
-// GET e PUT /barrio/v1/duplicate, con il Salva della barra (general/General.js). Si salvano le scelte e le
-// capability dei ruoli.
+// GET e PUT /barrio/v1/duplicate, con il Salva della barra (general/General.js).
 export const duplicateSection = {
 	id: 'duplicate',
 	load: () => apiFetch( { path: '/barrio/v1/duplicate' } ),
 	value: ( settings ) => settings,
-	save: ( draft ) =>
+	save: ( draft, saved ) =>
 		apiFetch( {
 			path: '/barrio/v1/duplicate',
 			method: 'PUT',
-			data: draft,
+			data: changes( draft, saved ),
 		} ),
 	Cards: ( { data, draft, set } ) => (
 		<TypeCards

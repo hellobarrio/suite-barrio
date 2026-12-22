@@ -7,6 +7,7 @@ use BarrioSuite\Agents\Abilities;
 use BarrioSuite\Agents\Changes;
 use BarrioSuite\Agents\Log;
 use BarrioSuite\Agents\Module;
+use BarrioSuite\Chatbot\SourceRepository;
 use BarrioSuite\Columns\Cells;
 use BarrioSuite\Columns\DateStorage;
 use BarrioSuite\Columns\Filters;
@@ -458,7 +459,7 @@ final class AcfTest extends WP_UnitTestCase {
 				'barrio_acf' => [
 					'subtitle' => 'Un altro',
 					'details'  => [ 'isbn' => '979-12' ],
-				] + ( $pro ? [ 'chapters' => [ [ 'title' => 'Solo' ] ] ] : [] ),
+				] + ( $pro ? [ 'chapters' => [ [ 'title' => 'Uno bis' ], [ 'title' => 'Due' ] ] ] : [] ),
 			]
 		);
 		$this->assertSame( 'Un altro', get_field( 'subtitle', $book['id'] ) );
@@ -474,6 +475,136 @@ final class AcfTest extends WP_UnitTestCase {
 		$anonymous = new WP_REST_Request( 'POST', rest_get_route_for_post( $online ) );
 		$anonymous->set_body_params( [ 'barrio_acf' => [ 'cover' => 'hardback' ] ] );
 		$this->assertSame( 401, rest_do_request( $anonymous )->get_status(), 'WordPress validates before the permission: no choices of a field to who cannot edit.' );
+	}
+
+	public function test_the_rows_with_a_password_inside_change_but_do_not_move(): void {
+		$text   = [
+			'name' => 'title',
+			'type' => 'text',
+		];
+		$secret = [
+			'name' => 'secret',
+			'type' => 'password',
+		];
+		$rows   = [
+			'name'       => 'rows',
+			'type'       => 'repeater',
+			'sub_fields' => [ $text, $secret ],
+		];
+		$list   = static fn( string ...$titles ): array => array_map( static fn( string $title ): array => [ 'title' => $title ], $titles );
+		$old    = $list( 'A', 'B' );
+		$cases  = [
+			'Changed in place'      => [ $rows, $old, $list( 'A', 'C' ), false ],
+			'Removed'               => [ $rows, $old, $list( 'B' ), true ],
+			'Added'                 => [ $rows, $old, $list( 'A', 'B', 'C' ), true ],
+			'Swapped'               => [ $rows, $old, $list( 'B', 'A' ), true ],
+			'One out, another in'   => [ $rows, $old, $list( 'B', 'C' ), true ],
+			'Filled in'             => [ $rows, [], $old, false ],
+			'Emptied'               => [ $rows, $old, [], false ],
+			'Without a password'    => [ [ 'sub_fields' => [ $text ] ] + $rows, $old, $list( 'B' ), false ],
+			'In a group'            => [
+				[
+					'name'       => 'box',
+					'type'       => 'group',
+					'sub_fields' => [ $rows ],
+				],
+				[ 'rows' => $old ],
+				[ 'rows' => $list( 'B' ) ],
+				true,
+			],
+			'In a repeater'         => [
+				[
+					'name'       => 'list',
+					'type'       => 'repeater',
+					'sub_fields' => [ $text, $rows ],
+				],
+				[
+					[
+						'title' => 'X',
+						'rows'  => $old,
+					],
+				],
+				[
+					[
+						'title' => 'X',
+						'rows'  => $list( 'B' ),
+					],
+				],
+				true,
+			],
+			'Another kind of block' => [
+				[
+					'name'    => 'blocks',
+					'type'    => 'flexible_content',
+					'layouts' => [
+						[
+							'name'       => 'login',
+							'sub_fields' => [ $text, $secret ],
+						],
+						[
+							'name'       => 'note',
+							'sub_fields' => [ $text ],
+						],
+					],
+				],
+				[ [ 'acf_fc_layout' => 'login' ] + $list( 'A' )[0] ],
+				[ [ 'acf_fc_layout' => 'note' ] + $list( 'A' )[0] ],
+				true,
+			],
+		];
+		foreach ( $cases as $case => [ $field, $was, $is, $moved ] ) {
+			$this->assertSame( $moved, barrio_acf_agents_moved( $field, $was, $is ), $case );
+		}
+
+		if ( ! acf_get_field_type( 'repeater' ) ) {
+			$this->markTestSkipped( 'The rest needs the repeater: ACF PRO or Secure Custom Fields.' );
+		}
+		$this->agents();
+		$book  = self::factory()->post->create(
+			[
+				'post_type'   => 'book',
+				'post_status' => 'draft',
+			]
+		);
+		$saved = static fn(): array => array_map( static fn( string $name ): string => get_post_meta( $book, "chapters_{$name}", true ), [ '0_title', '0_secret', '1_title', '1_secret' ] );
+		update_field(
+			'field_book_chapters',
+			[
+				[
+					'title'  => 'A',
+					'secret' => 'pwA',
+				],
+				[
+					'title'  => 'B',
+					'secret' => 'pwB',
+				],
+			],
+			$book
+		);
+		$write = fn( array $rows ): mixed => $this->ability(
+			'content-update',
+			[
+				'type'       => 'book',
+				'id'         => $book,
+				'barrio_acf' => [ 'chapters' => $rows ],
+			]
+		);
+		$error = $write( $list( 'B' ) );
+		$this->assertSame( [ 'A', 'pwA', 'B', 'pwB' ], $saved() );
+		$this->assertStringContainsString( 'chapters', $error instanceof WP_Error ? $error->get_error_message() : '' );
+		$this->assertIsArray( $write( $list( 'A', 'C' ) ) );
+		$this->assertSame( [ 'A', 'pwA', 'C', 'pwB' ], $saved() );
+		$this->undo_last();
+		$this->assertSame( [ 'A', 'pwA', 'B', 'pwB' ], $saved() );
+	}
+
+	public function test_the_structure_of_acf_has_its_tools_only_with_the_functions_that_write_it(): void {
+		$this->agents();
+		$there = function_exists( 'acf_import_internal_post_type' );
+		$this->assertSame( $there, isset( Abilities::rows()['acf-list'] ) );
+		$this->assertSame( $there, isset( Module::groups()['acf'] ) );
+		$this->assertSame( $there, isset( rest_get_server()->get_routes()['/barrio/v1/acf'] ) );
+		$this->assertArrayHasKey( 'content-fields', Abilities::rows(), 'The fields of the contents stay.' );
 	}
 
 	public function test_the_usage_of_a_media_is_without_the_acf_fields_that_hold_its_number_for_something_else(): void {
@@ -597,7 +728,13 @@ final class AcfTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_chatbot_reads_the_fields_of_a_content_but_not_its_passwords(): void {
-		update_option( 'barrio_chatbot', [ 'post_types' => [ 'book' => true ] ] );
+		update_option(
+			'barrio_chatbot',
+			[
+				'post_types' => [ 'book' => true ],
+				'acf'        => true,
+			]
+		);
 		$book   = self::factory()->post->create(
 			[
 				'post_type'    => 'book',
@@ -667,8 +804,76 @@ final class AcfTest extends WP_UnitTestCase {
 		);
 	}
 
+	// Anche i campi che il tema non mostra, come le note interne: entrano solo se qualcuno lo sceglie.
+	public function test_the_chatbot_reads_the_fields_only_with_their_switch_on(): void {
+		$settings = [
+			'enabled'    => false,
+			'post_types' => [ 'book' => true ],
+		];
+		update_option( 'barrio_chatbot', $settings );
+		$file = self::factory()->attachment->create_object(
+			[
+				'file'           => 'contratto.pdf',
+				'post_mime_type' => 'application/pdf',
+			]
+		);
+		$book = self::factory()->post->create(
+			[
+				'post_type'    => 'book',
+				'post_content' => '<p>Un romanzo.</p>',
+			]
+		);
+		update_field( 'field_book_subtitle', 'Nota interna', $book );
+		update_field(
+			'field_book_shop',
+			[
+				'title'  => 'Contratto',
+				'url'    => wp_get_attachment_url( $file ),
+				'target' => '',
+			],
+			$book
+		);
+		$links = static fn(): string => (string) Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'chatbot_links' ) );
+		do_action( 'barrio_chatbot_index' );
+		$this->assertSame( [ 'Un romanzo.', '0' ], [ $this->chunks( $book ), $links() ], 'Off by default.' );
+
+		// Il contenuto non cambia: l'interruttore lo fa confrontare di nuovo.
+		Db::query( 'UPDATE ' . $GLOBALS['wpdb']->posts . " SET post_modified_gmt = '2020-01-01 00:00:00' WHERE ID = {$book}" );
+		delete_option( SourceRepository::RELINK );
+		update_option( 'barrio_chatbot', [ 'acf' => true ] + $settings );
+		do_action( 'barrio_chatbot_index' );
+		$this->assertStringContainsString( 'Subtitle: Nota interna', $this->chunks( $book ) );
+		$this->assertSame( '1', $links() );
+
+		update_option( 'barrio_chatbot', [ 'acf' => false ] + $settings );
+		do_action( 'barrio_chatbot_index' );
+		$this->assertSame( [ 'Un romanzo.', '0' ], [ $this->chunks( $book ), $links() ], 'Turned off, they leave.' );
+
+		$this->assertTrue( apply_filters( 'barrio_admin_data', [] )['chatbotAcf'] ?? false );
+	}
+
+	// Chi aggiorna l'estensione ha già i pezzi con i campi, fatti prima dell'interruttore.
+	public function test_the_first_time_with_the_switch_every_content_is_compared_again(): void {
+		delete_option( 'barrio_acf_chatbot' );
+		delete_option( SourceRepository::RELINK );
+		wp_clear_scheduled_hook( 'barrio_chatbot_index' );
+		barrio_acf_chatbot_boot();
+		$this->assertNotEmpty( get_option( SourceRepository::RELINK ) );
+		$this->assertNotFalse( wp_next_scheduled( 'barrio_chatbot_index' ) );
+
+		delete_option( SourceRepository::RELINK );
+		barrio_acf_chatbot_boot();
+		$this->assertFalse( get_option( SourceRepository::RELINK ), 'Once.' );
+	}
+
 	public function test_the_chatbot_leaves_the_hours_out_of_a_field_and_reads_a_flexible_content(): void {
-		update_option( 'barrio_chatbot', [ 'post_types' => [ 'page' => true ] ] );
+		update_option(
+			'barrio_chatbot',
+			[
+				'post_types' => [ 'page' => true ],
+				'acf'        => true,
+			]
+		);
 		update_option(
 			'barrio_hours',
 			[
@@ -737,7 +942,13 @@ final class AcfTest extends WP_UnitTestCase {
 		if ( ! function_exists( 'acf_register_block_type' ) ) {
 			$this->markTestSkipped( 'Blocks need ACF PRO.' );
 		}
-		update_option( 'barrio_chatbot', [ 'post_types' => [ 'page' => true ] ] );
+		update_option(
+			'barrio_chatbot',
+			[
+				'post_types' => [ 'page' => true ],
+				'acf'        => true,
+			]
+		);
 		// Come in un sito headless: senza un modello, il blocco lo mostra il frontend e the_content non dà niente.
 		acf_register_block_type(
 			[
@@ -786,7 +997,13 @@ final class AcfTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_documents_of_the_file_fields_and_those_linked_in_the_text_fields_enter_the_knowledge(): void {
-		update_option( 'barrio_chatbot', [ 'post_types' => [ 'page' => true ] ] );
+		update_option(
+			'barrio_chatbot',
+			[
+				'post_types' => [ 'page' => true ],
+				'acf'        => true,
+			]
+		);
 		$gallery = (bool) acf_get_field_type( 'gallery' );
 		$fields  = [
 			'brochure' => [ 'type' => 'file' ],
@@ -1128,6 +1345,7 @@ final class AcfTest extends WP_UnitTestCase {
 		$this->assertSame( 'trash', get_post_status( $type['id'] ), 'A creation is undone in the trash of ACF.' );
 
 		$this->assertSame( class_exists( 'WPGraphQL' ), str_contains( Abilities::rows()['acf-create']['description'], 'show_in_graphql' ), 'GraphQL only with WPGraphQL.' );
+		$this->assertTrue( Abilities::live( Abilities::rows()['acf-create'], [] ), 'What it creates works at once: the chat asks first.' );
 		$this->assertNotEmpty( $this->ability( 'acf-field-types', [ 'types' => [ 'text' ] ] )['text'] ?? null );
 		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
 		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/acf' ) )->get_status(), 'Only with the capability of ACF.' );

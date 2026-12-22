@@ -49,7 +49,7 @@ final class Module {
 	 * @return array<string, mixed>
 	 */
 	public static function admin_data( array $data ): array {
-		return $data + [ 'columns' => [ 'counts' => (object) ColumnRepository::counts() ] ];
+		return current_user_can( 'manage_options' ) ? $data + [ 'columns' => [ 'counts' => (object) ColumnRepository::counts() ] ] : $data;
 	}
 
 	public static function register(): void {

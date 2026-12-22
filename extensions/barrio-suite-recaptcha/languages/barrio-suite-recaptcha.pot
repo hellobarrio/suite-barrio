@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-16T13:13:32+00:00\n"
+"POT-Creation-Date: 2026-12-22T14:39:59+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite-recaptcha\n"
@@ -29,52 +29,62 @@ msgstr ""
 msgid "Hellobarrio"
 msgstr ""
 
+#. translators: 1: name of the extension, 2: version number.
+#: barrio-suite-recaptcha.php:43
+#, php-format
+msgid "%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later."
+msgstr ""
+
 #. translators: %s: address of the privacy policy of Google.
-#: barrio-suite-recaptcha.php:36
+#: barrio-suite-recaptcha.php:55
 #, php-format
 msgid "The pages with a form load Google reCAPTCHA, which collects data about the visit for Google to tell people from automated programs, and each sending of a form passes a token of it to Google. Privacy policy of Google: %s"
 msgstr ""
 
-#: barrio-suite-recaptcha.php:55
+#: barrio-suite-recaptcha.php:77
 msgid "An invisible check by Google reCAPTCHA Enterprise on every form, with the Google service account of Barrio → Settings. It is off until a site key is chosen."
 msgstr ""
 
-#: barrio-suite-recaptcha.php:56
+#: barrio-suite-recaptcha.php:78
 msgid "The service account needs the reCAPTCHA Enterprise Agent role, to check the submissions, and the reCAPTCHA Enterprise Viewer role, to list the keys; the key must allow the domains of the site."
 msgstr ""
 
-#: barrio-suite-recaptcha.php:60
+#: barrio-suite-recaptcha.php:82
 msgid "Site key"
 msgstr ""
 
-#: barrio-suite-recaptcha.php:61
+#: barrio-suite-recaptcha.php:83
 msgid "The score-based keys of the Google Cloud project of the service account."
 msgstr ""
 
-#: barrio-suite-recaptcha.php:101
+#: barrio-suite-recaptcha.php:123
 msgid "Add the Google service account in Barrio → Settings first."
 msgstr ""
 
 #. translators: %s: ID of a Google Cloud project.
-#: barrio-suite-recaptcha.php:111
+#: barrio-suite-recaptcha.php:133
 #, php-format
 msgid "The service account cannot read the reCAPTCHA keys: give it the reCAPTCHA Enterprise Viewer role in the Google Cloud project %s."
 msgstr ""
 
-#: barrio-suite-recaptcha.php:203
+#: barrio-suite-recaptcha.php:205
+msgid "This form needs Google reCAPTCHA. Accept the cookies or turn off the ad blocker, then reload the page."
+msgstr ""
+
+#: barrio-suite-recaptcha.php:226
 msgid "Your submission could not be accepted."
 msgstr ""
 
-#: barrio-suite-recaptcha.php:222
+#: barrio-suite-recaptcha.php:245
 msgid "The spam check is not available right now. Please try again in a few minutes."
 msgstr ""
 
-#: barrio-suite-recaptcha.php:241
+#: barrio-suite-recaptcha.php:264
 msgid "reCAPTCHA is off: there is no Google service account, or it can no longer be read (for example after the site was moved). Add it again in Barrio → Settings."
 msgstr ""
 
 #. translators: %s: error from Google, for example "HTTP 403 Permission denied".
-#: barrio-suite-recaptcha.php:253
+#: barrio-suite-recaptcha.php:276
 #, php-format
 msgid "reCAPTCHA could not check the last form submission, so the form was not sent: %s. Check the service account in Barrio → Settings and the site key in Barrio → Forms → Settings."
 msgstr ""

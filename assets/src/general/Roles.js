@@ -8,8 +8,8 @@ import {
 	BlocksCard,
 	blocksData,
 	blocksOf,
-	withBlocks,
 } from '../../../modules/blocks/assets/src/Blocks.js';
+import { merge } from '../admin/changes.js';
 import { initialQuery, localQuery } from '../admin/query.js';
 import {
 	AllNone,
@@ -681,13 +681,16 @@ function RoleEditor( { id } ) {
 	const path = `${ PATH }/${ encodeURIComponent( id ) }`;
 	useTrail( 'item', role?.name );
 
+	// Ciò che si è scelto durante il salvataggio resta, da salvare.
 	const load = ( next ) => {
 		setData( next );
-		setCaps( capsOf( next, id ) );
+		setCaps( ( now ) => merge( now, caps, capsOf( next, id ) ) );
 	};
 	const loadBlocks = ( next ) => {
 		setBlocks( next );
-		setRestrictions( blocksOf( next.roles, id ) );
+		setRestrictions( ( now ) =>
+			merge( now, restrictions, blocksOf( next.roles, id ) )
+		);
 	};
 	const fail = ( error ) =>
 		setNotice( { status: 'error', message: errorMessage( error ) } );
@@ -787,9 +790,7 @@ function RoleEditor( { id } ) {
 				apiFetch( {
 					path: BLOCKS,
 					method: 'PUT',
-					data: {
-						roles: withBlocks( blocks.roles, id, restrictions ),
-					},
+					data: { roles: { [ id ]: restrictions } },
 				} ).then( loadBlocks ),
 		] )
 			.then( () =>

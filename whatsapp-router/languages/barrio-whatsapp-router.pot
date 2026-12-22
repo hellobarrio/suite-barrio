@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-21T11:16:36+00:00\n"
+"POT-Creation-Date: 2026-12-22T14:40:01+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-whatsapp-router\n"
@@ -27,6 +27,10 @@ msgstr ""
 #. Author of the plugin
 #: barrio-whatsapp-router.php
 msgid "Hellobarrio"
+msgstr ""
+
+#: barrio-whatsapp-router.php:36
+msgid "Barrio WhatsApp Router needs the mbstring extension of PHP: turn it on, then activate the plugin again."
 msgstr ""
 
 #: src/Admin.php:41
@@ -104,18 +108,18 @@ msgid "Copy"
 msgstr ""
 
 #: src/Admin.php:337
-#: src/Admin.php:519
+#: src/Admin.php:525
 #: src/Queue.php:430
 msgid "Sites"
 msgstr ""
 
 #: src/Admin.php:338
-#: src/Admin.php:630
+#: src/Admin.php:636
 msgid "Numbers"
 msgstr ""
 
 #: src/Admin.php:339
-#: src/Admin.php:708
+#: src/Admin.php:714
 msgid "Settings"
 msgstr ""
 
@@ -135,268 +139,272 @@ msgstr ""
 msgid "WhatsApp is not set up yet: no message arrives or leaves until the Settings tab has the phone number ID, the access token, the app secret and the link template."
 msgstr ""
 
-#: src/Admin.php:397
-#: src/Admin.php:400
+#: src/Admin.php:394
+msgid "PHP does not know that this site is in https, usually because of a proxy: the requests of the sites are refused. Make the server pass HTTPS to PHP, or set it in wp-config.php from X-Forwarded-Proto."
+msgstr ""
+
+#: src/Admin.php:403
+#: src/Admin.php:406
 msgid "Connection key"
 msgstr ""
 
-#: src/Admin.php:397
+#: src/Admin.php:403
 msgid "The connection key of the site, shown only now: paste it in the WhatsApp card of Barrio → AI → Agents, on that site."
 msgstr ""
 
 #. translators: 1: first row shown; 2: last row shown; 3: number of rows found.
-#: src/Admin.php:500
+#: src/Admin.php:506
 #, php-format
 msgid "%1$d–%2$d of %3$d"
 msgstr ""
 
-#: src/Admin.php:503
+#: src/Admin.php:509
 msgid "Previous page"
 msgstr ""
 
 #. translators: 1: current page; 2: number of pages.
-#: src/Admin.php:507
+#: src/Admin.php:513
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr ""
 
-#: src/Admin.php:510
+#: src/Admin.php:516
 msgid "Next page"
 msgstr ""
 
-#: src/Admin.php:519
+#: src/Admin.php:525
 msgid "Search sites"
 msgstr ""
 
-#: src/Admin.php:523
-#: src/Admin.php:578
-#: src/Admin.php:617
+#: src/Admin.php:529
+#: src/Admin.php:584
+#: src/Admin.php:623
 msgid "Add site"
 msgstr ""
 
-#: src/Admin.php:536
-#: src/Admin.php:584
+#: src/Admin.php:542
+#: src/Admin.php:590
 msgid "Name"
 msgstr ""
 
-#: src/Admin.php:537
-#: src/Admin.php:596
+#: src/Admin.php:543
+#: src/Admin.php:602
 msgid "Address"
 msgstr ""
 
-#: src/Admin.php:538
-#: src/Admin.php:643
-#: src/Admin.php:701
+#: src/Admin.php:544
+#: src/Admin.php:649
+#: src/Admin.php:707
 msgid "Number"
 msgstr ""
 
-#: src/Admin.php:539
+#: src/Admin.php:545
 msgid "Added"
 msgstr ""
 
-#: src/Admin.php:540
-#: src/Admin.php:648
+#: src/Admin.php:546
+#: src/Admin.php:654
 msgid "Actions"
 msgstr ""
 
 #. translators: %s: name of the site
-#: src/Admin.php:554
+#: src/Admin.php:560
 #, php-format
 msgid "Delete %s? Its number is unlinked, and its key stops working."
 msgstr ""
 
 #. translators: %s: name of the site
-#: src/Admin.php:559
+#: src/Admin.php:565
 #, php-format
 msgid "Delete %s"
 msgstr ""
 
-#: src/Admin.php:567
+#: src/Admin.php:573
 msgid "No sites yet."
 msgstr ""
 
-#: src/Admin.php:567
-#: src/Admin.php:686
+#: src/Admin.php:573
+#: src/Admin.php:692
 msgid "No results."
 msgstr ""
 
-#: src/Admin.php:579
+#: src/Admin.php:585
 msgid "Close"
 msgstr ""
 
-#: src/Admin.php:593
+#: src/Admin.php:599
 msgid "As WhatsApp shows it to the users, in the link message and in the list of /cambia-sito."
 msgstr ""
 
-#: src/Admin.php:605
+#: src/Admin.php:611
 msgid "The https address of the WordPress site, with its folder if it has one."
 msgstr ""
 
-#: src/Admin.php:613
-#: src/Reply.php:84
+#: src/Admin.php:619
+#: src/Reply.php:87
 msgid "Cancel"
 msgstr ""
 
-#: src/Admin.php:630
+#: src/Admin.php:636
 msgid "Search numbers"
 msgstr ""
 
-#: src/Admin.php:644
+#: src/Admin.php:650
 msgid "Site"
 msgstr ""
 
-#: src/Admin.php:645
+#: src/Admin.php:651
 msgid "User"
 msgstr ""
 
-#: src/Admin.php:646
+#: src/Admin.php:652
 msgid "Status"
 msgstr ""
 
-#: src/Admin.php:647
+#: src/Admin.php:653
 msgid "Last used"
 msgstr ""
 
-#: src/Admin.php:662
+#: src/Admin.php:668
 msgid "Linked"
 msgstr ""
 
 #. translators: %s: date and time
-#: src/Admin.php:667
+#: src/Admin.php:673
 #, php-format
 msgid "Waiting for Link until %s"
 msgstr ""
 
-#: src/Admin.php:674
+#: src/Admin.php:680
 msgid "Unlink this number? The user can link it again from the site."
 msgstr ""
 
 #. translators: %s: phone number
-#: src/Admin.php:678
+#: src/Admin.php:684
 #, php-format
 msgid "Unlink %s"
 msgstr ""
 
-#: src/Admin.php:686
+#: src/Admin.php:692
 msgid "No numbers yet: they are linked from the sites."
 msgstr ""
 
-#: src/Admin.php:700
+#: src/Admin.php:706
 msgid "Phone number ID"
 msgstr ""
 
-#: src/Admin.php:701
+#: src/Admin.php:707
 msgid "As the sites show it, like +39 347 123 4567."
 msgstr ""
 
-#: src/Admin.php:702
+#: src/Admin.php:708
 msgid "Access token"
 msgstr ""
 
-#: src/Admin.php:703
+#: src/Admin.php:709
 msgid "App secret"
 msgstr ""
 
-#: src/Admin.php:704
+#: src/Admin.php:710
 msgid "Link template"
 msgstr ""
 
-#: src/Admin.php:704
+#: src/Admin.php:710
 msgid "The name of the approved utility template with the name of the user and of the site and the buttons Link and Not me."
 msgstr ""
 
-#: src/Admin.php:705
+#: src/Admin.php:711
 msgid "Template language"
 msgstr ""
 
-#: src/Admin.php:706
+#: src/Admin.php:712
 msgid "Support contact"
 msgstr ""
 
-#: src/Admin.php:706
+#: src/Admin.php:712
 msgid "An email address or a link, optional. When a site has an error or does not answer, WhatsApp says to write there; without it, to who manages the site."
 msgstr ""
 
-#: src/Admin.php:712
+#: src/Admin.php:718
 msgid "Save"
 msgstr ""
 
-#: src/Admin.php:719
+#: src/Admin.php:725
 msgid "Meta"
 msgstr ""
 
-#: src/Admin.php:719
+#: src/Admin.php:725
 msgid "From the app of the WhatsApp Business Platform in Meta for Developers, with the permanent token of a system user."
 msgstr ""
 
-#: src/Admin.php:734
+#: src/Admin.php:740
 msgid "Saved: leave empty to keep it"
 msgstr ""
 
-#: src/Admin.php:742
+#: src/Admin.php:748
 msgid "Webhook"
 msgstr ""
 
-#: src/Admin.php:742
+#: src/Admin.php:748
 msgid "Copy both in the WhatsApp configuration of the app, and subscribe the webhook to messages."
 msgstr ""
 
-#: src/Admin.php:744
+#: src/Admin.php:750
 msgid "Callback URL"
 msgstr ""
 
-#: src/Admin.php:745
+#: src/Admin.php:751
 msgid "Verify token"
 msgstr ""
 
 #. translators: %s: date and time
-#: src/Admin.php:768
+#: src/Admin.php:774
 #, php-format
 msgid "Last message received: %s."
 msgstr ""
 
-#: src/Admin.php:769
+#: src/Admin.php:775
 msgid "No message received in the last 24 hours."
 msgstr ""
 
-#: src/Admin.php:776
+#: src/Admin.php:782
 msgid "Test"
 msgstr ""
 
-#: src/Admin.php:778
+#: src/Admin.php:784
 msgid "Send the hello_world template of Meta to"
 msgstr ""
 
-#: src/Admin.php:786
+#: src/Admin.php:792
 msgid "With the test number of Meta, only to a number verified in the app."
 msgstr ""
 
-#: src/Admin.php:791
+#: src/Admin.php:797
 msgid "Send"
 msgstr ""
 
-#: src/Links.php:203
+#: src/Links.php:227
 msgid "This request is no longer valid. If you have already linked this number, just write here."
 msgstr ""
 
-#: src/Links.php:212
+#: src/Links.php:237
 msgid "Fine, nothing has been linked. If someone asks again, you can ignore the message."
 msgstr ""
 
 #. translators: 1: name of the site, 2-4: the commands, which stay in Italian
-#: src/Links.php:242
+#: src/Links.php:267
 #, php-format
 msgid "Linked to %1$s. Write here what you want to do on the site, as in the chat of the AI agents. Write %2$s to start a new conversation, %3$s to switch site, %4$s to unlink this number."
 msgstr ""
 
 #. translators: %s: name of the site
-#: src/Links.php:256
+#: src/Links.php:281
 #, php-format
 msgid "This number is no longer linked to %s."
 msgstr ""
 
 #. translators: %s: name of the site
-#: src/Links.php:259
+#: src/Links.php:284
 #: src/Queue.php:214
 #: src/Queue.php:417
 #, php-format
@@ -474,46 +482,52 @@ msgstr ""
 msgid "It did not work: try again in a few minutes. If it happens again, write to %s."
 msgstr ""
 
-#: src/Reply.php:80
+#: src/Reply.php:83
 msgid "Confirm what the AI asks?"
 msgstr ""
 
-#: src/Reply.php:83
+#: src/Reply.php:86
 msgid "Confirm"
 msgstr ""
 
-#: src/Reply.php:228
+#. translators: 1: the beginning of a long text, 2: how many characters are left out
+#: src/Reply.php:203
+#, php-format
+msgid "%1$s… (%2$s more characters, not shown here)"
+msgstr ""
+
+#: src/Reply.php:253
 msgid "and more"
 msgstr ""
 
-#: src/Reply.php:272
+#: src/Reply.php:297
 msgid "Choose"
 msgstr ""
 
 #. translators: %s: what the AI was asked to do
-#: src/Reply.php:302
+#: src/Reply.php:327
 #, php-format
 msgid "%s: cancelled"
 msgstr ""
 
-#: src/Reply.php:312
+#: src/Reply.php:337
 msgid "Undo a change"
 msgstr ""
 
-#: src/Reply.php:314
+#: src/Reply.php:339
 msgid "Undo"
 msgstr ""
 
-#: src/Reply.php:357
+#: src/Reply.php:382
 msgid "The images from the site:"
 msgstr ""
 
-#: src/Reply.php:371
+#: src/Reply.php:396
 msgid "Open"
 msgstr ""
 
 #. translators: %s: names of the sites found by a web search, separated by commas
-#: src/Reply.php:396
+#: src/Reply.php:421
 #, php-format
 msgid "Sources: %s"
 msgstr ""

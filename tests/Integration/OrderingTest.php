@@ -124,6 +124,54 @@ final class OrderingTest extends WP_UnitTestCase {
 		$this->assertSame( [ [ 'post', 'page' ] ], $this->changed );
 	}
 
+	public function test_with_a_part_of_the_list_the_others_stay_after_it(): void {
+		$this->request( 'PUT', '/ordering/settings', [ 'post_types' => [ 'book' ] ] );
+		$books = [];
+		foreach ( [ 1, 2, 3, 4 ] as $day ) {
+			$books[] = self::factory()->post->create(
+				[
+					'post_type' => 'book',
+					'post_date' => "2026-01-0{$day} 10:00:00",
+				]
+			);
+		}
+		[ $a, $b, $c, $d ] = $books;
+
+		$this->request( 'PUT', '/ordering/post/book', [ 'ids' => [ $a, $c ] ] );
+
+		$this->assertSame( [ $a, $c, $d, $b ], get_posts( $this->args( 'book' ) ) );
+	}
+
+	public function test_an_order_that_is_not_text_is_the_default_one(): void {
+		$this->request( 'PUT', '/ordering/settings', [ 'post_types' => [ 'book' ] ] );
+		$old = self::factory()->post->create(
+			[
+				'post_type' => 'book',
+				'post_date' => '2026-01-01 10:00:00',
+			]
+		);
+		$new = self::factory()->post->create(
+			[
+				'post_type' => 'book',
+				'post_date' => '2026-01-02 10:00:00',
+			]
+		);
+		$this->request( 'PUT', '/ordering/post/book', [ 'ids' => [ $old, $new ] ] );
+
+		$this->assertSame( [ $old, $new ], get_posts( $this->args( 'book', [ 'order' => [ 'x' ] ] ) ) );
+	}
+
+	// Come WooCommerce con le categorie dei prodotti: le sue query chiedono un altro ordine, e il nostro non varrebbe.
+	public function test_a_taxonomy_that_another_plugin_orders_is_not_offered(): void {
+		$sorted = static fn(): array => Module::admin_data( [] )['ordering']['sorted'] ?? [];
+		$this->assertNotContains( 'genre', $sorted() );
+		add_filter( 'get_terms_defaults', static fn( array $defaults, ?array $taxonomies ): array => [ 'genre' ] === $taxonomies ? [ 'orderby' => 'menu_order' ] + $defaults : $defaults, 10, 2 );
+		$this->assertContains( 'genre', $sorted() );
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'editor' ] ) );
+		$this->assertSame( [], Module::admin_data( [] ), 'The page and its card are for administrators.' );
+	}
+
 	public function test_the_order_applies_where_no_other_order_is_asked(): void {
 		$this->request( 'PUT', '/ordering/settings', [ 'post_types' => [ 'book' ] ] );
 		$genre = self::factory()->term->create( [ 'taxonomy' => 'genre' ] );

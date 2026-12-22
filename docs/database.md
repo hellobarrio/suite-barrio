@@ -6,7 +6,7 @@ capitolo per ogni altro modulo e, in fondo, le opzioni del core e delle estensio
 Lo schema dei form è in [`modules/forms/migrations/0001_initial.php`](../modules/forms/migrations/0001_initial.php), più le
 impostazioni per form delle integrazioni in [`0003_integrations.php`](../modules/forms/migrations/0003_integrations.php)
 (la `0004` toglie `form_versions.created_by` ed `entries.user_id`, che nessuno leggeva; la `0005` sposta i file inviati
-da `uploads/barrio-forms-private` alla cartella del plugin, senza archivi e codice)
+da `uploads/barrio-forms-private` alla cartella del plugin)
 (la `0002` assegna le capability): quella è la fonte di verità, qui ci sono le ragioni e le regole per usarlo.
 I test che dimostrano ogni vincolo sono in [`tests/Integration/SchemaTest.php`](../tests/Integration/SchemaTest.php)
 e girano in CI su MySQL 8.0 e MariaDB 10.5.
@@ -189,8 +189,10 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
   MariaDB conta 12 CHECK in più per prefisso: i `JSON_VALID` che aggiunge da sola alle colonne JSON, con il nome della colonna, che lì è unico
   per tabella.
 - **Cambio di prefisso con `RENAME TABLE`** (lo fanno alcuni plugin): InnoDB aggiorna da solo i riferimenti delle FK,
-  ma i nomi dei vincoli restano con il prefisso vecchio. Funziona; crea problemi solo se nello stesso database si
-  installa un altro WordPress con il prefisso vecchio, perché i nomi dei vincoli andrebbero in conflitto.
+  ma i nomi dei vincoli restano con il prefisso vecchio; copiando con `CREATE TABLE … LIKE` MySQL li rinumera
+  (`wp_barrio_forms_chk_1`). Una migrazione che rifà un CHECK passa quindi sempre da `Db::recheck()`, che trova il
+  vecchio dal nome senza prefisso o dalle colonne che usa, mai da un `DROP CONSTRAINT` con il nome scritto. Resta il
+  conflitto dei nomi se nello stesso database si installa un altro WordPress con il prefisso vecchio.
 - **Da MySQL a MariaDB e ritorno**: il dump delle 27 tabelle con i dati fatto su MySQL 8.0 si importa su MariaDB 10.5
   senza errori, e quello di MariaDB 10.5 su MySQL 8.0: 20 FK e 103 CHECK da tutte e due le parti (su MySQL, dal dump di
   MariaDB, anche i suoi 12 `JSON_VALID`), stesse righe, vincoli funzionanti. Così passano anche i plugin di migrazione
@@ -205,12 +207,22 @@ valori dentro il JSON esiste solo su MySQL (indici multi-valore), non su MariaDB
   di nuovo il sito. Provato su MariaDB 10.5 con il dump di MySQL 8.0 di un sito con SEO e agenti AI spenti dalla 0.1.3
   (mancano `redirects` e `agents_log`) e con quello di un sito rimasto tutto alla 0.1.3 (ne mancano 12): alla prima
   richiesta le 22 tabelle ci sono, con 17 FK e 72 CHECK.
-- **Multisite**: tabelle per sito con `$wpdb->prefix`; il Migrator parte su ogni sito alla prima richiesta.
+- **Multisite**: tabelle per sito con `$wpdb->prefix`; il Migrator parte su ogni sito alla prima richiesta. Dopo
+  `switch_to_blog()` su un sito senza le tabelle (mai visitato, o senza il plugin) `Db` dà un risultato vuoto invece di
+  un'eccezione. Eliminando un sito dalla rete vanno via anche le sue tabelle (`Uninstall`), che WordPress lascerebbe:
+  solo con il plugin attivo sul sito principale o in tutta la rete, perché altrove Gestione rete non lo carica.
   L'azzeramento degli utenti cancellati riguarda solo il sito corrente.
+- **Ogni migrazione è compatibile con la versione precedente del plugin**: i file possono tornare indietro, il database
+  no. Dopo un aggiornamento automatico WordPress apre la home, che fa partire le migrazioni, e se dà un errore fatale o
+  non risponde entro 50 secondi rimette la versione di prima, che trova lo schema nuovo. Quindi una colonna nuova ha un
+  default o accetta NULL, e ciò che la versione precedente legge o scrive (colonne, opzioni, valori di un CHECK) si
+  toglie, si rinomina o si restringe solo in una versione dopo. Un lavoro che può superare i 50 secondi su un sito
+  grande, come riscrivere tutte le righe, non sta nella migrazione: si fa a blocchi con WP-Cron.
 - **Migrazioni che non toccano lo schema**: la `0002` assegna le capability ai ruoli (anche i ruoli sono dati del
   sito, nell'opzione `{prefisso}user_roles`). Passa dal Migrator per lo stesso motivo delle tabelle: arriva una
   volta sola su ogni sito, anche sui siti di un multisite con il plugin attivato in rete, dove l'hook di
-  attivazione parte una volta sola.
+  attivazione parte una volta sola. `add_cap()` riscrive i ruoli da ciò che la richiesta ha letto all'inizio: per
+  questo il lock del Migrator è uno per sito, non per modulo, e chi lo ottiene rilegge opzioni e ruoli.
 - **Utenti cancellati**: `deleted_user` azzera `entry_notes.user_id` ed elimina le conversazioni della chat
   (`agents_chats`, con i loro pezzi in `agents_embeddings`).
 
@@ -220,7 +232,9 @@ Le impostazioni di Form → Impostazioni sono tre opzioni, non in autoload (si l
 cron giornaliero), scritte solo da `PUT /settings` (`Api/RestAdmin.php`) con lo schema di ognuna:
 
 - `barrio_forms_email` (`Notifications`): logo, colore d'accento, sfondo e piè di pagina delle email;
-- `barrio_forms_privacy` (`Privacy`): `retention_days`, i giorni dopo cui il cron elimina le registrazioni (0: mai);
+- `barrio_forms_privacy` (`Privacy`): `retention_days`, i giorni dopo cui il cron elimina le registrazioni (0: mai).
+  Quelle con un file che non si può eliminare restano, senza fermare le altre, e gli amministratori vedono un avviso.
+  Lo stesso cron toglie i file rimasti senza una riga da più di un giorno;
 - `barrio_forms_integrations` (`Integrations`): le impostazioni globali delle integrazioni, `[slug => [nome => valore]]`,
   con i segreti (formato `password`) cifrati da `Crypto` e mai restituiti dalla REST ([hooks.md](hooks.md)).
 
@@ -279,12 +293,15 @@ non la cercano a ogni richiesta.
 ## Modulo Testi alternativi
 
 Nessuna tabella e nessun dato nuovo: l'alt è il meta del core `_wp_attachment_image_alt`, il titolo è `post_title`
-dell'allegato. "Senza testo alternativo" è il meta assente o vuoto, una `meta_query` sull'indice `meta_key` del core. Ordinare per
-alt, nome del file o contenuto a cui l'immagine è allegata è un `LEFT JOIN` aggiunto alla query (`AltRepository::sort()`).
-L'opzione `barrio_alt` (non in autoload: si legge nell'admin e dopo un caricamento) ha `on_upload` e `title`, spenti
-di default, validati dallo schema della rotta `PUT /alt/settings`. Dopo un caricamento resta, fino alla sua
-esecuzione, un evento singolo di WP-Cron (`barrio_alt_generate`), che spegnere il modulo elimina. L'unica migrazione,
-la `0001`, assegna `barrio_generate_alt` ai ruoli con `upload_files`.
+dell'allegato. "Senza testo alternativo" è il meta assente o vuoto: un `NOT EXISTS` sull'indice `post_id` del core
+(`AltRepository::missing()`), lo stesso per l'elenco e per il conteggio. Ordinare per alt, nome del file o contenuto a
+cui l'immagine è allegata è un `LEFT JOIN` aggiunto alla query (`AltRepository::sort()`).
+L'opzione `barrio_alt` (in autoload: le pagine leggono `in_content`) ha `on_upload`, `title` e `in_content` (il testo
+della libreria dove un contenuto non ne ha), spenti di default, validati dallo schema della rotta `PUT /alt/settings`.
+Dopo un caricamento resta, fino alla sua esecuzione, un evento singolo di WP-Cron (`barrio_alt_generate`), che spegnere
+il modulo elimina. La migrazione `0001` assegna `barrio_generate_alt` ai ruoli con `upload_files` e crea l'opzione, con
+`in_content` spento; la `0002` lo accende dove manca, cioè sui siti che avevano già il modulo, dove valeva sempre: lì la
+`0001` era già passata.
 
 ## Modulo Popup
 
@@ -308,7 +325,8 @@ erDiagram
   database vede solo come oggetto) e garantisce la riga della lingua principale (test in `PopupsTest`). Testi e popup
   si scrivono in una transazione.
 - **Nel sito nessuna query**: come per i banner, gli accesi non scaduti stanno nel transient `barrio_popups_live`,
-  svuotato da ogni scrittura, che fa partire `barrio_popups_changed`. In tutte le pagine si apre il più recente tra
+  svuotato da ogni scrittura, che fa partire `barrio_popups_changed`, con la revisione in `barrio_popups_revision` (la
+  crea la `0004`). In tutte le pagine si apre il più recente tra
   quelli nel loro periodo. La data di chiusura sta solo nel browser (`localStorage`, `barrio_popups_{id}`).
 
 ## Modulo Banner
@@ -332,8 +350,10 @@ erDiagram
   lingua principale, che nessun vincolo SQL impone (test in `BannersTest`). Testi e banner si scrivono in una
   transazione.
 - **Nel sito nessuna query**: gli accesi non scaduti, con i testi, stanno nel transient `barrio_banners_live`, senza
-  scadenza e quindi in autoload (vuoto con zero banner), con la versione del plugin: dopo un aggiornamento che cambia
-  la forma delle righe si rilegge. Senza un cambio di versione questo non scatta: una modifica alla forma delle
+  scadenza e quindi in autoload (vuoto con zero banner), con la versione del plugin e la revisione dei dati: dopo un aggiornamento che cambia
+  la forma delle righe si rilegge. La revisione (`barrio_banners_revision`, in autoload, creata dalla `0004`) cambia a ogni
+  scrittura e si legge prima delle righe: una visita che legge le righe mentre se ne salva una non lascia nel transient
+  quelle vecchie. Senza un cambio di versione questo non scatta: una modifica alla forma delle
   righe porta una migrazione con `delete_transient( 'barrio_banners_live' )` e `delete_transient( 'barrio_popups_live' )`. Ogni scrittura lo elimina e fa partire `barrio_banners_changed`. Le letture e il
   transient sono di `src/Database/PeriodRepository.php`, comune a popup e banner. Il sito mostra il più recente tra quelli nel loro periodo; quelli scaduti dopo li scarta
   PHP. La disinstallazione con i dati elimina il transient con le tabelle.
@@ -381,7 +401,8 @@ assegna `barrio_view_analytics` agli amministratori e agli editor.
 ## Modulo Duplicazione
 
 Nessuna tabella: la copia passa dalle funzioni del core. L'opzione `barrio_duplicate` (non in autoload) tiene solo le
-scelte, `{ post_types: { nome: acceso }, taxonomies: { … } }`: un tipo senza scelta ha Duplica se ha pagine nel sito.
+scelte, `{ post_types: { nome: acceso }, taxonomies: { … } }`: un tipo senza scelta ha Duplica se ha pagine nel sito,
+tranne `product`, che WooCommerce duplica già con le sue variazioni.
 L'unica migrazione, la `0001`, assegna `barrio_duplicate` ai ruoli con `edit_posts`.
 
 ## Modulo Colonne
@@ -473,6 +494,8 @@ articoli (130), con il totale; le scelte del pannello e le celle con le chiamate
 | L'elenco dei meta di una lista | `DISTINCT meta_key` sui meta degli ultimi 1.000 contenuti | 34 ms | 31 ms | 13 ms |
 | Le celle di una relazione, 20 e 100 righe | Una query per colonna e per pagina (`_prime_post_caches()`) | 2 e 7 ms | 2 e 7 ms | 1 e 8 ms |
 
+- Una tassonomia con più di 500 termini non ha la sua sezione nel pannello (`Filters::MAX_TERMS`), finché non è già
+  filtrata: 20.000 tag erano 750 KB di pagina a ogni apertura della lista, per tutti.
 - Con il termine o l'autore le righe sono poche: MariaDB legge la tabella derivata solo per quei contenuti ("lateral
   derived"), MySQL 8.0 la costruisce per tutta la chiave (67.000 righe) e resta comunque a 0,1 s.
 - Le celle di testo, numero e data non fanno query: i meta delle righe li carica già la lista. `WP_Query` intera, con le
@@ -495,7 +518,7 @@ Tre tabelle, `agents_log` ([`modules/agents/migrations/0001_log.php`](../modules
 `barrio_use_chat` ai soli amministratori, la `0008` toglie da ogni ruolo `barrio_use_agents`, che la `0002` della
 0.1.3 dava), `agents_chats` (`0003`, più `channel` dalla `0007`) e `agents_embeddings` (`0006`), con le regole sopra.
 I vincoli sono in `SchemaTest`. Il registro ha una riga per chiamata di un agente AI, cancellata dopo 90 giorni da
-WP-Cron (`barrio_agents_purge`, una volta al giorno).
+WP-Cron (`barrio_agents_purge`, una volta al giorno), anche con il modulo spento (`Module::retention()`).
 
 - **`ability`**: il nome dell'abilità, con la regola del core: `namespace/nome` in minuscolo, cifre e trattini
   (`bal_ability_chk`). Al più 64 caratteri, come i nomi degli strumenti MCP.
@@ -530,8 +553,9 @@ WP-Cron (`barrio_agents_purge`, una volta al giorno).
 `agents_chats` ha una riga per conversazione della chat, di chi l'ha scritta: le rotte la cercano sempre con il suo
 `user_id` e il suo canale, quindi per gli altri utenti, amministratori compresi, e nell'altro canale non esiste. La
 stessa pulizia giornaliera la cancella 90 giorni dopo l'ultimo messaggio (`updated_at`), e `deleted_user` con il suo
-utente. Strumenti → Esporta e Cancella i dati personali trovano quelle dell'utente con l'email chiesta: l'esportazione
-ha titolo, data e testi dei `messages`, non i risultati degli strumenti di `contents`.
+utente; `wpmu_delete_user`, quando si elimina dalla rete di un multisite, in tutti i siti. Strumenti → Esporta e
+Cancella i dati personali trovano quelle dell'utente con l'email chiesta: l'esportazione ha titolo, data e testi dei
+`messages`, non i risultati degli strumenti di `contents`.
 
 - **`user_id`**: chi l'ha scritta (`bac_user_chk`), senza FK verso gli utenti di WordPress.
 - **`channel`**: dove è nata, `chat` per la pagina o `whatsapp` per `barrio-suite-whatsapp` (`bac_channel_chk`, in
@@ -563,6 +587,9 @@ ha titolo, data e testi dei `messages`, non i risultati degli strumenti di `cont
   `0007`, senza `channel`, si aprono tutte), una volta sola per turno: una ricerca che ritrova solo quelle già mostrate
   dopo il messaggio di chi scrive non ha riga. L'`undo` di una funzione è l'id della sua riga del registro: riaprendo
   la conversazione Annulla e "Annullata" si rileggono dal registro (`Log::with_undo()`).
+  Un passo che esegue delle funzioni salva `contents` e `messages` anche prima di ognuna (`Conversations::keep()`), con
+  la sua risposta segnata come interrotta: se il server si ferma a metà il passo dopo va avanti da lì, senza ripetere
+  le modifiche già fatte.
 - **`created_at` e `updated_at`**: l'inizio e l'ultimo passo, mai prima dell'inizio (`bac_updated_chk`).
 - Indice: `user_channel_updated`, per l'elenco delle conversazioni di un utente in un canale dall'ultima scritta. Dalla
   `0007` prende il posto di `user_updated`: comincia anche lui con `user_id`.
@@ -625,8 +652,8 @@ anche nei siti che hanno salvato gli interruttori prima che ci fosse. Lo schema 
 Quattro tabelle ([`modules/chatbot/migrations/0001_tables.php`](../modules/chatbot/migrations/0001_tables.php); la
 `0002` assegna `barrio_manage_chatbot` ai soli amministratori, la `0003` crea l'opzione vuota, la `0004` copia i
 contatori di `chatbot_usage`, che la `0001` crea ancora, in `ai_usage` del core ed elimina la tabella, la `0005`
-aggiunge i documenti collegati: il tipo `link`, `checksum` e `chatbot_links`), con le regole sopra. I vincoli sono in
-`SchemaTest`. Un NULL non fa fallire un CHECK: ciò che un tipo di fonte deve avere è scritto `IS NOT NULL`.
+aggiunge i documenti collegati: il tipo `link`, `checksum` e `chatbot_links`, spenti su un sito già configurato), con
+le regole sopra. I vincoli sono in `SchemaTest`. Un NULL non fa fallire un CHECK: ciò che un tipo di fonte deve avere è scritto `IS NOT NULL`.
 
 ```mermaid
 erDiagram
@@ -658,31 +685,36 @@ collegato (un file della Libreria media linkato in un contenuto che è una fonte
   aggiunge, se serve.
 - **`is_enabled`** (`bcs_enabled_chk`): spenta, la fonte resta com'è e la ricerca non la legge.
 - **`hash`**: l'MD5 del titolo e del testo indicizzati, in esadecimale minuscolo (`bcs_hash_chk`); NULL vuol dire da
-  indicizzare. Un salvataggio che non cambia titolo o testo non ricalcola niente.
+  indicizzare. Un salvataggio che non cambia titolo o testo non ricalcola niente. Di 32 zeri da quando si comincia a
+  leggere una fonte a quando si finisce (`SourceRepository::start()`): se restano, PHP si è fermato lì (uno shortcode
+  con `exit`, un file troppo grande per la memoria). Il giro dopo ci scrive l'errore, le altre fonti vanno avanti, la
+  ricerca non la legge più e si riprova ogni giorno o quando cambia.
 - **`file` e `page`**: il documento in attesa di estrazione in `uploads/barrio-suite/chatbot`, protetta come la
   cartella dei file dei form (`Folder::protect()`), con un nome di 32 caratteri esadecimali casuali e la sua
   estensione, senza percorsi (`bcs_file_chk`), e la prossima pagina da estrarre; per un documento tutti e due o
   nessuno (`bcs_page_chk`). `file` è solo di un documento (`bcs_file_type_chk`): un documento collegato si legge dove
   sta, in `uploads`, con i controlli di un caricamento (tipo dal contenuto, al più 20 MB), e il file resta sempre; ha
   solo `page`. `page` è solo di documenti e documenti collegati (`bcs_page_type_chk`). NULL a estrazione finita o
-  quando il documento non si legge: allora il file caricato si elimina. Un passo dell'estrazione scrive solo se la riga
+  quando il documento non si legge, o un PDF ha più di 200 pagine: allora il file caricato si elimina. Un passo dell'estrazione scrive solo se la riga
   è ancora alla sua pagina, così due giri di WP-Cron insieme non aggiungono due volte lo stesso testo. I documenti
-  caricati si estraggono prima di quelli collegati.
+  caricati si estraggono prima di quelli collegati. Quelli collegati solo con il chatbot acceso e un contenuto acceso
+  che li linka; nessun documento con le richieste del mese finite.
 - **`checksum`**: l'MD5 del file letto, di cui `content` ha il testo o che non si è potuto leggere, in esadecimale
   minuscolo (`bcs_checksum_chk`), solo per un documento collegato (`bcs_checksum_type_chk`). Non data e peso, che
   cambiano quando si sposta il sito. Quando WordPress aggiorna il file di un allegato (`update_attached_file`,
   `wp_update_attachment_metadata`: Sostituisci degli Agenti AI, Enable Media Replace), e ogni giorno per tutti, un MD5
   diverso azzera la riga (`content`, `context`, `hash`, `error` e `checksum` a NULL, `page` 1) ed elimina subito i
-  suoi pezzi; un file cambiato a metà dell'estrazione la fa ripartire dalla prima pagina. Un file che manca non si
-  confronta. Lo stesso azzeramento, a file uguale, lo chiede Leggi di nuovo in Conoscenza (`read` in
+  suoi pezzi; un file cambiato a metà dell'estrazione la fa ripartire dalla prima pagina. Un file che manca, o di più di
+  20 MB, non si confronta. Lo stesso azzeramento, a file uguale, lo chiede Leggi di nuovo in Conoscenza (`read` in
   `POST /chatbot/sources/bulk`), per un documento letto male.
 - **`error`**: perché l'estrazione o l'indicizzazione non è riuscita, mai vuoto (`bcs_error_chk`): un errore di
   Google, o quello di un blocco o di uno shortcode del sito che non si rende fuori dalla sua pagina. Le fonti con un
-  errore si riprovano per ultime, quando si salva un contenuto, si apre l'elenco delle fonti o, ogni giorno, con la
-  pulizia delle conversazioni.
+  errore si riprovano per ultime, una volta per giro, quando si salva un contenuto, si apre l'elenco delle fonti o,
+  ogni giorno, con `barrio_chatbot_purge`; i documenti a turno, dal tentativo più vecchio. Un errore solo di un pezzo o
+  di un documento (`Knowledge::refused()`) non ferma gli altri.
 - **`created_at` e `updated_at`**: l'aggiunta e l'ultima modifica, mai prima (`bcs_updated_chk`). L'ultima modifica è
-  la data che il modello legge con i pezzi, tranne per un contenuto, che ha quella di WordPress: lì `updated_at` è
-  l'ultimo confronto con WordPress, e un contenuto modificato dopo, o nello stesso secondo, si confronta di nuovo, come
+  la data che il modello legge con i pezzi, tranne per un contenuto, che ha quella di WordPress, o l'ultimo confronto se
+  è stato modificato dopo: lì `updated_at` è l'ultimo confronto con WordPress, e un contenuto modificato dopo, o nello stesso secondo, si confronta di nuovo, come
   uno confrontato prima di `barrio_chatbot_relink`.
 
 `chatbot_chunks` ha i pezzi di una fonte, in `CASCADE` (`bcc_source_fk`): reindicizzare una fonte sostituisce i suoi
@@ -705,8 +737,9 @@ legge un file solo se lo linka un contenuto che è una fonte ed è acceso, e l'e
 contenuto cestinato toglie i suoi file da subito, prima di WP-Cron.
 
 Le domande e i loro token sono in `ai_usage` del core, con `feature` `chatbot` ([Core ed
-estensioni](#core-ed-estensioni)): ogni domanda arrivata a Google, anche quando Google risponde con un errore (senza
-risposta e senza token), e Prova; quelle fermate da un controllo non contano. Trascrizione e Contesto dei documenti sono
+estensioni](#core-ed-estensioni)): ogni domanda mandata a Google, anche quando Google risponde con un errore (senza
+risposta), e Prova; quelle fermate da un controllo non contano. La domanda si conta prima di mandarla e i token dopo
+(`AiUsage::reserve()` e `spent()`): tante domande insieme non passano il limite del mese. Trascrizione e Contesto dei documenti sono
 richieste automatiche.
 
 `chatbot_conversations` ha le conversazioni dei visitatori, solo con Salva le conversazioni acceso. Nessuna colonna dice
@@ -722,28 +755,34 @@ chi ha scritto: niente IP, user agent o pagina.
   con `JSON_MERGE_PRESERVE`, in una scrittura.
 - **`unanswered`**: quante domande non hanno avuto risposta, per il filtro della scheda Conversazioni.
 - **`created_at` e `updated_at`**: la prima domanda e l'ultima (`bcv_updated_chk`). L'indice `updated` serve
-  all'elenco e alla pulizia giornaliera, che toglie una conversazione dopo i giorni scelti dall'ultimo messaggio.
+  all'elenco e alla pulizia giornaliera del core (`barrio_ai_purge`), che toglie una conversazione dopo i giorni scelti
+  dall'ultimo messaggio, anche a modulo spento.
 
 L'opzione `barrio_chatbot` (in autoload: la legge ogni pagina per il pulsante) ha `enabled` (spento), `floating`,
 `model` (vuoto: quello di Barrio → AI → Impostazioni), `post_types` (`{tipo: acceso}`; senza scelta accesi pagine e
 articoli, e un tipo assente è spento, perché può essere riservato; valgono solo i tipi che l'admin offre,
-`Admin::content_types()`), `linked` (acceso: i documenti collegati), `hours` e `company`, `rules`, `new_tab`, il
+`Admin::content_types()`), `linked` (acceso: i documenti collegati; la `0005` lo spegne su un sito già configurato),
+`acf` (spento: i campi di ACF dei contenuti, con l'estensione ACF), `hours` e `company`, `rules`, `new_tab`, il
 limite `visitor_messages` (al giorno per visitatore, 20; 0 nessuno), `save_conversations` (spento), `retention_days`
 (90; 0 finché non si eliminano) e `texts`, i testi per lingua (`{lingua: {name, welcome, unknown, unavailable, notice,
 link_label, link_url}}`, `unavailable` quando lo ferma un limite o un errore di Google, `link_url` anche `mailto:` e
 `tel:`). Lo schema è quello di `Chatbot\Module::schema()`. `barrio_chatbot_relink` (non in autoload) è un momento in
-UTC: i contenuti confrontati con WordPress fino ad allora si confrontano di nuovo, per trovare i loro documenti
-collegati senza ricalcolare i pezzi. Lo scrivono la migrazione 0005 e la riaccensione di `linked`.
+UTC: i contenuti confrontati con WordPress fino ad allora si confrontano di nuovo, senza ricalcolare i pezzi che non
+cambiano. Lo scrivono la `0005` quando non spegne `linked`, la riaccensione di `linked`, l'accensione e lo spegnimento
+di `acf` e l'estensione ACF, una volta sola (`barrio_acf_chatbot`): prima di quell'interruttore i campi c'erano sempre.
 
 ## Core ed estensioni
 
 Una tabella, `ai_usage` ([`migrations/0001_ai_usage.php`](../migrations/0001_ai_usage.php)): le migrazioni del core
 sono nella cartella `migrations/` del plugin, con il `Migrator` dei moduli (`barrio_core_db_version`), e girano prima
-di quelle dei moduli: finché non sono fatte, i moduli restano spenti. I vincoli sono in `SchemaTest`.
+di quelle dei moduli: finché non sono fatte, i moduli restano spenti. I vincoli sono in `SchemaTest`. La
+[`0002`](../migrations/0002_administrator_capabilities.php) ridà agli amministratori le capability di tutti i moduli: fino
+alla 0.1.7 due richieste insieme durante un aggiornamento potevano toglierle.
 
 `ai_usage` ha le richieste a Google AI e i loro token (`AiUsage`), una riga per giorno nel fuso del sito e funzione
 (`day` e `feature`, la chiave). Si scrive con `INSERT … ON DUPLICATE KEY UPDATE`, atomico: due richieste insieme non
-perdono niente.
+perdono niente. I token e la mancata risposta di una domanda già contata si aggiungono con un `UPDATE`: MariaDB
+controlla i CHECK anche sulla riga dell'`INSERT` che trova un duplicato.
 
 - **`feature`**: `chatbot`, `chat` (degli Agenti AI, anche da WhatsApp), `alt` (Testi alternativi) o `seo` (Genera di
   SEO) (`bau_feature_chk`, un CHECK con `IN`, come gli altri senza REGEXP).
@@ -757,7 +796,8 @@ perdono niente.
   comprendono i pensieri dei modelli che ragionano. Della chat anche Cerca sul web. Gli embedding non si contano.
 
 I limiti del mese si confrontano con la somma di `requests` dei suoi giorni. Le righe oltre 13 mesi le toglie la
-pulizia giornaliera del core (`barrio_ai_purge`), che la disattivazione del plugin toglie.
+pulizia giornaliera del core (`barrio_ai_purge`), che la disattivazione del plugin toglie. La stessa toglie le
+conversazioni scadute del chatbot e i contatori dei visitatori finiti.
 
 Le opzioni hanno tutte il prefisso `barrio_`, così la disinstallazione con i dati le trova insieme
 alle tabelle, e così i meta degli utenti per sito (`update_user_option()`, `{prefix}barrio_*`); i segreti sono cifrati
@@ -770,11 +810,12 @@ con `Crypto` e la REST non li restituisce.
 | `barrio_google` | No | Il service account, cifrato. Il token d'accesso è un transient cifrato (`barrio_google_token_{md5}`) |
 | `barrio_ai` | No | Modello, regione e istruzioni dell'AI, e il modello degli embedding (Barrio → AI → Impostazioni) |
 | `barrio_ai_limits` | No | I limiti delle richieste del mese per tutto il sito (`AiUsage`, Barrio → AI → Impostazioni): `general`, da 1 a 1.000.000, e uno per funzione, `chatbot`, `chat`, `alt` e `seo`, lo stesso o `null`, che lascia solo il generale; senza scelta generale 2.000, chatbot 1.000, gli altri `null`. Nessun limite sui token, che si contano soltanto |
+| `barrio_rate_{forms o chatbot}_{hash}` | No | Il contatore di un visitatore (`Visitor`), con l'hash del suo IP e mai l'IP: quando finisce la finestra, per un milione, più i tentativi. Un numero solo perché l'`UPDATE` che conta sia atomico: tanti invii insieme non passano il limite. Li toglie la pulizia giornaliera del core |
 | `barrio_smtp`, `barrio_smtp_password` | No | L'SMTP di tutte le email del sito; la password in un'opzione a parte, cifrata |
 | `barrio_launch_skipped` | No | I passaggi saltati della messa online |
 | `barrio_delete_data` | No | Se la disinstallazione elimina i dati: la legge solo `uninstall.php` |
 | `barrio_own_caps` | Sì | I tipi di contenuto con permessi propri (`Roles`, Barrio → Impostazioni → Ruoli): la lista dei nomi, letta da `register_post_type_args` a ogni richiesta. La crea vuota `Roles::boot()`, come `barrio_disabled_modules` |
-| `barrio_frontend` | Sì | Estensione WPGraphQL: indirizzo e token del frontend headless, letti dalle richieste GraphQL e dalla revalidation. La crea vuota l'estensione, come `barrio_disabled_modules` |
+| `barrio_frontend` | Sì | Estensione WPGraphQL: indirizzo e token (cifrato con `Crypto`) del frontend headless, letti dalle richieste GraphQL e dalla revalidation. La crea vuota l'estensione, come `barrio_disabled_modules` |
 | `barrio_frontend_pending` | No | Estensione WPGraphQL: i tag di revalidation che il frontend non ha ricevuto, con l'errore e l'ora dell'ultima chiamata non riuscita. C'è solo finché ne resta qualcuno ([hooks.md](hooks.md#graphql)) |
 | `barrio_migration_*` | Gli stati sì, le mappe no | Estensione di migrazione: lo stato di ogni modulo trattenuto (`held`, `migrated`), le mappe degli ID di popup e banner e la lista dei form migrati ([hooks.md](hooks.md#migrazione-dal-prototipo)) |
 | `barrio_whatsapp` | No | Estensione WhatsApp: l'indirizzo dell'instradatore, l'id e il segreto del sito (cifrato con `Crypto`), il numero da mostrare. La toglie Rimuovi chiave, che scollega il numero del sito |

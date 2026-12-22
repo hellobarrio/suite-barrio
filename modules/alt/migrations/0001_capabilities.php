@@ -9,4 +9,7 @@ return static function (): void {
 			$role->add_cap( 'barrio_generate_alt' );
 		}
 	}
+	// Dalla 1.0.0, per la 0002: qui il modulo è nuovo (anche su chi viene dalla 0.1.0, che non lo aveva), e le immagini
+	// dei contenuti restano come sono. In autoload: la legge il sito.
+	add_option( 'barrio_alt', [ 'in_content' => false ], '', true );
 };

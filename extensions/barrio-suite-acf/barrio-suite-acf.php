@@ -20,13 +20,32 @@ defined( 'ABSPATH' ) || exit;
 
 load_plugin_textdomain( 'barrio-suite-acf', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 
+// Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
+// file: Barrio Suite si carica dopo (ordine alfabetico).
+const BARRIO_ACF_CORE = '0.1.7';
+
+function barrio_acf_core(): bool {
+	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_ACF_CORE, '>=' ) ) {
+		return true;
+	}
+	add_action( 'admin_notices', 'barrio_acf_core_notice' );
+	return false;
+}
+
+function barrio_acf_core_notice(): void {
+	if ( current_user_can( 'manage_options' ) ) {
+		/* translators: 1: name of the extension, 2: version number. */
+		wp_admin_notice( esc_html( sprintf( __( '%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later.', 'barrio-suite-acf' ), 'Barrio Suite ACF', BARRIO_ACF_CORE ) ), [ 'type' => 'error' ] );
+	}
+}
+
 require __DIR__ . '/columns.php';
 require __DIR__ . '/agents.php';
 require __DIR__ . '/chatbot.php';
 add_action(
 	'barrio_columns_loaded',
 	static function (): void {
-		if ( function_exists( 'acf_get_field_groups' ) ) {
+		if ( barrio_acf_core() && function_exists( 'acf_get_field_groups' ) ) {
 			barrio_acf_columns_boot();
 		}
 	}
@@ -34,7 +53,8 @@ add_action(
 add_action(
 	'barrio_agents_loaded',
 	static function (): void {
-		if ( function_exists( 'acf_get_field_groups' ) ) {
+		// ACF 5.11, da cui i campi hanno uno schema per la REST.
+		if ( barrio_acf_core() && function_exists( 'acf_get_field_rest_schema' ) ) {
 			barrio_acf_agents_boot();
 		}
 	}
@@ -42,7 +62,7 @@ add_action(
 add_action(
 	'barrio_chatbot_loaded',
 	static function (): void {
-		if ( function_exists( 'acf_get_field_groups' ) ) {
+		if ( barrio_acf_core() && function_exists( 'acf_get_field_groups' ) ) {
 			barrio_acf_chatbot_boot();
 		}
 	}

@@ -25,6 +25,9 @@ final class AnalyticsTest extends WP_UnitTestCase {
 	// L'errore solo alla prima richiesta.
 	private bool $once = false;
 
+	// La sottocartella della home, nei percorsi di GA.
+	private string $folder = '';
+
 	public static function set_up_before_class(): void {
 		parent::set_up_before_class();
 		openssl_pkey_export( openssl_pkey_new( [ 'private_key_bits' => 2048 ] ), self::$private_key );
@@ -204,6 +207,25 @@ final class AnalyticsTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'IT' ], array_column( $report['countries'], 'name' ) );
 		$this->assertTrue( $report['thresholded'] );
 		$this->assertNotSame( 0, $page );
+	}
+
+	// Con la home in una sottocartella GA dà il percorso intero, sottocartella compresa.
+	public function test_a_site_in_a_folder_has_the_titles_of_its_pages(): void {
+		self::factory()->post->create(
+			[
+				'post_type'  => 'page',
+				'post_title' => 'Camere &amp; suite',
+				'post_name'  => 'camere',
+			]
+		);
+		$this->set_permalink_structure( '/%postname%/' );
+		update_option( 'home', 'http://example.org/blog' );
+		$this->folder = '/blog';
+
+		$pages = (array) $this->report( '7', [], 'lists' )->get_data()['pages'];
+
+		$this->assertSame( [ 'Camere & suite', '/blog/vecchia-pagina/', 'Home page' ], array_column( $pages, 'name' ), 'As text: WordPress saves the titles with the entities.' );
+		$this->assertSame( 'https://www.hotel-lago.it/blog/camere/', $pages[0]['url'] ?? null );
 	}
 
 	public function test_weeks_and_months_start_on_monday_and_on_the_first(): void {
@@ -497,7 +519,7 @@ final class AnalyticsTest extends WP_UnitTestCase {
 					$row( [ current_datetime()->modify( '-4 days' )->format( 'Ymd' ) ], [ '40', '15' ] ),
 					$row( [ current_datetime()->modify( '-3 days' )->format( 'Ymd' ) ], [ '30', '12' ] ),
 				],
-				[ 'hostName', 'pagePath' ] => [ $row( [ 'www.hotel-lago.it', '/camere/' ], [ '80' ] ), $row( [ '(not set)', '/vecchia-pagina/' ], [ '20' ] ), $row( [ 'www.hotel-lago.it', '/' ], [ '10' ] ) ],
+				[ 'hostName', 'pagePath' ] => [ $row( [ 'www.hotel-lago.it', $this->folder . '/camere/' ], [ '80' ] ), $row( [ '(not set)', $this->folder . '/vecchia-pagina/' ], [ '20' ] ), $row( [ 'www.hotel-lago.it', $this->folder . '/' ], [ '10' ] ) ],
 				[ 'sessionDefaultChannelGroup' ] => [ $row( [ 'Organic Search' ], [ '90' ] ), $row( [ 'Direct' ], [ '40' ] ) ],
 				[ 'sessionSource' ] => [ $row( [ 'google' ], [ '85' ] ), $row( [ '(direct)' ], [ '40' ] ) ],
 				[ 'newVsReturning' ] => [ $row( [ 'new' ], [ '90' ] ), $row( [ 'returning' ], [ '30' ] ) ],

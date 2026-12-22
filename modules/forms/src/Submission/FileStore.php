@@ -2,6 +2,7 @@
 
 namespace BarrioSuite\Forms\Submission;
 
+use BarrioSuite\Database\Db;
 use BarrioSuite\Folder;
 use BarrioSuite\Forms\Model\Field;
 use RuntimeException;
@@ -44,7 +45,7 @@ final class FileStore {
 		$name    = mb_substr( sanitize_file_name( wp_basename( $upload['name'] ) ), -255 );
 		$checked = wp_check_filetype_and_ext( $upload['tmp_name'], $name );
 		$name    = mb_substr( $checked['proper_filename'] ?: $name, -255 );
-		if ( ! $checked['type'] || ! in_array( strtolower( (string) $checked['ext'] ), self::extensions( $field ), true ) ) {
+		if ( ! $checked['type'] || ! in_array( strtolower( (string) $checked['ext'] ), self::accepted( $field ), true ) ) {
 			return sprintf(
 				/* translators: %s: allowed file extensions, for example "PDF, DOCX". */
 				__( 'This file type is not allowed. Accepted formats: %s.', 'barrio-suite' ),
@@ -81,16 +82,47 @@ final class FileStore {
 		}
 	}
 
+	// Ogni giorno: i file senza registrazione, rimasti quando PHP si ferma tra store() e il salvataggio. Quelli di
+	// oggi possono essere di un invio in corso.
+	public static function sweep(): void {
+		global $wpdb;
+		$dir = self::dir();
+		foreach ( glob( "{$dir}/[0-9][0-9][0-9][0-9]/[0-9][0-9]", GLOB_ONLYDIR | GLOB_NOSORT ) ?: [] as $month ) {
+			$files = array_map( static fn( string $file ): string => substr( $file, strlen( $dir ) + 1 ), glob( "{$month}/*", GLOB_NOSORT ) ?: [] );
+			foreach ( array_chunk( preg_grep( '#^\d{4}/\d{2}/[0-9a-f]{32}\z#', $files ) ?: [], 500 ) as $paths ) {
+				// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- un %s per ogni percorso.
+				$used = Db::col( $wpdb->prepare( 'SELECT stored_path FROM %i WHERE stored_path IN (' . implode( ', ', array_fill( 0, count( $paths ), '%s' ) ) . ')', Db::table( 'entry_files' ), ...$paths ) );
+				foreach ( array_diff( $paths, $used ) as $path ) {
+					if ( (int) filemtime( "{$dir}/{$path}" ) < time() - DAY_IN_SECONDS ) {
+						wp_delete_file( "{$dir}/{$path}" );
+					}
+				}
+			}
+		}
+	}
+
 	/** @return list<string> Le estensioni ammesse dal campo e da allowed(). */
 	public static function extensions( Field $field ): array {
 		return array_values( array_intersect( (array) ( $field->config['extensions'] ?? [] ), self::allowed() ) );
 	}
 
+	/** @return list<string> extensions(), poi le altre degli stessi tipi: una foto jpg si può chiamare anche .jpeg. */
+	public static function accepted( Field $field ): array {
+		$chosen = self::extensions( $field );
+		$types  = array_filter( self::types(), static fn( array $extensions ): bool => (bool) array_intersect( $extensions, $chosen ) );
+		return array_values( array_unique( array_merge( $chosen, ...$types ) ) );
+	}
+
 	/** @return list<string> Quelle che WordPress ammette, senza archivi e codice: un archivio può contenere script. */
 	public static function allowed(): array {
+		return array_merge( ...self::types() );
+	}
+
+	/** @return list<list<string>> Le estensioni di allowed(), insieme quelle dello stesso tipo di file. */
+	private static function types(): array {
 		$refused = array_merge( wp_get_ext_types()['archive'], wp_get_ext_types()['code'] );
-		$types   = array_filter( array_keys( get_allowed_mime_types() ), static fn( string $exts ): bool => ! array_intersect( explode( '|', $exts ), $refused ) );
-		return explode( '|', implode( '|', $types ) );
+		$types   = array_map( static fn( string $extensions ): array => explode( '|', $extensions ), array_keys( get_allowed_mime_types() ) );
+		return array_values( array_filter( $types, static fn( array $extensions ): bool => ! array_intersect( $extensions, $refused ) ) );
 	}
 
 	// In byte: il limite del campo, se c'è, entro quello del server.

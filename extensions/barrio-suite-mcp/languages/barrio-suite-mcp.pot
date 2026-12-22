@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-03T11:28:38+00:00\n"
+"POT-Creation-Date: 2026-12-22T14:39:58+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite-mcp\n"
@@ -27,4 +27,10 @@ msgstr ""
 #. Author of the plugin
 #: barrio-suite-mcp.php
 msgid "Hellobarrio"
+msgstr ""
+
+#. translators: 1: name of the extension, 2: version number.
+#: barrio-suite-mcp.php:49
+#, php-format
+msgid "%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later."
 msgstr ""

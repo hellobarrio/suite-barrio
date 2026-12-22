@@ -52,7 +52,7 @@ jobs:
           ignore-codes: ${{ github.ref_name != 'wordpress' && github.base_ref != 'wordpress' && 'plugin_updater_detected' || '' }}
 
   test:
-    name: test (${{ matrix.db }}, PHP ${{ matrix.php }}, ${{ matrix.wp }}${{ matrix.plugins && ', WPGraphQL, MCP Adapter, ACF' || '' }}${{ matrix.multisite && ', multisite' || '' }})
+    name: test (${{ matrix.db }}, PHP ${{ matrix.php }}, ${{ matrix.wp }}${{ matrix.plugins && ', WPGraphQL, MCP Adapter, ACF' || '' }}${{ matrix.shop && ', Gutenberg, WooCommerce' || '' }}${{ matrix.multisite && ', multisite' || '' }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -65,13 +65,15 @@ jobs:
         # Il nome dell'archivio su wordpress.org.
         wp: ['latest']
         multisite: [false]
-        # Una combinazione in più ciascuno: il WordPress minimo, PHP 8.4 con i plugin, il PHP più recente e una rete
-        # di siti.
+        # Una combinazione in più ciascuno: il WordPress minimo, PHP 8.4 con i plugin, il PHP più recente, una rete di
+        # siti, e Gutenberg con WooCommerce, che cambiano ciò che i filtri di WordPress passano (il PHP è diverso
+        # apposta: una riga uguale a una combinazione di sopra la modificherebbe invece di aggiungersi).
         include:
           - { db: 'mariadb:10.5', plugins: false, php: '8.2', wp: 'wordpress-6.9', multisite: false }
           - { db: 'mysql:8.0', plugins: true, php: '8.4', wp: 'latest', multisite: false }
           - { db: 'mysql:8.0', plugins: false, php: '8.5', wp: 'latest', multisite: false }
           - { db: 'mysql:8.0', plugins: false, php: '8.2', wp: 'latest', multisite: true }
+          - { db: 'mariadb:10.5', plugins: false, php: '8.3', wp: 'latest', multisite: false, shop: true }
     services:
       db:
         image: ${{ matrix.db }}
@@ -99,6 +101,7 @@ jobs:
       WP_GRAPHQL: ${{ matrix.plugins && '1' || '' }}
       WP_MCP: ${{ matrix.plugins && '1' || '' }}
       WP_ACF: ${{ matrix.plugins && 'advanced-custom-fields/acf.php' || '' }}
+      WP_WOOCOMMERCE: ${{ matrix.shop && '1' || '' }}
       WP_MULTISITE: ${{ matrix.multisite && '1' || '' }}
       MAILPIT: 127.0.0.1
     steps:
@@ -120,11 +123,11 @@ jobs:
         run: |
           mkdir -p "$WP_CORE_DIR"
           curl -sSfL https://wordpress.org/${{ matrix.wp }}.tar.gz | tar xz --strip-components=1 -C "$WP_CORE_DIR"
-      - name: Download WPGraphQL, MCP Adapter and ACF
-        if: matrix.plugins
+      - name: Download the other plugins
+        if: matrix.plugins || matrix.shop
         run: |
-          for plugin in wp-graphql mcp-adapter advanced-custom-fields; do
-            curl -sSfL -o "/tmp/$plugin.zip" "$(curl -sSf "https://api.wordpress.org/plugins/info/1.0/$plugin.json" | jq -r .download_link)"
+          for plugin in ${{ matrix.plugins && 'wp-graphql mcp-adapter advanced-custom-fields' || 'gutenberg woocommerce' }}; do
+            curl -sSfL --retry 3 -o "/tmp/$plugin.zip" "$(curl -sSf "https://api.wordpress.org/plugins/info/1.0/$plugin.json" | jq -r .download_link)"
             unzip -q "/tmp/$plugin.zip" -d "$WP_CORE_DIR/wp-content/plugins"
           done
       # Nella cartella dei plugin, come in un sito: ExtensionsTest cerca Barrio Suite tra i plugin installati.
@@ -134,3 +137,39 @@ jobs:
       # L'instradatore WhatsApp con i suoi test, senza Barrio Suite caricato.
       - run: vendor/bin/phpunit -c whatsapp-router/phpunit.xml.dist
         working-directory: ${{ env.WP_CORE_DIR }}/wp-content/plugins/barrio-suite
+
+  # Dalle versioni pubblicate allo zip di adesso, con dati in ogni modulo: niente si deve perdere.
+  upgrade:
+    name: upgrade from ${{ matrix.from }} (${{ matrix.db }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ['0.1.0', '0.1.7']
+        db: ['mysql:8.0', 'mariadb:10.5']
+    services:
+      db:
+        image: ${{ matrix.db }}
+        env:
+          MYSQL_ROOT_PASSWORD: password
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ppassword"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      WORDPRESS_DB_HOST: 127.0.0.1:3306
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli, zip
+          tools: wp-cli
+          coverage: none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run zip
+      - run: tests/upgrade.sh ${{ matrix.from }} barrio-suite.zip

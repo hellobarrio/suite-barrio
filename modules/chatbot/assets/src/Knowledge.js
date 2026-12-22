@@ -1,6 +1,6 @@
 // La scheda Conoscenza di Barrio → AI → Chatbot: le fonti (contenuti del sito, documenti, documenti collegati, testi)
-// con GET /chatbot/sources, documenti e testi in una modale, e sotto i tipi di contenuto, Orari, Dati aziendali e
-// documenti collegati, che si salvano subito come Accendi e Spegni delle fonti.
+// con GET /chatbot/sources, documenti e testi in una modale, e sotto i tipi di contenuto, Orari, Dati aziendali,
+// documenti collegati e campi di ACF, che si salvano subito come Accendi e Spegni delle fonti.
 import apiFetch from '@wordpress/api-fetch';
 import { getSettings, gmdateI18n } from '@wordpress/date';
 import { useEffect, useId, useRef, useState } from '@wordpress/element';
@@ -11,6 +11,7 @@ import {
 	localQuery,
 } from '../../../../assets/src/admin/query.js';
 import {
+	AI_SETUP,
 	AllNone,
 	Buttons,
 	CancelButton,
@@ -37,7 +38,8 @@ import {
 } from '../../../../assets/src/admin/ui.js';
 
 const PATH = '/barrio/v1/chatbot/sources';
-const { languages, contentTypes } = window.barrioAdmin;
+// chatbotAcf: l'estensione ACF, con ACF attivo.
+const { languages, contentTypes, chatbotAcf } = window.barrioAdmin;
 const others = languages.slice( 1 );
 
 const TYPES = {
@@ -46,6 +48,15 @@ const TYPES = {
 	link: __( 'Linked documents', 'barrio-suite' ),
 	text: __( 'Texts', 'barrio-suite' ),
 };
+
+// Oltre, la ricerca di ogni domanda dura secondi (SourceRepository::closest()).
+const MANY_PIECES = 20000;
+
+// Fino a tante fonti l'elenco si ricarica a ogni passo dell'indicizzazione; oltre, che pesa di più, una volta al minuto.
+const FEW_SOURCES = 500;
+
+const number = ( value ) =>
+	value.toLocaleString( document.documentElement.lang || undefined );
 
 // Lo stato di una riga: spenta, poi quello dell'indicizzazione (Knowledge::row()).
 const STATUS = {
@@ -450,7 +461,7 @@ function SiteCard( { data, saving, onChange } ) {
 			icon="admin-site-alt3"
 			title={ __( 'From the site', 'barrio-suite' ) }
 			description={ __(
-				'Only the published contents without a password. Opening hours and company details go with every question, read at that moment.',
+				'Only the published contents without a password. Turn off the ones a plugin keeps for members only: the chatbot does not know it, and would answer everyone with them. Opening hours and company details go with every question, read at that moment.',
 				'barrio-suite'
 			) }
 		>
@@ -478,6 +489,17 @@ function SiteCard( { data, saving, onChange } ) {
 					checked={ settings.linked }
 					onChange={ ( linked ) => onChange( { linked } ) }
 				/>
+				{ chatbotAcf && (
+					<Toggle
+						label={ __( 'ACF fields', 'barrio-suite' ) }
+						help={ __(
+							'The fields of Advanced Custom Fields of these contents, and with Linked documents on their files too: also the ones the theme does not show, such as internal notes, which the chatbot would tell the visitors.',
+							'barrio-suite'
+						) }
+						checked={ settings.acf }
+						onChange={ ( acf ) => onChange( { acf } ) }
+					/>
+				) }
 				<Details
 					title={ __( 'Content types', 'barrio-suite' ) }
 					actions={
@@ -543,10 +565,20 @@ const asked = () => {
 
 export function ChatbotKnowledge() {
 	const [ rows, setRows ] = useState( null );
+	const [ progress, setProgress ] = useState( null );
+	const [ offline, setOffline ] = useState( null );
 	const [ data, setData ] = useState( null );
 	const [ query, setQuery ] = useState( INITIAL );
 	const [ notice, setNotice ] = useState( null );
 	const [ dialog, setDialog ] = useState( asked );
+	// Aperta dall'indirizzo, alla chiusura non ha un bottone a cui ridare il fuoco: va ad Aggiungi fonte.
+	const fromUrl = useRef( !! dialog );
+	useEffect( () => {
+		if ( ! dialog && fromUrl.current ) {
+			fromUrl.current = false;
+			document.querySelector( '.barrio-bar__end .is-primary' )?.focus();
+		}
+	}, [ dialog ] );
 	const [ saving, setSaving ] = useState( false );
 
 	const fail = ( error ) =>
@@ -554,11 +586,33 @@ export function ChatbotKnowledge() {
 	// Senza return: un effetto non deve restituire la Promise. Vale l'ultima richiesta: una del polling partita prima
 	// di un'azione non rimette lo stato di prima.
 	const latest = useRef( 0 );
+	// Lo stato dell'ultimo elenco caricato, quando, e tra quanto si chiede di nuovo.
+	const poll = useRef( { state: '', at: 0, delay: 5000 } );
+	const slower = () => Math.min( poll.current.delay * 2, 60000 );
+	const stateNow = ( { pending, page } ) => `${ pending }:${ page }`;
+	// Un errore di rete non ferma il giro: si riprova, sempre più di rado, e quando passa l'elenco si ricarica.
+	const retry = ( error ) => {
+		poll.current.delay = slower();
+		setOffline( { status: 'error', message: errorMessage( error ) } );
+	};
 	const load = () => {
 		const call = ++latest.current;
-		apiFetch( { path: PATH } )
-			.then( ( next ) => call === latest.current && setRows( next ) )
-			.catch( fail );
+		Promise.all(
+			[ PATH, `${ PATH }/status` ].map( ( path ) => apiFetch( { path } ) )
+		)
+			.then( ( [ list, next ] ) => {
+				if ( call === latest.current ) {
+					poll.current = {
+						state: stateNow( next ),
+						at: Date.now(),
+						delay: 5000,
+					};
+					setOffline( null );
+					setRows( list );
+					setProgress( next );
+				}
+			} )
+			.catch( retry );
 	};
 	useEffect( () => {
 		load();
@@ -567,31 +621,51 @@ export function ChatbotKnowledge() {
 			.catch( fail );
 	}, [] ); // eslint-disable-line react-hooks/exhaustive-deps -- una volta, all'apertura.
 
-	const waiting = ( rows ?? [] ).filter(
-		( row ) => 'pending' === stateOf( row )
-	);
-	const pending = waiting.length;
-	// Finché ne restano, l'elenco si ricarica: ogni richiesta fa anche ripartire WP-Cron. Se niente avanza, come con
-	// Google in errore, sempre più di rado: ogni giro rimanderebbe a Google anche il documento in coda.
-	const poll = useRef( { state: '', delay: 5000 } );
+	// Finché restano fonti da indicizzare si chiede solo lo stato, che fa anche ripartire WP-Cron, e l'elenco si ricarica
+	// quando cambia. Se niente avanza, come con Google in errore, sempre più di rado: ogni giro rimanderebbe a Google
+	// anche il documento in coda.
+	const check = () => {
+		const call = latest.current;
+		apiFetch( { path: `${ PATH }/status` } )
+			.then( ( next ) => {
+				if ( call !== latest.current ) {
+					return;
+				}
+				const moved = stateNow( next ) !== poll.current.state;
+				if (
+					offline ||
+					( moved &&
+						( ! next.pending ||
+							rows.length <= FEW_SOURCES ||
+							Date.now() - poll.current.at > 60000 ) )
+				) {
+					load();
+					return;
+				}
+				poll.current.delay = moved ? 5000 : slower();
+				setProgress( next );
+			} )
+			.catch( retry );
+	};
 	useEffect( () => {
-		if ( pending ) {
-			const state = waiting
-				.map( ( row ) => `${ row.id }:${ row.page }` )
-				.join();
-			const delay =
-				state === poll.current.state
-					? Math.min( poll.current.delay * 2, 60000 )
-					: 5000;
-			poll.current = { state, delay };
-			const timer = setTimeout( load, delay );
+		if ( progress?.pending || offline ) {
+			const timer = setTimeout( check, poll.current.delay );
 			return () => clearTimeout( timer );
 		}
-	}, [ rows ] ); // eslint-disable-line react-hooks/exhaustive-deps -- load è la stessa a ogni render.
+	}, [ progress, offline ] ); // eslint-disable-line react-hooks/exhaustive-deps -- check legge questi e rows, che cambia con loro.
 
 	if ( ! rows || ! data ) {
-		return notice ? <Notice notice={ notice } /> : <Loading />;
+		return notice || offline ? (
+			<Notice notice={ notice ?? offline } />
+		) : (
+			<Loading />
+		);
 	}
+	const { pending, waiting } = progress;
+	const pieces = rows.reduce(
+		( sum, row ) => sum + ( row.is_enabled ? row.chunks : 0 ),
+		0
+	);
 
 	const act = ( request, message ) => {
 		setNotice( null );
@@ -766,7 +840,7 @@ export function ChatbotKnowledge() {
 					className={ `barrio-badge ${ STATUS[ row.state ][ 1 ] }` }
 					title={ row.error ?? undefined }
 				>
-					{ 'pending' === row.state && row.page
+					{ 'pending' === row.state && row.page > 1
 						? sprintf(
 								/* translators: %d: page of a document that Google AI is reading. */
 								__( 'Reading, page %d', 'barrio-suite' ),
@@ -860,10 +934,7 @@ export function ChatbotKnowledge() {
 				<Notice
 					notice={ {
 						status: 'info',
-						message: __(
-							'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.',
-							'barrio-suite'
-						),
+						message: AI_SETUP,
 					} }
 				/>
 			) }
@@ -900,6 +971,51 @@ export function ChatbotKnowledge() {
 					} }
 				/>
 			) }
+			{ pending > 0 && progress.late && (
+				<Notice
+					notice={ {
+						status: 'warning',
+						message: __(
+							'WP-Cron has not started for over an hour, and the knowledge waits for it: check on the server that wp-cron.php runs, by itself or as a scheduled task.',
+							'barrio-suite'
+						),
+					} }
+				/>
+			) }
+			{ waiting > 0 && (
+				<Notice
+					notice={ {
+						status: 'info',
+						message: sprintf(
+							/* translators: %d: number of documents. */
+							_n(
+								'%d document waits to be read. Google AI reads the linked documents only with the chatbot on and a content turned on that links them, and none once the AI requests of the month are used up.',
+								'%d documents wait to be read. Google AI reads the linked documents only with the chatbot on and a content turned on that links them, and none once the AI requests of the month are used up.',
+								waiting,
+								'barrio-suite'
+							),
+							waiting
+						),
+					} }
+				/>
+			) }
+			{ pieces > MANY_PIECES && (
+				<Notice
+					notice={ {
+						status: 'warning',
+						message: sprintf(
+							/* translators: 1: number of pieces of text, 2: the number over which the answers slow down. */
+							__(
+								'The knowledge has %1$s pieces: over %2$s every question takes seconds of the server before Google answers. Turn off the contents the visitors do not ask about.',
+								'barrio-suite'
+							),
+							number( pieces ),
+							number( MANY_PIECES )
+						),
+					} }
+				/>
+			) }
+			<Notice notice={ offline } />
 			<Notice notice={ notice } onClose={ () => setNotice( null ) } />
 			<Table
 				columns={ columns }

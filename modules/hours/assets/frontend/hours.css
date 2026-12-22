@@ -90,3 +90,20 @@
 .barrio-hours__special th span {
 	white-space: nowrap;
 }
+
+/*
+ * "Google Maps" sotto gli orari di Google, come lo vogliono le regole di
+ * Places: carattere, peso e misure. Il colore è quello del testo del tema:
+ * quelli di Google non si leggerebbero su uno sfondo scuro.
+ */
+.barrio-hours__google > * {
+	margin-block: 0;
+}
+
+.barrio-hours__google > .barrio-hours__source {
+	margin-top: 0.5em;
+	font: 400 0.875rem/1.4 Roboto, Arial, sans-serif;
+	letter-spacing: normal;
+	text-transform: none;
+	white-space: nowrap;
+}

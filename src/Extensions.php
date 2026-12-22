@@ -23,7 +23,9 @@ use WP_REST_Response;
  *   altri plugin: ognuno ha l'header "Update URI: {REPO}" e qui si risponde al filtro di WordPress
  *   per quell'host (update_plugins_github.com).
  *
- * @phpstan-type Item array{name: string, description: string, version: string, requires: string, requires_php: string}
+ * tested e changelog, le novità della versione dal readme, mancano nei cataloghi fino alla 0.1.7.
+ *
+ * @phpstan-type Item array{name: string, description: string, version: string, requires: string, requires_php: string, tested?: string, changelog?: string}
  */
 final class Extensions {
 
@@ -45,10 +47,12 @@ final class Extensions {
 		register_deactivation_hook( dirname( __DIR__ ) . '/barrio-suite.php', [ self::class, 'deactivate' ] );
 		add_filter( 'barrio_launch_steps', [ self::class, 'launch_steps' ] );
 		add_filter( 'update_plugins_github.com', [ self::class, 'update' ], 10, 3 );
+		add_filter( 'plugins_api', [ self::class, 'details' ], 10, 3 );
 		add_action( 'rest_api_init', [ self::class, 'register' ] );
 		add_action( 'init', [ self::class, 'schedule' ] );
 		add_action( self::NIGHTLY, [ self::class, 'nightly' ] );
 		add_filter( 'auto_update_plugin', [ self::class, 'at_night' ], 10, 2 );
+		add_filter( 'barrio_admin_data', static fn( array $data ): array => $data + [ 'canActivatePlugins' => current_user_can( 'activate_plugins' ) ] );
 	}
 
 	public static function deactivate(): void {
@@ -117,7 +121,8 @@ final class Extensions {
 
 	/**
 	 * Per WordPress, quando controlla gli aggiornamenti: la versione nel catalogo di un nostro plugin, con il logo
-	 * che Bacheca → Aggiornamenti gli mette accanto. Il confronto con quella installata lo fa WordPress.
+	 * che Bacheca → Aggiornamenti gli mette accanto. Il confronto con quella installata lo fa WordPress. Una copia di
+	 * sviluppo non ne ha.
 	 *
 	 * @param array<string, mixed>|false $update
 	 * @param array<string, string>      $plugin_data
@@ -126,15 +131,64 @@ final class Extensions {
 	public static function update( mixed $update, array $plugin_data, string $plugin_file ): mixed {
 		$catalog = self::REPO === ( $plugin_data['UpdateURI'] ?? '' ) ? self::catalog() : [];
 		$item    = is_array( $catalog ) ? $catalog[ dirname( $plugin_file ) ] ?? null : null;
-		return null === $item ? $update : [
+		return null === $item || self::is_checkout( dirname( $plugin_file ) ) ? $update : [
 			'slug'         => dirname( $plugin_file ),
 			'version'      => $item['version'],
 			'package'      => self::DOWNLOAD . dirname( $plugin_file ) . '.zip',
 			'url'          => self::REPO,
 			'requires'     => $item['requires'],
 			'requires_php' => $item['requires_php'],
+			'tested'       => self::tested( $item ),
 			'icons'        => [ 'svg' => plugins_url( 'assets/icon.svg', __DIR__ ) ],
 		];
+	}
+
+	/**
+	 * "Visualizza i dettagli" di un nostro plugin, che WordPress cercherebbe su WordPress.org: le novità della versione
+	 * del catalogo e il link alla release.
+	 */
+	public static function details( mixed $result, string $action, object $args ): mixed {
+		$slug = 'plugin_information' === $action ? (string) ( $args->slug ?? '' ) : '';
+		if ( ! str_starts_with( $slug, 'barrio-suite' ) ) {
+			return $result;
+		}
+		$catalog = self::catalog();
+		if ( $catalog instanceof WP_Error ) {
+			return $catalog;
+		}
+		$item = $catalog[ $slug ] ?? null;
+		if ( null === $item ) {
+			return $result;
+		}
+		$release = self::REPO . '/releases/latest';
+		// Le voci del readme: "* " e il testo, con il codice tra apici inversi.
+		$changes = preg_replace( [ '/^\* (.+)$/m', '/`([^`]+)`/', '/\n/' ], [ '<li>$1</li>', '<code>$1</code>', '' ], esc_html( $item['changelog'] ?? '' ) );
+		return (object) [
+			'name'          => $item['name'],
+			'slug'          => $slug,
+			'version'       => $item['version'],
+			'author'        => 'Hellobarrio',
+			'homepage'      => $release,
+			'requires'      => $item['requires'],
+			'requires_php'  => $item['requires_php'],
+			'tested'        => self::tested( $item ),
+			'download_link' => self::DOWNLOAD . "{$slug}.zip",
+			'sections'      => [
+				'changelog' => ( $changes ? "<ul>{$changes}</ul>" : '' ) . sprintf( '<p><a href="%s">%s</a></p>', esc_url( $release ), esc_html__( 'What is new in this release, on GitHub', 'barrio-suite' ) ),
+			],
+		];
+	}
+
+	/**
+	 * La versione di WordPress con cui è provato: 7.2 vale anche per la 7.2.3, come su WordPress.org, o Bacheca →
+	 * Aggiornamenti direbbe "non verificata" a ogni versione minore.
+	 *
+	 * @param Item $item
+	 */
+	private static function tested( array $item ): string {
+		$tested  = $item['tested'] ?? '';
+		$current = (string) preg_replace( '/-.*/', '', wp_get_wp_version() );
+		return '' !== $tested && str_starts_with( "{$current}.", "{$tested}." ) ? $current : $tested;
 	}
 
 	public static function register(): void {
@@ -210,7 +264,8 @@ final class Extensions {
 			$list[] = [
 				'slug'        => $slug,
 				'name'        => ( $local['Name'] ?? '' ) ?: $items[ $slug ]['name'] ?? $slug,
-				'description' => ( $local['Description'] ?? '' ) ?: $items[ $slug ]['description'] ?? '',
+				// Tradotta, come in Plugin: get_plugins() non lo fa.
+				'description' => ( $local ? get_plugin_data( WP_PLUGIN_DIR . "/{$local['file']}", false )['Description'] : '' ) ?: $items[ $slug ]['description'] ?? '',
 				// L'ultima versione pubblicata e quella installata (null = non c'è).
 				'version'     => $items[ $slug ]['version'] ?? null,
 				'installed'   => $local['Version'] ?? null,
@@ -232,6 +287,7 @@ final class Extensions {
 				'can_delete'      => current_user_can( 'delete_plugins' ),
 				'auto_update'     => self::auto_update(),
 				'can_auto_update' => self::can_auto_update(),
+				'auto_update_off' => self::runs_at_night() ? null : __( 'In a network of sites Barrio Suite updates by itself only if it is active on the main site, or on the whole network.', 'barrio-suite' ),
 				'upload_url'      => network_admin_url( 'plugin-install.php?tab=upload' ),
 			]
 		);
@@ -267,7 +323,7 @@ final class Extensions {
 			}
 		} elseif ( 'update' === $action && self::is_checkout( $slug ) ) {
 			$error = new WP_Error( 'barrio_checkout', __( 'This is a development copy with git: update it with git.', 'barrio-suite' ), [ 'status' => 409 ] );
-		} elseif ( 'update' === $action && null !== $local && null !== $item ) {
+		} elseif ( 'update' === $action && null !== $local && null !== $item && version_compare( $item['version'], $local['Version'], '>' ) ) {
 			$error = self::upgrade( $local['file'], $item );
 		} elseif ( 'activate' === $action && null !== $local ) {
 			$error = activate_plugin( $local['file'] );
@@ -291,7 +347,7 @@ final class Extensions {
 	 * link in Plugin): attivi per Barrio Suite e tutte le estensioni insieme, e si leggono da Barrio Suite.
 	 */
 	public static function auto_update(): bool {
-		return in_array( plugin_basename( dirname( __DIR__ ) . '/barrio-suite.php' ), (array) get_site_option( 'auto_update_plugins', [] ), true );
+		return self::runs_at_night() && in_array( plugin_basename( dirname( __DIR__ ) . '/barrio-suite.php' ), (array) get_site_option( 'auto_update_plugins', [] ), true );
 	}
 
 	private static function set_auto_update( bool $on ): void {
@@ -303,12 +359,25 @@ final class Extensions {
 	// Spenti da AUTOMATIC_UPDATER_DISABLED o da un filtro, o senza update_plugins (DISALLOW_FILE_MODS).
 	public static function can_auto_update(): bool {
 		require_once ABSPATH . 'wp-admin/includes/update.php';
-		return current_user_can( 'update_plugins' ) && wp_is_auto_update_enabled_for_type( 'plugin' );
+		return self::runs_at_night() && current_user_can( 'update_plugins' ) && wp_is_auto_update_enabled_for_type( 'plugin' );
 	}
 
-	// Una copia di sviluppo non si sovrascrive con lo zip: si perderebbe il lavoro non pubblicato.
+	// Se nightly() può partire: WordPress aggiorna da solo soltanto dal sito principale della rete, e lì Barrio Suite
+	// deve essere attivo.
+	private static function runs_at_night(): bool {
+		if ( ! is_multisite() ) {
+			return true;
+		}
+		$suite   = plugin_basename( dirname( __DIR__ ) . '/barrio-suite.php' );
+		$network = get_main_network_id();
+		return isset( ( (array) get_network_option( $network, 'active_sitewide_plugins', [] ) )[ $suite ] )
+			|| in_array( $suite, (array) get_blog_option( get_main_site_id( $network ), 'active_plugins', [] ), true );
+	}
+
+	// Una copia di sviluppo non si sovrascrive con lo zip: si perderebbe il lavoro non pubblicato. In un worktree .git è
+	// un file.
 	private static function is_checkout( string $slug ): bool {
-		return is_dir( WP_PLUGIN_DIR . "/{$slug}/.git" );
+		return file_exists( WP_PLUGIN_DIR . "/{$slug}/.git" );
 	}
 
 	/** @return array<string, Item>|WP_Error Per slug, cioè la cartella del plugin. */

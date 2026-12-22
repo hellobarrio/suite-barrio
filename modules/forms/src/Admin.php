@@ -2,6 +2,8 @@
 
 namespace BarrioSuite\Forms;
 
+use BarrioSuite\Forms\Submission\Submission;
+
 /**
  * La pagina Form nel menu di Barrio (src/Admin.php), con le schede Form (elenco e builder),
  * Registrazioni, che basta agli editor, e Impostazioni, e i dati che le servono nel JavaScript.
@@ -15,6 +17,30 @@ final class Admin {
 		if ( $hook ) {
 			// Il logo delle email (Impostazioni) si sceglie dalla libreria dei media.
 			add_action( "load-{$hook}", 'wp_enqueue_media' );
+		}
+	}
+
+	// Ciò che smette di funzionare senza che nessuno se ne accorga, come l'SMTP (Mail\Smtp::notice()): ogni avviso se ne
+	// va quando la cosa torna a funzionare.
+	public static function notices(): void {
+		if ( ! current_user_can( 'manage_options' ) || ! \BarrioSuite\Admin::notices_here() ) {
+			return;
+		}
+		$notices = [];
+		if ( get_transient( Submission::PROXY ) ) {
+			$notices[] = __( 'This site is behind Cloudflare, but the server does not restore the IP address of the visitors: the limit that protects the forms from spam cannot tell them apart, and can stop all of them. Ask your hosting provider to restore it (mod_remoteip on Apache, the real_ip module on Nginx).', 'barrio-suite' );
+		}
+		$error = get_transient( Privacy::ERROR );
+		if ( false !== $error ) {
+			/* translators: %s: error message, for example "Could not delete /path/to/file." */
+			$notices[] = sprintf( __( 'Some form entries past their retention time could not be deleted: %s Check the permissions of that folder with your hosting provider.', 'barrio-suite' ), $error );
+		}
+		foreach ( Integrations::errors() as $label => $message ) {
+			/* translators: 1: integration name, for example Mailchimp; 2: error message. */
+			$notices[] = sprintf( __( 'The last form entry could not be sent to %1$s: %2$s Check it in Barrio → Forms: the settings of the integration, and those of the form.', 'barrio-suite' ), $label, rtrim( $message, '.' ) . '.' );
+		}
+		foreach ( $notices as $notice ) {
+			wp_admin_notice( esc_html( $notice ), [ 'type' => 'error' ] );
 		}
 	}
 

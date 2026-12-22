@@ -7,9 +7,8 @@ use BarrioSuite\Forms\Submission\FileStore;
 defined( 'ABSPATH' ) || exit;
 
 // I file inviati passano da uploads/barrio-forms-private alla cartella con lo slug del plugin (FileStore::dir()), uno
-// per uno: archivi e codice, ammessi dalle versioni prima, si eliminano con il resto della cartella vecchia. Le loro
-// righe restano, e scaricarli dà File non trovato. Si guarda la lista dei rifiutati, non quella degli ammessi: qui il
-// tema non è ancora caricato, e un tipo aggiunto da lui (upload_mimes) sembrerebbe non ammesso.
+// per uno, anche archivi e codice che le versioni prima ammettevano: hanno un nome casuale senza estensione, in una
+// cartella protetta. Con la cartella vecchia va via solo ciò che non è di nessuna registrazione.
 return static function (): void {
 	global $wpdb;
 	$old = wp_upload_dir( null, false )['basedir'] . '/barrio-forms-private';
@@ -17,11 +16,10 @@ return static function (): void {
 		return;
 	}
 	Folder::protect( FileStore::dir() );
-	$refused = array_merge( wp_get_ext_types()['archive'], wp_get_ext_types()['code'] );
-	foreach ( Db::rows( $wpdb->prepare( 'SELECT stored_path, original_name FROM %i', Db::table( 'entry_files' ) ) ) as $file ) {
-		$from = "{$old}/{$file['stored_path']}";
-		$to   = FileStore::dir() . "/{$file['stored_path']}";
-		if ( ! is_file( $from ) || in_array( strtolower( pathinfo( (string) $file['original_name'], PATHINFO_EXTENSION ) ), $refused, true ) ) {
+	foreach ( Db::col( $wpdb->prepare( 'SELECT stored_path FROM %i', Db::table( 'entry_files' ) ) ) as $file ) {
+		$from = "{$old}/{$file}";
+		$to   = FileStore::dir() . "/{$file}";
+		if ( ! is_file( $from ) ) {
 			continue;
 		}
 		if ( ! wp_mkdir_p( dirname( $to ) ) || ! rename( $from, $to ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- nella stessa cartella uploads, senza credenziali FTP.

@@ -145,6 +145,10 @@ final class HoursTest extends WP_UnitTestCase {
 		$this->assertSame( 'Today: Closed · Christmas', $data['days'][6]['today'] );
 		$this->assertSame( [ 'Open · closes at 02:00', 'Open · closes at 02:00', 'Closed · opens tomorrow at 00:00', 'Open · closes at 00:00', 'Closed · opens Sunday at 00:00' ], array_column( array_map( static fn( string $time ): ?array => Render::status( $data, $at( $time ) ), [ '2099-12-18 21:00', '2099-12-19 01:59', '2099-12-19 03:00', '2099-12-20 12:00', '2099-12-23 20:00' ] ), 'text' ) );
 
+		// In ferie per due settimane: "apre venerdì" sembrerebbe questo venerdì.
+		$holidays = [ 'exceptions' => [ $this->special( '2099-12-24', '2100-01-06' ) ] ] + $saved;
+		$this->assertSame( 'Closed · opens on Jan 8 at 20:00', Render::status( Render::window( $holidays, new DateTimeImmutable( '2099-12-25', wp_timezone() ) ), $at( '2099-12-25 10:00' ) )['text'] ?? null );
+
 		$status = do_shortcode( '[barrio_hours show="status"]' );
 		$this->assertMatchesRegularExpression( '#^<p class="barrio-hours is-status is-(open|closed)" data-hours="[^"]+"><span>(Open|Closed)#', $status );
 		$this->assertStringContainsString( 'modules/hours/assets/frontend/hours.js', get_echo( [ wp_script_modules(), 'print_enqueued_script_modules' ] ) );
@@ -393,7 +397,39 @@ final class HoursTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'hours', apply_filters( 'barrio_admin_data', [] ) );
 	}
 
+	public function test_the_hours_of_google_have_its_name_on_the_site(): void {
+		$settings = [ 'week' => $this->week( [ 1 => [ $this->slot( '09:00', '13:00' ) ] ] ) ];
+		$shown    = static fn(): array => array_map( static fn( string $show ): int => substr_count( do_shortcode( "[barrio_hours show=\"{$show}\"]" ), 'Google Maps' ), [ 'week', 'today', 'status' ] );
+		update_option( 'barrio_hours', $settings );
+		$this->assertSame( [ 0, 0, 0 ], $shown() );
+		update_option( 'barrio_hours', [ 'source' => 'google' ] + $settings );
+		$this->assertSame( [ 1, 1, 1 ], $shown() );
+		$this->assertStringEndsWith( '</p><p class="barrio-hours__source" translate="no">Google Maps</p></div>', do_shortcode( '[barrio_hours show="today"]' ), 'Outside the text that the script rewrites.' );
+		update_option( 'barrio_hours', [ 'source' => 'google' ] );
+		$this->assertSame( [ 0, 0, 0 ], $shown(), 'Not without hours.' );
+	}
+
+	public function test_a_special_day_inside_a_longer_period_wins(): void {
+		$settings = [
+			'exceptions' => [
+				$this->special( '2099-08-01', '2099-08-31' ),
+				$this->special( '2099-08-10', '2099-08-10', [ $this->slot( '09:00', '12:00' ) ] ),
+				$this->special( '2099-08-10', '2099-08-20', [ $this->slot( '15:00', '16:00' ) ] ),
+			],
+		] + Module::settings();
+		$text     = static fn( string $date ): string => Render::day_text( $settings, new DateTimeImmutable( $date, wp_timezone() ) );
+		$this->assertSame( [ 'Closed', '09:00–12:00', '15:00–16:00', 'Closed' ], array_map( $text, [ '2099-08-09', '2099-08-10', '2099-08-11', '2099-08-21' ] ) );
+	}
+
+	public function test_the_dashboard_says_when_the_hours_are_not_set_up(): void {
+		$today = static fn(): string => apply_filters( 'barrio_admin_data', [] )['hours']['today'];
+		$this->assertSame( 'To set up', $today() );
+		update_option( 'barrio_hours', [ 'exceptions' => [ $this->special( '2099-08-01', '2099-08-31' ) ] ] );
+		$this->assertSame( 'Closed', $today() );
+	}
+
 	public function test_the_organization_has_the_opening_hours_as_google_wants_them(): void {
+		update_option( 'barrio_company', [ 'address' => [ 'street' => 'Via Roma 1' ] ] );
 		$this->request(
 			'PUT',
 			'/barrio/v1/hours',

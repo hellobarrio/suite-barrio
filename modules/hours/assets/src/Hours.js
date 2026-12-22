@@ -4,9 +4,10 @@
 // fonte. E la card della Bacheca.
 import apiFetch from '@wordpress/api-fetch';
 import { dateI18n, getSettings, gmdateI18n } from '@wordpress/date';
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
+import { changes } from '../../../../assets/src/admin/changes.js';
 import {
 	AddButton,
 	ApplyButton,
@@ -31,6 +32,7 @@ import {
 	copied,
 	discard,
 	errorMessage,
+	idle,
 } from '../../../../assets/src/admin/ui.js';
 
 // Anche nella card Moduli di Barrio → Impostazioni.
@@ -117,6 +119,11 @@ function Slots( { slots, onChange, actions } ) {
 						onChange={ set( index, 'close' ) }
 					/>
 					<RemoveButton
+						label={ sprintf(
+							/* translators: %s: what the row contains, like a phone number or 09:00–13:00. */
+							__( 'Remove %s', 'barrio-suite' ),
+							slotsText( [ slot ] )
+						) }
 						onClick={ () =>
 							onChange( slots.filter( ( s, i ) => i !== index ) )
 						}
@@ -302,7 +309,7 @@ function SpecialModal( { special, lang, onSave, onClose } ) {
 				help={
 					lang === main ? (
 						__(
-							'Next to the hours, for example Christmas or Holidays.',
+							'Shown with today’s hours, for example Christmas or Holidays.',
 							'barrio-suite'
 						)
 					) : (
@@ -326,6 +333,7 @@ function SpecialModal( { special, lang, onSave, onClose } ) {
 function SpecialCard( { exceptions, lang, google, onChange } ) {
 	// L'indice del giorno speciale aperto nella modale; -1 per uno nuovo.
 	const [ editing, setEditing ] = useState( null );
+	const add = useRef();
 	const today = dateI18n( 'Y-m-d', new Date() );
 	return (
 		<Card
@@ -339,6 +347,7 @@ function SpecialCard( { exceptions, lang, google, onChange } ) {
 				! google &&
 				lang === main && (
 					<AddButton
+						buttonRef={ add }
 						label={ __( 'Add special day', 'barrio-suite' ) }
 						onClick={ () => setEditing( -1 ) }
 					/>
@@ -360,7 +369,11 @@ function SpecialCard( { exceptions, lang, google, onChange } ) {
 						</span>
 						{ ! google && (
 							<Menu
-								label={ __( 'Actions', 'barrio-suite' ) }
+								label={ sprintf(
+									/* translators: %s: name of the row: a form, a page, a post or a term. */
+									__( 'Actions for "%s"', 'barrio-suite' ),
+									dateText( special )
+								) }
 								items={ [
 									{
 										label: __( 'Edit', 'barrio-suite' ),
@@ -369,12 +382,14 @@ function SpecialCard( { exceptions, lang, google, onChange } ) {
 									lang === main && {
 										label: __( 'Delete', 'barrio-suite' ),
 										danger: true,
-										onClick: () =>
+										onClick: () => {
 											onChange(
 												exceptions.filter(
 													( s, i ) => i !== index
 												)
-											),
+											);
+											add.current.focus();
+										},
 									},
 								] }
 							/>
@@ -501,8 +516,7 @@ function SourceCard( { data, draft, set, onData, onNotice } ) {
 							<button
 								type="button"
 								className="barrio-button"
-								disabled={ ! saved || busy }
-								onClick={ sync }
+								{ ...idle( ! saved || busy, sync ) }
 							>
 								<Icon name="update" />
 								<span className="barrio-button__text">
@@ -697,13 +711,19 @@ function HoursCards( { data, draft, set, view, onNotice } ) {
 	);
 }
 
+const save = ( draft, saved ) =>
+	apiFetch( {
+		path: '/barrio/v1/hours',
+		method: 'PUT',
+		data: changes( draft, saved ),
+	} );
+
 // La scheda Orari, per General: un solo Salva per settimana e giorni speciali.
 export const hoursSection = {
 	id: 'hours',
 	load: () => apiFetch( { path: '/barrio/v1/hours' } ),
 	value: editable,
-	save: ( draft ) =>
-		apiFetch( { path: '/barrio/v1/hours', method: 'PUT', data: draft } ),
+	save,
 	Tools: ( { view, setView, onNotice } ) => (
 		<>
 			<Shortcode code="[barrio_hours]" onCopy={ copied( onNotice ) } />
@@ -724,8 +744,7 @@ export const hoursSettingsSection = {
 		source: data.source,
 		place_id: data.place_id,
 	} ),
-	save: ( draft ) =>
-		apiFetch( { path: '/barrio/v1/hours', method: 'PUT', data: draft } ),
+	save,
 	Cards: SourceCard,
 };
 

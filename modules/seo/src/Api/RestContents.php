@@ -61,8 +61,8 @@ final class RestContents {
 	 * più lingue ogni riga ha la sua, e ogni lingua il suo contesto (descrizione predefinita, nome del sito).
 	 * A pagine di 200, perché ogni riga porta il testo intero per il punteggio: tutto in una risposta superava
 	 * memory_limit. `pages` è il numero di pagine della lingua che ne ha di più.
-	 * ponytail: il browser le chiede tutte e le unisce, con filtri e ordinamento lì (localQuery); se un tipo
-	 * arriva a decine di megabyte si passa al server, come per le registrazioni.
+	 * ponytail: il browser chiede le prime dieci e le unisce, con filtri e ordinamento lì (localQuery); per averle
+	 * tutte anche con decine di megabyte si passa al server, come per le registrazioni.
 	 */
 	public static function list( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$group = (string) $request['group'];
@@ -162,11 +162,24 @@ final class RestContents {
 		return [ $rows, is_numeric( $total ) ? (int) $total : 0 ];
 	}
 
-	// Contenuti pubblicati indicizzabili, quanti di questi senza una descrizione loro, e i redirect. In tutte le
-	// lingue: senza i filtri delle query il plugin multilingua non tiene solo quella della richiesta.
 	public static function stats(): WP_REST_Response {
-		$indexed = 0;
-		$missing = 0;
+		$stats = get_transient( 'barrio_seo_stats' );
+		if ( ! is_array( $stats ) ) {
+			$stats = self::count();
+			set_transient( 'barrio_seo_stats', $stats, HOUR_IN_SECONDS );
+		}
+		return new WP_REST_Response( $stats + [ 'redirects' => RedirectRepository::count() ] );
+	}
+
+	/**
+	 * Contenuti pubblicati indicizzabili e quanti di questi senza una descrizione loro. In tutte le lingue: senza i
+	 * filtri delle query il plugin multilingua non tiene solo quella della richiesta.
+	 *
+	 * @return array{indexed: int, without_description: int}
+	 */
+	private static function count(): array {
+		$indexed   = 0;
+		$described = 0;
 		foreach ( array_keys( Module::post_types() ) as $type ) {
 			$args     = [
 				'post_type'        => $type,
@@ -177,29 +190,18 @@ final class RestContents {
 				'suppress_filters' => true,
 			] + Meta::indexable( 'post_types', $type );
 			$indexed += ( new WP_Query( $args ) )->found_posts;
+			// Chi ce l'ha, e il resto per differenza: cercare un meta assente legge tutti quelli di ogni contenuto.
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- la descrizione di un contenuto è il suo meta.
-			$args['meta_query'] = [
-				$args['meta_query'],
-				[
-					'relation' => 'OR',
-					[
-						'key'     => '_barrio_seo_description',
-						'compare' => 'NOT EXISTS',
-					],
-					[
-						'key'   => '_barrio_seo_description',
-						'value' => '',
-					],
-				],
+			$args['meta_query'][] = [
+				'key'     => '_barrio_seo_description',
+				'value'   => '',
+				'compare' => '!=',
 			];
-			$missing           += ( new WP_Query( $args ) )->found_posts;
+			$described           += ( new WP_Query( $args ) )->found_posts;
 		}
-		return new WP_REST_Response(
-			[
-				'indexed'             => $indexed,
-				'without_description' => $missing,
-				'redirects'           => RedirectRepository::count(),
-			]
-		);
+		return [
+			'indexed'             => $indexed,
+			'without_description' => $indexed - $described,
+		];
 	}
 }

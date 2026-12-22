@@ -7,7 +7,7 @@ import { test } from 'node:test';
 globalThis.barrioSeo = { shortcodes: [ 'gallery', 'caption' ] };
 const { score, level } =
 	await import( '../../modules/seo/assets/src/score.js' );
-const { documentTitle, excerpt, text } =
+const { documentTitle, excerpt, pageTitle, text } =
 	await import( '../../modules/seo/assets/src/title.js' );
 
 // Le stesse fixture di SeoEditorTest::test_the_title_is_the_same_in_php_and_js.
@@ -29,6 +29,25 @@ for ( const {
 			expected
 		) );
 }
+
+test( 'title: the home page without its own has the one of WordPress', () => {
+	const site = {
+		name: 'Da Mario',
+		separator: '—',
+		order: 'page_site',
+		home: 'https://example.com/',
+		front: 'Da Mario – Pizza a Torino',
+	};
+	assert.equal( pageTitle( '', 'Home', site.home, site ), site.front );
+	assert.equal(
+		pageTitle( 'Pizzeria', 'Home', site.home, site ),
+		'Pizzeria — Da Mario'
+	);
+	assert.equal(
+		pageTitle( '', 'Menu', 'https://example.com/menu/', site ),
+		'Menu — Da Mario'
+	);
+} );
 
 // Le stesse fixture di SeoEditorTest::test_the_text_is_the_same_in_php_and_js.
 const texts = JSON.parse(

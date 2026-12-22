@@ -5,6 +5,8 @@ namespace BarrioSuite\Tests\Integration;
 use BarrioSuite\Database\Db;
 use BarrioSuite\Forms\Admin;
 use BarrioSuite\Forms\Model\Entry;
+use BarrioSuite\Forms\Model\FormVersion;
+use BarrioSuite\Forms\Model\Notification;
 use BarrioSuite\Forms\Repository\EntryRepository;
 use BarrioSuite\Forms\Repository\FormRepository;
 use ReflectionProperty;
@@ -142,7 +144,7 @@ final class RestFormsTest extends WP_UnitTestCase {
 	}
 
 	public function test_invalid_forms_are_rejected_without_writing(): void {
-		$field = static fn( array $changes ): array => [ 'fields' => [ array_replace( self::FORM['fields'][1], $changes ) ] ] + self::FORM;
+		$field = static fn( array $changes ): array => [ 'fields' => [ self::FORM['fields'][0], array_replace( self::FORM['fields'][1], $changes ) ] ] + self::FORM;
 		foreach ( [
 			'no title'           => [ 'title' => '' ] + self::FORM,
 			'no texts'           => [ 'i18n' => [] ] + self::FORM,
@@ -154,7 +156,7 @@ final class RestFormsTest extends WP_UnitTestCase {
 			'unknown property'   => $field( [ 'id' => 5 ] ),
 			'field config'       => $field( [ 'config' => [ 'choices' => [] ] ] ),
 			'field conditions'   => $field( [ 'conditions' => [ 'action' => 'show' ] ] ),
-			'duplicate key'      => [ 'fields' => [ self::FORM['fields'][1], self::FORM['fields'][1] ] ] + self::FORM,
+			'duplicate key'      => [ 'fields' => [ ...self::FORM['fields'], self::FORM['fields'][1] ] ] + self::FORM,
 			'no recipients'      => [ 'notifications' => [ [ 'recipients' => '' ] + self::FORM['notifications'][0] ] ] + self::FORM,
 			'fields missing'     => array_diff_key( self::FORM, [ 'fields' => true ] ),
 			'notification texts' => [ 'notifications' => [ [ 'i18n' => [ 'en' => [ 'subject' => 'Hi' ] ] ] + self::FORM['notifications'][0] ] ] + self::FORM,
@@ -164,14 +166,48 @@ final class RestFormsTest extends WP_UnitTestCase {
 		$this->assertSame( '0', Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'forms' ) ) );
 
 		// Il builder mostra il messaggio come testo: niente entità HTML.
-		$twice = $this->request( 'POST', '/forms', [ 'fields' => [ self::FORM['fields'][1], self::FORM['fields'][1] ] ] + self::FORM );
+		$twice = $this->request( 'POST', '/forms', [ 'fields' => [ ...self::FORM['fields'], self::FORM['fields'][1] ] ] + self::FORM );
 		$this->assertSame( "Field key 'topic' is used twice.", $twice->get_data()['message'] );
 	}
 
 	// Un client REST diretto può mandare "false": la configurazione si salva come la legge lo schema.
+	public function test_a_notification_with_a_wrong_address_is_not_saved(): void {
+		$form = static fn( array $changes ): array => [ 'notifications' => [ $changes + self::FORM['notifications'][0] ] ] + self::FORM;
+		foreach ( [
+			'non-una-mail'  => [ 'recipients' => 'info@example.com, non-una-mail' ],
+			'{{mail}}'      => [ 'recipients' => '{{mail}}' ],
+			'{{site_name}}' => [ 'recipients' => '{{site_name}}' ],
+			'{{email}'      => [ 'recipients' => '{{email}' ],
+			'{{telefono}}'  => [ 'reply_to' => '{{telefono}}' ],
+			',;'            => [ 'recipients' => ',;' ],
+		] as $wrong => $changes ) {
+			$response = $this->request( 'POST', '/forms', $form( $changes ) );
+			$this->assertSame( 400, $response->get_status(), $wrong );
+			$this->assertSame( "Notification \"Admin\": \"{$wrong}\" is neither an email address nor the tag of a field of this form.", $response->get_data()['message'] );
+		}
+		$this->assertSame( '0', Db::var( 'SELECT COUNT(*) FROM ' . Db::table( 'forms' ) ) );
+
+		$saved = $this->request(
+			'POST',
+			'/forms',
+			$form(
+				[
+					'recipients' => 'a@x.it; Mario <b@x.it>, {{ admin_email }}, Sito <{{email}}>',
+					'reply_to'   => '',
+				]
+			)
+		);
+		$this->assertSame( 201, $saved->get_status() );
+
+		// Un form salvato prima di questo controllo si duplica come prima.
+		$form = FormRepository::create( 'Old', [], [ new Notification( 'Admin', 'non-una-mail', [ 'en' => self::FORM['notifications'][0]['i18n']['en'] ] ) ], new FormVersion( [] ) );
+		$this->assertSame( 201, $this->request( 'POST', "/forms/{$form->id}/duplicate" )->get_status() );
+	}
+
 	public function test_the_field_config_is_saved_with_the_types_of_its_schema(): void {
 		$select = static fn( mixed $multiple ): array => [
 			'fields' => [
+				self::FORM['fields'][0],
 				[ 'type' => 'select' ] + array_replace(
 					self::FORM['fields'][1],
 					[
@@ -184,7 +220,7 @@ final class RestFormsTest extends WP_UnitTestCase {
 			],
 		] + self::FORM;
 		$id     = $this->request( 'POST', '/forms', $select( 'false' ) )->get_data()['id'];
-		$this->assertFalse( $this->json( $this->request( 'GET', "/forms/{$id}", query: [ 'context' => 'edit' ] )->get_data() )['fields'][0]['config']['multiple'] );
+		$this->assertFalse( $this->json( $this->request( 'GET', "/forms/{$id}", query: [ 'context' => 'edit' ] )->get_data() )['fields'][1]['config']['multiple'] );
 		$this->assertSame( 400, $this->request( 'POST', '/forms', $select( 'maybe' ) )->get_status() );
 	}
 
@@ -324,6 +360,13 @@ final class RestFormsTest extends WP_UnitTestCase {
 			$this->assertSame( array_unique( $values ), $values, $id );
 			$this->assertSame( $values, array_filter( $values, 'strlen' ), $id );
 		}
+	}
+
+	// ISO 3166-1, più il Kosovo, che lì non c'è ma ha un codice d'uso comune.
+	public function test_the_countries_have_the_codes_of_today(): void {
+		$codes = array_column( Admin::presets()['countries']['choices'], 0 );
+		$this->assertSame( [], array_intersect( [ 'FX', 'UK', 'SU', 'YU' ], $codes ) );
+		$this->assertSame( [], array_diff( [ 'FR', 'GB', 'RU', 'RS', 'XK' ], $codes ) );
 	}
 
 	/**

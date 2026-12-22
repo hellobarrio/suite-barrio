@@ -97,6 +97,7 @@ final class AdminTest extends WP_UnitTestCase {
 			]
 		);
 
+		$this->assertStringNotContainsString( '"site"', (string) base64_decode( strtr( (string) get_transient( 'hb_whatsapp_key_' . get_current_user_id() ), '-_', '+/' ) ), 'Encrypted until it is shown.' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- la chiave.
 		$page = $this->page();
 		$this->assertMatchesRegularExpression( '/value="([A-Za-z0-9_-]{40,})"/', $page );
 		preg_match( '/value="([A-Za-z0-9_-]{40,})"/', $page, $key );
@@ -328,6 +329,16 @@ final class AdminTest extends WP_UnitTestCase {
 		Meta::save( [ 'template' => 'collega_whatsapp' ] + Meta::settings() );
 
 		$this->assertStringNotContainsString( 'WhatsApp is not set up yet', $this->page( [] ) );
+	}
+
+	public function test_a_notice_says_when_php_does_not_know_the_site_is_in_https(): void {
+		$notice = 'PHP does not know that this site is in https';
+		update_option( 'home', 'https://router.example.com' );
+		$this->assertStringNotContainsString( $notice, $this->page( [] ) );
+		unset( $_SERVER['HTTPS'] );
+		$this->assertStringContainsString( $notice, $this->page( [] ) );
+		update_option( 'home', 'http://router.example.com' );
+		$this->assertStringNotContainsString( $notice, $this->page( [] ), 'Not in https: the address of the site already says it.' );
 	}
 
 	public function test_the_settings_say_when_the_last_message_came(): void {

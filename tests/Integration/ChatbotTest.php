@@ -133,7 +133,7 @@ final class ChatbotTest extends WP_UnitTestCase {
 		$data = $this->rest( 'GET', '/barrio/v1/chatbot' )->get_data();
 		$keys = array_keys( $data['settings'] );
 		sort( $keys );
-		$this->assertSame( [ 'company', 'enabled', 'floating', 'hours', 'linked', 'new_tab', 'post_types', 'texts' ], $keys, 'Not the model, the rules, the limits or the conversations.' );
+		$this->assertSame( [ 'acf', 'company', 'enabled', 'floating', 'hours', 'linked', 'new_tab', 'post_types', 'texts' ], $keys, 'Not the model, the rules, the limits or the conversations.' );
 		$this->assertArrayNotHasKey( 'model', $data, 'Not the model of the site either.' );
 
 		$this->assertSame( 403, $this->rest( 'PUT', '/barrio/v1/chatbot', [ 'visitor_messages' => 50 ] )->get_status() );
@@ -280,7 +280,13 @@ final class ChatbotTest extends WP_UnitTestCase {
 
 			$migration = require "{$dir}/modules/chatbot/migrations/0005_linked.php";
 			$migration( $wpdb );
+			$this->assertSame( [], get_option( 'barrio_chatbot' ), 'Never set up: the switch of a new site.' );
+			update_option( 'barrio_chatbot', [ 'enabled' => true ] );
 			$migration( $wpdb );
+			$this->assertFalse( Module::settings()['linked'], 'Already set up: its files go to Google only when someone turns them on.' );
+			update_option( 'barrio_chatbot', [ 'linked' => true ] );
+			$migration( $wpdb );
+			$this->assertTrue( Module::settings()['linked'], 'Turned on, it stays.' );
 
 			$this->assertEquals( array_map( static fn( array $row ): array => $row + [ 'checksum' => null ], $before ), Db::rows( "SELECT * FROM {$sources} ORDER BY id" ) );
 			foreach ( [ 'chatbot_sources', 'chatbot_links' ] as $table ) {
@@ -288,6 +294,8 @@ final class ChatbotTest extends WP_UnitTestCase {
 			}
 		} finally {
 			$wpdb->prefix = $prefix;
+			// Prima del DROP, che conferma ciò che c'è.
+			update_option( 'barrio_chatbot', [] );
 			Db::query( "DROP TABLE IF EXISTS {$old}barrio_chatbot_links, {$old}barrio_chatbot_chunks, {$old}barrio_chatbot_conversations, {$old}barrio_chatbot_usage, {$old}barrio_chatbot_sources, {$old}barrio_ai_usage" );
 		}
 	}
@@ -444,19 +452,25 @@ final class ChatbotTest extends WP_UnitTestCase {
 
 		$this->assertMatchesRegularExpression( '#^<div class="barrio-chatbot is-floating" data-barrio-chatbot="[^"]+" hidden><button type="button" class="barrio-chatbot__toggle" popovertarget="(barrio-chatbot-\d+)" aria-label="Assistente &quot;Mario&quot;">.*<dialog id="\1" class="barrio-chatbot__panel" popover aria-labelledby="\1-title"><form #', $html, 'Hidden until the script starts; the button opens the panel without it.' );
 		$this->assertStringContainsString( 'class="barrio-chatbot__title">Assistente &quot;Mario&quot;</p><button type="button" class="barrio-chatbot__close" popovertarget=', $html );
-		$this->assertStringContainsString( '<div class="barrio-chatbot__log" role="log" aria-live="polite" tabindex="0"><div class="barrio-chatbot__message is-model"><p>Ciao! Come posso aiutarti?</p></div></div>', $html );
+		$this->assertStringContainsString( '<div class="barrio-chatbot__log" role="log" aria-live="polite" aria-label="Conversation" tabindex="0"><div class="barrio-chatbot__message is-model"><p><span class="barrio-chatbot__hidden">Assistente &quot;Mario&quot;: </span>Ciao! Come posso aiutarti?</p></div></div>', $html, 'A screen reader says who writes.' );
 		$this->assertMatchesRegularExpression( '#aria-describedby="(barrio-chatbot-\d+-note)" placeholder="Message" autofocus></textarea>.*<p id="\1" class="barrio-chatbot__note">An AI answers. Non scrivere dati personali.</p>#', $html, 'The words that say an AI answers do not go away, and the field reads them.' );
 		preg_match( '/data-barrio-chatbot="([^"]+)"/', $html, $match );
 		$this->assertSame(
 			[
-				'url'   => rest_url( 'barrio/v1/chatbot/messages' ),
-				'lang'  => 'en',
-				'error' => 'The message could not be sent. Please try again.',
+				'url'    => rest_url( 'barrio/v1/chatbot/messages' ),
+				'lang'   => 'en',
+				'error'  => 'The message could not be sent. Please try again.',
+				'you'    => 'You:',
+				'name'   => 'Assistente "Mario":',
+				'typing' => 'Assistente "Mario" is typing…',
 			],
 			json_decode( html_entity_decode( $match[1] ?? '' ), true ),
 			'No nonce: the page can be cached.'
 		);
 		$this->assertSame( [ true, true ], array_map( 'boolval', $this->assets() ) );
+
+		$this->change( [ 'save_conversations' => true ] );
+		$this->assertStringContainsString( 'An AI answers, and the conversation is saved. Non scrivere dati personali.', $this->site() );
 
 		$this->change( [ 'floating' => false ] );
 		$this->assertSame( '', $this->site(), 'Without the floating button, only where its block or shortcode is.' );
@@ -483,6 +497,11 @@ final class ChatbotTest extends WP_UnitTestCase {
 		$this->assertSame( preg_replace( '/barrio-chatbot-\d+/', '', $shortcode ), preg_replace( '/barrio-chatbot-\d+/', '', $block ) );
 		$this->assertSame( [ true, true ], array_map( 'boolval', $this->assets() ) );
 		$this->assertSame( 'Before', Knowledge::text( $shortcode ), 'The knowledge of a page leaves the chatbot out.' );
+		$this->assertStringNotContainsString( '<noscript', $shortcode, 'Without a contact there is nothing to show.' );
+
+		$this->change( [ 'texts' => [ 'en' => self::TEXTS ] ] );
+		$this->assertStringEndsWith( '</section><noscript class="barrio-chatbot-contact"><p><a href="' . self::TEXTS['link_url'] . '">' . self::TEXTS['link_label'] . '</a></p></noscript>', do_shortcode( '[barrio_chatbot]' ), 'Without JavaScript the contact stays.' );
+		$this->assertSame( 'Before', Knowledge::text( do_shortcode( '<p>Before</p>[barrio_chatbot]' ) ) );
 
 		$this->change( [ 'floating' => true ] );
 		$this->site();

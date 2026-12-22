@@ -687,6 +687,93 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'tags', $error->get_error_message() );
 	}
 
+	public function test_undoing_the_trash_puts_the_comments_back_in_their_state(): void {
+		$this->admin();
+		$page     = self::factory()->post->create( [ 'post_type' => 'page' ] );
+		$approved = self::factory()->comment->create( [ 'comment_post_ID' => $page ] );
+		$pending  = self::factory()->comment->create(
+			[
+				'comment_post_ID'  => $page,
+				'comment_approved' => '0',
+			]
+		);
+		$this->run_ability( 'content-trash', $this->page( $page ) );
+		$this->assertSame( 'post-trashed', get_comment( $approved )->comment_approved );
+		$this->undo_last();
+		$this->assertSame( [ 'publish', 'approved', 'unapproved' ], [ get_post_status( $page ), wp_get_comment_status( $approved ), wp_get_comment_status( $pending ) ] );
+		$this->assertSame( [], array_values( preg_grep( '/^_wp_trash_meta/', array_keys( get_post_meta( $page ) ) ) ) );
+	}
+
+	public function test_an_undo_that_wordpress_strips_of_its_code_says_so(): void {
+		$this->admin();
+		if ( is_multisite() ) {
+			// Lì solo un super admin ha unfiltered_html.
+			grant_super_admin( get_current_user_id() );
+			kses_init();
+		}
+		$admin  = get_current_user_id();
+		$author = self::factory()->user->create( [ 'role' => 'author' ] );
+		$map    = '<!-- wp:html --><iframe src="https://maps.example/"></iframe><!-- /wp:html -->';
+		$id     = self::factory()->post->create(
+			[
+				'post_status'  => 'draft',
+				'post_author'  => $author,
+				'post_content' => $map,
+			]
+		);
+		$undo   = function ( int $user ) use ( $id ): array {
+			$this->assertIsArray(
+				$this->run_ability(
+					'content-update',
+					[
+						'type'    => 'post',
+						'id'      => $id,
+						'content' => '<!-- wp:paragraph --><p>Dove siamo</p><!-- /wp:paragraph -->',
+					]
+				)
+			);
+			wp_set_current_user( $user );
+			return $this->undo( $this->log_id( 'content-update' ) )->get_data();
+		};
+
+		$this->assertArrayNotHasKey( 'notice', $undo( $admin ) );
+		$this->assertSame( $map, get_post_field( 'post_content', $id ) );
+		wp_set_current_user( $author );
+		$this->assertStringContainsString( 'iframe', $undo( $author )['notice'] ?? '' );
+		$this->assertSame( '<!-- wp:html --><!-- /wp:html -->', get_post_field( 'post_content', $id ) );
+	}
+
+	public function test_a_scheduled_content_goes_online_now_and_undo_schedules_it_again(): void {
+		$this->admin();
+		$date = '2099-05-04 09:30:00';
+		$page = self::factory()->post->create(
+			[
+				'post_type'   => 'page',
+				'post_status' => 'future',
+				'post_date'   => $date,
+			]
+		);
+		$this->assertSame( 'publish', $this->run_ability( 'content-publish', $this->page( $page ) )['status'] );
+		$this->assertSame( 'publish', get_post_status( $page ) );
+		$this->undo_last();
+		$this->assertSame( [ 'future', $date ], [ get_post_status( $page ), get_post_field( 'post_date', $page ) ] );
+	}
+
+	// WordPress 6.9 non ferma le eccezioni di un'abilità, e in ogni versione salterebbe la riga del registro.
+	public function test_an_exception_during_a_write_is_an_error_in_the_log(): void {
+		$this->admin();
+		$page   = self::factory()->post->create( [ 'post_type' => 'page' ] );
+		$fail   = static fn(): never => throw new \RuntimeException( 'Altro plugin rotto' );
+		add_action( 'save_post_page', $fail );
+		$result = Abilities::execute( 'content-update', Abilities::rows()['content-update'], $this->page( $page ) + [ 'title' => [ 'raw' => 'Chi siamo' ] ] );
+		$this->assertSame( 'barrio_agents_exception', is_wp_error( $result ) ? $result->get_error_code() : null );
+		$this->assertStringContainsString( 'Altro plugin rotto', $result->get_error_message() );
+		$this->assertSame( 'Chi siamo', get_the_title( $page ), 'Written all the same.' );
+		[ $status, $summary, $object ] = $this->log( 'status', 'summary', 'object_id' )[0];
+		$this->assertSame( [ 'error', (string) $page ], [ $status, $object ] );
+		$this->assertStringContainsString( 'Altro plugin rotto', $summary );
+	}
+
 	public function test_the_chat_offers_a_write_only_to_who_could_do_it(): void {
 		$rows   = Abilities::rows();
 		$usable = static fn( string ...$names ): array => array_map( static fn( string $name ): bool => Abilities::usable( $rows[ $name ] ), $names );
@@ -808,7 +895,7 @@ final class AgentsTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- il server REST di WordPress.
 		// Lo schema delle abilità registrate si legge una volta sola: le righe di adesso.
 		$rows = Abilities::rows();
-		$this->assertSame( [ 'categories', 'tags', 'genres' ], Abilities::input( $rows['content-terms'] )['properties']['taxonomy']['enum'], 'By the name of their field in contents.' );
+		$this->assertSame( [ 'categories', 'tags', 'genres' ], array_values( array_diff( Abilities::input( $rows['content-terms'] )['properties']['taxonomy']['enum'], [ 'product_brand', 'product_cat', 'product_tag' ] ) ), 'By the name of their field in contents.' );
 		$this->assertArrayHasKey( 'genres', Abilities::input( $rows['content-create'] )['properties'] );
 		$crime = Abilities::execute(
 			'content-create-term',
@@ -888,14 +975,17 @@ final class AgentsTest extends WP_UnitTestCase {
 	public function test_media_come_from_a_public_address_and_only_with_the_types_of_wordpress(): void {
 		$this->admin();
 		$safe = [];
+		$tmp  = [];
 		add_filter(
 			'pre_http_request',
-			static function ( mixed $pre, array $args, string $url ) use ( &$safe ): array {
+			static function ( mixed $pre, array $args, string $url ) use ( &$safe, &$tmp ): array {
 				$safe[] = $args['reject_unsafe_urls'];
+				$tmp[]  = $args['filename'];
 				$php    = str_ends_with( $url, '/shell' );
+				file_put_contents( (string) $args['filename'], $php ? '<?php echo 1;' : (string) base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode, WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- un PNG di un pixel, nel file come con stream.
 				return [
 					'headers'  => [ 'content-type' => $php ? 'application/x-php' : 'image/png; charset=binary' ],
-					'body'     => $php ? '<?php echo 1;' : (string) base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- un PNG di un pixel.
+					'body'     => '',
 					'response' => [
 						'code'    => 200,
 						'message' => 'OK',
@@ -942,6 +1032,8 @@ final class AgentsTest extends WP_UnitTestCase {
 		add_filter( 'upload_size_limit', static fn(): int => 10 );
 		$this->assertSame( 'barrio_agents_too_big', $this->run_ability( 'media-upload', [ 'url' => 'https://example.org/photos/shop' ] )->get_error_code() );
 		remove_all_filters( 'upload_size_limit' );
+		$this->assertCount( 3, $tmp );
+		$this->assertSame( [], array_filter( $tmp, 'file_exists' ), 'The downloads leave no file behind.' );
 		remove_all_filters( 'pre_http_request' );
 		add_filter( 'pre_http_request', static fn(): WP_Error => new WP_Error( 'http_request_failed', 'cURL error 6' ) );
 		$this->assertSame( 'barrio_agents_download', $this->run_ability( 'media-upload', [ 'url' => 'https://example.org/photos/shop' ] )->get_error_code() );
@@ -1045,16 +1137,21 @@ final class AgentsTest extends WP_UnitTestCase {
 		remove_all_filters( 'pre_http_request' );
 		add_filter(
 			'pre_http_request',
-			static fn(): array => [
-				'headers'  => [ 'content-type' => 'application/x-php' ],
-				'body'     => '<?php echo 1;',
-				'response' => [
-					'code'    => 200,
-					'message' => 'OK',
-				],
-				'cookies'  => [],
-				'filename' => null,
-			]
+			static function ( mixed $pre, array $args ): array {
+				file_put_contents( $args['filename'], '<?php echo 1;' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+				return [
+					'headers'  => [ 'content-type' => 'application/x-php' ],
+					'body'     => '',
+					'response' => [
+						'code'    => 200,
+						'message' => 'OK',
+					],
+					'cookies'  => [],
+					'filename' => $args['filename'],
+				];
+			},
+			10,
+			2
 		);
 		$this->assertSame(
 			'barrio_agents_replace',
@@ -1113,6 +1210,17 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertSame( [], $this->copies() );
 		wp_delete_attachment( $png, true );
 		wp_delete_attachment( $photo, true );
+	}
+
+	public function test_a_deleted_media_file_comes_back_with_its_terms(): void {
+		$this->admin();
+		register_taxonomy( 'genre', 'attachment' );
+		$image = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/test-image.png' );
+		wp_set_object_terms( $image, 'Vetrina', 'genre' );
+		$this->run_ability( 'media-delete', [ 'id' => $image ] );
+		$this->undo_last();
+		$this->assertSame( [ 'Vetrina' ], wp_get_object_terms( $image, 'genre', [ 'fields' => 'names' ] ) );
+		wp_delete_attachment( $image, true );
 	}
 
 	public function test_a_document_is_replaced_and_put_back_without_warnings(): void {
@@ -1239,11 +1347,47 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertSame( 'page', get_post_type( $page ), 'The content stays.' );
 		$this->undo_last();
 		$items = wp_get_nav_menu_items( $menu );
-		$this->assertSame( [ 'Prenota', 'https://example.org/prenota' ], [ $items[1]->title, $items[1]->url ], 'Back, with a new id.' );
-		$this->assertNotSame( $link['id'], $items[1]->ID );
+		$this->assertSame( [ $link['id'], 'Prenota', 'https://example.org/prenota' ], [ $items[1]->ID, $items[1]->title, $items[1]->url ], 'Back, with its id.' );
 
 		$this->assertSame( 200, $this->undo( $added )->get_status() );
 		$this->assertSame( [ 'custom' ], array_column( wp_get_nav_menu_items( $menu ), 'type' ) );
+	}
+
+	public function test_undoing_a_change_to_a_menu_keeps_its_levels_and_the_order_of_items_made_by_code(): void {
+		global $wpdb;
+		$this->admin();
+		$menu  = wp_create_nav_menu( 'Principale' );
+		$add   = static fn( string $title, int $parent_id = 0 ): int => wp_update_nav_menu_item(
+			$menu,
+			0,
+			[
+				'menu-item-title'     => $title,
+				'menu-item-url'       => 'https://example.org/',
+				'menu-item-status'    => 'publish',
+				'menu-item-parent-id' => $parent_id,
+			]
+		);
+		$about = $add( 'Chi siamo' );
+		$team  = $add( 'Squadra', $about );
+		$wpdb->update( $wpdb->posts, [ 'menu_order' => 0 ], [ 'ID' => $about ] );
+		clean_post_cache( $about );
+		$tree = static fn(): array => array_map( static fn( object $item ): array => [ (int) $item->ID, $item->title, (int) $item->menu_item_parent, (int) get_post_field( 'menu_order', $item->ID ) ], wp_get_nav_menu_items( $menu ) );
+		$was  = $tree();
+		$this->assertSame( [ [ $about, 'Chi siamo', 0, 0 ], [ $team, 'Squadra', $about, 2 ] ], $was );
+
+		$this->run_ability( 'menus-remove-item', [ 'id' => $about ] );
+		$this->undo_last();
+		$this->assertSame( $was, $tree() );
+
+		$this->run_ability(
+			'menus-move-item',
+			[
+				'id'         => $about,
+				'menu_order' => 5,
+			]
+		);
+		$this->undo_last();
+		$this->assertSame( $was, $tree() );
 	}
 
 	/** @return array<string, array{string, string, array<string, mixed>}> */
@@ -1448,6 +1592,11 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertSame( 'Pizza al taglio a Torino', get_post_meta( $id, '_barrio_seo_description', true ) );
 		$this->assertSame( 'ability_invalid_input', $this->run_ability( 'seo-update-meta', $post + [ 'meta' => [ 'footnotes' => '' ] ] )->get_error_code() );
 		$this->assertSame( 'ability_invalid_input', $this->run_ability( 'seo-update-meta', $post + [ 'title' => [ 'raw' => 'Altro' ] ] )->get_error_code() );
+	}
+
+	public function test_the_schema_of_the_seo_is_an_object_for_who_edits_no_type_too(): void {
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'subscriber' ] ) );
+		$this->assertSame( 'object', Abilities::input( Abilities::rows()['seo-update-meta'] )['properties']['meta']['type'] ?? null );
 	}
 
 	// Da WP-CLI il server MCP nasce su init, prima dei meta del SEO: un server REST nato lì li perderebbe.
@@ -1761,6 +1910,9 @@ final class AgentsTest extends WP_UnitTestCase {
 		$this->assertTrue( $saved['settings']['chat']['seo']['read'] );
 		$this->assertFalse( $saved['settings']['chat']['seo']['write'] );
 		$this->assertFalse( $saved['settings']['mcp']['seo']['read'] );
+		$saved = $this->rest( 'PUT', '/barrio/v1/agents', [ 'settings' => [ 'mcp' => [ 'forms' => [ 'read' => true ] ] ] ] )->get_data();
+		$this->assertTrue( $saved['settings']['mcp']['forms']['read'] );
+		$this->assertTrue( $saved['settings']['chat']['seo']['read'], 'A switch that is not sent stays, such as one changed in another tab.' );
 		$this->assertSame( 'off', $GLOBALS['wpdb']->get_var( "SELECT autoload FROM {$GLOBALS['wpdb']->options} WHERE option_name = 'barrio_agents'" ), 'Only the admin and the MCP server read it.' );
 
 		$this->admin();

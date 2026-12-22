@@ -23,6 +23,7 @@ final class Module {
 		add_filter( 'rest_pre_serve_request', [ RestEntries::class, 'serve' ], 10, 2 );
 		add_action( 'admin_menu', [ Admin::class, 'menu' ] );
 		add_filter( 'barrio_admin_data', [ Admin::class, 'data' ] );
+		add_action( 'admin_notices', [ Admin::class, 'notices' ] );
 		add_action( 'barrio_forms_after_submission', [ Notifications::class, 'on_submission' ], 10, 2 );
 		add_action( 'barrio_forms_after_submission', [ Integrations::class, 'on_submission' ], 20, 3 );
 		add_filter( 'wp_privacy_personal_data_exporters', [ Privacy::class, 'exporters' ] );
@@ -38,7 +39,7 @@ final class Module {
 	}
 
 	public static function deactivate(): void {
-		wp_clear_scheduled_hook( Privacy::CRON );
+		wp_unschedule_hook( Privacy::CRON );
 	}
 
 	// Disinstallando, se il sito lo ha scelto: tabelle e opzioni le elimina il core (src/Uninstall.php).

@@ -1075,6 +1075,36 @@ final class ColumnsListTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'groups', $data, 'The columns only for who can change them.' );
 	}
 
+	public function test_a_taxonomy_with_too_many_terms_is_in_the_panel_only_when_it_is_filtered(): void {
+		// Un tipo solo di questo test: WordPress tiene in memoria le intestazioni delle liste già aperte.
+		register_post_type(
+			'essay',
+			[
+				'public' => true,
+				'label'  => 'Essays',
+			]
+		);
+		register_taxonomy_for_object_type( 'genre', 'essay' );
+		ColumnRepository::save( 'post/essay', [ [ 'key' => 'title' ], [ 'key' => 'taxonomy-genre' ] ], [] );
+		$genres  = self::factory()->term->create_many( 501, [ 'taxonomy' => 'genre' ] );
+		$options = function (): ?array {
+			wp_deregister_script( 'barrio-columns' );
+			set_current_screen( 'edit-essay' );
+			ListScreen::posts();
+			ListScreen::enqueue();
+			return array_column( $this->data()['filters'], 'options', 'key' )['taxonomy-genre'] ?? null;
+		};
+
+		$this->assertNull( $options() );
+
+		$_GET['barrio_filter'] = [ 'taxonomy-genre' => (string) $genres[7] ];
+		$this->assertSame( [ (string) $genres[7] ], array_column( (array) $options(), 'value' ), 'To take the filter away.' );
+
+		unset( $_GET['barrio_filter'] );
+		wp_delete_term( $genres[0], 'genre' );
+		$this->assertCount( 500, (array) $options() );
+	}
+
 	public function test_the_extension_sources_are_checked(): void {
 		$this->load( 'book' );
 

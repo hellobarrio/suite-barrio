@@ -6,6 +6,7 @@ use BarrioSuite\Admin;
 use BarrioSuite\AiUsage;
 use BarrioSuite\Alt\Module as Alt;
 use BarrioSuite\Forms\Module;
+use BarrioSuite\Modules;
 use BarrioSuite\Plugin;
 use BarrioSuite\Popups\Module as Popups;
 use BarrioSuite\Requirements;
@@ -28,6 +29,22 @@ final class PluginTest extends WP_UnitTestCase {
 		$this->assertTrue( get_role( 'editor' )->has_cap( 'barrio_manage_entries' ) );
 		$this->assertFalse( get_role( 'editor' )->has_cap( 'barrio_manage_forms' ) );
 		$this->assertFalse( get_role( 'author' )->has_cap( 'barrio_manage_entries' ) );
+	}
+
+	public function test_a_label_cannot_leave_the_script_of_the_pages_open(): void {
+		register_post_type(
+			'book',
+			[
+				'label'   => 'Books <!--<script>',
+				'show_ui' => true,
+			]
+		);
+		Admin::enqueue();
+		$data = implode( '', (array) wp_scripts()->get_data( 'barrio-admin', 'before' ) );
+		wp_deregister_script( 'barrio-admin' );
+
+		$this->assertStringContainsString( 'Books ', $data );
+		$this->assertStringNotContainsString( '<', $data );
 	}
 
 	// Chi non ha la capability di alcun modulo avrebbe solo la Bacheca, vuota.
@@ -132,6 +149,47 @@ final class PluginTest extends WP_UnitTestCase {
 		Plugin::boot();
 		$this->assertFalse( has_action( 'wp_enqueue_scripts', [ Popups::class, 'enqueue' ] ), 'With the core behind every module stays off.' );
 		$this->assertFalse( has_action( 'rest_api_init', [ AiUsage::class, 'register' ] ), 'And the AI usage has no routes without its table.' );
+	}
+
+	// Un database sotto requisito non costa le stesse query a ogni pagina del sito, e la cache di pagina resta.
+	public function test_without_the_requirements_the_server_is_checked_every_hour(): void {
+		global $wpdb;
+		foreach ( [ 'core', ...array_keys( Modules::ALL ) ] as $module ) {
+			delete_option( "barrio_{$module}_db_version" );
+		}
+		add_filter( 'query', static fn( string $query ): string => 'SELECT VERSION()' === $query ? "SELECT '5.7.44'" : $query );
+		$boot = static function () use ( $wpdb ): int {
+			wp_cache_flush();
+			wp_load_alloptions();
+			$queries = $wpdb->num_queries;
+			Plugin::boot();
+			return $wpdb->num_queries - $queries;
+		};
+		$boot();
+
+		$this->assertLessThanOrEqual( 1, $boot() );
+		$this->assertFalse( has_action( 'send_headers', 'nocache_headers' ) );
+
+		update_option( 'barrio_unmet_server', [ 'until' => time() - 1 ] + get_option( 'barrio_unmet_server' ) );
+		$this->assertGreaterThan( 1, $boot(), 'After an hour it looks again.' );
+		$this->assertGreaterThan( time(), get_option( 'barrio_unmet_server' )['until'] );
+	}
+
+	// La pagina esce senza un modulo acceso mentre un'altra richiesta migra: una cache di pagina non la deve tenere.
+	public function test_a_page_without_a_module_that_is_behind_is_not_cached(): void {
+		Plugin::boot();
+		$this->assertFalse( has_action( 'send_headers', 'nocache_headers' ) );
+
+		update_option( 'barrio_forms_db_version', (int) get_option( 'barrio_forms_db_version' ) - 1 );
+		set_transient( 'barrio_forms_db_version_failed', 'Error' );
+		update_option( Modules::OPTION, [ 'forms' ] );
+		Plugin::boot();
+		$this->assertFalse( has_action( 'send_headers', 'nocache_headers' ), 'A module turned off is not in the page.' );
+
+		update_option( Modules::OPTION, [] );
+		Plugin::boot();
+		$this->assertSame( 10, has_action( 'send_headers', 'nocache_headers' ) );
+		$this->assertTrue( defined( 'DONOTCACHEPAGE' ) );
 	}
 
 	// Garantisce che il ramo "con WPGraphQL" della CI lo carichi davvero.

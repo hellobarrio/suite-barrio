@@ -88,7 +88,9 @@ final class Render {
 			$back    = $i > 0 ? '<button type="button" class="barrio-form__back" data-barrio-back>' . esc_html__( 'Back', 'barrio-suite' ) . '</button>' : '';
 			$forward = isset( $next[ $i ] )
 				? '<button type="button" class="barrio-form__next" data-barrio-next>' . esc_html( $next[ $i ] ) . '</button>'
-				: '<button type="submit" class="barrio-form__submit">' . esc_html( $submit ) . '</button>';
+				// Lo accende il JS: prima, o senza, il browser aprirebbe la risposta JSON della REST e si perderebbe ciò che
+				// si è scritto.
+				: '<button type="submit" class="barrio-form__submit" disabled>' . esc_html( $submit ) . '</button>';
 			// Dal secondo già nascosti: il JS è differito e il form intero comparirebbe per un attimo.
 			$hidden = $i > 0 ? ' hidden' : '';
 			// Il JS copia il testo del passaggio nel paragrafo aria-live: gli screen reader sentono il cambio.
@@ -115,6 +117,7 @@ final class Render {
 			'fileSize' => __( 'The file is too large.', 'barrio-suite' ),
 			'preview'  => __( 'Preview: the form is valid, but nothing has been sent.', 'barrio-suite' ),
 			'sending'  => __( 'Sending…', 'barrio-suite' ),
+			'reload'   => __( 'Reload the page', 'barrio-suite' ),
 		];
 
 		return sprintf(

@@ -7,6 +7,7 @@ use BarrioSuite\Forms\Model\Entry;
 use BarrioSuite\Forms\Model\NoteLevel;
 use BarrioSuite\Forms\Submission\FileStore;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * @phpstan-type Filters array{search?: string, read?: bool|null, lang?: string|null}
@@ -144,17 +145,13 @@ final class EntryRepository {
 	}
 
 	/**
-	 * Retention: le $limit registrazioni più vecchie inviate prima di $before (UTC), con i loro file.
+	 * Retention: le registrazioni inviate prima di $before (UTC), da quella dopo $after.
 	 *
-	 * @return int Le registrazioni eliminate: meno di $limit quando non ne restano altre.
+	 * @return list<int>
 	 */
-	public static function delete_older_than( string $before, int $limit = 200 ): int {
+	public static function older_than( string $before, int $after, int $limit ): array {
 		global $wpdb;
-		$ids = array_map( 'intval', Db::col( $wpdb->prepare( 'SELECT id FROM %i WHERE created_at < %s ORDER BY created_at LIMIT %d', Db::table( 'entries' ), $before, $limit ) ) );
-		if ( $ids ) {
-			self::delete( ...$ids );
-		}
-		return count( $ids );
+		return array_map( 'intval', Db::col( $wpdb->prepare( 'SELECT id FROM %i WHERE created_at < %s AND id > %d ORDER BY id LIMIT %d', Db::table( 'entries' ), $before, $after, $limit ) ) );
 	}
 
 	/** @param list<int>|null $ids Null = tutte le registrazioni del form. */
@@ -167,35 +164,50 @@ final class EntryRepository {
 	 * A blocchi, ognuna con i suoi file.
 	 *
 	 * @param list<int>|null $ids Null = tutte le registrazioni del form.
-	 * @return int Le registrazioni eliminate.
+	 * @return array{int, array<int, string>} Quante ne ha eliminate, e gli errori di delete().
 	 */
-	public static function delete_many( int $form_id, ?array $ids ): int {
+	public static function delete_many( int $form_id, ?array $ids ): array {
 		global $wpdb;
 		$deleted = 0;
+		$errors  = [];
+		$after   = 0;
 		do {
-			$batch = array_map( 'intval', Db::col( $wpdb->prepare( 'SELECT id FROM %i WHERE form_id = %d', Db::table( 'entries' ), $form_id ) . self::only( $ids ) . ' LIMIT 500' ) );
+			$batch = array_map( 'intval', Db::col( $wpdb->prepare( 'SELECT id FROM %i WHERE form_id = %d AND id > %d', Db::table( 'entries' ), $form_id, $after ) . self::only( $ids ) . ' ORDER BY id LIMIT 500' ) );
 			if ( $batch ) {
-				self::delete( ...$batch );
-				$deleted += count( $batch );
+				$failed   = self::delete( ...$batch );
+				$errors  += $failed;
+				$deleted += count( $batch ) - count( $failed );
+				$after    = end( $batch );
 			}
 		} while ( $batch );
-		return $deleted;
+		return [ $deleted, $errors ];
 	}
 
-	// Prima i file sul disco, poi le righe: il RESTRICT su entry_files impedisce di eliminare
-	// una registrazione che ha ancora file. Valori e note seguono in CASCADE.
-	public static function delete( int ...$ids ): void {
+	/**
+	 * Prima i file sul disco, poi le righe: il RESTRICT su entry_files impedisce di eliminare
+	 * una registrazione che ha ancora file. Valori e note seguono in CASCADE.
+	 *
+	 * @return array<int, string> Le registrazioni rimaste, perché un loro file non si elimina, con l'errore. Le altre
+	 *                            non le aspettano.
+	 */
+	public static function delete( int ...$ids ): array {
 		global $wpdb;
-		$in = self::in( $ids );
-		foreach ( Db::col( $wpdb->prepare( 'SELECT stored_path FROM %i WHERE entry_id', Db::table( 'entry_files' ) ) . $in ) as $path ) {
-			FileStore::delete( $path );
+		$errors = [];
+		foreach ( Db::rows( $wpdb->prepare( 'SELECT entry_id, stored_path FROM %i WHERE entry_id', Db::table( 'entry_files' ) ) . self::in( $ids ) ) as $file ) {
+			try {
+				FileStore::delete( (string) $file['stored_path'] );
+			} catch ( RuntimeException $e ) {
+				$errors[ (int) $file['entry_id'] ] = $e->getMessage();
+			}
 		}
+		$in = self::in( array_diff( $ids, array_keys( $errors ) ) );
 		Db::transaction(
 			static function () use ( $wpdb, $in ): void {
 				Db::query( $wpdb->prepare( 'DELETE FROM %i WHERE entry_id', Db::table( 'entry_files' ) ) . $in );
 				Db::query( $wpdb->prepare( 'DELETE FROM %i WHERE id', Db::table( 'entries' ) ) . $in );
 			}
 		);
+		return $errors;
 	}
 
 	/** @return list<array{source: string, level: string, message: string, user_id: int|null, created_at: string}> Dalla più vecchia. */

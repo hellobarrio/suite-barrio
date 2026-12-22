@@ -3,6 +3,7 @@
 namespace BarrioSuite\Tests\Integration;
 
 use BarrioSuite\Database\Db;
+use BarrioSuite\Forms\Admin as FormsAdmin;
 use BarrioSuite\Forms\Model\Entry;
 use BarrioSuite\Forms\Model\Field;
 use BarrioSuite\Forms\Model\Form;
@@ -187,13 +188,81 @@ final class PrivacyTest extends WP_UnitTestCase {
 		$this->assertFileDoesNotExist( FileStore::dir() . "/{$file['stored_path']}" );
 	}
 
+	// Un file che non si elimina ferma solo la sua registrazione, e gli amministratori lo sanno.
+	public function test_an_entry_that_cannot_be_deleted_does_not_stop_the_retention(): void {
+		$old   = gmdate( 'Y-m-d H:i:s', time() - 31 * DAY_IN_SECONDS );
+		$stuck = $this->entry( [], files: [ $this->file() ], created_at: $old );
+		$this->entry( [], created_at: $old );
+		$this->entry( [], files: [ $this->file() ], created_at: $old );
+		$block = static function ( string $file ) use ( $stuck ): string {
+			return str_ends_with( $file, EntryRepository::get( $stuck )->files[0]['stored_path'] ?? '-' ) ? '' : $file;
+		};
+		add_filter( 'wp_delete_file', $block );
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->settings( [ 'retention_days' => 30 ] );
+		set_current_screen( 'dashboard' );
+
+		do_action( 'barrio_forms_retention' );
+		$this->assertSame( [ $stuck ], $this->ids() );
+		$notice = get_echo( [ FormsAdmin::class, 'notices' ] );
+		$this->assertStringContainsString( 'could not be deleted', $notice );
+
+		// L'avviso resta finché un giro intero non riesce.
+		do_action( 'barrio_forms_retention' );
+		$this->assertSame( $notice, get_echo( [ FormsAdmin::class, 'notices' ] ) );
+		remove_filter( 'wp_delete_file', $block );
+		do_action( 'barrio_forms_retention' );
+		$this->assertSame( [ [], '' ], [ $this->ids(), get_echo( [ FormsAdmin::class, 'notices' ] ) ] );
+		set_current_screen( 'front' );
+	}
+
+	public function test_an_erasure_goes_past_the_entries_that_cannot_be_erased(): void {
+		$stuck = $this->entry( [ $this->field['email'] => [ 'ada@example.com' ] ], files: [ $this->file() ] );
+		for ( $i = 0; $i < 60; $i++ ) {
+			$this->entry( [ $this->field['email'] => [ 'ada@example.com' ] ] );
+		}
+		add_filter( 'wp_delete_file', '__return_empty_string' );
+
+		$erased = $this->erase( 'ada@example.com', 1 );
+
+		$this->assertSame( [ true, true, true ], [ $erased['items_removed'], $erased['items_retained'], $erased['done'] ] );
+		$this->assertSame( [ $stuck ], $this->ids() );
+	}
+
+	// PHP si è fermato tra lo spostamento del file e il salvataggio della registrazione.
+	public function test_files_without_an_entry_are_deleted_after_a_day(): void {
+		$file = static function ( int $age ): string {
+			$tmp = wp_tempnam( 'orphan' );
+			file_put_contents( $tmp, 'pdf' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			$path = FileStore::store( $tmp );
+			touch( FileStore::dir() . "/{$path}", time() - $age ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch
+			return $path;
+		};
+		$used = $file( 2 * DAY_IN_SECONDS );
+		$this->entry( [], files: [ [ 'stored_path' => $used ] + $this->file() ] );
+		$recent = $file( HOUR_IN_SECONDS );
+		$orphan = $file( 2 * DAY_IN_SECONDS );
+
+		do_action( 'barrio_forms_retention' );
+
+		$this->assertFileExists( FileStore::dir() . "/{$used}" );
+		$this->assertFileExists( FileStore::dir() . "/{$recent}" );
+		$this->assertFileDoesNotExist( FileStore::dir() . "/{$orphan}" );
+		$this->assertFileExists( FileStore::dir() . '/index.php' );
+		FileStore::delete( $recent );
+	}
+
 	public function test_retention_runs_every_day_until_the_plugin_is_deactivated(): void {
 		wp_clear_scheduled_hook( Privacy::CRON );
 		Privacy::schedule();
 		$this->assertSame( 'daily', wp_get_scheduled_event( Privacy::CRON )->schedule ?? null );
 
+		// Un giro che non è finito in tempo continua da dove era arrivato.
+		wp_schedule_single_event( time(), Privacy::CRON, [ 7 ] );
+
 		Plugin::deactivate();
 		$this->assertFalse( wp_next_scheduled( Privacy::CRON ) );
+		$this->assertFalse( wp_next_scheduled( Privacy::CRON, [ 7 ] ) );
 	}
 
 	/**

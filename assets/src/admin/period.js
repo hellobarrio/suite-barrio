@@ -6,6 +6,7 @@ import { getSettings, gmdateI18n } from '@wordpress/date';
 import { useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
+import { merge } from './changes.js';
 import { setTranslation, textIn } from './i18n.js';
 import { TextIn } from './texts.js';
 import { initialQuery, localQuery } from './query.js';
@@ -32,8 +33,10 @@ import {
 	discard,
 	errorMessage,
 	langOption,
+	useFocusNext,
 	useTrail,
 	useUnsavedWarning,
+	validNumbers,
 } from './ui.js';
 
 const { languages } = window.barrioAdmin;
@@ -181,6 +184,7 @@ export function LinkField( {
 	onChange,
 } ) {
 	const [ draft, setDraft ] = useState( null );
+	const focus = useFocusNext();
 	const shown = textIn( item, lang, main );
 	const keys = [ 'link_url', text ].filter( Boolean );
 	// Toglie il link in tutte le lingue: le altre senza il principale non avrebbero niente da tradurre.
@@ -227,6 +231,7 @@ export function LinkField( {
 					</span>
 				) }
 				<button
+					ref={ focus.ref }
 					type="button"
 					className="barrio-icon-button"
 					aria-label={ __( 'Edit link', 'barrio-suite' ) }
@@ -289,6 +294,7 @@ export function LinkField( {
 									! textIn( draft, lang, main ).link_url
 								}
 								onClick={ () => {
+									focus.ask();
 									onChange( draft );
 									setDraft( null );
 								} }
@@ -398,18 +404,25 @@ export function PeriodEditor( {
 
 	const fail = ( error ) =>
 		setNotice( { status: 'error', message: errorMessage( error ) } );
-	const load = ( { status, ...data } ) => {
+	// Ciò che si è scritto durante il salvataggio (sent) resta, da salvare.
+	const load = ( { status, ...data }, sent ) => {
 		const loaded = trimTexts( data );
 		setSaved( loaded );
-		setItem( loaded );
+		setItem( ( now ) => merge( now, sent, loaded ) );
 	};
 	useEffect( () => {
 		if ( id ) {
 			apiFetch( { path: `${ path }/${ id }` } )
-				.then( load )
+				.then( ( data ) => load( data, null ) )
 				.catch( fail );
 		}
 	}, [ id, path ] );
+
+	// Un errore parla di com'era prima: alla prima modifica sparisce.
+	useEffect(
+		() => setNotice( ( now ) => ( 'error' === now?.status ? null : now ) ),
+		[ item ]
+	);
 
 	const dirty = JSON.stringify( item ) !== JSON.stringify( saved );
 	useUnsavedWarning( dirty );
@@ -424,6 +437,9 @@ export function PeriodEditor( {
 	}
 	const set = ( changes ) => setItem( { ...item, ...changes } );
 	const save = () => {
+		if ( ! validNumbers() ) {
+			return;
+		}
 		const { id: current, ...data } = fillTexts( item );
 		const error = check( data );
 		if ( error ) {
@@ -438,7 +454,7 @@ export function PeriodEditor( {
 				: { path, method: 'POST', data }
 		)
 			.then( ( result ) => {
-				load( result );
+				load( result, item );
 				if ( ! current ) {
 					window.history.replaceState(
 						null,
@@ -479,6 +495,17 @@ export function PeriodEditor( {
 				/>
 			</Bar>
 			<Notice notice={ notice } onClose={ () => setNotice( null ) } />
+			{ ! item.id && item.is_enabled && ! item.starts_at && (
+				<Notice
+					notice={ {
+						status: 'info',
+						message: __(
+							'Once saved it shows up at once on the whole site. To prepare it first, turn it off or give it a start in Options.',
+							'barrio-suite'
+						),
+					} }
+				/>
+			) }
 			<LangNotice lang={ lang } />
 			<TabPanel
 				tabs={ [

@@ -24,6 +24,25 @@ defined( 'ABSPATH' ) || exit;
 
 load_plugin_textdomain( 'barrio-suite-hubspot', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
 
+// Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
+// file: Barrio Suite si carica dopo (ordine alfabetico).
+const BARRIO_HUBSPOT_CORE = '0.1.7';
+
+function barrio_hubspot_core(): bool {
+	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_HUBSPOT_CORE, '>=' ) ) {
+		return true;
+	}
+	add_action( 'admin_notices', 'barrio_hubspot_core_notice' );
+	return false;
+}
+
+function barrio_hubspot_core_notice(): void {
+	if ( current_user_can( 'manage_options' ) ) {
+		/* translators: 1: name of the extension, 2: version number. */
+		wp_admin_notice( esc_html( sprintf( __( '%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later.', 'barrio-suite-hubspot' ), 'Barrio Suite HubSpot', BARRIO_HUBSPOT_CORE ) ), [ 'type' => 'error' ] );
+	}
+}
+
 // Impostazioni → Privacy: il testo suggerito per l'informativa del sito.
 add_action(
 	'admin_init',
@@ -42,6 +61,9 @@ add_action(
 add_action(
 	'barrio_forms_loaded',
 	static function (): void {
+		if ( ! barrio_hubspot_core() ) {
+			return;
+		}
 		barrio_forms_register_integration(
 			'hubspot',
 			[

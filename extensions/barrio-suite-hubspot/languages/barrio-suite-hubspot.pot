@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-15T16:13:17+00:00\n"
+"POT-Creation-Date: 2026-12-22T14:39:57+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite-hubspot\n"
@@ -29,68 +29,74 @@ msgstr ""
 msgid "Hellobarrio"
 msgstr ""
 
+#. translators: 1: name of the extension, 2: version number.
+#: barrio-suite-hubspot.php:42
+#, php-format
+msgid "%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later."
+msgstr ""
+
 #. translators: %s: address of the privacy policy of HubSpot.
-#: barrio-suite-hubspot.php:35
+#: barrio-suite-hubspot.php:54
 #, php-format
 msgid "For the forms where the HubSpot integration is turned on, after each entry the fields chosen, the consent texts, the address of the page and the hubspotutk cookie go to HubSpot. Privacy policy of HubSpot: %s"
 msgstr ""
 
-#: barrio-suite-hubspot.php:51
+#: barrio-suite-hubspot.php:73
 msgid "Sends who fills in the form to a HubSpot form, which creates the contact or updates it."
 msgstr ""
 
-#: barrio-suite-hubspot.php:55
+#: barrio-suite-hubspot.php:77
 msgid "Account ID"
 msgstr ""
 
-#: barrio-suite-hubspot.php:56
+#: barrio-suite-hubspot.php:78
 msgid "The Hub ID, in the account menu of HubSpot or as portalId in the embed code of a form."
 msgstr ""
 
-#: barrio-suite-hubspot.php:63
+#: barrio-suite-hubspot.php:85
 msgid "Form ID"
 msgstr ""
 
-#: barrio-suite-hubspot.php:64
+#: barrio-suite-hubspot.php:86
 msgid "The formId in the embed code of the HubSpot form. It can be different in every language."
 msgstr ""
 
-#: barrio-suite-hubspot.php:68
+#: barrio-suite-hubspot.php:90
 msgid "Properties"
 msgstr ""
 
-#: barrio-suite-hubspot.php:69
+#: barrio-suite-hubspot.php:91
 msgid "The internal name of the HubSpot contact property, like email or firstname, and the field that fills it. Choices are sent with their value, separated by semicolons."
 msgstr ""
 
-#: barrio-suite-hubspot.php:73
+#: barrio-suite-hubspot.php:95
 msgid "Privacy consent field"
 msgstr ""
 
-#: barrio-suite-hubspot.php:74
+#: barrio-suite-hubspot.php:96
 msgid "When it is checked, HubSpot records the consent to process the data, with the text of the field. Without it, HubSpot gets no consent and no subscription."
 msgstr ""
 
-#: barrio-suite-hubspot.php:78
+#: barrio-suite-hubspot.php:100
 msgid "Subscription type ID"
 msgstr ""
 
-#: barrio-suite-hubspot.php:79
+#: barrio-suite-hubspot.php:101
 msgid "The HubSpot subscription type, like the newsletter, the contact subscribes to."
 msgstr ""
 
-#: barrio-suite-hubspot.php:83
+#: barrio-suite-hubspot.php:105
 msgid "Subscription consent field"
 msgstr ""
 
-#: barrio-suite-hubspot.php:84
+#: barrio-suite-hubspot.php:106
 msgid "The contact subscribes only when it is checked, with the text of the field. In a newsletter form it can be the privacy consent field."
 msgstr ""
 
-#: barrio-suite-hubspot.php:102
+#: barrio-suite-hubspot.php:124
 msgid "the account ID is missing (Settings)."
 msgstr ""
 
-#: barrio-suite-hubspot.php:105
+#: barrio-suite-hubspot.php:127
 msgid "the form ID is missing."
 msgstr ""

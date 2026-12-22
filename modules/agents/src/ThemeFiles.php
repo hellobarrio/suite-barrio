@@ -5,6 +5,7 @@ namespace BarrioSuite\Agents;
 use CompileError;
 use WP_Error;
 use WP_REST_Request;
+use WP_Session_Tokens;
 
 /**
  * Codice del tema degli Agenti AI (edit_themes): i file del tema attivo, con le protezioni dell'editor dei file di
@@ -305,13 +306,14 @@ final class ThemeFiles {
 			! $create && ! is_file( $path ) => self::missing( $file ),
 			! is_string( $text ) => new WP_Error( 'barrio_theme_content', __( 'The text of the file (content) is missing.', 'barrio-suite' ), [ 'status' => 400 ] ),
 			strlen( $text ) > self::MAX_BYTES || ( ! $create && filesize( $path ) > self::MAX_BYTES ) => self::large( $file ),
+			! $create && ! wp_is_valid_utf8( self::get( $path ) ) => self::encoding( $file ),
 			default => self::check( $file, $text ),
 		};
 		if ( $error ) {
 			return $error;
 		}
 		$before = $create ? null : self::get( $path );
-		if ( ! wp_mkdir_p( dirname( $path ) ) || false === file_put_contents( $path, $text ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- come l'editor dei file del core, senza credenziali FTP.
+		if ( ! wp_mkdir_p( dirname( $path ) ) || ! self::put( $path, $text ) ) {
 			return self::unwritable( $file );
 		}
 		return self::settle( $file, $path, $before ) ?? [
@@ -338,8 +340,10 @@ final class ThemeFiles {
 			return self::large( $file );
 		}
 		$before = self::get( $path );
-		wp_delete_file( $path );
-		if ( file_exists( $path ) ) {
+		if ( ! wp_is_valid_utf8( $before ) ) {
+			return self::encoding( $file );
+		}
+		if ( ! self::put( $path, null ) ) {
 			return self::unwritable( $file );
 		}
 		return self::settle( $file, $path, $before ) ?? [
@@ -464,29 +468,59 @@ final class ThemeFiles {
 	}
 
 	/**
-	 * Dopo una scrittura o un'eliminazione, come l'editor del core: la cache del tema (anche i pattern) e di theme.json si
-	 * svuota e un file PHP si prova dal vivo; se il sito si ferma, il file torna com'era ($before, null se non c'era).
+	 * Scrive un file, o lo elimina (null), e svuota la cache del tema (anche i pattern), come l'editor del core. Il testo
+	 * va in un file accanto, che poi prende il posto di quello di prima: con il disco o la quota pieni quello resta intero.
+	 */
+	private static function put( string $path, ?string $text ): bool {
+		if ( null === $text ) {
+			wp_delete_file( $path );
+			$done = ! file_exists( $path );
+		} else {
+			// Un link dentro il tema resta un link.
+			$target = realpath( $path ) ?: $path;
+			$exists = file_exists( $target );
+			$temp   = "{$target}." . bin2hex( random_bytes( 8 ) ) . '.tmp';
+			// phpcs:disable WordPress.WP.AlternativeFunctions -- come l'editor dei file del core, senza credenziali FTP.
+			$done = ( ! $exists || is_writable( $target ) )
+				&& strlen( $text ) === file_put_contents( $temp, $text )
+				&& ( ! $exists || chmod( $temp, fileperms( $target ) & 0777 ) )
+				&& rename( $temp, $target );
+			// phpcs:enable
+			if ( ! $done ) {
+				wp_delete_file( $temp );
+			}
+		}
+		wp_opcache_invalidate( $path, true );
+		wp_get_theme()->cache_delete();
+		return $done;
+	}
+
+	/**
+	 * Dopo una scrittura o un'eliminazione, come l'editor del core: la cache di theme.json si svuota e un file PHP si
+	 * prova dal vivo; se il sito si ferma, il file torna com'era ($before, null se non c'era).
 	 */
 	private static function settle( string $file, string $path, ?string $before ): ?WP_Error {
-		wp_get_theme()->cache_delete();
 		if ( 'json' === strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ) ) {
 			wp_clean_theme_json_cache();
 		}
-		if ( ! self::php( $path ) ) {
-			return null;
-		}
-		wp_opcache_invalidate( $path, true );
-		$error = self::loopback();
+		$error = self::php( $path ) ? self::loopback() : null;
 		if ( null === $error ) {
 			return null;
 		}
-		if ( null === $before ) {
-			wp_delete_file( $path );
-		} else {
-			file_put_contents( $path, $before ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-			wp_opcache_invalidate( $path, true );
+		$after = is_file( $path ) ? self::get( $path ) : null;
+		if ( ! self::put( $path, $before ) ) {
+			/* translators: 1: a file path, 2: the error, or nothing. */
+			return new WP_Error( 'barrio_theme_restore', sprintf( __( 'The change to %1$s did not pass the check of the site, and the file could not be put back as it was: the change is still there. Put the file back by SFTP or from a backup. %2$s', 'barrio-suite' ), $file, $error['message'] ?? '' ), [ 'status' => 500 ] );
 		}
-		wp_get_theme()->cache_delete();
+		$empty = $error['empty'] ?? [];
+		if ( $empty ) {
+			// Una pagina vuota anche prima, come la home di un tema headless, non dipende dalla modifica.
+			if ( ! array_diff( $empty, self::loopback()['empty'] ?? [] ) ) {
+				return self::put( $path, $after ) ? null : self::unwritable( $file );
+			}
+			/* translators: 1: a file path, 2: the address of a page. */
+			return new WP_Error( 'barrio_theme_empty', sprintf( __( 'After the change to %1$s this page came out empty: %2$s. Nothing stays changed.', 'barrio-suite' ), $file, implode( ', ', $empty ) ), [ 'status' => 400 ] );
+		}
 		$fatal = $error['line'] ?? null;
 		return new WP_Error(
 			'barrio_theme_php',
@@ -500,12 +534,15 @@ final class ThemeFiles {
 	}
 
 	/**
-	 * La prova dal vivo dell'editor dei file del core (wp_edit_theme_plugin_file()), senza i cookie di chi scrive, che
-	 * via MCP o WhatsApp non ci sono: una richiesta ad admin-ajax.php con un'azione che nessuno gestisce, che carica il
-	 * tema e admin_init come l'admin ma senza sessione (le pagine riservate non si provano), e una alla home, con la
-	 * chiave che fa scrivere al sito l'errore fatale (wp_start_scraping_edited_file_errors()).
+	 * La prova dal vivo dell'editor dei file del core (wp_edit_theme_plugin_file()), con la chiave che fa scrivere al sito
+	 * l'errore fatale (wp_start_scraping_edited_file_errors()): admin-ajax.php con un'azione che nessuno gestisce, che
+	 * carica il tema e admin_init come l'admin ma senza sessione; la home; e la Bacheca, da cui si annulla, con una
+	 * sessione breve di chi scrive, perché via MCP o WhatsApp i suoi cookie non ci sono. Della Bacheca contano solo
+	 * l'errore fatale e la pagina vuota: un secondo fattore o un'altra protezione possono non lasciarla aprire.
 	 *
-	 * @return array{message?: string, file?: string, line?: int}|null L'errore, senza line se il sito non risponde.
+	 * @return array{message?: string, file?: string, line?: int, empty?: list<string>}|null L'errore, senza line se il
+	 *                                                                                       sito non risponde, o le
+	 *                                                                                       pagine vuote.
 	 */
 	private static function loopback(): ?array {
 		$key   = md5( wp_generate_password( 32, false ) );
@@ -519,36 +556,80 @@ final class ThemeFiles {
 		if ( function_exists( 'set_time_limit' ) ) {
 			set_time_limit( 300 );
 		}
-		$result = null;
+		$user      = get_current_user_id();
+		$sessions  = WP_Session_Tokens::get_instance( $user );
+		$dashboard = admin_url( 'index.php' );
+		$result    = null;
+		$empty     = [];
 		// Senza action admin-ajax.php si ferma prima di admin_init.
-		foreach ( [ admin_url( 'admin-ajax.php?action=barrio_theme_check' ), home_url( '/' ) ] as $url ) {
-			$body   = wp_remote_retrieve_body(
-				wp_remote_get(
-					add_query_arg(
-						[
-							'wp_scrape_key'   => $key,
-							'wp_scrape_nonce' => $nonce,
-						],
-						$url
-					),
-					[
-						'headers'   => $headers,
-						'timeout'   => 100,
-						'sslverify' => apply_filters( 'https_local_ssl_verify', false ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- il filtro del core.
-					]
-				)
+		foreach ( [ admin_url( 'admin-ajax.php?action=barrio_theme_check' ), home_url( '/' ), $dashboard ] as $url ) {
+			$request = add_query_arg(
+				[
+					'wp_scrape_key'   => $key,
+					'wp_scrape_nonce' => $nonce,
+				],
+				$url
 			);
-			$start  = "###### wp_scraping_result_start:{$key} ######";
-			$end    = "###### wp_scraping_result_end:{$key} ######";
+			$session = $dashboard === $url;
+			$token   = '';
+			if ( $session ) {
+				// Le prove durano: un accesso o un'uscita dell'utente nel frattempo restano.
+				wp_cache_delete( $user, 'user_meta' );
+				$token = $sessions->create( time() + MINUTE_IN_SECONDS );
+			}
+			$args = [
+				'headers'     => $headers,
+				'cookies'     => $session ? self::cookies( $url, $token ) : [],
+				'timeout'     => 100,
+				'sslverify'   => apply_filters( 'https_local_ssl_verify', false ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- il filtro del core.
+				// I cookie non vanno altrove.
+				'redirection' => $session ? 0 : 5,
+			];
+			$start = "###### wp_scraping_result_start:{$key} ######";
+			$end   = "###### wp_scraping_result_end:{$key} ######";
+
+			$response = wp_remote_get( $request, $args );
+			// WordPress scrive l'esito anche nella risposta di un reindirizzamento, come quello di un sito headless al
+			// frontend, che non lo conosce.
+			if ( ! $session && ! str_contains( wp_remote_retrieve_body( $response ), $start ) ) {
+				$response = wp_remote_get( $request, [ 'redirection' => 0 ] + $args );
+			}
+			if ( $session ) {
+				wp_cache_delete( $user, 'user_meta' );
+				$sessions->destroy( $token );
+			}
+			$body   = wp_remote_retrieve_body( $response );
 			$from   = strpos( $body, $start );
 			$to     = false === $from ? false : strpos( $body, $end, $from );
 			$result = false === $to ? [] : json_decode( trim( substr( $body, $from + strlen( $start ), $to - $from - strlen( $start ) ) ), true );
-			if ( true !== $result ) {
+			if ( true !== $result && ( ! $session || isset( $result['line'] ) ) ) {
 				break;
 			}
+			if ( true === $result && 200 === wp_remote_retrieve_response_code( $response ) && '' === trim( substr( $body, 0, (int) $from ) ) ) {
+				$empty[] = $url;
+			}
+			$result = true;
 		}
 		delete_transient( "scrape_key_{$key}" );
-		return true === $result ? null : (array) $result;
+		if ( true !== $result ) {
+			return (array) $result;
+		}
+		return $empty ? [ 'empty' => $empty ] : null;
+	}
+
+	/** @return array<string, string> I cookie di accesso dell'utente corrente per una pagina dell'admin. */
+	private static function cookies( string $url, string $token ): array {
+		$user    = get_current_user_id();
+		$expires = time() + MINUTE_IN_SECONDS;
+		$scheme  = 'https' === wp_parse_url( $url, PHP_URL_SCHEME ) ? 'secure_auth' : 'auth';
+		// Codificati come li scrive setcookie(): un nome utente può avere un + o uno spazio.
+		return array_map(
+			'rawurlencode',
+			[
+				constant( 'auth' === $scheme ? 'AUTH_COOKIE' : 'SECURE_AUTH_COOKIE' ) => wp_generate_auth_cookie( $user, $expires, $scheme, $token ),
+				constant( 'LOGGED_IN_COOKIE' ) => wp_generate_auth_cookie( $user, $expires, 'logged_in', $token ),
+			]
+		);
 	}
 
 	private static function get( string $path ): string {
@@ -563,6 +644,11 @@ final class ThemeFiles {
 	private static function large( string $file ): WP_Error {
 		/* translators: %s: a file path. */
 		return new WP_Error( 'barrio_theme_large', sprintf( __( '%s is larger than 1 MB: it cannot be changed here, because Undo keeps it whole.', 'barrio-suite' ), $file ), [ 'status' => 400 ] );
+	}
+
+	private static function encoding( string $file ): WP_Error {
+		/* translators: %s: a file path. */
+		return new WP_Error( 'barrio_theme_encoding', sprintf( __( '%s is not in UTF-8: it cannot be changed here, because Undo would lose its accents. Convert it to UTF-8 first.', 'barrio-suite' ), $file ), [ 'status' => 400 ] );
 	}
 
 	private static function unwritable( string $file ): WP_Error {

@@ -67,18 +67,8 @@ final class Module {
 	public static function boot(): void {
 		add_action( 'wp_abilities_api_categories_init', [ Abilities::class, 'register_category' ] );
 		add_action( 'wp_abilities_api_init', [ Abilities::class, 'register' ] );
-		add_action( 'init', [ Log::class, 'schedule' ] );
-		add_action( Log::CRON, [ Log::class, 'purge' ] );
-		add_action( Log::CRON, [ Conversations::class, 'purge' ] );
-		add_action( Log::CRON, [ Library::class, 'purge' ] );
 		add_action( Embeddings::CRON, [ Embeddings::class, 'cron' ] );
 		add_action( 'update_option_' . Ai::OPTION, [ Embeddings::class, 'changed' ] );
-		add_action(
-			'deleted_user',
-			static function ( int $user ): void {
-				Conversations::forget_user( $user );
-			}
-		);
 		add_filter( 'wp_privacy_personal_data_exporters', [ Conversations::class, 'exporters' ] );
 		add_filter( 'wp_privacy_personal_data_erasers', [ Conversations::class, 'erasers' ] );
 		add_action( 'rest_api_init', [ self::class, 'register' ] );
@@ -86,6 +76,22 @@ final class Module {
 		add_filter( 'barrio_admin_data', [ self::class, 'admin_data' ] );
 		// Il server MCP (barrio-suite-mcp) si collega qui, come a barrio_forms_loaded.
 		add_action( 'init', static fn() => do_action( 'barrio_agents_loaded' ), 5 );
+	}
+
+	// Anche a modulo spento, dal core: i 90 giorni e l'eliminazione con l'utente valgono per i dati che restano.
+	public static function retention(): void {
+		add_action( 'init', [ Log::class, 'schedule' ] );
+		add_action( Log::CRON, [ Log::class, 'purge' ] );
+		add_action( Log::CRON, [ Conversations::class, 'purge' ] );
+		add_action( Log::CRON, [ Library::class, 'purge' ] );
+		add_action(
+			'deleted_user',
+			static function ( int $user ): void {
+				Conversations::forget_user( $user );
+			}
+		);
+		// Dalla rete deleted_user arriva una volta sola, sul sito principale.
+		add_action( 'wpmu_delete_user', [ Conversations::class, 'forget_everywhere' ] );
 	}
 
 	public static function deactivate(): void {
@@ -279,9 +285,10 @@ final class Module {
 		return new WP_REST_Response( $data );
 	}
 
+	// Un interruttore assente resta com'è.
 	public static function put( WP_REST_Request $request ): WP_REST_Response {
 		if ( is_array( $request['settings'] ) ) {
-			update_option( self::OPTION, $request['settings'], false );
+			update_option( self::OPTION, array_replace_recursive( (array) get_option( self::OPTION, [] ), $request['settings'] ), false );
 		}
 		return self::get();
 	}

@@ -28,3 +28,9 @@ msgstr "Il server MCP degli Agenti AI di Barrio Suite: Claude e altri client AI 
 #: barrio-suite-mcp.php
 msgid "Hellobarrio"
 msgstr "Hellobarrio"
+
+#. translators: 1: name of the extension, 2: version number.
+#: barrio-suite-mcp.php:49
+#, php-format
+msgid "%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later."
+msgstr "%1$s non fa niente finché Barrio Suite non è aggiornato: serve la versione %2$s o successiva."

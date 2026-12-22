@@ -17,10 +17,17 @@ import {
 	SaveButton,
 	errorMessage,
 	iconOf,
+	idle,
 	useUnsavedWarning,
+	validNumbers,
 } from '../../../../../assets/src/admin/ui.js';
 import { formsData } from '../ui.js';
-import { GlobalFields, RetentionField, TemplateFields } from './Sections.js';
+import {
+	GlobalFields,
+	RetentionField,
+	TemplateFields,
+	saveSettings,
+} from './Sections.js';
 
 // Le integrazioni delle estensioni con impostazioni globali, una card ciascuna.
 const GLOBAL = Object.entries( formsData.integrations ).filter(
@@ -63,13 +70,12 @@ export function Settings() {
 	const { integrations } = draft;
 	const set = ( key ) => ( value ) =>
 		setDraft( { ...draft, [ key ]: value } );
-	const request = ( kind, options, then ) => {
+	const request = ( kind, sent, then ) => {
 		setBusy( kind );
 		setNotice( null );
-		apiFetch( options )
-			.then( ( data ) =>
-				setNotice( { status: 'success', message: then( data ) } )
-			)
+		sent.then( ( data ) =>
+			setNotice( { status: 'success', message: then( data ) } )
+		)
 			.catch( fail )
 			.finally( () => setBusy( null ) );
 	};
@@ -138,13 +144,10 @@ export function Settings() {
 	};
 	// Ciò che si scrive durante il salvataggio resta, da salvare.
 	const save = () =>
+		validNumbers() &&
 		request(
 			'save',
-			{
-				path: '/barrio/v1/settings',
-				method: 'PUT',
-				data: draft,
-			},
+			saveSettings( draft, editable( saved ) ),
 			( response ) => {
 				setSaved( response );
 				setDraft( ( now ) =>
@@ -153,6 +156,39 @@ export function Settings() {
 				return __( 'Settings saved.', 'barrio-suite' );
 			}
 		);
+
+	// Subito e senza Salva; le altre modifiche restano da salvare.
+	const removeSecret = ( slug, name ) => {
+		const { label, global_settings: schema } =
+			formsData.integrations[ slug ];
+		if (
+			// eslint-disable-next-line no-alert -- conferma prima di un'azione che non si annulla.
+			window.confirm(
+				sprintf(
+					/* translators: 1: name of a setting, like API key; 2: name of the integration, like Mailchimp. */
+					__(
+						'Remove the saved "%1$s" of %2$s from this site?',
+						'barrio-suite'
+					),
+					schema[ name ].title ?? name,
+					label
+				)
+			)
+		) {
+			request(
+				'remove',
+				apiFetch( {
+					path: '/barrio/v1/settings',
+					method: 'PUT',
+					data: { integrations: { [ slug ]: { [ name ]: null } } },
+				} ),
+				( { secrets } ) => {
+					setSaved( ( now ) => ( { ...now, secrets } ) );
+					return __( 'Removed.', 'barrio-suite' );
+				}
+			);
+		}
+	};
 
 	return (
 		<div className="barrio-stack">
@@ -198,8 +234,7 @@ export function Settings() {
 					<button
 						type="button"
 						className="barrio-button is-danger"
-						disabled={ !! busy }
-						onClick={ deleteAll }
+						{ ...idle( busy, deleteAll ) }
 					>
 						<Icon name="trash" />
 						<span className="barrio-button__text">
@@ -223,6 +258,7 @@ export function Settings() {
 						definition={ definition }
 						values={ integrations[ slug ] }
 						secrets={ saved.secrets[ slug ] }
+						onRemove={ ( name ) => removeSecret( slug, name ) }
 						onChange={ ( values ) =>
 							set( 'integrations' )( {
 								...integrations,

@@ -62,9 +62,6 @@ const blank = () => ( {
 const titleOf = ( popup ) =>
 	( popup.i18n[ main ] ?? Object.values( popup.i18n )[ 0 ] )?.title ?? '';
 
-const number = ( value, max ) =>
-	Math.min( max, Math.max( 0, parseInt( value, 10 ) || 0 ) );
-
 // I testi dell'elenco e dell'editor (PeriodList e PeriodEditor).
 const TEXTS = {
 	column: __( 'Title', 'barrio-suite' ),
@@ -134,9 +131,9 @@ function RichText( { id, value, onChange } ) {
 	const change = useRef( onChange );
 	change.current = onChange;
 	useEffect( () => {
-		const editor = window.wp.oldEditor;
+		// Si legge solo qui: WordPress può stampare lo script dell'editor dopo questo, e React montare prima.
 		const start = () =>
-			editor.initialize( id, {
+			window.wp.oldEditor.initialize( id, {
 				tinymce: {
 					wpautop: false,
 					toolbar1:
@@ -158,7 +155,7 @@ function RichText( { id, value, onChange } ) {
 		}
 		return () => {
 			document.removeEventListener( 'DOMContentLoaded', start );
-			editor.remove( id );
+			window.wp.oldEditor?.remove( id );
 		};
 	}, [ id ] );
 	return (
@@ -167,6 +164,8 @@ function RichText( { id, value, onChange } ) {
 			className="barrio-input"
 			rows={ 8 }
 			defaultValue={ value }
+			// Con l'editor visuale disattivato nel profilo TinyMCE non parte: si scrive qui.
+			onChange={ ( event ) => change.current( event.target.value ) }
 		/>
 	);
 }
@@ -382,6 +381,7 @@ const PopupEditor = ( { id } ) => (
 			>
 				<Text
 					type="number"
+					required
 					min={ 0 }
 					max={ 365 }
 					label={ __( 'Back after (days)', 'barrio-suite' ) }
@@ -389,12 +389,12 @@ const PopupEditor = ( { id } ) => (
 						'Once closed, it opens again for the same visitor after these days; with 0, on the next page. The date stays only in their browser.',
 						'barrio-suite'
 					) }
-					value={ String( popup.settings.days ) }
+					value={ popup.settings.days }
 					onChange={ ( value ) =>
 						set( {
 							settings: {
 								...popup.settings,
-								days: number( value, 365 ),
+								days: '' === value ? '' : Number( value ),
 							},
 						} )
 					}

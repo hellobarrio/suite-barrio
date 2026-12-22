@@ -25,6 +25,17 @@ export function documentTitle( title, site, page = 1 ) {
 	return ( site.order === 'site_page' ? parts.reverse() : parts ).join( sep );
 }
 
+/**
+ * Il <title> di una pagina, come Seo\\Head::title(): la home senza un titolo SEO suo ha quello di WordPress.
+ *
+ * @param {string}                        own   Il titolo SEO, o ''.
+ * @param {string}                        title Il titolo della pagina.
+ * @param {string}                        url
+ * @param {{home: string, front: string}} site  Anche con ciò che serve a documentTitle().
+ */
+export const pageTitle = ( own, title, url, site ) =>
+	own || url !== site.home ? documentTitle( own || title, site ) : site.front;
+
 // Gli shortcode registrati sul sito (Seo\Editor::shortcodes()), con ciò che racchiudono, come strip_shortcodes().
 const SHORTCODES = (
 	globalThis.barrioSeo?.shortcodes ??

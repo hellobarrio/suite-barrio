@@ -61,14 +61,16 @@ final class Links {
 		$site  = (int) $request->get_header( 'X-Barrio-Site' );
 		$phone = (string) $request['phone'];
 		$user  = (int) $request['user'];
-		// Meta rifiuta nei parametri dei modelli a capo, tabulazioni e più di 4 spazi di fila.
-		$name  = mb_substr( trim( (string) preg_replace( '/\s+/u', ' ', (string) $request['name'] ) ), 0, 60 );
+		// Meta rifiuta nei parametri dei modelli a capo, tabulazioni e più di 4 spazi di fila. Il nome lo sceglie l'utente, e
+		// WhatsApp fa un link di ciò che gli somiglia: senza schema, e uno spazio dopo il punto di un dominio.
+		$name  = mb_substr( trim( (string) preg_replace( [ '#\w+://#u', '/\.(?=\p{L}{2})/u', '/\s+/u' ], [ '', '. ', ' ' ], (string) $request['name'] ) ), 0, 60 );
 		$row   = self::row( $site );
 		$error = match ( true ) {
 			'' === $name => [ 'hb_whatsapp_name', 'The name of the user is missing.', 400 ],
 			// Un'attesa scaduta di un altro numero lascia il posto, e così la propria (Manda di nuovo). Il sito chiede solo
 			// senza numeri: una riga collegata è uno scollegamento che non è arrivato, e il sito scollega tutto e riprova.
 			$row && ( $row['linked_at'] || ( $row['phone'] !== $phone && strtotime( "{$row['expires_at']} UTC" ) >= time() ) ) => [ 'hb_whatsapp_taken', 'This site already has a number: linked, or another one waiting for Link.', 409 ],
+			false !== get_transient( self::denied( $site, $phone ) ) => [ 'hb_whatsapp_denied', 'Who has this number said it is not them: it can be asked again after 30 days.', 429 ],
 			default => null,
 		};
 		if ( $error ) {
@@ -103,14 +105,16 @@ final class Links {
 			'expires_at' => gmdate( 'Y-m-d H:i:s', $expires ),
 		];
 		$owner   = [
-			'phone'     => $phone,
-			'user_id'   => $user,
-			'user_name' => $name,
+			'phone'      => $phone,
+			'user_id'    => $user,
+			'user_name'  => $name,
+			'wa_user_id' => null,
 		];
-		if ( $row ) {
-			$wpdb->update( Schema::table( 'links' ), $fields + $owner, [ 'id' => $row['id'] ] );
-		} else {
-			$wpdb->insert( Schema::table( 'links' ), $fields + $owner + [ 'site_id' => $site ] );
+		$saved   = $row
+			? $wpdb->update( Schema::table( 'links' ), $fields + $owner, [ 'id' => $row['id'] ] )
+			: $wpdb->insert( Schema::table( 'links' ), $fields + $owner + [ 'site_id' => $site ] );
+		if ( false === $saved ) {
+			return new WP_Error( 'hb_whatsapp_save', 'The link could not be saved.', [ 'status' => 500 ] );
 		}
 		return new WP_REST_Response(
 			[
@@ -152,18 +156,38 @@ final class Links {
 	}
 
 	/**
-	 * Un comando scritto (Queue::FRESH, Queue::SWITCH o UNLINK, anche senza la barra, in maiuscolo o con uno spazio al
-	 * posto del trattino) con il testo che segue, che ha solo Queue::SWITCH; null per il resto.
+	 * Un comando scritto (Queue::FRESH, Queue::SWITCH o UNLINK, anche in maiuscolo o con uno spazio al posto del trattino)
+	 * con il testo che segue, che ha solo Queue::SWITCH; null per il resto. Senza la barra vale solo scollega: "Nuova" può
+	 * essere la risposta a una domanda della chat.
 	 *
 	 * @param array<string, mixed> $message
 	 * @return array{string, string}|null
 	 */
 	public static function command( array $message ): ?array {
 		$text = 'text' === ( $message['type'] ?? '' ) ? trim( (string) preg_replace( '/\s+/u', ' ', (string) ( $message['text']['body'] ?? '' ) ) ) : '';
-		if ( ! preg_match( '/^\/?(?:(nuova|scollega)|cambia[ -]sito(?: (.+))?)$/iu', $text, $match, PREG_UNMATCHED_AS_NULL ) ) {
+		if ( ! preg_match( '/^(?:\/?(scollega)|\/(nuova)|\/cambia[ -]sito(?: (.+))?)$/iu', $text, $match, PREG_UNMATCHED_AS_NULL ) ) {
 			return null;
 		}
-		return null === $match[1] ? [ Queue::SWITCH, (string) $match[2] ] : [ '/' . mb_strtolower( $match[1] ), '' ];
+		return match ( true ) {
+			null !== $match[1] => [ self::UNLINK, '' ],
+			null !== $match[2] => [ Queue::FRESH, '' ],
+			default            => [ Queue::SWITCH, (string) $match[3] ],
+		};
+	}
+
+	// L'id di WhatsApp di un numero: cambia quando la persona cambia numero.
+	public static function identify( string $phone, string $id ): void {
+		global $wpdb;
+		$wpdb->update( Schema::table( 'links' ), [ 'wa_user_id' => $id ], [ 'phone' => $phone ] );
+	}
+
+	public static function phone( string $id ): ?string {
+		global $wpdb;
+		return $wpdb->get_var( $wpdb->prepare( 'SELECT phone FROM %i WHERE wa_user_id = %s ORDER BY used_at DESC LIMIT 1', Schema::table( 'links' ), $id ) );
+	}
+
+	private static function denied( int $site, string $phone ): string {
+		return "hb_whatsapp_denied_{$site}_" . md5( $phone );
 	}
 
 	// Il sito attivo è l'ultimo usato.
@@ -208,12 +232,13 @@ final class Links {
 		$name = (string) ( Sites::find( $site )['name'] ?? '' );
 		if ( ! $link ) {
 			$wpdb->delete( Schema::table( 'links' ), [ 'id' => $id ] );
+			set_transient( self::denied( $site, $phone ), 1, 30 * DAY_IN_SECONDS );
 			self::unlinked( $site, $phone, $user );
 			Meta::text( $phone, __( 'Fine, nothing has been linked. If someone asks again, you can ignore the message.', 'barrio-whatsapp-router' ) );
 			return;
 		}
-		$now = gmdate( 'Y-m-d H:i:s' );
-		$wpdb->update(
+		$now    = gmdate( 'Y-m-d H:i:s' );
+		$saved  = $wpdb->update(
 			Schema::table( 'links' ),
 			[
 				'linked_at'  => $now,
@@ -223,7 +248,7 @@ final class Links {
 			],
 			[ 'id' => $id ]
 		);
-		$linked = Sites::call(
+		$linked = false === $saved ? new WP_Error( 'hb_whatsapp_save', 'The link could not be saved.' ) : Sites::call(
 			$site,
 			[
 				'event' => 'linked',

@@ -232,6 +232,69 @@ final class WhatsappTest extends WP_UnitTestCase {
 		$this->assertSame( [ 'barrio_whatsapp_pending', 409 ], $this->code( $this->event( 'linked', [ 'phone' => '+393330000000' ] ) ) );
 	}
 
+	public function test_the_user_gets_an_email_in_their_language_when_a_number_is_linked(): void {
+		reset_phpmailer_instance();
+		$this->pending( '+393330000000' );
+		$this->event( 'linked' );
+		$this->assertFalse( tests_retrieve_phpmailer_instance()->get_sent(), 'A refused tap links nothing.' );
+
+		update_user_meta( $this->user, 'locale', 'de_DE' );
+		$locale = '';
+		add_filter(
+			'wp_mail',
+			static function ( array $mail ) use ( &$locale ): array {
+				$locale = determine_locale();
+				return $mail;
+			}
+		);
+		$this->event( 'linked', [ 'phone' => '+393330000000' ] );
+
+		$mail = tests_retrieve_phpmailer_instance()->get_sent();
+		$this->assertSame( get_userdata( $this->user )->user_email, $mail->to[0][0] );
+		$this->assertStringContainsString( '+393330000000', $mail->body );
+		$this->assertStringContainsString( admin_url( 'admin.php?page=barrio-ai&tab=chat' ), $mail->body, 'Where it is unlinked.' );
+		$this->assertSame( 'de_DE', $locale );
+		$this->assertNotSame( 'de_DE', determine_locale() );
+	}
+
+	public function test_the_personal_data_have_the_number_and_erasing_them_unlinks_it(): void {
+		$email = get_userdata( $this->user )->user_email;
+		$other = self::factory()->user->create_and_get()->user_email;
+		$this->pending( '+393330000000' );
+		$export = static fn( string $of ): array => apply_filters( 'wp_privacy_personal_data_exporters', [] )['barrio-whatsapp']['callback']( $of, 1 );
+		$erase  = static fn( string $of ): array => apply_filters( 'wp_privacy_personal_data_erasers', [] )['barrio-whatsapp']['callback']( $of, 1 );
+
+		$this->assertSame( [ self::PHONE, '+393330000000' ], array_column( $export( $email )['data'][0]['data'], 'value' ) );
+		$this->assertTrue( $export( $email )['done'] );
+		$this->assertSame( [], $export( $other )['data'] );
+		$this->assertSame( [], $export( 'nessuno@example.org' )['data'] );
+
+		$this->router( 200, [ 'unlinked' => 1 ] );
+		$this->assertFalse( $erase( $other )['items_removed'] );
+		$this->assertSame( [], $this->routed );
+		$this->assertTrue( $erase( $email )['items_removed'] );
+		$this->assertSame( [ 'user' => $this->user ], json_decode( $this->routed[0][1]['body'], true ) );
+		$this->assertSame( [], $export( $email )['data'] );
+	}
+
+	public function test_who_said_it_is_not_them_is_not_asked_again_and_the_page_says_why(): void {
+		$this->router(
+			429,
+			[
+				'code'    => 'hb_whatsapp_denied',
+				'message' => 'Router text.',
+			]
+		);
+		delete_user_option( $this->user, 'barrio_whatsapp_phone' );
+		wp_set_current_user( $this->user );
+
+		$answer = $this->page( 'POST', [ 'phone' => self::PHONE ] );
+
+		$this->assertSame( [ 'hb_whatsapp_denied', 429 ], $this->code( $answer ) );
+		$this->assertStringStartsWith( 'Who has this number tapped Not me', $answer->get_data()['message'] );
+		$this->assertFalse( get_user_option( 'barrio_whatsapp_pending', $this->user ) );
+	}
+
 	public function test_unlinked_forgets_only_that_number(): void {
 		update_user_option( $this->user, 'barrio_whatsapp_chat', 12 );
 		$this->pending( '+393330000000' );
@@ -546,9 +609,16 @@ final class WhatsappTest extends WP_UnitTestCase {
 			[
 				'router' => rest_url(),
 				'number' => '',
+				'proxy'  => false,
 			],
 			$settings( 'GET' )->get_data()
 		);
+		add_filter( 'home_url', static fn( string $url ): string => set_url_scheme( $url, 'https' ) );
+		$this->assertFalse( $settings( 'GET' )->get_data()['proxy'] );
+		unset( $_SERVER['HTTPS'] );
+		$this->assertTrue( $settings( 'GET' )->get_data()['proxy'], 'The site is in https and PHP does not know.' );
+		$_SERVER['HTTPS'] = 'on';
+		remove_all_filters( 'home_url' );
 		$this->assertSame( [ 'connected' => true ], apply_filters( 'barrio_admin_data', [] )['whatsapp'] );
 
 		$this->assertSame( [ 'barrio_whatsapp_key', 400 ], $this->code( $settings( 'PUT', [ 'key' => 'abc' ] ) ) );
@@ -556,6 +626,7 @@ final class WhatsappTest extends WP_UnitTestCase {
 			[
 				'router' => null,
 				'number' => '',
+				'proxy'  => false,
 			],
 			$settings( 'DELETE' )->get_data()
 		);

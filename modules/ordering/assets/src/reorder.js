@@ -4,7 +4,7 @@
 import { arrayMove } from '@dnd-kit/sortable';
 import apiFetch from '@wordpress/api-fetch';
 import { createRoot, useEffect, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { Handle, Sortable } from '../../../../assets/src/admin/sortable.js';
 import {
@@ -22,8 +22,9 @@ import { flatten, toTree } from './tree.js';
 const { list, title: name } = window.barrioReorder;
 
 // ponytail: la modale ha tutto l'elenco; oltre qualche centinaio di voci il trascinamento va a scatti (67 ms a passo
-// con 1.011 pagine), con le pagine quando un sito lo chiede.
+// con 1.011 pagine) e oltre qualche migliaio il browser si blocca, con le pagine quando un sito lo chiede.
 const MANY = 300;
+const MAX = 2000;
 
 const title = ( item ) => item.title || __( '(no title)', 'barrio-suite' );
 
@@ -103,8 +104,25 @@ function ReorderModal( { onClose } ) {
 			} );
 	};
 
+	const tooMany = saved?.length > MAX;
 	let content = notice ? null : <Loading />;
-	if ( saved ) {
+	if ( tooMany ) {
+		const number = ( value ) =>
+			value.toLocaleString( document.documentElement.lang );
+		content = (
+			<p>
+				{ sprintf(
+					/* translators: 1: number of items in the list, 2: the most items that can be reordered. */
+					__(
+						'This list has %1$s items: with more than %2$s it cannot be reordered here.',
+						'barrio-suite'
+					),
+					number( saved.length ),
+					number( MAX )
+				) }
+			</p>
+		);
+	} else if ( saved ) {
 		content = tree[ 0 ] ? (
 			<Tree
 				tree={ tree }
@@ -140,23 +158,25 @@ function ReorderModal( { onClose } ) {
 			onRequestClose={ close }
 		>
 			<div className="barrio-stack">
-				<p className="barrio-field__help">
-					{ __(
-						'Drag the items by their handle, or press space on it and move them with the arrow keys, then save.',
-						'barrio-suite'
-					) }{ ' ' }
-					{ tree &&
-						Object.keys( tree ).length > 1 &&
-						__(
-							'Items move among those with the same parent: the parent is changed in the item itself.',
+				{ ! tooMany && (
+					<p className="barrio-field__help">
+						{ __(
+							'Drag the items by their handle, or press space on it and move them with the arrow keys, then save.',
 							'barrio-suite'
 						) }{ ' ' }
-					{ saved?.length > MANY &&
-						__(
-							'With this many items, moving them can be slow.',
-							'barrio-suite'
-						) }
-				</p>
+						{ tree &&
+							Object.keys( tree ).length > 1 &&
+							__(
+								'Items move among those with the same parent: the parent is changed in the item itself.',
+								'barrio-suite'
+							) }{ ' ' }
+						{ saved?.length > MANY &&
+							__(
+								'With this many items, moving them can be slow.',
+								'barrio-suite'
+							) }
+					</p>
+				) }
 				<Notice notice={ notice } />
 				{ content }
 			</div>

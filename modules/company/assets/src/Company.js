@@ -1,8 +1,10 @@
 // La pagina Barrio → Dati aziendali (modules/company/src/Module.php): l'azienda, i contatti, le sedi e i profili, con
 // un solo Salva. Lo schema del SEO li legge da qui.
 import apiFetch from '@wordpress/api-fetch';
+import { useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
+import { changes } from '../../../../assets/src/admin/changes.js';
 import {
 	AddButton,
 	Card,
@@ -104,6 +106,12 @@ function Contacts( {
 								}
 							/>
 							<RemoveButton
+								label={ sprintf(
+									/* translators: %s: what the row contains, like a phone number or 09:00–13:00. */
+									__( 'Remove %s', 'barrio-suite' ),
+									contact.value ||
+										`${ label } #${ index + 1 }`
+								) }
 								onClick={ () =>
 									onChange(
 										values.filter( ( v, i ) => i !== index )
@@ -221,6 +229,9 @@ const CODES = [
 function CompanyCards( { draft, set, onNotice } ) {
 	const field = ( name ) => ( value ) => set( { ...draft, [ name ]: value } );
 	const setOffices = field( 'offices' );
+	const addOffice = useRef();
+	// La sede appena aggiunta, l'unica che nasce aperta.
+	const [ added, setAdded ] = useState( null );
 	return (
 		<>
 			<Card
@@ -360,10 +371,12 @@ function CompanyCards( { draft, set, onNotice } ) {
 				) } ${ WITH_ADDRESS }` }
 				actions={
 					<AddButton
+						buttonRef={ addOffice }
 						label={ __( 'Add office', 'barrio-suite' ) }
-						onClick={ () =>
-							setOffices( [ ...draft.offices, OFFICE ] )
-						}
+						onClick={ () => {
+							setOffices( [ ...draft.offices, OFFICE ] );
+							setAdded( draft.offices.length );
+						} }
 					/>
 				}
 			>
@@ -380,6 +393,7 @@ function CompanyCards( { draft, set, onNotice } ) {
 						// Con una sede in più o in meno i pannelli si rimontano chiusi: tolta una sede, la successiva non
 						// resta aperta con Rimuovi sotto il puntatore.
 						key={ `${ index }/${ draft.offices.length }` }
+						open={ index === added }
 						title={
 							officeTitle( office ) ||
 							__( 'New office', 'barrio-suite' )
@@ -399,13 +413,15 @@ function CompanyCards( { draft, set, onNotice } ) {
 						<button
 							type="button"
 							className="barrio-button is-danger"
-							onClick={ () =>
+							onClick={ () => {
 								setOffices(
 									draft.offices.filter(
 										( v, i ) => i !== index
 									)
-								)
-							}
+								);
+								setAdded( null );
+								addOffice.current.focus();
+							} }
 						>
 							<Icon name="trash" />
 							<span className="barrio-button__text">
@@ -447,6 +463,16 @@ function problemMessage( [ field, type, index ], data ) {
 					index + 1
 				)
 			: Object.fromEntries( FIELDS )[ field ];
+	if ( 'maps_url' === type ) {
+		return sprintf(
+			/* translators: %s: name of an office, like Registered office. */
+			__(
+				'%s: the map is a link without spaces, such as https://maps.app.goo.gl/….',
+				'barrio-suite'
+			),
+			label
+		);
+	}
 	return 'email' === type
 		? sprintf(
 				/* translators: %s: name of a field, like Certified email. */
@@ -468,12 +494,16 @@ export const companySection = {
 	id: 'company',
 	load: () => apiFetch( { path: '/barrio/v1/company' } ),
 	value: ( data ) => data,
-	save: ( draft ) => {
+	save: ( draft, saved ) => {
 		const data = body( draft );
 		const wrong = problem( data );
 		return wrong
 			? Promise.reject( new Error( problemMessage( wrong, data ) ) )
-			: apiFetch( { path: '/barrio/v1/company', method: 'PUT', data } );
+			: apiFetch( {
+					path: '/barrio/v1/company',
+					method: 'PUT',
+					data: changes( data, body( saved ) ),
+				} );
 	},
 	Tools: ( { onNotice } ) => (
 		<Shortcode code="[barrio_company]" onCopy={ copied( onNotice ) } />

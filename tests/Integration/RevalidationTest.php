@@ -18,7 +18,7 @@ use WP_UnitTestCase;
 // pre_http_request. Gira solo con WPGraphQL, come WpGraphqlTest: i contenuti del frontend sono quelli show_in_graphql.
 final class RevalidationTest extends WP_UnitTestCase {
 
-	/** @var list<array{url: string, headers: array<string, string>, safe: bool}> */
+	/** @var list<array{url: string, headers: array<string, string>, safe: bool, timeout: float}> */
 	private array $requests = [];
 
 	// Il codice HTTP della risposta del frontend; 0 se non risponde. $codes, se c'è, vale per le prime chiamate.
@@ -49,6 +49,7 @@ final class RevalidationTest extends WP_UnitTestCase {
 					'url'     => $url,
 					'headers' => $args['headers'],
 					'safe'    => $args['reject_unsafe_urls'],
+					'timeout' => (float) $args['timeout'],
 				];
 
 				$code = $this->codes ? array_shift( $this->codes ) : $this->code;
@@ -117,6 +118,37 @@ final class RevalidationTest extends WP_UnitTestCase {
 			]
 		);
 		$this->assertSame( [ 'wp:uri:servizi_web-design', 'wp:type:page', "page_{$page}" ], $this->sent() );
+	}
+
+	public function test_a_new_address_of_a_parent_sends_also_its_descendants(): void {
+		$page   = static fn( string $slug, int $above = 0 ): int => self::factory()->post->create(
+			[
+				'post_type'   => 'page',
+				'post_name'   => $slug,
+				'post_parent' => $above,
+			]
+		);
+		$parent = $page( 'servizi' );
+		$child  = $page( 'web', $parent );
+		$nephew = $page( 'seo', $child );
+		$this->sent();
+
+		wp_update_post(
+			[
+				'ID'        => $parent,
+				'post_name' => 'cosa-facciamo',
+			]
+		);
+		$tags = [ 'wp:uri:servizi', 'wp:uri:cosa-facciamo', 'wp:type:page', "page_{$parent}", 'wp:uri:servizi_web', 'wp:uri:cosa-facciamo_web', "page_{$child}", 'wp:uri:servizi_web_seo', 'wp:uri:cosa-facciamo_web_seo', "page_{$nephew}" ];
+		$this->assertSame( $tags, array_values( array_diff( $this->sent(), [ 'wp:redirects' ] ) ) );
+
+		wp_update_post(
+			[
+				'ID'         => $parent,
+				'post_title' => 'Cosa facciamo',
+			]
+		);
+		$this->assertSame( [ 'wp:uri:cosa-facciamo', 'wp:type:page', "page_{$parent}" ], $this->sent(), 'The same address: only its own.' );
 	}
 
 	public function test_a_new_slug_the_bin_and_a_deletion_send_the_old_address(): void {
@@ -282,6 +314,113 @@ final class RevalidationTest extends WP_UnitTestCase {
 			]
 		);
 		$this->assertSame( $nothing, array_diff_key( $frontend(), array_flip( [ 'url', 'token' ] ) ) );
+	}
+
+	// Due salvataggi insieme: ciò che l'altro mette in sospeso durante la chiamata non si perde.
+	public function test_the_tags_another_request_leaves_during_the_call_stay(): void {
+		// Nel database e non nella cache di questa richiesta, come un altro processo.
+		$write  = static function ( string ...$tags ): void {
+			global $wpdb;
+			$value = maybe_serialize(
+				[
+					'tags'  => $tags,
+					'error' => 'Altro errore',
+					'time'  => time() - 1,
+				]
+			);
+			$wpdb->query( $wpdb->prepare( 'INSERT INTO %i (option_name, option_value, autoload) VALUES (%s, %s, %s) ON DUPLICATE KEY UPDATE option_value = VALUES(option_value)', $wpdb->options, 'barrio_frontend_pending', $value, 'off' ) );
+		};
+		$during = static function ( mixed $pre ) use ( $write, &$tags ): mixed {
+			if ( $tags ) {
+				$write( ...$tags );
+			}
+			return $pre;
+		};
+		add_filter( 'pre_http_request', $during );
+		$left = static function (): array {
+			wp_cache_flush();
+			return barrio_wpgraphql_pending();
+		};
+
+		$this->code = 503;
+		$tags       = [ 'page_9' ];
+		barrio_wpgraphql_revalidate( 'wp:menu' );
+		barrio_wpgraphql_revalidate_send();
+		$this->assertSame( [ 'page_9', 'wp:menu' ], $left()['tags'], 'A failure adds to them.' );
+
+		$this->code = 200;
+		$tags       = [ 'page_9', 'wp:menu', 'wp:orari' ];
+		barrio_wpgraphql_revalidate_send( true );
+		$this->assertSame( [ 'page_9', 'wp:menu', 'wp:orari' ], $left()['tags'], 'A success does not delete what it did not send.' );
+		$this->assertSame( 'Altro errore', $left()['error'] );
+
+		$tags = [];
+		barrio_wpgraphql_revalidate_send( true );
+		$this->assertSame( [], $left()['tags'] );
+	}
+
+	// Senza PHP-FPM né LiteSpeed chi salva aspetta la chiamata.
+	public function test_who_saves_waits_the_frontend_two_seconds_at_most(): void {
+		barrio_wpgraphql_revalidate( 'wp:menu' );
+		barrio_wpgraphql_revalidate_shutdown();
+		barrio_wpgraphql_revalidate( 'wp:menu' );
+		barrio_wpgraphql_revalidate_send();
+		$this->assertSame( [ 2.0, 5.0 ], array_column( $this->requests, 'timeout' ) );
+	}
+
+	public function test_the_token_is_encrypted_also_the_one_saved_before(): void {
+		barrio_wpgraphql_frontend_boot();
+		$this->assertStringNotContainsString( 's3greto', (string) wp_json_encode( get_option( 'barrio_frontend' ) ) );
+		$this->assertSame(
+			[
+				'url'   => 'https://www.pizzeria.it',
+				'token' => 's3greto',
+			],
+			barrio_wpgraphql_frontend()
+		);
+
+		wp_set_current_user( self::factory()->user->create( [ 'role' => 'administrator' ] ) );
+		$this->request(
+			'PUT',
+			'/barrio/v1/frontend',
+			[
+				'url'   => 'https://www.pizzeria.it',
+				'token' => 'Nu0vo',
+			]
+		);
+		$this->assertStringNotContainsString( 'Nu0vo', (string) wp_json_encode( get_option( 'barrio_frontend' ) ) );
+		do_action( 'barrio_hours_changed' );
+		$this->sent();
+		$this->assertSame( [ 'Authorization' => 'Bearer Nu0vo' ], $this->requests[0]['headers'] );
+	}
+
+	// Il redirect con lo slash finale di Next.js si segue, quello verso un altro host porterebbe là il token.
+	public function test_only_the_redirects_of_the_same_host_are_followed(): void {
+		$follow  = static function ( string $location ): string {
+			$from      = new \WpOrg\Requests\Response();
+			$from->url = 'https://www.pizzeria.it/api/revalidate/?tag=wp:menu';
+			try {
+				$none = [];
+				do_action_ref_array( 'requests-requests.before_redirect', [ &$location, &$none, &$none, &$none, $from ] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- l'azione di WordPress.
+				return 'followed';
+			} catch ( \WpOrg\Requests\Exception $e ) {
+				return $e->getMessage();
+			}
+		};
+		$answers = [];
+		add_filter(
+			'pre_http_request',
+			static function ( mixed $pre ) use ( $follow, &$answers ): mixed {
+				$answers = array_map( $follow, [ 'https://www.pizzeria.it/api/revalidate?tag=wp:menu', 'https://pizzeria.it/api/revalidate', 'https://evil.example/api/revalidate' ] );
+				return $pre;
+			}
+		);
+		add_filter( 'gettext_barrio-suite-wpgraphql', static fn(): string => "L'indirizzo rimanda a %s." ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- filtro di WordPress.
+		do_action( 'barrio_hours_changed' );
+		$this->sent();
+
+		$this->assertSame( [ 'followed', 'followed', "L'indirizzo rimanda a evil.example." ], $answers );
+		$this->assertSame( 'followed', $follow( 'https://evil.example/' ), 'The other requests of the site are not touched.' );
 	}
 
 	public function test_without_the_frontend_address_nothing_is_sent_and_without_the_token_no_header(): void {
@@ -536,6 +675,20 @@ final class RevalidationTest extends WP_UnitTestCase {
 		$this->assertSame( 'https://example.org/a/', barrio_wpgraphql_frontend_url( 'https://example.org/a/' ) );
 
 		$this->assertSame( $queries, $wpdb->num_queries );
+	}
+
+	public function test_uninstalling_the_extension_leaves_nothing(): void {
+		global $wpdb;
+		$this->code = 503;
+		barrio_wpgraphql_revalidate( 'wp:menu' );
+		barrio_wpgraphql_revalidate_send();
+		PopupRepository::save( null, [ 'ends_at' => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS ) ] + $this->popup() );
+		barrio_wpgraphql_sitemap();
+		$left = static fn(): int => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE '%barrio\\_frontend%' OR option_name LIKE '%barrio\\_wpgraphql%'" ) + substr_count( (string) wp_json_encode( _get_cron_array() ), 'barrio_wpgraphql' );
+		$this->assertGreaterThanOrEqual( 5, $left() );
+
+		barrio_wpgraphql_uninstall();
+		$this->assertSame( 0, $left() );
 	}
 
 	// La chiamata della richiesta, una sola, e i suoi tag; poi la coda è vuota.

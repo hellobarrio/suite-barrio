@@ -38,6 +38,7 @@
 					),
 					text.title
 				);
+				status.textContent = window.barrioAlt.generated;
 			} )
 			.catch( ( error ) => {
 				status.textContent = error.message;

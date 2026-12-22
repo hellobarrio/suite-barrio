@@ -4,6 +4,7 @@ namespace BarrioSuite\Duplicate;
 
 use BarrioSuite\Admin;
 use BarrioSuite\Roles;
+use Throwable;
 use WP_Error;
 use WP_Post;
 use WP_REST_Request;
@@ -15,7 +16,7 @@ use WP_Term;
  * contenuti e nel pannello dello stato dell'editor. La copia è una bozza di chi duplica, con i meta e i termini
  * dell'originale. Si accende e si spegne per tipo e per tassonomia in Barrio → Funzionalità → Duplicazione: di default
  * c'è dove il tipo ha pagine nel sito; gli altri (pattern, menu, tipi interni di altri plugin) spesso tengono dati
- * altrove, e la copia sarebbe a metà.
+ * altrove, e la copia sarebbe a metà. Per lo stesso motivo non c'è nei prodotti, che WooCommerce duplica già da solo.
  *
  * @phpstan-type Settings array{post_types: array<string, bool>, taxonomies: array<string, bool>}
  */
@@ -39,8 +40,8 @@ final class Module {
 	// _wp_trash_meta_*, del cestino.
 	private const SKIP_META = [ '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date', '_wp_desired_post_slug' ];
 
-	// I numeri dell'avviso dopo le azioni di massa.
-	private const NOTICE = [ 'barrio_duplicated', 'barrio_not_duplicated' ];
+	// I numeri degli avvisi: le azioni di massa e, anche per una copia sola, quelle con l'HTML cambiato da WordPress.
+	private const NOTICE = [ 'barrio_duplicated', 'barrio_not_duplicated', 'barrio_filtered' ];
 
 	public static function boot(): void {
 		add_action( 'rest_api_init', [ self::class, 'register' ] );
@@ -51,7 +52,7 @@ final class Module {
 		add_filter( 'post_row_actions', [ self::class, 'post_row_actions' ], 10, 2 );
 		add_filter( 'page_row_actions', [ self::class, 'post_row_actions' ], 10, 2 );
 		add_action( 'admin_notices', [ self::class, 'notice' ] );
-		add_filter( 'removable_query_args', static fn( array $args ): array => [ ...$args, ...self::NOTICE ] );
+		add_filter( 'removable_query_args', static fn( mixed $args ): mixed => is_array( $args ) ? [ ...$args, ...self::NOTICE ] : $args );
 		add_action( 'post_submitbox_misc_actions', [ self::class, 'classic_editor' ] );
 		add_action( 'enqueue_block_editor_assets', [ self::class, 'block_editor' ] );
 	}
@@ -75,7 +76,7 @@ final class Module {
 	 * @return array<string, mixed>
 	 */
 	public static function admin_data( array $data ): array {
-		return $data + [ 'duplicate' => [ 'chosen' => self::json( self::settings() ) ] ];
+		return current_user_can( 'manage_options' ) ? $data + [ 'duplicate' => [ 'chosen' => self::json( self::settings() ) ] ] : $data;
 	}
 
 	// Dopo init, quando tipi e tassonomie ci sono. Anche in admin-ajax.php, che ridisegna una riga dopo la modifica rapida.
@@ -137,22 +138,22 @@ final class Module {
 	}
 
 	/**
-	 * @param array<string, string> $actions
-	 * @return array<string, string>
+	 * @param mixed $actions array<string, string>
+	 * @return mixed array<string, string>
 	 */
-	public static function post_row_actions( array $actions, WP_Post $post ): array {
-		if ( 'trash' !== $post->post_status && self::can_post( $post ) ) {
+	public static function post_row_actions( mixed $actions, mixed $post ): mixed {
+		if ( is_array( $actions ) && $post instanceof WP_Post && 'trash' !== $post->post_status && self::can_post( $post ) ) {
 			$actions[ self::ACTION ] = self::link( 'post', $post->ID, _draft_or_post_title( $post ) );
 		}
 		return $actions;
 	}
 
 	/**
-	 * @param array<string, string> $actions
-	 * @return array<string, string>
+	 * @param mixed $actions array<string, string>
+	 * @return mixed array<string, string>
 	 */
-	public static function term_row_actions( array $actions, WP_Term $term ): array {
-		if ( self::can_term( $term ) ) {
+	public static function term_row_actions( mixed $actions, mixed $term ): mixed {
+		if ( is_array( $actions ) && $term instanceof WP_Term && self::can_term( $term ) ) {
 			$actions[ self::ACTION ] = self::link( 'term', $term->term_id, $term->name );
 		}
 		return $actions;
@@ -161,11 +162,11 @@ final class Module {
 	/**
 	 * Non nel cestino, dove le azioni sono solo ripristina ed elimina.
 	 *
-	 * @param array<string, string> $actions
-	 * @return array<string, string>
+	 * @param mixed $actions array<string, string>
+	 * @return mixed array<string, string>
 	 */
-	public static function bulk_actions( array $actions ): array {
-		if ( 'trash' !== get_query_var( 'post_status' ) && current_user_can( self::CAP ) ) {
+	public static function bulk_actions( mixed $actions ): mixed {
+		if ( is_array( $actions ) && 'trash' !== get_query_var( 'post_status' ) && current_user_can( self::CAP ) ) {
 			$actions[ self::ACTION ] = __( 'Duplicate', 'barrio-suite' );
 		}
 		return $actions;
@@ -174,18 +175,36 @@ final class Module {
 	/**
 	 * Il nonce lo controlla edit.php. Si torna alla lista con l'avviso di notice().
 	 *
-	 * @param int[] $post_ids
+	 * @param mixed $post_ids int[]
 	 */
-	public static function handle_bulk( string $sendback, string $action, array $post_ids ): string {
-		if ( self::ACTION !== $action ) {
+	public static function handle_bulk( mixed $sendback, mixed $action, mixed $post_ids ): mixed {
+		if ( self::ACTION !== $action || ! is_string( $sendback ) || ! is_array( $post_ids ) ) {
 			return $sendback;
 		}
-		$done = count( array_filter( $post_ids, static fn( int $post_id ): bool => ! is_wp_error( self::post( $post_id ) ) ) );
-		return add_query_arg( array_combine( self::NOTICE, [ $done, count( $post_ids ) - $done ] ), $sendback );
+		$done     = 0;
+		$filtered = 0;
+		foreach ( $post_ids as $post_id ) {
+			$copy = self::post( $post_id );
+			if ( ! is_wp_error( $copy ) ) {
+				++$done;
+				$filtered += (int) self::filtered( $post_id, $copy );
+			}
+		}
+		return add_query_arg( array_combine( self::NOTICE, [ $done, count( $post_ids ) - $done, $filtered ] ), $sendback );
 	}
 
 	public static function notice(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- solo i numeri da mostrare.
+		$filtered = absint( $_GET['barrio_filtered'] ?? 0 );
+		if ( $filtered ) {
+			wp_admin_notice(
+				esc_html( self::filtered_text( $filtered ) ),
+				[
+					'type'        => 'warning',
+					'dismissible' => true,
+				]
+			);
+		}
 		if ( ! isset( $_GET['barrio_duplicated'] ) ) {
 			return;
 		}
@@ -220,10 +239,13 @@ final class Module {
 		if ( 'post' !== get_current_screen()?->base || ! $post || ! self::can_post( $post ) ) {
 			return;
 		}
-		wp_enqueue_script( 'barrio-duplicate', plugins_url( 'assets/editor/duplicate.js', __DIR__ ), [ 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-plugins' ], BARRIO_SUITE_VERSION, true );
+		wp_enqueue_script( 'barrio-duplicate', plugins_url( 'assets/editor/duplicate.js', __DIR__ ), [ 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-notices', 'wp-plugins' ], BARRIO_SUITE_VERSION, true );
 		$data = [
-			'url'   => self::url( 'post', $post->ID ),
-			'label' => __( 'Duplicate', 'barrio-suite' ),
+			'id'     => $post->ID,
+			'url'    => self::url( 'post', $post->ID ),
+			'label'  => __( 'Duplicate', 'barrio-suite' ),
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- solo l'avviso da mostrare: quelli di notice() qui non si vedono.
+			'notice' => empty( $_GET['barrio_filtered'] ) ? '' : self::filtered_text( 1 ),
 		];
 		wp_add_inline_script( 'barrio-duplicate', 'window.barrioDuplicate = ' . wp_json_encode( $data ) . ';', 'before' );
 	}
@@ -246,7 +268,8 @@ final class Module {
 				]
 			);
 		}
-		wp_safe_redirect( ( 'term' === $kind ? get_edit_term_link( $copy ) : get_edit_post_link( $copy, 'raw' ) ) ?? admin_url() );
+		$url = ( 'term' === $kind ? get_edit_term_link( $copy ) : get_edit_post_link( $copy, 'raw' ) ) ?? admin_url();
+		wp_safe_redirect( 'post' === $kind && self::filtered( $id, $copy ) ? add_query_arg( 'barrio_filtered', 1, $url ) : $url );
 		exit;
 	}
 
@@ -292,8 +315,8 @@ final class Module {
 				continue;
 			}
 			delete_post_meta( $copy, wp_slash( (string) $key ) );
-			foreach ( (array) $values as $value ) {
-				if ( ! add_post_meta( $copy, wp_slash( (string) $key ), self::slash( maybe_unserialize( $value ) ) ) ) {
+			foreach ( self::values( (array) $values ) as $value ) {
+				if ( ! add_post_meta( $copy, wp_slash( (string) $key ), $value ) ) {
 					wp_delete_post( $copy, true );
 					return self::failed();
 				}
@@ -344,8 +367,8 @@ final class Module {
 				continue;
 			}
 			delete_term_meta( $copy['term_id'], wp_slash( (string) $key ) );
-			foreach ( (array) $values as $value ) {
-				if ( ! add_term_meta( $copy['term_id'], wp_slash( (string) $key ), self::slash( maybe_unserialize( $value ) ) ) ) {
+			foreach ( self::values( (array) $values ) as $value ) {
+				if ( ! add_term_meta( $copy['term_id'], wp_slash( (string) $key ), $value ) ) {
 					wp_delete_term( $copy['term_id'], $taxonomy );
 					return self::failed();
 				}
@@ -357,7 +380,7 @@ final class Module {
 	/** @param 'post_types'|'taxonomies' $group */
 	private static function enabled( string $group, string $name ): bool {
 		$default = array_column( Admin::content_types()[ $group ], 'viewable', 'name' )[ $name ] ?? null;
-		return null !== $default && ( self::settings()[ $group ][ $name ] ?? $default );
+		return null !== $default && ( self::settings()[ $group ][ $name ] ?? ( $default && 'product' !== $name ) );
 	}
 
 	/**
@@ -386,9 +409,38 @@ final class Module {
 		return in_array( $key, self::SKIP_META, true ) || str_starts_with( $key, '_wp_trash_meta_' );
 	}
 
-	// Come wp_slash(), anche dentro gli oggetti, che wp_unslash() di add_metadata() attraversa.
-	private static function slash( mixed $value ): mixed {
-		return map_deep( $value, static fn( mixed $item ): mixed => is_string( $item ) ? wp_slash( $item ) : $item );
+	/**
+	 * I valori di un meta per add_metadata(): come wp_slash(), anche dentro gli oggetti, che il suo wp_unslash()
+	 * attraversa. Un oggetto di una classe che non c'è più (un plugin rimosso) PHP non lo lascia modificare: quel valore
+	 * si salta, e il resto si copia.
+	 *
+	 * @param array<mixed> $values
+	 * @return list<mixed>
+	 */
+	private static function values( array $values ): array {
+		$slashed = [];
+		foreach ( $values as $value ) {
+			try {
+				$slashed[] = map_deep( maybe_unserialize( $value ), static fn( mixed $item ): mixed => is_string( $item ) ? wp_slash( $item ) : $item );
+			} catch ( Throwable ) {
+				continue;
+			}
+		}
+		return $slashed;
+	}
+
+	// A chi non ha unfiltered_html WordPress toglie dalla copia, come da ogni suo salvataggio, l'HTML che non può
+	// scrivere: è giusto, ma va detto.
+	private static function filtered( int $post_id, int $copy ): bool {
+		return ! current_user_can( 'unfiltered_html' ) && get_post_field( 'post_content', $post_id, 'raw' ) !== get_post_field( 'post_content', $copy, 'raw' );
+	}
+
+	private static function filtered_text( int $copies ): string {
+		return sprintf(
+			/* translators: %s: number of copies. */
+			_n( 'In %s copy WordPress removed or changed the HTML that your role is not allowed to save, such as iframes and scripts. Compare it with the original before publishing it.', 'In %s copies WordPress removed or changed the HTML that your role is not allowed to save, such as iframes and scripts. Compare them with the originals before publishing them.', $copies, 'barrio-suite' ),
+			number_format_i18n( $copies )
+		);
 	}
 
 	// Un link con il nonce, per le righe delle liste e l'editor.

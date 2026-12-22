@@ -24,45 +24,57 @@ msgstr "Barrio Suite WPGraphQL"
 msgid "Hellobarrio"
 msgstr "Hellobarrio"
 
-#: forms.php:299
+#: forms.php:301
 msgid "Sorry, you are not allowed to list the forms."
 msgstr "Non hai i permessi per elencare i form."
 
-#: forms.php:326
+#: forms.php:328
 msgid "Form not found."
 msgstr "Form non trovato."
 
-#: forms.php:393
+#: forms.php:395
 msgid "Thank you, your submission has been received."
 msgstr "Grazie, abbiamo ricevuto il tuo messaggio."
 
-#: frontend.php:221
+#: frontend.php:233
 msgid "The frontend did not answer: check its address."
 msgstr "Il frontend non ha risposto: controlla il suo indirizzo."
 
-#: frontend.php:207
+#: frontend.php:219
 msgid "The frontend cleared its cache."
 msgstr "Il frontend ha svuotato la cache."
 
 #. translators: %d: HTTP status code, like 401.
-#: frontend.php:224
+#: frontend.php:236
 #, php-format
 msgid "The frontend answered with the error %d: with 401, the token is not the one of the frontend."
 msgstr "Il frontend ha risposto con l'errore %d: con 401, il token non è quello del frontend."
 
-#: frontend.php:171
+#: frontend.php:190
 msgid "The address of the frontend must start with https:// or http://."
 msgstr "L'indirizzo del frontend deve iniziare con https:// o http://."
 
-#: frontend.php:203
+#: frontend.php:215
 msgid "Write the address of the frontend and at least one tag."
 msgstr "Scrivi l'indirizzo del frontend e almeno un tag."
 
-#: frontend.php:177
+#: frontend.php:196
 msgid "The token can only have letters, numbers and the characters . _ ~ + / = - without spaces."
 msgstr "Il token può avere solo lettere, numeri e i caratteri . _ ~ + / = - senza spazi."
 
 #. Description of the plugin
 #: barrio-suite-wpgraphql.php
-msgid "The Barrio Suite forms, SEO, popups, banners, opening hours, company details and chatbot in WPGraphQL, for headless frontends."
-msgstr "I form, il SEO, i popup, i banner, gli orari, i dati aziendali e il chatbot di Barrio Suite in WPGraphQL, per i frontend headless."
+msgid "The Barrio Suite forms, SEO, popups, banners, opening hours, company details and chatbot in WPGraphQL, for headless frontends. Needs the WPGraphQL plugin."
+msgstr "Form, SEO, popup, banner, orari, dati aziendali e chatbot di Barrio Suite in WPGraphQL, per i frontend headless. Serve il plugin WPGraphQL."
+
+#. translators: 1: name of the extension, 2: version number.
+#: barrio-suite-wpgraphql.php:41
+#, php-format
+msgid "%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later."
+msgstr "%1$s non fa niente finché Barrio Suite non è aggiornato: serve la versione %2$s o successiva."
+
+#. translators: %s: host name, like www.example.com.
+#: frontend.php:271
+#, php-format
+msgid "It redirects to another host, %s: the token goes only to the address written here."
+msgstr "Reindirizza a un altro host, %s: il token va solo all'indirizzo scritto qui."

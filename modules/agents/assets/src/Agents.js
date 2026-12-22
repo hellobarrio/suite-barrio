@@ -12,8 +12,10 @@ import {
 } from '@wordpress/element';
 import { __, _x, sprintf } from '@wordpress/i18n';
 
+import { changes } from '../../../../assets/src/admin/changes.js';
 import { initialQuery } from '../../../../assets/src/admin/query.js';
 import {
+	AI_SETUP,
 	AllNone,
 	Buttons,
 	CancelButton,
@@ -30,6 +32,7 @@ import {
 	Switches,
 	Table,
 	errorMessage,
+	idle,
 } from '../../../../assets/src/admin/ui.js';
 import { claudeCode, links } from './links.js';
 import { WhatsappChat } from './Whatsapp.js';
@@ -385,6 +388,22 @@ function ConnectionCard( { passwords, onNotice } ) {
 				</a>
 			),
 		};
+	} else if ( mcp.outdated ) {
+		server = {
+			status: 'warning',
+			message: __(
+				'The server needs MCP Adapter 0.7 or later: update the plugin.',
+				'barrio-suite'
+			),
+			action: (
+				<a className="barrio-button" href="plugins.php">
+					<Icon name="admin-plugins" />
+					<span className="barrio-button__text">
+						{ __( 'Plugins', 'barrio-suite' ) }
+					</span>
+				</a>
+			),
+		};
 	} else if ( ! mcp.adapter ) {
 		server = {
 			status: 'info',
@@ -396,8 +415,7 @@ function ConnectionCard( { passwords, onNotice } ) {
 				<button
 					type="button"
 					className="barrio-button"
-					disabled={ busy }
-					onClick={ install }
+					{ ...idle( busy, install ) }
 				>
 					<Icon name="download" />
 					<span className="barrio-button__text">
@@ -627,8 +645,19 @@ export const agentsSection = {
 	id: 'agents',
 	load: () => apiFetch( { path: '/barrio/v1/agents' } ),
 	value: ( data ) => ( { settings: data.settings } ),
-	save: ( draft ) =>
-		apiFetch( { path: '/barrio/v1/agents', method: 'PUT', data: draft } ),
+	save: ( { settings }, saved ) =>
+		apiFetch( {
+			path: '/barrio/v1/agents',
+			method: 'PUT',
+			data: {
+				settings: Object.fromEntries(
+					Object.entries( settings ).map( ( [ channel, groups ] ) => [
+						channel,
+						changes( groups, saved.settings[ channel ] ),
+					] )
+				),
+			},
+		} ),
 	Cards: ( { data, draft, set, onNotice } ) => (
 		<>
 			<ConnectionCard
@@ -935,7 +964,7 @@ export function AgentsChat() {
 	// La funzione i del messaggio index, annullata: niente più link all'editor. Anche se era già annullata dal registro.
 	// Il bottone sparisce: chi era su di lui torna al campo, non all'inizio della pagina.
 	const undo = ( index, i, button ) => {
-		const undone = () => {
+		const undone = ( { notice: lost } = {} ) => {
 			if ( button === button.ownerDocument.activeElement ) {
 				field.current.focus();
 			}
@@ -946,7 +975,13 @@ export function AgentsChat() {
 						? {
 								...message,
 								calls: message.calls.map( ( call, c ) =>
-									c === i ? { ...call, undone: true } : call
+									c === i
+										? {
+												...call,
+												undone: true,
+												message: lost,
+											}
+										: call
 								),
 							}
 						: message
@@ -1070,10 +1105,7 @@ export function AgentsChat() {
 				<Notice
 					notice={ {
 						status: 'info',
-						message: __(
-							'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.',
-							'barrio-suite'
-						),
+						message: AI_SETUP,
 					} }
 				/>
 			) }
@@ -1484,13 +1516,29 @@ export function AgentsChat() {
 										aria-label={ call.label }
 									>
 										<dl className="barrio-dl">
-											{ call.lines.map( ( line, i ) => (
-												<Fragment key={ i }>
-													<dt>{ line.label }</dt>
-													<dd>{ line.value }</dd>
-												</Fragment>
-											) ) }
+											{ call.lines
+												.filter(
+													( line ) => ! line.code
+												)
+												.map( ( line, i ) => (
+													<Fragment key={ i }>
+														<dt>{ line.label }</dt>
+														<dd>{ line.value }</dd>
+													</Fragment>
+												) ) }
 										</dl>
+										{ call.lines
+											.filter( ( line ) => line.code )
+											.map( ( line, i ) => (
+												<Details
+													key={ i }
+													title={ line.label }
+												>
+													<Code label={ line.label }>
+														{ line.value }
+													</Code>
+												</Details>
+											) ) }
 									</div>
 								) }
 							</Fragment>
@@ -1678,11 +1726,16 @@ export function AgentsLog() {
 
 	const undo = ( row ) =>
 		undoChange( row.id )
-			.then( () => {
+			.then( ( { notice: lost } ) => {
 				setReload( ( n ) => n + 1 );
 				setNotice( {
-					status: 'success',
-					message: __( 'The change is undone.', 'barrio-suite' ),
+					status: lost ? 'warning' : 'success',
+					message: [
+						__( 'The change is undone.', 'barrio-suite' ),
+						lost,
+					]
+						.filter( Boolean )
+						.join( ' ' ),
 				} );
 			} )
 			// Anche fallita, una parte può essere annullata: si ricarica.

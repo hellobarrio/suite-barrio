@@ -5,6 +5,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { Fragment, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
+import { changes } from '../../../../assets/src/admin/changes.js';
 import {
 	AllNone,
 	Card,
@@ -69,10 +70,6 @@ const NONE = {
 		Object.keys( RESTRICTIONS ).map( ( key ) => [ key, false ] )
 	),
 };
-
-const restricted = ( role ) =>
-	role.disabled.length > 0 ||
-	Object.keys( RESTRICTIONS ).some( ( key ) => role[ key ] );
 
 // Per la card Funzionalità della Bacheca, dalle impostazioni salvate: un numero per strumento.
 export const blocksStats = () => [
@@ -172,14 +169,6 @@ export const blocksOf = ( roles, role ) => {
 	return { ...value, disabled: [ ...value.disabled ].sort() };
 };
 
-// Tutti i ruoli per PUT /blocks, con quello cambiato: senza i ruoli senza restrizioni, come li salva il server.
-export const withBlocks = ( roles, role, value ) =>
-	Object.fromEntries(
-		Object.entries( { ...roles, [ role ]: value } ).filter(
-			( [ , item ] ) => restricted( item )
-		)
-	);
-
 // Nella pagina di un ruolo (assets/src/general/Roles.js), con il modulo acceso. Gli amministratori lì non si cambiano:
 // hanno sempre tutto.
 export function BlocksCard( { available, value, onChange } ) {
@@ -221,8 +210,12 @@ export const blocksSection = {
 	id: 'blocks',
 	load: () => apiFetch( { path: '/barrio/v1/blocks' } ),
 	value: ( { available, roles, ...settings } ) => settings,
-	save: ( draft ) =>
-		apiFetch( { path: '/barrio/v1/blocks', method: 'PUT', data: draft } ),
+	save: ( draft, saved ) =>
+		apiFetch( {
+			path: '/barrio/v1/blocks',
+			method: 'PUT',
+			data: changes( draft, saved ),
+		} ),
 	Cards: ( { data, draft, set } ) => {
 		const { available } = data;
 		const setEditor = ( type, editor ) =>

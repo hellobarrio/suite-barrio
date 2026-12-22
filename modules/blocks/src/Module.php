@@ -8,7 +8,6 @@ use WP_Block_Type_Registry;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_Theme_JSON;
-use WP_Theme_JSON_Data;
 
 /**
  * Cosa trova nell'editor chi scrive: i blocchi e le restrizioni per ruolo, l'editor per tipo di
@@ -92,7 +91,7 @@ final class Module {
 		add_filter( 'use_block_editor_for_post_type', [ self::class, 'use_block_editor' ], 10, 2 );
 		add_action( 'load-post.php', [ self::class, 'no_editor' ] );
 		add_action( 'load-post-new.php', [ self::class, 'no_editor' ] );
-		add_filter( 'should_load_remote_block_patterns', static fn( bool $load ): bool => $load && self::settings()['remote_patterns'] );
+		add_filter( 'should_load_remote_block_patterns', static fn( mixed $load ): bool => $load && self::settings()['remote_patterns'] );
 	}
 
 	public static function deactivate(): void {}
@@ -111,7 +110,7 @@ final class Module {
 	 * @return array<string, mixed>
 	 */
 	public static function admin_data( array $data ): array {
-		return $data + [ 'blocks' => self::output( self::settings() ) ];
+		return current_user_can( 'manage_options' ) ? $data + [ 'blocks' => self::output( self::settings() ) ] : $data;
 	}
 
 	public static function register(): void {
@@ -146,12 +145,13 @@ final class Module {
 	}
 
 	/**
-	 * Un'impostazione assente resta com'è. Gli amministratori hanno sempre tutto, e un ruolo senza restrizioni non si
-	 * salva.
+	 * Un'impostazione assente resta com'è, e così un ruolo. Gli amministratori hanno sempre tutto, e un ruolo senza
+	 * restrizioni non si salva.
 	 */
 	public static function put( WP_REST_Request $request ): WP_REST_Response {
 		$values = array_intersect_key( $request->get_params(), self::DEFAULTS );
 		if ( isset( $values['roles'] ) ) {
+			$values['roles'] += self::settings()['roles'];
 			unset( $values['roles']['administrator'] );
 			$values['roles'] = array_filter( $values['roles'], static fn( array $role ): bool => (bool) array_filter( $role ) );
 		}
@@ -176,10 +176,13 @@ final class Module {
 	 * Tutti i blocchi registrati tranne quelli spenti. I blocchi registrati solo nel JavaScript non sono nell'elenco,
 	 * quindi con un blocco spento spariscono anche loro.
 	 *
-	 * @param bool|string[] $allowed
-	 * @return bool|string[]
+	 * @param mixed $allowed bool|string[]
+	 * @return mixed bool|string[]
 	 */
-	public static function allowed( bool|array $allowed ): bool|array {
+	public static function allowed( mixed $allowed ): mixed {
+		if ( ! is_bool( $allowed ) && ! is_array( $allowed ) ) {
+			return $allowed;
+		}
 		$disabled = self::restrictions()['disabled'];
 		if ( ! $disabled || false === $allowed ) {
 			return $allowed;
@@ -189,10 +192,13 @@ final class Module {
 	}
 
 	/**
-	 * @param array<string, mixed> $settings
-	 * @return array<string, mixed>
+	 * @param mixed $settings array<string, mixed>
+	 * @return mixed array<string, mixed>
 	 */
-	public static function editor_settings( array $settings ): array {
+	public static function editor_settings( mixed $settings ): mixed {
+		if ( ! is_array( $settings ) ) {
+			return $settings;
+		}
 		$restrictions = self::restrictions();
 		if ( $restrictions['code'] ) {
 			$settings['codeEditingEnabled'] = false;
@@ -210,9 +216,11 @@ final class Module {
 	 * Colori e tipografia del tema, senza quelli personalizzati: cambiano i controlli e non i blocchi, quindi un blocco
 	 * colorato da un amministratore resta valido. Solo nell'admin: nel sito non serve, e il filtro gira a ogni pagina.
 	 * Il risultato resta in WP_Theme_JSON_Resolver e nel gruppo di cache theme_json, che durano una richiesta.
+	 *
+	 * @param mixed $theme_json WP_Theme_JSON_Data, o la classe del plugin Gutenberg, che non la estende.
 	 */
-	public static function theme_json( WP_Theme_JSON_Data $theme_json ): WP_Theme_JSON_Data {
-		if ( ! is_admin() || ! self::restrictions()['styles'] ) {
+	public static function theme_json( mixed $theme_json ): mixed {
+		if ( ! is_object( $theme_json ) || ! method_exists( $theme_json, 'update_with' ) || ! is_admin() || ! self::restrictions()['styles'] ) {
 			return $theme_json;
 		}
 		return $theme_json->update_with(
@@ -241,7 +249,10 @@ final class Module {
 
 	// Autore, Revisioni e Genitore (attributi della pagina) l'editor li mostra solo se il tipo li supporta: per chi non
 	// deve vederli la REST dei tipi non li elenca. Il supporto resta, e con lui revisioni, autore e genitore.
-	public static function post_type( WP_REST_Response $response ): WP_REST_Response {
+	public static function post_type( mixed $response ): mixed {
+		if ( ! $response instanceof WP_REST_Response ) {
+			return $response;
+		}
 		$data = $response->get_data();
 		if ( is_array( $data ) && isset( $data['supports'] ) && self::restrictions()['panels'] ) {
 			$data['supports'] = array_diff_key( $data['supports'], array_flip( self::PANELS ) );
@@ -257,8 +268,8 @@ final class Module {
 		}
 	}
 
-	public static function use_block_editor( bool $block_editor, string $post_type ): bool {
-		return match ( self::settings()['editors'][ $post_type ] ?? null ) {
+	public static function use_block_editor( mixed $block_editor, mixed $post_type ): mixed {
+		return match ( is_string( $post_type ) ? self::settings()['editors'][ $post_type ] ?? null : null ) {
 			'blocks'          => true,
 			'classic', 'none' => false,
 			default           => $block_editor,

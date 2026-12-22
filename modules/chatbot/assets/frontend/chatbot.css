@@ -21,6 +21,37 @@
 	visibility: hidden;
 }
 
+/*
+ * Che senza JavaScript non arriva mai: resta il contatto, largo come gli
+ * altri blocchi.
+ */
+@media (scripting: none) {
+
+	.barrio-chatbot.is-inline[hidden] {
+		display: none;
+	}
+
+	.barrio-chatbot-contact {
+		display: block;
+	}
+}
+
+/* Più forte dei temi che danno un colore o un margine ai paragrafi. */
+.barrio-chatbot .barrio-chatbot__chat p {
+	margin: 0;
+	color: inherit;
+}
+
+.barrio-chatbot__hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
 .barrio-chatbot button {
 	display: grid;
 	flex: none;
@@ -125,7 +156,6 @@
 }
 
 .barrio-chatbot__title {
-	margin: 0;
 	font-weight: 600;
 }
 
@@ -140,6 +170,7 @@
 }
 
 .barrio-chatbot__message {
+	position: relative;
 	max-width: 85%;
 	padding: 0.5em 0.75em;
 	border-radius: var(--barrio-chatbot-radius);
@@ -158,7 +189,6 @@
 }
 
 .barrio-chatbot__message p {
-	margin: 0;
 	white-space: pre-line;
 }
 
@@ -188,7 +218,7 @@
 	padding: 0.75em;
 }
 
-.is-wait span {
+.is-wait i {
 	width: 0.5em;
 	height: 0.5em;
 	border-radius: 50%;
@@ -197,11 +227,11 @@
 	animation: barrio-chatbot-wait 0.6s infinite alternate;
 }
 
-.is-wait span:nth-child(2) {
+.is-wait i:nth-of-type(2) {
 	animation-delay: 0.2s;
 }
 
-.is-wait span:nth-child(3) {
+.is-wait i:nth-of-type(3) {
 	animation-delay: 0.4s;
 }
 
@@ -214,13 +244,12 @@
 
 @media (prefers-reduced-motion: reduce) {
 
-	.is-wait span {
+	.is-wait i {
 		animation: none;
 	}
 }
 
-.barrio-chatbot__error {
-	margin: 0;
+.barrio-chatbot .barrio-chatbot__chat .barrio-chatbot__error {
 	padding: 0 1.143em 0.571em;
 	color: #d63638;
 	font-size: 0.875em;
@@ -244,7 +273,7 @@
 	max-height: 8em;
 	margin: 0;
 	padding: 0.4375em 0.75em;
-	border: 1px solid color-mix(in srgb, currentcolor 30%, transparent);
+	border: 1px solid color-mix(in srgb, currentcolor 55%, transparent);
 	border-radius: 8px;
 	background: transparent;
 	color: inherit;
@@ -259,7 +288,6 @@
 }
 
 .barrio-chatbot__note {
-	margin: 0;
 	padding: 0.667em 1.333em 1em;
 	font-size: 0.75em;
 	opacity: 0.75;

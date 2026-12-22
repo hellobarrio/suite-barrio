@@ -58,6 +58,7 @@ final class ExtensionsTest extends WP_UnitTestCase {
 		// In una rete i plugin li installa e li aggiorna solo il super admin.
 		if ( is_multisite() ) {
 			grant_super_admin( get_current_user_id() );
+			update_site_option( 'active_sitewide_plugins', [ plugin_basename( dirname( __DIR__, 2 ) . '/barrio-suite.php' ) => time() ] );
 		}
 		// I test scrivono nella cartella dei plugin dell'installazione di prova.
 		add_filter( 'filesystem_method', static fn(): string => 'direct' );
@@ -104,16 +105,55 @@ final class ExtensionsTest extends WP_UnitTestCase {
 				'url'          => Extensions::REPO,
 				'requires'     => '6.6',
 				'requires_php' => '8.2',
+				'tested'       => '',
 				'icons'        => [ 'svg' => plugins_url( 'barrio-suite/assets/icon.svg' ) ],
 			],
 			$update( Extensions::REPO, 'barrio-suite-example/barrio-suite-example.php' )
 		);
 		$this->assertFileExists( dirname( __DIR__, 2 ) . '/assets/icon.svg', 'The logo next to our plugins in Dashboard → Updates.' );
-		$this->assertSame( '0.1.0', $update( Extensions::REPO, 'barrio-suite/barrio-suite.php' )['version'] );
 		$this->assertFalse( $update( Extensions::REPO, 'barrio-suite-other/barrio-suite-other.php' ), 'Not in the catalog.' );
 		// Un solo download per richiesta, e poi la copia dell'ultima ora.
 		$this->assertSame( [ Extensions::REPO . '/releases/latest/download/catalog.json' ], $this->requests );
 		$this->assertArrayHasKey( 'barrio-suite-example', get_site_transient( 'barrio_extensions_catalog' ) );
+	}
+
+	public function test_a_copy_with_git_is_offered_no_update(): void {
+		$this->request( 'POST', 'install' );
+		$update = static fn(): mixed => Extensions::update( false, [ 'UpdateURI' => Extensions::REPO ], self::DEMO );
+		$this->assertSame( '0.1.0', $update()['version'] );
+		// Un file, non una cartella, in un worktree o in un sottomodulo.
+		file_put_contents( WP_PLUGIN_DIR . '/barrio-suite-demo/.git', 'gitdir: elsewhere' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->assertFalse( $update() );
+	}
+
+	public function test_wordpress_reads_what_changes_and_the_compatibility_from_the_catalog(): void {
+		$current = (string) preg_replace( '/-.*/', '', wp_get_wp_version() );
+		$branch  = implode( '.', array_slice( explode( '.', $current ), 0, 2 ) );
+		$details = static fn( string $slug ): mixed => apply_filters( 'plugins_api', false, 'plugin_information', (object) [ 'slug' => $slug ] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- filtro di WordPress.
+
+		$this->assertFalse( $details( 'akismet' ) );
+		$this->assertSame( [], $this->requests, 'Another plugin does not load the catalog.' );
+		$this->assertFalse( $details( 'barrio-suite-other' ), 'Not in the catalog.' );
+
+		$old = $details( 'barrio-suite-demo' );
+		$this->assertSame( [ 'Barrio Suite Demo', '0.1.0', '' ], [ $old->name, $old->version, $old->tested ] );
+		$this->assertStringContainsString( Extensions::REPO . '/releases/latest', $old->sections['changelog'], 'A catalog of before, without the text: the link.' );
+
+		$this->catalog['barrio-suite-demo'] = self::item( 'Barrio Suite Demo', '0.2.0' ) + [
+			'tested'    => $branch,
+			'changelog' => "* The `demo` changes.\n* Text with <script>alert( 1 )</script>.",
+		];
+		$this->request( 'GET', refresh: true );
+		$new = $details( 'barrio-suite-demo' );
+		$this->assertStringContainsString( '<ul><li>The <code>demo</code> changes.</li><li>Text with &lt;script&gt;alert( 1 )&lt;/script&gt;.</li></ul>', $new->sections['changelog'] );
+		$this->assertSame( Extensions::REPO . '/releases/latest/download/barrio-suite-demo.zip', $new->download_link );
+		foreach ( [ $new->tested, Extensions::update( false, [ 'UpdateURI' => Extensions::REPO ], self::DEMO )['tested'] ] as $tested ) {
+			$this->assertSame( $current, $tested, 'Tested with a version of WordPress, tested with its minor ones, as on WordPress.org.' );
+		}
+
+		$this->catalog = new WP_Error( 'http_request_failed', 'cURL error 6' );
+		$this->request( 'GET', refresh: true );
+		$this->assertStringContainsString( 'cURL error 6', $details( 'barrio-suite-demo' )->get_error_message() );
 	}
 
 	public function test_the_page_installs_updates_and_switches_an_extension(): void {
@@ -144,6 +184,10 @@ final class ExtensionsTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( [ 'barrio-suite-demo', 'Barrio Suite Demo', '0.2.0', '0.2.0', true ], $this->extensions( $this->request( 'POST', 'update' ) )[0], 'Updated, and still active.' );
 		$this->assertSame( 'barrio-suite-demo', $backup, 'WordPress keeps a copy of the old version to restore it if the update fails.' );
+		$this->assertSame( 409, $this->request( 'POST', 'update' )->get_status(), 'Nothing newer.' );
+		$this->catalog['barrio-suite-demo'] = self::item( 'Barrio Suite Demo', '0.1.0' );
+		$this->request( 'GET', refresh: true );
+		$this->assertSame( 409, $this->request( 'POST', 'update' )->get_status(), 'Never back to an older version.' );
 
 		$this->assertFalse( $this->extensions( $this->request( 'POST', 'deactivate' ) )[0][4] );
 		$this->assertFalse( is_plugin_active( self::DEMO ) );
@@ -186,6 +230,36 @@ final class ExtensionsTest extends WP_UnitTestCase {
 		$this->assertSame( 403, $this->auto_update( true )->get_status() );
 	}
 
+	// In una rete il giro della notte parte solo dal sito principale, dove Barrio Suite può non essere attivo.
+	public function test_a_network_without_barrio_on_the_main_site_has_no_nightly_updates(): void {
+		if ( ! is_multisite() ) {
+			$this->assertNull( $this->request( 'GET' )->get_data()['auto_update_off'] );
+			return;
+		}
+		add_filter( 'automatic_updater_disabled', '__return_false' );
+		$suite = plugin_basename( dirname( __DIR__, 2 ) . '/barrio-suite.php' );
+		update_site_option( 'auto_update_plugins', [ $suite ] );
+		$state = fn(): array => array_intersect_key( $this->request( 'GET' )->get_data(), array_flip( [ 'auto_update', 'can_auto_update', 'auto_update_off' ] ) );
+
+		update_blog_option( get_main_site_id(), 'active_plugins', [] );
+		update_site_option( 'active_sitewide_plugins', [] );
+		$off = $state();
+		$this->assertSame( [ false, false ], [ $off['auto_update'], $off['can_auto_update'] ] );
+		$this->assertStringContainsString( 'main site', $off['auto_update_off'] );
+		$this->assertSame( 403, $this->auto_update( true )->get_status() );
+
+		$on = [
+			'auto_update'     => true,
+			'can_auto_update' => true,
+			'auto_update_off' => null,
+		];
+		update_blog_option( get_main_site_id(), 'active_plugins', [ $suite ] );
+		$this->assertSame( $on, $state() );
+		update_blog_option( get_main_site_id(), 'active_plugins', [] );
+		update_site_option( 'active_sitewide_plugins', [ $suite => time() ] );
+		$this->assertSame( $on, $state() );
+	}
+
 	// Messa online: il passaggio degli aggiornamenti automatici, per chi gestisce i plugin.
 	public function test_the_launch_has_the_automatic_updates_step(): void {
 		$steps = static fn(): array => rest_do_request( new WP_REST_Request( 'GET', '/barrio/v1/launch' ) )->get_data()['steps'];
@@ -198,6 +272,15 @@ final class ExtensionsTest extends WP_UnitTestCase {
 			revoke_super_admin( get_current_user_id() );
 		}
 		$this->assertArrayNotHasKey( 'updates', $steps(), 'Like the administrator of a site of a multisite.' );
+	}
+
+	public function test_the_description_of_an_installed_extension_is_translated(): void {
+		$this->request( 'POST', 'install' );
+		$this->request( 'POST', 'deactivate' );
+		add_filter( 'gettext_barrio-suite-demo', static fn( string $translation, string $text ): string => 'Demo.' === $text ? 'Tradotta.' : $translation, 10, 2 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- filtro di WordPress.
+		$descriptions = array_column( $this->request( 'GET' )->get_data()['extensions'], 'description', 'slug' );
+		$this->assertSame( 'Tradotta.', $descriptions['barrio-suite-demo'], 'As in Plugins.' );
+		$this->assertSame( 'Barrio Suite Example for the tests.', $descriptions['barrio-suite-example'] );
 	}
 
 	public function test_an_inactive_extension_can_be_deleted(): void {
@@ -287,6 +370,7 @@ final class ExtensionsTest extends WP_UnitTestCase {
 		$this->assertSame( 403, $this->request( 'POST', 'install' )->get_status() );
 		$this->assertSame( 403, $this->request( 'POST', 'delete' )->get_status() );
 		$this->assertDirectoryDoesNotExist( WP_PLUGIN_DIR . '/barrio-suite-demo' );
+		$this->assertFalse( apply_filters( 'barrio_admin_data', [] )['canActivatePlugins'], 'The settings do not ask for the updates.' );
 
 		// Come in WordPress: chi può solo installare non attiva. In una rete installa solo il super admin, che può tutto.
 		if ( is_multisite() ) {
@@ -314,7 +398,7 @@ final class ExtensionsTest extends WP_UnitTestCase {
 		$zip  = new ZipArchive();
 		$path = wp_tempnam( 'barrio-suite-demo.zip' );
 		$zip->open( $path, ZipArchive::OVERWRITE );
-		$zip->addFromString( self::DEMO, "<?php\n/**\n * Plugin Name: Barrio Suite Demo\n * Version: {$this->zip_version}\n * Update URI: " . Extensions::REPO . "\n */\n" );
+		$zip->addFromString( self::DEMO, "<?php\n/**\n * Plugin Name: Barrio Suite Demo\n * Description: Demo.\n * Text Domain: barrio-suite-demo\n * Version: {$this->zip_version}\n * Update URI: " . Extensions::REPO . "\n */\n" );
 		$zip->close();
 		return $path;
 	}

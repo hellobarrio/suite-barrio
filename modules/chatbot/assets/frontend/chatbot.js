@@ -33,10 +33,16 @@ function element( tag, className = '', text = '' ) {
 	return el;
 }
 
-// Testo semplice, i link dei contenuti citati e, se non lo sa, il bottone del contatto.
-function bubble( { role, text, links = [], contact = null } ) {
+// Chi scrive (author), solo per il lettore di schermo, il testo semplice, i link dei contenuti citati e, se non lo sa, il
+// bottone del contatto.
+function bubble( { role, text, links = [], contact = null }, author ) {
 	const el = element( 'div', `barrio-chatbot__message is-${ role }` );
-	el.append( element( 'p', '', text ) );
+	const p = element( 'p' );
+	p.append(
+		element( 'span', 'barrio-chatbot__hidden', `${ author } ` ),
+		text
+	);
+	el.append( p );
 	if ( links.length ) {
 		const list = element( 'ul', 'barrio-chatbot__links' );
 		for ( const link of links ) {
@@ -59,13 +65,55 @@ function bubble( { role, text, links = [], contact = null } ) {
 	return el;
 }
 
+// Tutto ciò che nella pagina non è panel né lo contiene.
+export function outside( panel ) {
+	const others = [];
+	for ( let el = panel; el.parentElement; el = el.parentElement ) {
+		others.push(
+			...[ ...el.parentElement.children ].filter(
+				( other ) => other !== el
+			)
+		);
+	}
+	return others;
+}
+
+// Sui telefoni il pannello copre la pagina (come in chatbot.css): finché è aperto, il resto non riceve il fuoco.
+function cover( panel ) {
+	const small = window.matchMedia(
+		'(max-width: 480px), (max-height: 480px)'
+	);
+	let covered = [];
+	const update = ( open ) => {
+		covered.forEach( ( el ) => ( el.inert = false ) );
+		covered =
+			open && small.matches
+				? outside( panel ).filter( ( el ) => ! el.inert )
+				: [];
+		covered.forEach( ( el ) => ( el.inert = true ) );
+	};
+	panel.addEventListener( 'toggle', () =>
+		update( panel.matches( ':popover-open' ) )
+	);
+	// Prima di chiudersi: il fuoco torna al pulsante, che non deve essere ancora inerte.
+	panel.addEventListener(
+		'beforetoggle',
+		( event ) => 'closed' === event.newState && update( false )
+	);
+	small.addEventListener( 'change', () =>
+		update( panel.matches( ':popover-open' ) )
+	);
+}
+
 function setup( root ) {
 	const panel = root.querySelector( '[popover]' );
 	// Senza la Popover API il pulsante non aprirebbe niente.
 	if ( panel && ! Object.hasOwn( window.HTMLElement.prototype, 'popover' ) ) {
 		return;
 	}
-	const { url, lang, error } = JSON.parse( root.dataset.barrioChatbot );
+	const { url, lang, error, you, name, typing } = JSON.parse(
+		root.dataset.barrioChatbot
+	);
 	// Una per sito: in un multisite a cartelle i siti hanno la stessa origine.
 	const key = `barrio_chatbot ${ url }`;
 	const form = root.querySelector( 'form' );
@@ -75,10 +123,12 @@ function setup( root ) {
 	const alert = form.querySelector( '[role="alert"]' );
 	const chat = load( key );
 	const end = () => ( log.scrollTop = log.scrollHeight );
+	const show = ( message ) =>
+		bubble( message, 'user' === message.role ? you : name );
 	let busy = false;
 
 	for ( const message of chat.messages ) {
-		log.append( bubble( message ) );
+		log.append( show( message ) );
 	}
 
 	form.addEventListener( 'submit', async ( event ) => {
@@ -90,14 +140,18 @@ function setup( root ) {
 		const history = chat.messages
 			.slice( -HISTORY )
 			.map( ( { role, text } ) => ( { role, text } ) );
-		const asked = bubble( { role: 'user', text: question } );
-		// Mentre aspetta, tre puntini che il lettore di schermo non legge.
+		const asked = show( { role: 'user', text: question } );
+		// Mentre aspetta, tre puntini, e per il lettore di schermo un testo.
 		const wait = element(
 			'div',
 			'barrio-chatbot__message is-model is-wait'
 		);
-		wait.setAttribute( 'aria-hidden', 'true' );
-		wait.append( element( 'span' ), element( 'span' ), element( 'span' ) );
+		wait.append(
+			element( 'span', 'barrio-chatbot__hidden', typing ),
+			element( 'i' ),
+			element( 'i' ),
+			element( 'i' )
+		);
 		log.append( asked, wait );
 		end();
 		field.value = '';
@@ -129,7 +183,7 @@ function setup( root ) {
 			// Un messaggio fermato da un limite non ha il token: la conversazione salvata resta quella.
 			chat.token = reply.token ?? chat.token;
 			store( key, chat );
-			wait.replaceWith( bubble( answer ) );
+			wait.replaceWith( show( answer ) );
 		} catch {
 			wait.remove();
 			asked.remove();
@@ -153,21 +207,26 @@ function setup( root ) {
 		}
 	} );
 
-	panel?.addEventListener( 'toggle', end );
+	if ( panel ) {
+		panel.addEventListener( 'toggle', end );
+		cover( panel );
+	}
 	root.hidden = false;
 	end();
 
 	// Un link a #barrio-chatbot, anche da un'altra pagina, apre il pannello o porta al chatbot nella pagina.
-	const show = () => ( panel ? panel.togglePopover( true ) : field.focus() );
+	const open = () => ( panel ? panel.togglePopover( true ) : field.focus() );
 	document.addEventListener( 'click', ( event ) => {
 		if ( event.target.closest( 'a[href$="#barrio-chatbot"]' ) ) {
 			event.preventDefault();
-			show();
+			open();
 		}
 	} );
 	if ( '#barrio-chatbot' === window.location.hash ) {
-		show();
+		open();
 	}
 }
 
-document.querySelectorAll( '[data-barrio-chatbot]' ).forEach( setup );
+if ( typeof document !== 'undefined' ) {
+	document.querySelectorAll( '[data-barrio-chatbot]' ).forEach( setup );
+}

@@ -16,7 +16,7 @@ import {
 	langOption,
 	restLink,
 } from '../../../../../assets/src/admin/ui.js';
-import { entriesUrl } from '../ui.js';
+import { entriesUrl, formsData, pageUrl } from '../ui.js';
 import { INITIAL, VIEW, params, storedView } from './view.js';
 
 const { languages } = window.barrioAdmin;
@@ -109,23 +109,48 @@ export function Entries( { form: requested } ) {
 		return (
 			<Notice
 				notice={ {
-					status: 'success',
+					status: 'info',
 					message: __( 'There are no forms yet.', 'barrio-suite' ),
+					action: formsData.canManageForms && (
+						<a
+							className="barrio-button"
+							href={ pageUrl( { form: 'new' } ) }
+						>
+							<Icon name="plus-alt2" />
+							<span className="barrio-button__text">
+								{ __( 'New form', 'barrio-suite' ) }
+							</span>
+						</a>
+					),
 				} }
 			/>
 		);
 	}
-	if ( ! forms || ! data ) {
+	const form = forms?.find( ( f ) => f.id === formId );
+	if ( ! form ) {
 		return notice ? <Notice notice={ notice } /> : <Loading />;
 	}
-
-	const form = forms.find( ( f ) => f.id === formId );
+	// Cambiando form la barra resta, o il selettore si chiuderebbe a ogni freccia: aspetta solo la tabella.
+	const {
+		columns: formColumns,
+		rows,
+		total,
+	} = data ?? {
+		columns: [],
+		rows: [],
+		total: 0,
+	};
+	let empty = __( 'No entries found.', 'barrio-suite' );
+	if ( ! data ) {
+		empty = 'error' === notice?.status ? '—' : <Loading />;
+	}
 
 	const switchForm = ( id ) => {
 		setFormId( id );
 		setQuery( INITIAL );
 		setShown( {} );
 		setData( null );
+		setNotice( null );
 	};
 
 	const bulk = ( action, ids, message ) => {
@@ -139,7 +164,11 @@ export function Entries( { form: requested } ) {
 				setReload( ( n ) => n + 1 );
 				setNotice( { status: 'success', message: message( result ) } );
 			} )
-			.catch( fail );
+			.catch( ( error ) => {
+				fail( error );
+				// Alcune possono essere andate.
+				setReload( ( n ) => n + 1 );
+			} );
 	};
 	const read = ( entries, isRead ) =>
 		bulk( isRead ? 'read' : 'unread', entries, () =>
@@ -199,7 +228,7 @@ export function Entries( { form: requested } ) {
 				</span>
 			),
 		},
-		...data.columns.map( ( column, index ) => ( {
+		...formColumns.map( ( column, index ) => ( {
 			key: `field:${ column.key }`,
 			label: column.label,
 			// Un campo file per il nome del primo file.
@@ -280,8 +309,8 @@ export function Entries( { form: requested } ) {
 			<Notice notice={ notice } onClose={ () => setNotice( null ) } />
 			<Table
 				columns={ columns }
-				rows={ data.rows }
-				total={ data.total }
+				rows={ rows }
+				total={ total }
 				query={ query }
 				initial={ INITIAL }
 				onQuery={ setQuery }
@@ -302,7 +331,7 @@ export function Entries( { form: requested } ) {
 					/>
 				}
 				search={ __( 'Search entries', 'barrio-suite' ) }
-				empty={ __( 'No entries found.', 'barrio-suite' ) }
+				empty={ empty }
 				filters={ [
 					{
 						key: 'read',

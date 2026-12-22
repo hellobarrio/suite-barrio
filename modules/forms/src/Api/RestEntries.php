@@ -203,13 +203,18 @@ final class RestEntries {
 		$filters = self::filters( $request );
 		return self::stream(
 			static function () use ( $form, $filters ): void {
+				// Oltre il tempo massimo il file si interromperebbe con stato 200 e l'aspetto di uno completo.
+				if ( function_exists( 'set_time_limit' ) ) {
+					set_time_limit( 0 );
+				}
 				$out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- stream della risposta.
 				if ( false !== $out ) {
 					self::csv( $out, $form->id, $filters );
 				}
 			},
 			'text/csv; charset=utf-8',
-			( sanitize_title( $form->title ) ?: "form-{$form->id}" ) . '-' . wp_date( 'Y-m-d' ) . '.csv'
+			// Emoji e lettere non latine sanitize_title() le lascia come %f0%9f.
+			( trim( (string) preg_replace( '/(%[0-9a-f]{2}|-)+/', '-', sanitize_title( $form->title ) ), '-' ) ?: "form-{$form->id}" ) . '-' . wp_date( 'Y-m-d' ) . '.csv'
 		);
 	}
 
@@ -220,7 +225,18 @@ final class RestEntries {
 		$ids     = $request['all'] ? null : array_values( array_map( 'intval', (array) $request['ids'] ) );
 		$form_id = (int) $request['id'];
 		if ( 'delete' === $request['action'] ) {
-			return new WP_REST_Response( [ 'deleted' => EntryRepository::delete_many( $form_id, $ids ) ] );
+			[ $deleted, $errors ] = EntryRepository::delete_many( $form_id, $ids );
+			return $errors
+				? new WP_Error(
+					'barrio_entries_not_deleted',
+					sprintf(
+						/* translators: %d: number of entries. */
+						_n( '%d entry could not be deleted, because one of its files cannot be removed from the server. Ask your hosting provider to check the permissions of the uploads folder.', '%d entries could not be deleted, because some of their files cannot be removed from the server. Ask your hosting provider to check the permissions of the uploads folder.', count( $errors ), 'barrio-suite' ),
+						count( $errors )
+					),
+					[ 'status' => 500 ]
+				)
+				: new WP_REST_Response( [ 'deleted' => $deleted ] );
 		}
 		EntryRepository::set_read( $form_id, $ids, 'read' === $request['action'] );
 		return new WP_REST_Response( [ 'read' => 'read' === $request['action'] ] );
@@ -269,6 +285,7 @@ final class RestEntries {
 				'date'          => self::date( (string) $entry->created_at ),
 				'lang'          => $entry->lang,
 				'source_url'    => $entry->source_url,
+				'source_linked' => self::is_own_page( (string) $entry->source_url ),
 				'form'          => [
 					'id'      => $form->id,
 					'title'   => $form->title,
@@ -321,8 +338,8 @@ final class RestEntries {
 
 	// Filtro rest_pre_serve_request: le risposte di stream() inviano il corpo al posto del JSON.
 	// WordPress ha già inviato stato e header.
-	public static function serve( bool $served, WP_HTTP_Response $result ): bool {
-		$body = $result->get_data();
+	public static function serve( mixed $served, mixed $result ): mixed {
+		$body = $result instanceof WP_HTTP_Response ? $result->get_data() : null;
 		if ( $served || ! $body instanceof Closure ) {
 			return $served;
 		}
@@ -411,6 +428,13 @@ final class RestEntries {
 			}
 		}
 		return $values;
+	}
+
+	// L'indirizzo lo scrive chi invia: diventa un link solo se porta al sito o al suo frontend headless, che
+	// barrio-suite-wpgraphql salva in barrio_frontend.
+	private static function is_own_page( string $url ): bool {
+		$frontend = (string) ( ( (array) get_option( 'barrio_frontend', [] ) )['url'] ?? '' );
+		return '' !== $url && ( '' !== wp_validate_redirect( $url ) || wp_parse_url( $url, PHP_URL_HOST ) === wp_parse_url( $frontend, PHP_URL_HOST ) );
 	}
 
 	/** @return list<array{level: string, message: string, author: string|null, date: string}> */

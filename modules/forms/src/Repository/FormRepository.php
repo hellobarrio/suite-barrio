@@ -176,9 +176,14 @@ final class FormRepository {
 		return null;
 	}
 
-	// barrio_forms_changed: per svuotare anche la cache di un frontend.
+	// barrio_forms_changed: per svuotare anche la cache di un frontend. Il form nuovo va subito nella cache: chi ha
+	// letto quello di prima mentre si salvava lo trova lì, e wp_cache_add() di get() non lo sostituisce.
 	private static function changed( int $id ): void {
 		wp_cache_delete( $id, self::CACHE_GROUP );
+		$form = self::read( $id );
+		if ( null !== $form ) {
+			wp_cache_set( $id, $form, self::CACHE_GROUP, DAY_IN_SECONDS );
+		}
 		do_action( 'barrio_forms_changed', $id );
 	}
 
@@ -188,7 +193,14 @@ final class FormRepository {
 		if ( $form instanceof Form ) {
 			return $form;
 		}
+		$form = self::read( $id );
+		if ( null !== $form ) {
+			wp_cache_add( $id, $form, self::CACHE_GROUP, DAY_IN_SECONDS );
+		}
+		return $form;
+	}
 
+	private static function read( int $id ): ?Form {
 		global $wpdb;
 		$row = Db::rows(
 			$wpdb->prepare(
@@ -265,7 +277,7 @@ final class FormRepository {
 			);
 		}
 
-		$form = new Form(
+		return new Form(
 			$id,
 			(string) $row['title'],
 			FormStatus::from( (string) $row['status'] ),
@@ -276,8 +288,6 @@ final class FormRepository {
 			(string) $row['updated_at'],
 			$integrations
 		);
-		wp_cache_set( $id, $form, self::CACHE_GROUP, DAY_IN_SECONDS );
-		return $form;
 	}
 
 	public static function version( int $id ): ?FormVersion {

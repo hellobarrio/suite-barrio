@@ -80,9 +80,12 @@ final class Module {
 				self::html( self::$shown, $late ),
 				[
 					'section' => array_fill_keys( [ 'id', 'class', 'data-end', 'data-late', 'aria-label' ], true ),
-					'div'     => array_fill_keys( [ 'class', 'tabindex' ], true ),
+					'div'     => [ 'class' => true ],
 					'a'       => array_fill_keys( [ 'class', 'href', 'target', 'rel' ], true ),
 					'span'    => [ 'class' => true ],
+					'button'  => array_fill_keys( [ 'type', 'class', 'aria-label', 'data-resume', 'hidden' ], true ),
+					'svg'     => array_fill_keys( [ 'viewbox', 'width', 'height', 'fill', 'aria-hidden' ], true ),
+					'path'    => [ 'd' => true ],
 				]
 			);
 			self::$shown = null;
@@ -91,8 +94,8 @@ final class Module {
 
 	/**
 	 * Il testo una volta sola: le copie della scritta che scorre le aggiunge il JavaScript, perché senza la scritta è
-	 * ferma. Senza link prende comunque il focus, che ferma la scritta. La fine in secondi, per il JavaScript: con la
-	 * cache di pagina l'HTML può essere vecchio; l'inizio no, si stampa solo ciò che è già iniziato.
+	 * ferma. Mostra lui anche il bottone di pausa, solo se scorre (WCAG 2.2.2). La fine in secondi, per il JavaScript:
+	 * con la cache di pagina l'HTML può essere vecchio; l'inizio no, si stampa solo ciò che è già iniziato.
 	 *
 	 * @param Banner $banner
 	 */
@@ -100,15 +103,18 @@ final class Module {
 		$text  = I18n::pick( $banner['i18n'], I18n::current() );
 		$inner = '<span class="barrio-banner__track"><span class="barrio-banner__text">' . esc_html( $text['text'] ?? '' ) . '</span></span>';
 		$body  = empty( $text['link_url'] )
-			? "<div class=\"barrio-banner__body\" tabindex=\"0\">{$inner}</div>"
+			? "<div class=\"barrio-banner__body\">{$inner}</div>"
 			: sprintf( '<a class="barrio-banner__body" href="%s"%s>%s</a>', esc_url( $text['link_url'] ), $banner['new_tab'] ? ' target="_blank" rel="noopener"' : '', $inner );
 		$end   = null === $banner['ends_at'] ? '' : sprintf( ' data-end="%d"', strtotime( "{$banner['ends_at']} UTC" ) );
 		return sprintf(
-			'<section id="barrio-banner" class="barrio-banner"%s%s aria-label="%s">%s</section>',
+			'<section id="barrio-banner" class="barrio-banner"%s%s aria-label="%s">%s'
+			. '<button type="button" class="barrio-banner__pause" aria-label="%s" data-resume="%s" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/><path d="M8 5v14l11-7z"/></svg></button></section>',
 			$end,
 			$late ? ' data-late' : '',
 			esc_attr__( 'Announcement', 'barrio-suite' ),
-			$body
+			$body,
+			esc_attr_x( 'Pause', 'scrolling text', 'barrio-suite' ),
+			esc_attr_x( 'Resume', 'scrolling text', 'barrio-suite' )
 		);
 	}
 

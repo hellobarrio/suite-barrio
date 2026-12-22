@@ -9,6 +9,7 @@ use WP_Error;
 use WP_Query;
 use WP_REST_Request;
 use WP_REST_Response;
+use WP_Term_Query;
 
 /**
  * L'ordine manuale di contenuti e termini: si accende per tipo e per tassonomia in Barrio → Funzionalità
@@ -66,7 +67,23 @@ final class Module {
 	 * @return array<string, mixed>
 	 */
 	public static function admin_data( array $data ): array {
-		return $data + [ 'ordering' => [ 'manual' => self::settings() ] ];
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return $data;
+		}
+		return $data + [
+			'ordering' => [
+				'manual' => self::settings(),
+				'sorted' => array_values( array_filter( array_column( Admin::content_types()['taxonomies'], 'name' ), [ self::class, 'sorted' ] ) ),
+			],
+		];
+	}
+
+	// Una tassonomia che un altro plugin ordina già da solo (get_terms_defaults, come WooCommerce con le categorie dei
+	// prodotti): le sue query non chiedono il nome, e l'ordine di terms() non varrebbe.
+	private static function sorted( string $taxonomy ): bool {
+		$query = new WP_Term_Query();
+		$query->parse_query( [ 'taxonomy' => $taxonomy ] );
+		return 'name' !== $query->query_vars['orderby'];
 	}
 
 	// Riordina nella lista di un elenco in ordine manuale (edit.php, edit-tags.php), a chi può riordinarlo: lo script
@@ -191,9 +208,12 @@ final class Module {
 		$name = (string) $request['name'];
 		/** @var list<int> $ids */
 		$ids = $request['ids'];
-		if ( array_diff( $ids, array_column( self::items( $kind, $name ), 'id' ) ) ) {
+		$all = array_column( self::items( $kind, $name ), 'id' );
+		if ( array_diff( $ids, $all ) ) {
 			return new WP_Error( 'barrio_ordering_unknown', __( 'Some items are no longer in this list. Reload the page and try again.', 'barrio-suite' ), [ 'status' => 400 ] );
 		}
+		// Solo una parte dell'elenco: gli altri restano dopo, nell'ordine di adesso. Senza un posto passerebbero prima.
+		$ids = [ ...$ids, ...array_values( array_diff( $all, $ids ) ) ];
 		if ( 'post' === $kind ) {
 			_prime_post_caches( $ids, false, false );
 			foreach ( $ids as $id ) {
@@ -223,7 +243,9 @@ final class Module {
 			return;
 		}
 		$orderby = $query->get( 'orderby' );
-		$default = 'ASC' !== strtoupper( (string) $query->get( 'order' ) ) && (
+		$order   = $query->get( 'order' );
+		// Dall'indirizzo può arrivare un array (?order[]=x): per WordPress è decrescente.
+		$default = ! ( is_string( $order ) && 'ASC' === strtoupper( $order ) ) && (
 			! $orderby || ( in_array( $orderby, [ 'date', 'post_date' ], true ) && ! ( is_admin() && $query->is_main_query() ) )
 		);
 		if ( $default && ! array_diff( self::types( $query ), $manual ) ) {
@@ -241,16 +263,19 @@ final class Module {
 	 * L'ordine manuale dei termini quando la query chiede il nome crescente, il predefinito, e tutte le sue tassonomie
 	 * sono in ordine manuale. Nell'admin il nome può venire da un clic sulla colonna, e resta.
 	 *
-	 * @param array<string, string> $clauses
-	 * @param string[]              $taxonomies
-	 * @param array<string, mixed>  $args
-	 * @return array<string, string>
+	 * @param mixed $clauses    array<string, string>
+	 * @param mixed $taxonomies string[]
+	 * @param mixed $args       array<string, mixed>
+	 * @return mixed array<string, string>
 	 */
-	public static function terms( array $clauses, array $taxonomies, array $args ): array {
+	public static function terms( mixed $clauses, mixed $taxonomies, mixed $args ): mixed {
+		if ( ! is_array( $clauses ) || ! is_array( $taxonomies ) || ! is_array( $args ) ) {
+			return $clauses;
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- solo se l'ordine è stato scelto.
 		$chosen = is_admin() && isset( $_GET['orderby'] );
 		// orderby vuoto: un conteggio.
-		if ( ! $taxonomies || $chosen || '' === $clauses['orderby'] || 'name' !== $args['orderby'] || 'ASC' !== strtoupper( (string) $args['order'] ) || array_diff( $taxonomies, self::settings()['taxonomies'] ) ) {
+		if ( ! $taxonomies || $chosen || '' === $clauses['orderby'] || 'name' !== $args['orderby'] || ! is_string( $args['order'] ) || 'ASC' !== strtoupper( $args['order'] ) || array_diff( $taxonomies, self::settings()['taxonomies'] ) ) {
 			return $clauses;
 		}
 		return OrderRepository::term_clauses( $clauses );

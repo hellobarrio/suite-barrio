@@ -23,11 +23,14 @@ use BarrioSuite\Forms\Repository\FormRepository;
 use BarrioSuite\Forms\Submission\FileStore;
 use BarrioSuite\I18n;
 use BarrioSuite\Mail\Smtp;
+use BarrioSuite\Popups\PopupRepository;
 
 defined( 'ABSPATH' ) || exit;
 
 const BARRIO_MIGRATION_TYPES   = [ 'text', 'email', 'textarea', 'tel', 'number', 'datepicker', 'select', 'radio', 'checkbox', 'file', 'page_break' ];
 const BARRIO_MIGRATION_CHOICES = [ 'select', 'radio', 'checkbox' ];
+// Gli shortcode dei form del prototipo, com'è l'inizio nel testo.
+const BARRIO_MIGRATION_FORM_SHORTCODES = [ '[suite_barrio_form', '[wpb_form' ];
 // Le estensioni che il prototipo elencava senza controllarle: un campo file di Barrio Suite vuole l'elenco.
 const BARRIO_MIGRATION_EXTENSIONS = [ 'jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'csv', 'zip' ];
 // Le chiavi del prototipo in tutte le sue versioni, anche quelle che non si migrano: le altre danno un avviso.
@@ -171,15 +174,15 @@ function barrio_migration_run( bool $dry_run, ?array $ids = null, bool $finish =
 }
 
 /**
- * Gli shortcode del prototipo diventano [barrio_form] con lo stesso ID, ovunque WordPress li salvi: nei contenuti, nei
- * meta (i page builder) e nelle opzioni (i widget), anche serializzati. I file del tema no: lì li tiene vivi
- * barrio_migration_shortcodes() finché l'estensione è attiva.
+ * Gli shortcode del prototipo diventano [barrio_form] con lo stesso ID, ovunque WordPress li salvi: nei contenuti, nelle
+ * descrizioni dei termini, nei meta (i page builder) e nelle opzioni (i widget), anche serializzati, e nei popup che
+ * Barrio Suite ha già. I file del tema no: lì li tiene vivi barrio_migration_shortcodes() finché l'estensione è attiva.
  *
  * @param list<string> $notes
  */
 function barrio_migration_forms_shortcodes( bool $dry_run, array &$notes ): void {
 	global $wpdb;
-	$old     = [ '[suite_barrio_form', '[wpb_form' ];
+	$old     = BARRIO_MIGRATION_FORM_SHORTCODES;
 	$like    = static fn( string $column ): string => implode( ' OR ', array_map( static fn( string $tag ): string => $wpdb->prepare( '%i LIKE %s', $column, '%' . $wpdb->esc_like( $tag ) . '%' ), $old ) );
 	$replace = static function ( mixed $value ) use ( &$replace, $old ): mixed {
 		if ( is_string( $value ) ) {
@@ -197,26 +200,41 @@ function barrio_migration_forms_shortcodes( bool $dry_run, array &$notes ): void
 		return $value;
 	};
 	$posts   = Db::col( "SELECT ID FROM {$wpdb->posts} WHERE " . $like( 'post_content' ) );
-	$meta    = Db::col( "SELECT meta_id FROM {$wpdb->postmeta} WHERE " . $like( 'meta_value' ) );
+	$terms   = array_map( 'intval', Db::col( "SELECT term_taxonomy_id FROM {$wpdb->term_taxonomy} WHERE " . $like( 'description' ) ) );
+	$meta    = [
+		'post' => Db::col( "SELECT meta_id FROM {$wpdb->postmeta} WHERE " . $like( 'meta_value' ) ),
+		'term' => Db::col( "SELECT meta_id FROM {$wpdb->termmeta} WHERE " . $like( 'meta_value' ) ),
+	];
 	$options = Db::col( "SELECT option_name FROM {$wpdb->options} WHERE " . $like( 'option_value' ) );
-	if ( ! $posts && ! $meta && ! $options ) {
+	$popups  = barrio_migration_table_exists( Db::table( 'popups_i18n' ) ) ? array_filter( PopupRepository::all(), static fn( array $popup ): bool => $replace( $popup['i18n'] ) !== $popup['i18n'] ) : [];
+	if ( ! array_filter( [ $posts, $terms, ...array_values( $meta ), $options, $popups ] ) ) {
 		return;
 	}
-	$notes[] = ( $dry_run ? 'Shortcodes to rewrite' : 'Shortcodes rewritten' ) . ' as [barrio_form]: ' . count( $posts ) . ' contents, ' . count( $meta ) . ' meta, ' . count( $options ) . ' options.';
+	$notes[] = ( $dry_run ? 'Shortcodes to rewrite' : 'Shortcodes rewritten' ) . ' as [barrio_form]: ' . count( $posts ) . ' contents, ' . count( $meta['post'] ) + count( $meta['term'] ) . ' meta, ' . count( $options ) . ' options, ' . count( $terms ) . ' terms, ' . count( $popups ) . ' popups.';
 	if ( $dry_run ) {
 		return;
 	}
 	Db::query( "UPDATE {$wpdb->posts} SET post_content = REPLACE(REPLACE(post_content, '[suite_barrio_form', '[barrio_form'), '[wpb_form', '[barrio_form') WHERE " . $like( 'post_content' ) );
 	array_map( 'clean_post_cache', array_map( 'intval', $posts ) );
+	Db::query( "UPDATE {$wpdb->term_taxonomy} SET description = REPLACE(REPLACE(description, '[suite_barrio_form', '[barrio_form'), '[wpb_form', '[barrio_form') WHERE " . $like( 'description' ) );
+	// Senza tassonomia vuole i term_taxonomy_id, e senza ID scrive una query sbagliata.
+	if ( $terms ) {
+		clean_term_cache( $terms );
+	}
 	// Deserializzati, sostituiti e salvati di nuovo: nel testo serializzato cambierebbero le lunghezze.
-	foreach ( $meta as $id ) {
-		$item = get_metadata_by_mid( 'post', (int) $id );
-		if ( $item ) {
-			update_metadata_by_mid( 'post', (int) $id, $replace( $item->meta_value ) );
+	foreach ( $meta as $type => $ids ) {
+		foreach ( $ids as $id ) {
+			$item = get_metadata_by_mid( $type, (int) $id );
+			if ( $item ) {
+				update_metadata_by_mid( $type, (int) $id, $replace( $item->meta_value ) );
+			}
 		}
 	}
 	foreach ( $options as $name ) {
 		update_option( $name, $replace( get_option( $name ) ) );
+	}
+	foreach ( $popups as $popup ) {
+		PopupRepository::save( $popup['id'], [ 'i18n' => $replace( $popup['i18n'] ) ] + array_diff_key( $popup, [ 'id' => 0 ] ) );
 	}
 }
 

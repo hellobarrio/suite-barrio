@@ -19,7 +19,7 @@ use WP_REST_Response;
  * l'immagine. Dal pulsante nei dettagli dell'allegato, dalla scheda Testi alternativi di Barrio → AI e, se acceso, dopo
  * il caricamento. Nessun dato nuovo: l'alt è il meta del core, il titolo è post_title.
  *
- * @phpstan-type Settings array{on_upload: bool, title: bool}
+ * @phpstan-type Settings array{on_upload: bool, title: bool, in_content: bool}
  * @phpstan-type Text array{alt: string, title: string}
  */
 final class Module {
@@ -27,12 +27,14 @@ final class Module {
 	// Chi genera (Impostazioni → Ruoli), oltre a upload_files e a edit_post sull'immagine. Dalla migrazione 0001.
 	public const CAP = 'barrio_generate_alt';
 
-	// Non in autoload: si legge nell'admin e dopo un caricamento.
+	// In autoload: la leggono le immagini dei contenuti nel sito.
 	private const OPTION = 'barrio_alt';
 
+	// in_content: spento sui siti nuovi, acceso dalla migrazione 0002 su chi aveva già il modulo.
 	private const DEFAULTS = [
-		'on_upload' => false,
-		'title'     => false,
+		'on_upload'  => false,
+		'title'      => false,
+		'in_content' => false,
 	];
 
 	public const META = '_wp_attachment_image_alt';
@@ -155,8 +157,9 @@ final class Module {
 					'callback'            => [ self::class, 'put' ],
 					'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
 					'args'                => [
-						'on_upload' => [ 'type' => 'boolean' ],
-						'title'     => [ 'type' => 'boolean' ],
+						'on_upload'  => [ 'type' => 'boolean' ],
+						'title'      => [ 'type' => 'boolean' ],
+						'in_content' => [ 'type' => 'boolean' ],
 					],
 				],
 			]
@@ -175,7 +178,7 @@ final class Module {
 
 	// Un valore assente resta com'è.
 	public static function put( WP_REST_Request $request ): WP_REST_Response {
-		update_option( self::OPTION, array_intersect_key( $request->get_params(), self::DEFAULTS ) + self::settings(), false );
+		update_option( self::OPTION, array_intersect_key( $request->get_params(), self::DEFAULTS ) + self::settings(), true );
 		return self::get();
 	}
 
@@ -193,8 +196,9 @@ final class Module {
 		if ( $by ) {
 			add_filter( 'posts_clauses', $by );
 		}
-		$query = new WP_Query(
-			self::query( 'missing' === $request['alt'] ) + [
+		$query = self::find(
+			'missing' === $request['alt'],
+			[
 				's'                      => (string) $request['search'],
 				'orderby'                => $by ? 'ID' : $sort,
 				'order'                  => $order,
@@ -221,12 +225,12 @@ final class Module {
 			$can    = current_user_can( 'edit_post', $post->ID );
 			$rows[] = [
 				'id'        => $post->ID,
-				'title'     => $post->post_title,
+				'title'     => self::plain( $post->post_title ),
 				'file'      => wp_basename( (string) get_attached_file( $post->ID ) ),
 				'thumb'     => (string) wp_get_attachment_image_url( $post->ID ),
 				'alt'       => (string) get_post_meta( $post->ID, self::META, true ),
 				// Come la colonna di WordPress: il titolo solo di un contenuto che chi guarda può leggere.
-				'parent'    => $post->post_parent && current_user_can( 'read_post', $post->post_parent ) ? get_the_title( $post->post_parent ) : '',
+				'parent'    => $post->post_parent && current_user_can( 'read_post', $post->post_parent ) ? self::plain( get_the_title( $post->post_parent ) ) : '',
 				'date'      => get_the_date( '', $post ),
 				'can'       => $can,
 				'supported' => Ai::supported( $post->post_mime_type ),
@@ -269,9 +273,9 @@ final class Module {
 
 	// Dopo che WordPress ha creato le dimensioni di un'immagine caricata: un evento singolo di WP-Cron, così l'upload
 	// non aspetta Google.
-	public static function uploaded( mixed $metadata, int $id, string $context = 'create' ): mixed {
-		if ( 'create' === $context && self::settings()['on_upload'] && Ai::is_ready() && wp_attachment_is_image( $id ) ) {
-			wp_schedule_single_event( time(), self::CRON, [ $id ] );
+	public static function uploaded( mixed $metadata, mixed $id, mixed $context = 'create' ): mixed {
+		if ( 'create' === $context && is_numeric( $id ) && self::settings()['on_upload'] && Ai::is_ready() && wp_attachment_is_image( (int) $id ) ) {
+			wp_schedule_single_event( time(), self::CRON, [ (int) $id ] );
 		}
 		return $metadata;
 	}
@@ -289,11 +293,11 @@ final class Module {
 	 * "Genera con AI" nei dettagli di un'immagine nella finestra dei media. Nella schermata di modifica i campi dei
 	 * plugin stanno in una tabella stretta: lì lo stampa edit_screen().
 	 *
-	 * @param array<string, array<string, mixed>> $fields
-	 * @return array<string, array<string, mixed>>
+	 * @param mixed $fields array<string, array<string, mixed>>
+	 * @return mixed array<string, array<string, mixed>>
 	 */
-	public static function fields( array $fields, WP_Post $post ): array {
-		$button = self::button( $post );
+	public static function fields( mixed $fields, mixed $post ): mixed {
+		$button = is_array( $fields ) && $post instanceof WP_Post ? self::button( $post ) : '';
 		if ( '' !== $button ) {
 			$fields['barrio_alt'] = [
 				'label'        => '',
@@ -342,7 +346,11 @@ final class Module {
 			return;
 		}
 		wp_enqueue_script( 'barrio-alt', plugins_url( 'assets/editor/alt.js', __DIR__ ), [ 'wp-api-fetch' ], BARRIO_SUITE_VERSION, true );
-		wp_add_inline_script( 'barrio-alt', 'window.barrioAlt = ' . wp_json_encode( [ 'generating' => __( 'Generating…', 'barrio-suite' ) ] ) . ';', 'before' );
+		$data = [
+			'generating' => __( 'Generating…', 'barrio-suite' ),
+			'generated'  => __( 'Alt text generated.', 'barrio-suite' ),
+		];
+		wp_add_inline_script( 'barrio-alt', 'window.barrioAlt = ' . wp_json_encode( $data ) . ';', 'before' );
 	}
 
 	/**
@@ -387,6 +395,9 @@ final class Module {
 			return $json instanceof WP_Error ? $json : new WP_Error( 'barrio_ai_json', __( 'The answer of Google is not valid. Try again, or choose another model.', 'barrio-suite' ), [ 'status' => 502 ] );
 		}
 		$text = static fn( string $key ): string => sanitize_text_field( is_string( $json[ $key ] ?? null ) ? $json[ $key ] : '' );
+		if ( '' === $text( 'alt' ) ) {
+			return new WP_Error( 'barrio_ai_empty', __( 'Google returned no text for this image. Try again, or choose another model.', 'barrio-suite' ), [ 'status' => 502 ] );
+		}
 		return [
 			'alt'   => $text( 'alt' ),
 			'title' => $title ? $text( 'title' ) : '',
@@ -395,10 +406,13 @@ final class Module {
 
 	/**
 	 * Scrive solo dove manca: l'alt se è vuoto, il titolo se è ancora il nome del file. Un testo vuoto non si scrive.
+	 * Mentre Google rispondeva qualcuno può averli scritti a mano: si rileggono dal database, non dalla cache di questa
+	 * richiesta.
 	 *
 	 * @param Text $text
 	 */
 	public static function save( int $id, array $text ): void {
+		clean_post_cache( $id );
 		if ( '' !== $text['alt'] && self::no_alt( $id ) ) {
 			update_post_meta( $id, self::META, wp_slash( $text['alt'] ) );
 		}
@@ -414,11 +428,15 @@ final class Module {
 		}
 	}
 
-	// Un'immagine già nel contenuto con l'alt vuoto prende quello della libreria, anche se è stato scritto dopo. Non
-	// distingue un'immagine decorativa, che l'alt vuoto lo vuole: sui siti dei clienti è quasi sempre una dimenticanza.
-	public static function content_image( string $html, string $context, int $id ): string {
+	// Se scelto nelle impostazioni, un'immagine già nel contenuto con l'alt vuoto prende quello della libreria, anche se
+	// è stato scritto dopo. Non distingue un'immagine decorativa, che l'alt vuoto lo vuole: per questo è una scelta.
+	public static function content_image( mixed $html, mixed $context, mixed $id ): mixed {
+		if ( ! is_string( $html ) || ! is_numeric( $id ) ) {
+			return $html;
+		}
+		$id  = (int) $id;
 		$tag = new WP_HTML_Tag_Processor( $html );
-		if ( ! $id || ! $tag->next_tag( [ 'tag_name' => 'img' ] ) ) {
+		if ( ! $id || ! self::settings()['in_content'] || ! $tag->next_tag( [ 'tag_name' => 'img' ] ) ) {
 			return $html;
 		}
 		$own = $tag->get_attribute( 'alt' );
@@ -446,38 +464,40 @@ final class Module {
 		return '' === trim( (string) get_post_meta( $id, self::META, true ) );
 	}
 
-	/** @return array<string, mixed> Le immagini nella libreria dei media, solo quelle senza alt con $missing. */
-	private static function query( bool $missing ): array {
-		$args = [
-			'post_type'      => 'attachment',
-			'post_status'    => 'inherit',
-			'post_mime_type' => 'image',
-		];
+	/**
+	 * Le immagini nella libreria dei media, solo quelle senza alt con $missing.
+	 *
+	 * @param array<string, mixed> $args
+	 */
+	private static function find( bool $missing, array $args ): WP_Query {
+		$where = AltRepository::missing();
 		if ( $missing ) {
-			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- l'alt è un meta del core, sul suo indice meta_key.
-			$args['meta_query'] = [
-				'relation' => 'OR',
-				[
-					'key'     => self::META,
-					'compare' => 'NOT EXISTS',
-				],
-				[
-					'key'   => self::META,
-					'value' => '',
-				],
-			];
+			add_filter( 'posts_where', $where );
 		}
-		return $args;
+		$query = new WP_Query(
+			[
+				'post_type'      => 'attachment',
+				'post_status'    => 'inherit',
+				'post_mime_type' => 'image',
+			] + $args
+		);
+		remove_filter( 'posts_where', $where );
+		return $query;
 	}
 
 	private static function count( bool $missing ): int {
-		$query = new WP_Query(
-			self::query( $missing ) + [
+		return self::find(
+			$missing,
+			[
 				'posts_per_page' => 1,
 				'fields'         => 'ids',
 			]
-		);
-		return $query->found_posts;
+		)->found_posts;
+	}
+
+	// WordPress salva i titoli con le entità, se chi scrive non può usare HTML: qui sono testo.
+	private static function plain( string $title ): string {
+		return html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 	}
 
 	// Il titolo che WordPress dà a un'immagine caricata è il nome del file, senza il -2 di un nome già usato: quello si

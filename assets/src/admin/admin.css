@@ -17,8 +17,11 @@
 	--barrio-muted: #646970;
 	--barrio-line: #e2e4e7;
 
-	/* Il bordo che fa riconoscere un controllo: 3:1 sul bianco (WCAG 1.4.11). */
-	--barrio-border: #949494;
+	/*
+	 * Il bordo che fa riconoscere un controllo: 3:1 sul bianco e sui grigi delle
+	 * card (WCAG 1.4.11).
+	 */
+	--barrio-border: #8a8a8a;
 	--barrio-soft: #f6f7f7;
 	--barrio-accent: #2271b1;
 	--barrio-danger: #d63638;
@@ -298,6 +301,11 @@ html:has(.barrio-bar) {
 	color: var(--barrio-ink);
 }
 
+/* Le frecce avanti e indietro, nelle lingue da destra a sinistra. */
+[dir="rtl"] .barrio-admin :is(.dashicons-arrow-left-alt2, .dashicons-arrow-right-alt2, .dashicons-arrow-right-alt, .dashicons-controls-skipforward) {
+	transform: scaleX(-1);
+}
+
 /* Un filtro diverso da quello di default. */
 .barrio-button.is-active {
 	border-color: var(--barrio-ink);
@@ -397,7 +405,7 @@ html:has(.barrio-bar) {
 	color: #b32d2e;
 }
 
-.barrio-icon-button:disabled {
+.barrio-icon-button:is(:disabled, [aria-disabled="true"]) {
 	opacity: 0.4;
 	cursor: default;
 }
@@ -682,6 +690,18 @@ html:has(.barrio-bar) {
 
 	.barrio-admin input[type="checkbox"].barrio-switch:checked::before {
 		background: HighlightText;
+	}
+
+	.barrio-nav a {
+		border-bottom-color: Canvas;
+	}
+
+	.barrio-nav a[aria-current="page"] {
+		border-bottom-color: Highlight;
+	}
+
+	.barrio-fieldcard.is-selected {
+		outline: 2px solid Highlight;
 	}
 }
 
@@ -1061,7 +1081,9 @@ html:has(.barrio-bar) {
 
 .barrio-notice p {
 	flex: 1;
+	min-width: 0;
 	margin: 0;
+	overflow-wrap: anywhere;
 }
 
 /* Il bottone per chiudere non allunga l'avviso. */
@@ -1361,9 +1383,11 @@ html:has(.barrio-bar) {
 
 /*
  * Il corpo è una pila, come barrio-stack: i campi di ogni modale hanno lo
- * spazio delle card anche senza un contenitore.
+ * spazio delle card anche senza un contenitore. Con position i testi per
+ * lettori di schermo, in posizione assoluta, non fanno scorrere la cornice.
  */
 .barrio-modal__body {
+	position: relative;
 	display: grid;
 	flex: 1 1 auto;
 	grid-template-columns: minmax(0, 1fr);
@@ -2080,6 +2104,18 @@ button.barrio-table__title {
 	align-items: center;
 }
 
+/* L'etichetta di una scelta e il suo valore, uno sotto l'altro. */
+.barrio-choice__texts {
+	display: grid;
+	flex: 1;
+	gap: 4px;
+	min-width: 0;
+}
+
+.barrio-choices:has(.barrio-choice__texts) {
+	gap: 16px;
+}
+
 /* L'albero di Ordinamento: i figli rientrano sotto il genitore e si spostano
    con lui. */
 .barrio-order {
@@ -2723,6 +2759,10 @@ a.barrio-badge {
 	overflow-y: auto;
 }
 
+.barrio-chat__changes .barrio-details {
+	margin-top: 12px;
+}
+
 /* A destra, come nel piede dei dialoghi. */
 .barrio-chat__confirm .barrio-buttons {
 	justify-self: end;
@@ -3296,13 +3336,15 @@ a.barrio-badge {
 
 .barrio-bars__name a {
 	color: inherit;
-	text-decoration: none;
+	text-decoration: underline;
+	text-decoration-color: var(--barrio-muted);
+	text-underline-offset: 3px;
 }
 
 .barrio-bars__name a:hover,
 .barrio-bars__name a:focus-visible {
 	color: var(--barrio-accent);
-	text-decoration: underline;
+	text-decoration-color: currentcolor;
 }
 
 .barrio-bars__value {

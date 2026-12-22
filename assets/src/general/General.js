@@ -2,7 +2,7 @@
 // sezione legge e salva con la sua rotta (load, save) e mostra le sue card; un solo Salva nella barra
 // salva le sezioni cambiate, comprese quelle di extensions/Extensions.js.
 import apiFetch from '@wordpress/api-fetch';
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import { AGENTS } from '../../../modules/agents/assets/src/Agents.js';
@@ -20,6 +20,7 @@ import { ORDERING } from '../../../modules/ordering/assets/src/Ordering.js';
 import { PERFORMANCE } from '../../../modules/performance/assets/src/Performance.js';
 import { POPUPS } from '../../../modules/popups/assets/src/Popups.js';
 import { SEO } from '../../../modules/seo/assets/src/seo/SeoCard.js';
+import { changes, merge, same } from '../admin/changes.js';
 import {
 	AllNone,
 	Bar,
@@ -30,6 +31,7 @@ import {
 	Toggle,
 	errorMessage,
 	useUnsavedWarning,
+	validNumbers,
 } from '../admin/ui.js';
 import { settingsSections } from '../extensions/Extensions.js';
 import { frontendSection } from './Frontend.js';
@@ -43,7 +45,7 @@ const MODULES = {
 	seo: {
 		title: SEO.title,
 		description: __(
-			'Titles, descriptions, sitemap and redirects. Turn it off if the site uses another SEO plugin, such as Yoast or Rank Math.',
+			'Titles, descriptions, sitemap and redirects. With another SEO plugin active, such as Yoast or Rank Math, only the redirects.',
 			'barrio-suite'
 		),
 	},
@@ -74,8 +76,12 @@ const modulesSection = {
 	reload: true,
 	load: () => apiFetch( { path: '/barrio/v1/modules' } ),
 	value: ( data ) => data,
-	save: ( draft ) =>
-		apiFetch( { path: '/barrio/v1/modules', method: 'PUT', data: draft } ),
+	save: ( draft, saved ) =>
+		apiFetch( {
+			path: '/barrio/v1/modules',
+			method: 'PUT',
+			data: changes( draft, saved ),
+		} ),
 	Cards: ( { draft, set } ) => (
 		<Card
 			className="barrio-wide"
@@ -143,7 +149,7 @@ const uninstallSection = {
 					'barrio-suite'
 				) }
 				help={ __(
-					'Forms, entries with their files, popups, banners, redirects, the SEO data of the contents, settings and permissions of this site. It cannot be undone: export the entries you need first.',
+					'Forms, entries with their files, popups, banners, redirects, the SEO data of the contents, settings and permissions of this site. It cannot be undone: export the entries you need first. Where WordPress asks for FTP access to change its files, the files of the entries stay in the uploads folder: delete them by hand.',
 					'barrio-suite'
 				) }
 				checked={ draft }
@@ -163,10 +169,16 @@ const SECTIONS = [
 	uninstallSection,
 ];
 
-const same = ( a, b ) => JSON.stringify( a ) === JSON.stringify( b );
+// L'avviso da mostrare dopo la ricarica.
+const RELOADED = 'barrio-settings-saved';
+const SAVED = {
+	status: 'success',
+	message: __( 'Settings saved.', 'barrio-suite' ),
+};
 
 /**
  * Anche per la pagina di un modulo che ha solo impostazioni, come Prestazioni: le sue sezioni con la stessa barra.
+ * save riceve i valori della pagina e quelli salvati, per chi manda solo le differenze.
  * Tools di una sezione va nella barra, prima di Salva; view è ciò che Tools e Cards scelgono e non si salva (la
  * lingua degli Orari). Una sezione senza load ha solo le sue card, come le Liste di Colonne; senza sezioni da
  * salvare non c'è Salva.
@@ -185,9 +197,22 @@ export function General( {
 	const [ notice, setNotice ] = useState( null );
 	const [ busy, setBusy ] = useState( false );
 	const [ view, setView ] = useState( {} );
+	// draft com'è quando arriva la risposta di un salvataggio.
+	const latest = useRef();
+	latest.current = draft;
+	// Salvata una sezione con reload, la pagina è da ricaricare.
+	const stale = useRef( false );
 
 	const fail = ( error ) =>
 		setNotice( { status: 'error', message: errorMessage( error ) } );
+	useEffect( () => {
+		try {
+			if ( window.sessionStorage.getItem( RELOADED ) ) {
+				window.sessionStorage.removeItem( RELOADED );
+				setNotice( SAVED );
+			}
+		} catch {}
+	}, [] );
 	useEffect( () => {
 		// Una sezione che chi guarda non può leggere (gli aggiornamenti senza activate_plugins) non compare.
 		Promise.all(
@@ -233,13 +258,23 @@ export function General( {
 	}
 
 	const save = () => {
+		if ( ! validNumbers() ) {
+			return;
+		}
 		setBusy( true );
 		setNotice( null );
 		Promise.all(
-			changed.map( ( section ) => section.save( draft[ section.id ] ) )
+			changed.map( ( { id, value, save: send } ) =>
+				send( draft[ id ], value( data[ id ] ) )
+			)
 		)
 			.then( ( responses ) => {
-				if ( changed.some( ( section ) => section.reload ) ) {
+				stale.current ||= changed.some( ( { reload } ) => reload );
+				// Con altro scritto durante il salvataggio si ricarica dopo il prossimo.
+				if ( stale.current && same( latest.current, draft ) ) {
+					try {
+						window.sessionStorage.setItem( RELOADED, '1' );
+					} catch {}
 					window.location.reload();
 					// Mai risolta: finché la pagina si ricarica resta occupata, senza l'avviso del browser.
 					return new Promise( () => {} );
@@ -250,20 +285,21 @@ export function General( {
 						responses[ index ],
 					] )
 				);
-				setData( { ...data, ...saved } );
-				setDraft( {
-					...draft,
+				setData( ( now ) => ( { ...now, ...saved } ) );
+				setDraft( ( now ) => ( {
+					...now,
 					...Object.fromEntries(
 						changed.map( ( { id, value } ) => [
 							id,
-							value( saved[ id ] ),
+							merge(
+								now[ id ],
+								draft[ id ],
+								value( saved[ id ] )
+							),
 						] )
 					),
-				} );
-				setNotice( {
-					status: 'success',
-					message: __( 'Settings saved.', 'barrio-suite' ),
-				} );
+				} ) );
+				setNotice( SAVED );
 			} )
 			.catch( fail )
 			.finally( () => setBusy( false ) );

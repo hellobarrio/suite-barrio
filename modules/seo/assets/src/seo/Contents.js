@@ -62,12 +62,19 @@ function fromUrl() {
 	);
 }
 
-// ponytail: 200 righe a richiesta, una richiesta alla volta, e la tabella aspetta l'ultima; filtri e
-// ordinamento sul server quando un tipo ha decine di megabyte di testo.
+// Le pagine da 200 righe che si caricano al più: ogni riga porta il suo testo.
+const PAGES = 10;
+
+// ponytail: una richiesta alla volta, e la tabella aspetta l'ultima; con più di PAGES pagine il resto non c'è, e un
+// avviso lo dice: per averlo, filtri e ordinamento sul server.
 async function load( type, wanted ) {
 	const byId = new Map();
 	let result;
-	for ( let page = 1; wanted() && page <= ( result?.pages ?? 1 ); page++ ) {
+	for (
+		let page = 1;
+		wanted() && page <= Math.min( PAGES, result?.pages ?? 1 );
+		page++
+	) {
 		result = await apiFetch( {
 			path: `/barrio/v1/seo/contents/${ key( type ) }?page=${ page }`,
 		} );
@@ -82,7 +89,11 @@ async function load( type, wanted ) {
 			}
 		}
 	}
-	return { contexts: result?.contexts ?? {}, rows: [ ...byId.values() ] };
+	return {
+		contexts: result?.contexts ?? {},
+		rows: [ ...byId.values() ],
+		partial: result?.pages > PAGES,
+	};
 }
 
 const seoMeta = ( meta ) =>
@@ -207,6 +218,10 @@ export function Contents() {
 		[ data ]
 	);
 
+	// Le righe di adesso, per una generazione che dura minuti.
+	const latest = useRef( rows );
+	latest.current = rows;
+
 	if ( ! rows ) {
 		return <Loading />;
 	}
@@ -257,8 +272,10 @@ export function Contents() {
 			.catch( fail );
 	};
 	// Uno alla volta, per i limiti di richieste al minuto dei servizi; si scrivono solo i campi vuoti, così niente
-	// di scritto a mano si perde. Si ferma al primo errore: i contenuti già fatti restano salvati.
+	// di scritto a mano si perde, nemmeno durante la generazione o in un'altra scheda. Si ferma al primo errore: i
+	// contenuti già fatti restano salvati.
 	const fill = async ( ids ) => {
+		const written = [];
 		setGenerating( true );
 		try {
 			for ( const [ index, id ] of ids.entries() ) {
@@ -274,8 +291,18 @@ export function Contents() {
 						ids.length
 					),
 				} );
-				const row = rows.find( ( item ) => item.id === id );
+				const row = latest.current.find( ( item ) => item.id === id );
+				if (
+					[ 'title', 'description', 'keywords' ].every(
+						( name ) => row.meta[ `_barrio_seo_${ name }` ]?.length
+					)
+				) {
+					continue;
+				}
 				const result = await generate( row.page, row.lang );
+				const { meta: now } = await apiFetch( {
+					path: `/${ type.rest }/${ id }?context=edit&_fields=meta`,
+				} );
 				const meta = Object.fromEntries(
 					Object.entries( {
 						_barrio_seo_title: result.title,
@@ -283,14 +310,15 @@ export function Contents() {
 						_barrio_seo_keywords: result.keywords,
 					} ).filter(
 						( [ name, value ] ) =>
-							value?.length && ! row.meta[ name ]?.length
+							value?.length && ! now[ name ]?.length
 					)
 				);
 				if ( Object.keys( meta ).length ) {
 					await save( [ id ], meta );
+					written.push( id );
 				}
 			}
-			done( ids );
+			done( written );
 		} catch ( error ) {
 			fail( error );
 		} finally {
@@ -444,6 +472,21 @@ export function Contents() {
 	return (
 		<div className="barrio-stack">
 			<Notice notice={ notice } onClose={ () => setNotice( null ) } />
+			{ data.partial && (
+				<Notice
+					notice={ {
+						status: 'info',
+						message: sprintf(
+							/* translators: %s: number of rows in the table. */
+							__(
+								'There are too many items to load them all: the table has only the first %s, the most recent for pages and posts. Search, filters and sorting do not see the others, which can be changed in their editor.',
+								'barrio-suite'
+							),
+							rows.length.toLocaleString()
+						),
+					} }
+				/>
+			) }
 			<Table
 				columns={ columns }
 				rows={ page.rows }

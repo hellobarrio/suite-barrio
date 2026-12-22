@@ -13,6 +13,7 @@ import {
 	Notice,
 	Toggle,
 	errorMessage,
+	idle,
 } from '../admin/ui.js';
 
 // Più recente di quella installata: le versioni sono x.y.z.
@@ -37,7 +38,8 @@ const AutoUpdate = ( { draft, set, data, help } ) => (
 		help={
 			data.can_auto_update
 				? help
-				: __(
+				: data.auto_update_off ||
+					__(
 						'Automatic updates of plugins are not available on this site.',
 						'barrio-suite'
 					)
@@ -141,8 +143,7 @@ function UpdatesCard( props ) {
 					<button
 						type="button"
 						className="barrio-button"
-						disabled={ !! busy }
-						onClick={ refresh }
+						{ ...idle( busy, refresh ) }
 					>
 						<Icon name="update" />
 						<span className="barrio-button__text">
@@ -155,8 +156,7 @@ function UpdatesCard( props ) {
 						<button
 							type="button"
 							className="barrio-button is-primary"
-							disabled={ !! busy }
-							onClick={ update }
+							{ ...idle( busy, update ) }
 						>
 							<Icon name="update" />
 							<span className="barrio-button__text">

@@ -3,7 +3,8 @@
  *
  * Eventi sul form, per esempio per GTM: barrio:success e barrio:error, con la risposta in detail.
  * I captcha delle estensioni si agganciano con window.barrioForms.beforeSubmit( fn ):
- * fn( form, data ) può aggiungere valori a data (FormData) e restituire una Promise.
+ * fn( form, data ) può aggiungere valori a data (FormData) e restituire una Promise. Se fallisce con un errore
+ * che ha barrioMessage, il form mostra quel testo.
  * Un form arrivato dopo il caricamento (transizioni di pagina come Barba) si attiva con
  * window.barrioForms.init( form ).
  */
@@ -16,6 +17,8 @@ window.barrioForms = { beforeSubmit: ( fn ) => beforeSubmit.push( fn ), init };
 
 const CONTROLS = 'input, select, textarea';
 const controls = ( el ) => [ ...el.querySelectorAll( CONTROLS ) ];
+// Non crypto.randomUUID(): senza HTTPS non c'è.
+const newId = () => `${ Date.now() }-${ Math.random() }`;
 
 function init( form ) {
 	if ( active.has( form ) ) {
@@ -38,6 +41,8 @@ function init( form ) {
 	const messages = JSON.parse( form.getAttribute( 'data-messages' ) );
 	const params = new URLSearchParams( window.location.search );
 	let current = 0;
+	// Uno per compilazione: chi riprova perché la risposta non è arrivata non salva due registrazioni.
+	let id = newId();
 
 	// I messaggi compaiono nel form, accanto ai campi.
 	form.noValidate = true;
@@ -156,15 +161,35 @@ function init( form ) {
 			progress.textContent = text;
 		}
 		if ( focus ) {
-			controls( steps[ index ] )
-				.find( ( c ) => ! c.disabled && c.type !== 'hidden' )
-				?.focus();
+			(
+				controls( steps[ index ] ).find(
+					( c ) => ! c.disabled && c.type !== 'hidden'
+				) ??
+				steps[ index ].querySelector(
+					'.barrio-form__next, .barrio-form__submit'
+				)
+			).focus();
 		}
+	}
+
+	// I passaggi in mezzo che le condizioni lasciano senza campi si saltano.
+	function move( by ) {
+		let index = current + by;
+		while (
+			steps[ index - 1 ] &&
+			steps[ index + 1 ] &&
+			! steps[ index ].querySelector(
+				'[data-barrio-field]:not([hidden], .barrio-form__field--hidden)'
+			)
+		) {
+			index += by;
+		}
+		go( index );
 	}
 
 	function next() {
 		if ( validate( steps[ current ] ) ) {
-			go( current + 1 );
+			move( 1 );
 		}
 	}
 
@@ -181,6 +206,16 @@ function init( form ) {
 		}
 		failed[ 0 ]?.el.querySelector( CONTROLS )?.focus();
 		status.textContent = body.message ?? messages.error;
+		// Una cache di pagina ridarebbe la stessa versione: un indirizzo mai visto di solito la salta. Il testo manca
+		// nelle pagine in cache da prima che ci fosse.
+		if ( body.code === 'barrio_form_outdated' && messages.reload ) {
+			const url = new URL( window.location.href );
+			url.searchParams.set( 'barrio', Date.now() );
+			const link = document.createElement( 'a' );
+			link.href = url.href;
+			link.textContent = messages.reload;
+			status.append( ' ', link );
+		}
 		form.dispatchEvent(
 			new CustomEvent( 'barrio:error', { bubbles: true, detail: body } )
 		);
@@ -203,6 +238,7 @@ function init( form ) {
 		let leaving = false;
 		try {
 			const data = new FormData( form );
+			data.set( '_barrio_id', id );
 			for ( const fn of beforeSubmit ) {
 				await fn( form, data );
 			}
@@ -211,11 +247,20 @@ function init( form ) {
 				method: 'POST',
 				body: data,
 			} );
-			const body = await response.json();
-			if ( ! response.ok ) {
-				failure( body );
+			// Non JSON se risponde il server web al posto di WordPress: un 413 di Nginx, per esempio.
+			const body = await response.json().catch( () => null );
+			if ( ! response.ok || ! body ) {
+				failure(
+					body ?? {
+						message:
+							response.status === 413
+								? messages.fileSize
+								: messages.error,
+					}
+				);
 				return;
 			}
+			id = newId();
 			form.dispatchEvent(
 				new CustomEvent( 'barrio:success', {
 					bubbles: true,
@@ -236,9 +281,9 @@ function init( form ) {
 			// Il campo che aveva il focus è nascosto.
 			status.tabIndex = -1;
 			status.focus();
-		} catch {
-			// Rete assente, risposta non JSON, un beforeSubmit fallito.
-			failure( { message: messages.error } );
+		} catch ( reason ) {
+			// Rete assente, o un beforeSubmit fallito.
+			failure( { message: reason?.barrioMessage ?? messages.error } );
 		} finally {
 			if ( ! leaving ) {
 				form.removeAttribute( 'aria-busy' );
@@ -247,6 +292,7 @@ function init( form ) {
 	}
 
 	form.addEventListener( 'input', ( event ) => {
+		id = newId();
 		refresh();
 		// Un campo con un errore si riconvalida mentre lo si corregge. Non sul change, che arriva
 		// quando si esce dal campo: l'errore che sparisce sposta il layout sotto il puntatore.
@@ -260,7 +306,7 @@ function init( form ) {
 			next();
 		}
 		if ( event.target.closest( '[data-barrio-back]' ) ) {
-			go( current - 1 );
+			move( -1 );
 		}
 	} );
 	// Invio in un campo prima dell'ultimo passaggio: come "Avanti", non come l'invio.
@@ -275,6 +321,7 @@ function init( form ) {
 
 	refresh();
 	go( 0, false );
+	form.querySelector( '.barrio-form__submit' ).disabled = false;
 }
 
 // Tornando indietro dalla pagina di ringraziamento il browser può mostrare questa com'era, occupata. Un form

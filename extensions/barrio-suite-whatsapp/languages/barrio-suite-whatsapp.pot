@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-15T16:13:19+00:00\n"
+"POT-Creation-Date: 2026-12-22T14:40:00+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: barrio-suite-whatsapp\n"
@@ -29,81 +29,115 @@ msgstr ""
 msgid "Hellobarrio"
 msgstr ""
 
+#. translators: 1: name of the extension, 2: version number.
+#: barrio-suite-whatsapp.php:45
+#, php-format
+msgid "%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later."
+msgstr ""
+
 #. translators: %s: address of the privacy policy of WhatsApp.
-#: barrio-suite-whatsapp.php:40
+#: barrio-suite-whatsapp.php:59
 #, php-format
 msgid "Users of this site who link their WhatsApp number to write to its AI agents send their number, their name and their messages to the Barrio WhatsApp Router of Hellobarrio, which passes them through Meta (WhatsApp Business Platform). Privacy policy of WhatsApp: %s"
 msgstr ""
 
-#: barrio-suite-whatsapp.php:192
+#: barrio-suite-whatsapp.php:216
 msgid "This is not a key of a WhatsApp router: copy it again, whole."
 msgstr ""
 
 #. translators: %s: the largest size of a file, like 8 MB
-#: barrio-suite-whatsapp.php:227
+#: barrio-suite-whatsapp.php:251
 #, php-format
 msgid "This site takes files up to %s: send a smaller one."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:235
-#: barrio-suite-whatsapp.php:415
+#: barrio-suite-whatsapp.php:259
+#: barrio-suite-whatsapp.php:439
 msgid "WhatsApp is not set up on this site."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:236
+#: barrio-suite-whatsapp.php:260
 msgid "The request is not in https."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:237
+#: barrio-suite-whatsapp.php:261
 msgid "The request is for another site."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:238
+#: barrio-suite-whatsapp.php:262
 msgid "The request is too old, or a clock is wrong."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:239
+#: barrio-suite-whatsapp.php:263
 msgid "The signature is wrong."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:240
+#: barrio-suite-whatsapp.php:264
 msgid "The request has already been received."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:241
+#: barrio-suite-whatsapp.php:265
 msgid "The files do not match the signature."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:325
+#: barrio-suite-whatsapp.php:349
 msgid "This number is not linked to a user of this site who can use the chat."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:350
+#: barrio-suite-whatsapp.php:374
 msgid "Attached files"
 msgstr ""
 
-#: barrio-suite-whatsapp.php:411
+#: barrio-suite-whatsapp.php:435
 msgid "This is a test copy of the site: it does not write to the WhatsApp router."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:438
-#: barrio-suite-whatsapp.php:443
-#: barrio-suite-whatsapp.php:446
+#: barrio-suite-whatsapp.php:462
+#: barrio-suite-whatsapp.php:467
+#: barrio-suite-whatsapp.php:470
 msgid "The WhatsApp router does not answer."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:453
+#: barrio-suite-whatsapp.php:477
 msgid "This number is not waiting to be linked to this user: ask again from the site."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:509
+#. translators: %s: name of the site.
+#: barrio-suite-whatsapp.php:487
+#, php-format
+msgid "[%s] A WhatsApp number was linked to your user"
+msgstr ""
+
+#. translators: 1: phone number, 2: name of the site, 3: address of the page of the chat.
+#: barrio-suite-whatsapp.php:490
+#, php-format
+msgid ""
+"The number %1$s now writes to the AI of %2$s from WhatsApp, with your permissions.\n"
+"\n"
+"If it is not yours, unlink it here, then change your password:\n"
+"%3$s"
+msgstr ""
+
+#: barrio-suite-whatsapp.php:541
+msgid "Linked number"
+msgstr ""
+
+#: barrio-suite-whatsapp.php:548
+msgid "Number waiting to be linked"
+msgstr ""
+
+#: barrio-suite-whatsapp.php:629
 msgid "Write the number with its country code, like +39 347 123 4567."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:513
+#: barrio-suite-whatsapp.php:633
 msgid "This site already has a WhatsApp number: unlink it first."
 msgstr ""
 
-#: barrio-suite-whatsapp.php:528
+#: barrio-suite-whatsapp.php:648
 msgid "Too many messages to link a number today: try again tomorrow."
+msgstr ""
+
+#: barrio-suite-whatsapp.php:651
+msgid "Who has this number tapped Not me: it can be asked again after 30 days."
 msgstr ""

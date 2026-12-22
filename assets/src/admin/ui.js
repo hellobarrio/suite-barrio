@@ -23,11 +23,38 @@ import { __, _n, _x, sprintf } from '@wordpress/i18n';
 
 import { PER_PAGE, nextSort, pages } from './query.js';
 
+// Di WordPress sarebbe "Cookie check failed".
+export const SESSION_EXPIRED = __(
+	'Your session has expired: log in again in another tab, then try again here.',
+	'barrio-suite'
+);
+
 // La validazione degli argomenti REST mette i dettagli in data.params ("fields[2][key] …").
-export const errorMessage = ( error ) =>
-	error.data?.params
+export function errorMessage( error ) {
+	if ( 'rest_cookie_invalid_nonce' === error.code ) {
+		return SESSION_EXPIRED;
+	}
+	return error.data?.params
 		? Object.values( error.data.params ).join( ' ' )
 		: error.message;
+}
+
+// Google AI ancora da configurare: le Impostazioni le aprono solo gli amministratori.
+export const AI_SETUP = window.barrioAdmin?.canManageOptions
+	? __(
+			'Set up Google AI: the service account in Barrio → Settings and the model in Barrio → AI → Settings.',
+			'barrio-suite'
+		)
+	: __(
+			'Google AI is not set up yet: ask an administrator to do it.',
+			'barrio-suite'
+		);
+
+// Prima di salvare: un numero che manca o fuori dai suoi limiti lo dice il browser, sul campo.
+export const validNumbers = () =>
+	Array.from(
+		document.querySelectorAll( '.barrio-admin input[type="number"]' )
+	).every( ( input ) => input.reportValidity() );
 
 // Lo stato di un segreto salvato (una chiave API), che non torna mai dal server.
 export const SECRET_HELP = {
@@ -38,8 +65,8 @@ export const SECRET_HELP = {
 	),
 };
 
-// Un download (file, CSV) è un link e non passa da apiFetch: il nonce va nell'URL. Con i
-// permalink semplici l'URL della REST ha già un "?" (?rest_route=).
+// Un download (file, CSV) è un link e non passa da apiFetch: il nonce va nell'URL, e al clic se ne prende uno nuovo
+// (index.js). Con i permalink semplici l'URL della REST ha già un "?" (?rest_route=).
 export function restLink( path, args = {} ) {
 	const url = window.barrioAdmin.rest.url + path;
 	const query = new URLSearchParams( {
@@ -137,11 +164,72 @@ export function useScrollIntoView( active ) {
 	return ref;
 }
 
-export const Loading = () => (
-	<div className="barrio-loading">
-		<Spinner />
-	</div>
+export function Loading() {
+	useEffect( () => {
+		speak( __( 'Loading…', 'barrio-suite' ) );
+	}, [] );
+	return (
+		<div className="barrio-loading">
+			<Spinner />
+		</div>
+	);
+}
+
+// Un bottone che sparisce, da solo o con la sua riga, lascerebbe il fuoco all'inizio della pagina: passa al controllo
+// che lo precede.
+function useFocusBefore() {
+	const ref = useRef();
+	useLayoutEffect( () => {
+		const button = ref.current;
+		return () => {
+			const { ownerDocument } = button;
+			if ( button !== ownerDocument.activeElement ) {
+				return;
+			}
+			const controls = Array.from(
+				button
+					.closest( '.barrio-admin' )
+					?.querySelectorAll(
+						'a[href], button, input, select, summary, textarea'
+					) ?? []
+			);
+			const before = controls
+				.slice( 0, controls.indexOf( button ) )
+				.reverse();
+			// Quando React ha tolto la riga: ciò che non c'è più, o è spento o nascosto, non prende il fuoco.
+			window.queueMicrotask( () =>
+				before.some( ( control ) => {
+					control.focus();
+					return control === ownerDocument.activeElement;
+				} )
+			);
+		};
+	}, [] );
+	return ref;
+}
+
+// Un bottone che, premuto, toglie anche se stesso.
+export const LastButton = ( { children, ...props } ) => (
+	<button ref={ useFocusBefore() } type="button" { ...props }>
+		{ children }
+	</button>
 );
+
+// Il bottone premuto lascia il posto a un altro: ask() prima di cambiare, e ref sull'altro o su ciò che lo contiene.
+export function useFocusNext() {
+	const asked = useRef( false );
+	return {
+		ask: () => {
+			asked.current = true;
+		},
+		ref: ( node ) => {
+			if ( node && asked.current ) {
+				asked.current = false;
+				( node.querySelector( 'button' ) ?? node ).focus();
+			}
+		},
+	};
+}
 
 // Il codice di una lingua (EN-US) con la sua bandiera, se la fonte delle lingue ne ha una (WPML).
 export const Lang = ( { code } ) => (
@@ -545,12 +633,14 @@ export function Card( {
  * resta a chi usa un lettore di schermo.
  *
  * @param {Object}     props
- * @param {string}     props.label      Cosa aggiunge, come "Add phone".
+ * @param {string}     props.label       Cosa aggiunge, come "Add phone".
  * @param {() => void} props.onClick
  * @param {boolean}    [props.disabled]
+ * @param {Object}     [props.buttonRef] Per dargli il fuoco quando si elimina una riga.
  */
-export const AddButton = ( { label, onClick, disabled } ) => (
+export const AddButton = ( { label, onClick, disabled, buttonRef } ) => (
 	<button
+		ref={ buttonRef }
 		type="button"
 		className="barrio-button"
 		aria-label={ label }
@@ -567,6 +657,7 @@ export const AddButton = ( { label, onClick, disabled } ) => (
 // Toglie una riga da un elenco: sempre il cestino, rosso al passaggio.
 export const RemoveButton = ( { label, onClick, disabled } ) => (
 	<button
+		ref={ useFocusBefore() }
 		type="button"
 		className="barrio-icon-button is-danger"
 		aria-label={ label || __( 'Remove', 'barrio-suite' ) }
@@ -641,6 +732,11 @@ export function TextList( {
 						}
 					/>
 					<RemoveButton
+						label={ sprintf(
+							/* translators: %s: what the row contains, like a phone number or 09:00–13:00. */
+							__( 'Remove %s', 'barrio-suite' ),
+							value || `#${ index + 1 }`
+						) }
 						onClick={ () =>
 							onChange( values.filter( ( v, i ) => i !== index ) )
 						}
@@ -694,8 +790,9 @@ const SEARCH_TYPES_ABOVE = 12;
  * @param {Object}                                                props.cards    { post_types, taxonomies }: icon, title e description di ogni card.
  * @param {(group: string, name: string) => boolean}              props.checked
  * @param {(group: string, names: string[], on: boolean) => void} props.onChange Uno, o tutti con Tutti e Nessuno.
+ * @param {(group: string, name: string) => boolean}              props.offered  Senza, si offrono tutti.
  */
-export const TypeCards = ( { cards, checked, onChange } ) =>
+export const TypeCards = ( { cards, checked, onChange, offered } ) =>
 	Object.entries( cards ).map( ( [ group, card ] ) => (
 		<TypeCard
 			key={ group }
@@ -703,12 +800,15 @@ export const TypeCards = ( { cards, checked, onChange } ) =>
 			card={ card }
 			checked={ checked }
 			onChange={ onChange }
+			offered={ offered }
 		/>
 	) );
 
-function TypeCard( { group, card, checked, onChange } ) {
+function TypeCard( { group, card, checked, onChange, offered = () => true } ) {
 	const [ search, setSearch ] = useState( '' );
-	const all = window.barrioAdmin.contentTypes[ group ];
+	const all = window.barrioAdmin.contentTypes[ group ].filter( ( { name } ) =>
+		offered( group, name )
+	);
 	const term = search.trim().toLowerCase();
 	const found = all.filter( ( type ) =>
 		type.label.toLowerCase().includes( term )
@@ -837,7 +937,9 @@ export function Shortcode( { code, onCopy } ) {
 	if ( ! window.navigator.clipboard ) {
 		return (
 			<code className="barrio-chip">
-				<span className="barrio-chip__text">{ code }</span>
+				<span className="barrio-chip__text" dir="ltr">
+					{ code }
+				</span>
 			</code>
 		);
 	}
@@ -851,16 +953,28 @@ export function Shortcode( { code, onCopy } ) {
 				code
 			) }
 			onClick={ () =>
-				window.navigator.clipboard.writeText( code ).then( onCopy )
+				window.navigator.clipboard.writeText( code ).then( onCopy, () =>
+					// eslint-disable-next-line no-alert -- il browser ha negato la copia: da qui si copia a mano.
+					window.prompt(
+						__(
+							'The browser did not allow the copy: copy the shortcode from here.',
+							'barrio-suite'
+						),
+						code
+					)
+				)
 			}
 		>
-			<span className="barrio-button__text barrio-chip__text">
+			<span className="barrio-button__text barrio-chip__text" dir="ltr">
 				{ code }
 			</span>
 			<Icon name="admin-page" />
 		</button>
 	);
 }
+
+// I numeri nella lingua di WordPress, non del browser.
+const LOCALE = document.documentElement.lang || undefined;
 
 /**
  * Nella Bacheca, la card di un modulo acceso, con al massimo tre numeri: le card restano alte uguali. La descrizione
@@ -893,8 +1007,8 @@ export const ModuleCard = ( { module, stats, actions, notice } ) => (
 					{ stats.slice( 0, 3 ).map( ( [ label, value ] ) => (
 						<div key={ label }>
 							<dt>{ label }</dt>
-							<dd title={ value.toLocaleString() }>
-								{ value.toLocaleString() }
+							<dd title={ value.toLocaleString( LOCALE ) }>
+								{ value.toLocaleString( LOCALE ) }
 							</dd>
 						</div>
 					) ) }
@@ -1075,6 +1189,7 @@ export function Menu( {
 	inBar,
 	items,
 } ) {
+	const ref = useFocusBefore();
 	return (
 		<Dropdown
 			popoverProps={ {
@@ -1083,6 +1198,7 @@ export function Menu( {
 			} }
 			renderToggle={ ( { isOpen, onToggle } ) => (
 				<button
+					ref={ ref }
 					type="button"
 					className={
 						text
@@ -1264,12 +1380,18 @@ export const discard = ( dirty ) =>
 	// eslint-disable-next-line no-alert -- le modifiche non salvate non si perdono senza conferma.
 	window.confirm( __( 'Discard the changes?', 'barrio-suite' ) );
 
+// Un bottone spento, anche solo mentre lavora. Con disabled, dopo il clic il fuoco tornerebbe all'inizio della pagina.
+export const idle = ( off, onClick ) => ( {
+	'aria-disabled': !! off,
+	onClick: off ? ( event ) => event.preventDefault() : onClick,
+} );
+
 // Il Salva di barre e modali, uguale ovunque: fermo mentre salva, e chi lo usa lo spegne senza modifiche.
-export const SaveButton = ( { busy, disabled, ...props } ) => (
+export const SaveButton = ( { busy, disabled, onClick, ...props } ) => (
 	<button
 		type="button"
 		className="barrio-button is-primary"
-		disabled={ !! busy || disabled }
+		{ ...idle( busy || disabled, onClick ) }
 		{ ...props }
 	>
 		<Lucide name="save" />
@@ -2011,8 +2133,8 @@ export function Table( {
 						type="button"
 						className="barrio-icon-button"
 						aria-label={ __( 'Previous page', 'barrio-suite' ) }
-						disabled={ page <= 1 }
-						onClick={ () => go( page - 1 ) }
+						aria-disabled={ page <= 1 }
+						onClick={ () => page > 1 && go( page - 1 ) }
 					>
 						<Icon name="arrow-left-alt2" />
 					</button>
@@ -2028,8 +2150,8 @@ export function Table( {
 						type="button"
 						className="barrio-icon-button"
 						aria-label={ __( 'Next page', 'barrio-suite' ) }
-						disabled={ page >= last }
-						onClick={ () => go( page + 1 ) }
+						aria-disabled={ page >= last }
+						onClick={ () => page < last && go( page + 1 ) }
 					>
 						<Icon name="arrow-right-alt2" />
 					</button>

@@ -87,7 +87,7 @@ final class BlocksTest extends WP_UnitTestCase {
 					'blocks'   => true,
 				],
 			],
-			$available['types'],
+			array_values( array_filter( $available['types'], static fn( array $type ): bool => 'product' !== $type['name'] ) ),
 			'Not the types of WordPress made for the block editor (patterns, navigation menus).'
 		);
 
@@ -245,7 +245,21 @@ final class BlocksTest extends WP_UnitTestCase {
 		$kept = $this->put( [ 'openverse' => false ] )->get_data();
 		$this->assertEquals( [ (object) [ 'page' => 'classic' ], $saved['roles'] ], [ $kept['editors'], $kept['roles'] ], 'What is not sent stays: the roles too, which the tab of Blocks does not send.' );
 
+		$this->put( [ 'roles' => [ 'author' => $this->role( [ 'h1' => true ] ) ] ] );
+		$both = $this->put( [ 'roles' => [ 'contributor' => $this->role() ] ] )->get_data()['roles'];
+		$this->assertEquals(
+			(object) [
+				'editor' => $this->role( [ 'lock' => true ] ),
+				'author' => $this->role( [ 'h1' => true ] ),
+			],
+			$both,
+			'Neither does a role that is not sent.'
+		);
+		$this->assertEquals( (object) [ 'author' => $this->role( [ 'h1' => true ] ) ], $this->put( [ 'roles' => [ 'editor' => $this->role() ] ] )->get_data()['roles'], 'Sent without restrictions, a role loses its own.' );
+
+		$this->assertArrayHasKey( 'blocks', Module::admin_data( [] ) );
 		$this->as( 'editor' );
+		$this->assertSame( [], Module::admin_data( [] ), 'Not the restrictions of the other roles.' );
 		$this->assertSame( 403, $this->request( 'GET', '/blocks' )->get_status() );
 		$this->assertSame( 403, $this->put( [ 'openverse' => true ] )->get_status() );
 

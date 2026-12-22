@@ -260,6 +260,80 @@ final class LinksTest extends WP_UnitTestCase {
 		$this->assertStringStartsWith( 'Fine, nothing has been linked.', $this->texts()[0] );
 	}
 
+	public function test_after_non_sono_io_the_site_does_not_ask_that_number_again_for_30_days(): void {
+		$this->tap( $this->payloads( $this->ask( 7 ) )[1] );
+		$this->sent = [];
+
+		$error = $this->ask( 8, 'Anna' )->as_error();
+		$this->assertSame( [ 'hb_whatsapp_denied', 429 ], [ $error->get_error_code(), $error->get_error_data()['status'] ] );
+		$this->assertSame( [], $this->sent, 'No template.' );
+		$until = (int) get_option( '_transient_timeout_hb_whatsapp_denied_' . $this->site['id'] . '_' . md5( self::PHONE ) );
+		$this->assertEqualsWithDelta( time() + 30 * DAY_IN_SECONDS, $until, 5 );
+
+		$this->assertSame( 201, $this->ask( 7, 'Mario', '+393330000000' )->get_status(), 'Another number of the same site.' );
+		$this->assertSame( 201, $this->ask( 7, 'Mario', self::PHONE, $this->add( 'Pizzeria', 'https://pizzeria.example.com' ) )->get_status(), 'The same number from another site.' );
+	}
+
+	// Il nome lo sceglie l'utente del sito, e WhatsApp fa un link di ciò che gli somiglia.
+	public function test_the_name_in_the_template_has_no_links(): void {
+		$names = [
+			'Vinci su https://evil.example/x ora' => 'Vinci su evil. example/x ora',
+			'www.evil.com'                        => 'www. evil. com',
+			'Mario Rossi S.r.l.'                  => 'Mario Rossi S.r.l.',
+		];
+		foreach ( $names as $name => $clean ) {
+			$this->sent = [];
+			$this->ask( 7, $name );
+			$this->assertSame( $clean, json_decode( $this->sent[0][1]['body'], true )['template']['components'][0]['parameters'][0]['text'] );
+		}
+	}
+
+	public function test_a_link_the_database_does_not_take_is_an_error(): void {
+		global $wpdb;
+		$fail     = static fn( string $query ): string => preg_match( '/^(INSERT|UPDATE).*hb_whatsapp_links/s', $query ) ? 'SELECT * FROM no_such_table' : $query;
+		$suppress = $wpdb->suppress_errors();
+		add_filter( 'query', $fail );
+		$this->assertSame( 500, $this->ask( 7 )->get_status() );
+		remove_filter( 'query', $fail );
+
+		$payload    = $this->payloads( $this->ask( 7 ) )[0];
+		$this->sent = [];
+		add_filter( 'query', $fail );
+		$this->tap( $payload );
+		remove_filter( 'query', $fail );
+		$wpdb->suppress_errors( $suppress );
+
+		$this->assertSame( [], $this->events(), 'The site is not told of a link that is not there.' );
+		$this->assertStringStartsWith( 'It did not work', $this->texts()[0] );
+	}
+
+	// Meta omette il numero di chi ha uno username e non scrive da 30 giorni: resta il suo id, letto da un messaggio di prima.
+	public function test_a_linked_user_is_known_by_the_whatsapp_id_when_the_number_is_missing(): void {
+		global $wpdb;
+		$this->link( $this->site['id'], 7 );
+		$message = static fn( string $text ): array => [
+			'type'         => 'text',
+			'text'         => [ 'body' => $text ],
+			'from_user_id' => 'IT.13491208655302741918',
+		];
+		$this->webhook( [ 'from' => '393331234567' ] + $message( 'Ciao' ) );
+		$this->assertSame( 'IT.13491208655302741918', $this->row()['wa_user_id'] );
+		$this->assertStringNotContainsString( '1349120', (string) wp_json_encode( $this->events() ) );
+		$this->sent = [];
+
+		$this->webhook( $message( 'Ancora io' ) );
+
+		$this->assertSame( [ [ self::PHONE, 'Ancora io' ] ], array_map( static fn( array $event ): array => [ $event['phone'], $event['text'] ], $this->events() ) );
+		$this->assertSame( [ self::PHONE ], $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT phone FROM %i', Schema::table( 'messages' ) ) ) );
+
+		// Il posto passa a un altro numero: l'id non lo segue.
+		$this->unlink_from_site( [ 'all' => true ] );
+		$this->ask( 7 );
+		$wpdb->update( Schema::table( 'links' ), [ 'wa_user_id' => 'IT.13491208655302741918', 'expires_at' => gmdate( 'Y-m-d H:i:s', time() - 1 ) ], [ 'site_id' => $this->site['id'] ] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assertSame( 201, $this->ask( 7, 'Mario', '+393330000000' )->get_status() );
+		$this->assertNull( $this->row()['wa_user_id'] );
+	}
+
 	public function test_a_linked_number_is_taken_also_for_its_user_and_another_user(): void {
 		$this->tap( $this->payloads( $this->ask( 7 ) )[0] );
 		$sent = count( $this->sent );
@@ -447,7 +521,7 @@ final class LinksTest extends WP_UnitTestCase {
 		$request->set_header( 'X-Hub-Signature-256', 'sha256=' . hash_hmac( 'sha256', $body, 'app-secret' ) );
 		$request->set_body( $body );
 		$this->assertSame( 200, rest_do_request( $request )->get_status() );
-		Queue::work( '+' . $message['from'] );
+		Queue::work( isset( $message['from'] ) ? "+{$message['from']}" : self::PHONE );
 	}
 
 	private function link( int $site, int $user, string $used = 'now', string $phone = self::PHONE ): void {

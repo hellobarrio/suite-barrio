@@ -28,3 +28,9 @@ msgstr "Le lingue di Barrio Suite da WPML: form, email e testi SEO tradotti, e i
 #: barrio-suite-wpml.php
 msgid "Hellobarrio"
 msgstr "Hellobarrio"
+
+#. translators: 1: name of the extension, 2: version number.
+#: barrio-suite-wpml.php:38
+#, php-format
+msgid "%1$s does nothing until Barrio Suite is updated: it needs version %2$s or later."
+msgstr "%1$s non fa niente finché Barrio Suite non è aggiornato: serve la versione %2$s o successiva."

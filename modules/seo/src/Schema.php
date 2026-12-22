@@ -3,6 +3,7 @@
 namespace BarrioSuite\Seo;
 
 use BarrioSuite\Company\Module as Company;
+use BarrioSuite\Content;
 use BarrioSuite\Hours\Module as Hours;
 use BarrioSuite\I18n;
 use BarrioSuite\Modules;
@@ -120,10 +121,12 @@ final class Schema {
 			$o['offers']['items']
 		);
 		$geo     = $o['geo'];
+		// Google chiede l'indirizzo a un'attività locale.
+		$type = $address ? $o['type'] : 'Organization';
 
 		return self::clean(
 			[
-				'@type'           => $o['type'],
+				'@type'           => $type,
 				'@id'             => "{$home}#organization",
 				'name'            => $company['name'] ?: Meta::text( get_bloginfo( 'name' ) ),
 				'legalName'       => $company['legal_name'],
@@ -137,7 +140,7 @@ final class Schema {
 				'taxID'           => $company['tax_code'],
 				'address'         => $address,
 				// Come gli orari: una proprietà dei luoghi, cioè delle attività locali.
-				'geo'             => 'Organization' === $o['type'] || null === $geo['latitude'] || null === $geo['longitude'] ? null : [
+				'geo'             => 'Organization' === $type || null === $geo['latitude'] || null === $geo['longitude'] ? null : [
 					'@type'     => 'GeoCoordinates',
 					'latitude'  => $geo['latitude'],
 					'longitude' => $geo['longitude'],
@@ -160,7 +163,7 @@ final class Schema {
 				) : null,
 			] + [
 				// Gli orari del modulo Orari, se acceso: una proprietà delle attività locali, non di Organization.
-				'openingHoursSpecification' => 'Organization' !== $o['type'] && Modules::is_enabled( 'hours' ) ? Hours::specification() : null,
+				'openingHoursSpecification' => 'Organization' !== $type && Modules::is_enabled( 'hours' ) ? Hours::specification() : null,
 			]
 		);
 	}
@@ -201,7 +204,7 @@ final class Schema {
 				static fn( array $crumb, int $i ): array => [
 					'@type'    => 'ListItem',
 					'position' => $i + 1,
-					'name'     => $crumb[0],
+					'name'     => $crumb[0] ?: $crumb[1],
 					'item'     => $crumb[1],
 				],
 				$crumbs,
@@ -211,8 +214,8 @@ final class Schema {
 	}
 
 	/**
-	 * I contenuti indicizzabili di un post type nella lingua della pagina, per una CollectionPage.
-	 * ponytail: al più 200 voci; oltre, un ItemList a pagine.
+	 * I contenuti indicizzabili di un post type nella lingua della pagina, per una CollectionPage. Al più per un'ora
+	 * dalla cache (Llms::flush()): la pagina è di tutti, quindi come li vede chi non ha un account.
 	 *
 	 * @return array<string, mixed>|null
 	 */
@@ -220,6 +223,22 @@ final class Schema {
 		if ( ! isset( Module::post_types()[ $post_type ] ) ) {
 			return null;
 		}
+		$key   = implode( ' ', [ Meta::url( home_url( '/' ) ), I18n::current(), $post_type ] );
+		$lists = get_transient( 'barrio_seo_lists' );
+		$lists = is_array( $lists ) ? $lists : [];
+		if ( ! array_key_exists( $key, $lists ) ) {
+			$lists[ $key ] = Content::as_visitor( static fn(): ?array => self::items( $post_type ) );
+			set_transient( 'barrio_seo_lists', $lists, HOUR_IN_SECONDS );
+		}
+		return $lists[ $key ];
+	}
+
+	/**
+	 * ponytail: al più 200 voci; oltre, un ItemList a pagine.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	private static function items( string $post_type ): ?array {
 		/** @var list<WP_Post> $posts */
 		$posts = get_posts(
 			[

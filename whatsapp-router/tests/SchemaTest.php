@@ -139,6 +139,20 @@ final class SchemaTest extends WP_UnitTestCase {
 		$this->assertNotFalse( wp_next_scheduled( Schema::PURGE ) );
 	}
 
+	public function test_the_links_of_version_2_get_the_whatsapp_id(): void {
+		global $wpdb;
+		$this->assertSame( 'varchar(131)', $wpdb->get_row( $this->sql( "SHOW COLUMNS FROM {links} LIKE 'wa_user_id'" ) )->Type ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- la colonna di MySQL.
+		$this->watch( 'CREATE' );
+		$altered = $this->watch( 'ALTER' );
+		add_filter( 'query', static fn( string $query ): string => str_starts_with( $query, 'SHOW COLUMNS' ) ? "SHOW TABLES LIKE 'no_such_table'" : $query );
+		update_option( Schema::OPTION, 2 );
+
+		Schema::boot();
+
+		$this->assertContains( Schema::table( 'links' ), $altered->tables );
+		$this->assertSame( Schema::VERSION, (int) get_option( Schema::OPTION ) );
+	}
+
 	public function test_the_secrets_of_version_1_are_encrypted_once(): void {
 		global $wpdb;
 		$this->watch( 'CREATE' );

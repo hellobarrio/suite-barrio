@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import {
 	choiceRows,
 	fillTranslations,
+	followEmail,
+	formProblem,
 	keyProblem,
 	patternIgnored,
 	plainLabel,
@@ -17,6 +19,7 @@ import {
 	toValue,
 	trimTranslations,
 	uniqueKey,
+	withAutofill,
 	withChoices,
 	withTexts,
 } from '../../modules/forms/assets/src/builder/model.js';
@@ -72,6 +75,208 @@ test( 'choices are values in config and labels in the texts', () => {
 		renameChoice( { value: 'si', label: 'Sì' }, 'Sì, certo', [ 'si' ] ),
 		{ value: 'si', label: 'Sì, certo' }
 	);
+} );
+
+test( 'the value of a choice is never empty nor the one of another choice', () => {
+	const type = ( label, others ) =>
+		[ ...label ].reduce(
+			( row, letter ) =>
+				renameChoice( row, row.label + letter, [], others ),
+			{ value: '', label: '' }
+		).value;
+	assert.equal( type( '< 10 persone', [] ), '10_persone' );
+	assert.equal( type( '> 10 persone', [ '10_persone' ] ), '10_persone_2' );
+	assert.equal( type( 'العربية', [] ), 'option' );
+	assert.equal( type( 'Ελληνικά', [ 'option' ] ), 'option_2' );
+	assert.equal( type( '€', [ 'option', 'option_2' ] ), 'option_3' );
+	assert.ok( type( 'a'.repeat( 300 ), [] ).length <= 255 );
+
+	// Segue ancora l'etichetta, anche dopo un valore con il numero.
+	assert.equal(
+		renameChoice(
+			{ value: '10_persone_2', label: '> 10 persone' },
+			'Più di 10',
+			[],
+			[ '10_persone' ]
+		).value,
+		'piu_di_10'
+	);
+	assert.equal(
+		renameChoice( { value: 'option', label: 'عربي' }, 'Arabo' ).value,
+		'arabo'
+	);
+	assert.equal(
+		renameChoice( { value: 'taglia', label: 'Taglia 1' }, 'Taglia 2' )
+			.value,
+		'taglia'
+	);
+	// Svuotata non ha più un valore: lo dice il builder prima di salvare.
+	assert.equal( renameChoice( { value: 'si', label: 'Sì' }, '' ).value, '' );
+} );
+
+test( 'the reply address follows the first email field of the form', () => {
+	const email = { key: 'email', type: 'email' };
+	const name = { key: 'nome', type: 'text' };
+	const admin = { recipients: '{{admin_email}}', reply_to: null };
+	const reply = ( before, after, notification = admin ) =>
+		followEmail( [ notification ], before, after )[ 0 ].reply_to;
+
+	assert.equal( reply( [ name ], [ name, email ] ), '{{email}}' );
+	assert.equal( reply( [ name ], [ name, name ] ), null );
+	const set = { ...admin, reply_to: '{{email}}' };
+	// La chiave segue l'etichetta finché il campo non è salvato.
+	assert.equal(
+		reply( [ email ], [ { ...email, key: 'la_tua_email' } ], set ),
+		'{{la_tua_email}}'
+	);
+	assert.equal( reply( [ name, email ], [ name ], set ), null );
+	// Spostato o con un altro campo email davanti resta quello scelto.
+	assert.equal(
+		reply( [ email ], [ { key: 'email_2', type: 'email' }, email ], set ),
+		'{{email}}'
+	);
+	// Le scelte dell'utente non cambiano: un altro indirizzo, o nessuno.
+	assert.equal(
+		reply( [ name ], [ name, email ], { ...admin, reply_to: 'a@x.it' } ),
+		'a@x.it'
+	);
+	assert.equal( reply( [ email ], [ email, name ] ), null );
+	// La conferma a chi ha compilato non risponde a lui stesso.
+	assert.equal(
+		reply( [ name ], [ email ], {
+			recipients: '{{email}}',
+			reply_to: null,
+		} ),
+		null
+	);
+} );
+
+test( 'the label of a text field suggests what the browser fills in', () => {
+	const field = ( label, config = {}, type = 'text' ) => ( {
+		type,
+		config,
+		i18n: { it: { label } },
+	} );
+	const tokens = ( before, after ) =>
+		withAutofill( before, after, 'it' ).map(
+			( f ) => f.config.autocomplete
+		);
+	const text = field( 'Testo' );
+
+	assert.deepEqual( tokens( [ text ], [ field( 'Nome' ) ] ), [ 'name' ] );
+	assert.deepEqual( tokens( [ text ], [ field( 'Città' ) ] ), [
+		'address-level2',
+	] );
+	assert.deepEqual( tokens( [ text ], [ field( 'Budget' ) ] ), [
+		undefined,
+	] );
+	assert.deepEqual(
+		tokens(
+			[ field( 'T', {}, 'textarea' ) ],
+			[ field( 'Nome', {}, 'textarea' ) ]
+		),
+		[ undefined ]
+	);
+	// Con il cognome in un campo suo, il nome è solo quello.
+	const nome = field( 'Nome', { autocomplete: 'name' } );
+	assert.deepEqual( tokens( [ nome, text ], [ nome, field( 'Cognome' ) ] ), [
+		'given-name',
+		'family-name',
+	] );
+	// Finché è la proposta segue l'etichetta, e senza una proposta sparisce.
+	assert.deepEqual(
+		tokens(
+			[ nome ],
+			[ { ...nome, i18n: { it: { label: 'Nome del cane' } } } ]
+		),
+		[ undefined ]
+	);
+	// Scelto o tolto a mano, resta.
+	const own = { autocomplete: 'organization' };
+	assert.deepEqual( tokens( [ nome ], [ field( 'Nome', own ) ] ), [
+		'organization',
+	] );
+	assert.deepEqual(
+		tokens( [ field( 'Nome', own ) ], [ field( 'Cognome', own ) ] ),
+		[ 'organization' ]
+	);
+	assert.deepEqual( tokens( [ nome ], [ field( 'Nome' ) ] ), [ undefined ] );
+	assert.deepEqual( tokens( [ field( 'Nome' ) ], [ field( 'Nome!' ) ] ), [
+		undefined,
+	] );
+} );
+
+test( 'what the server would refuse is found before saving', () => {
+	const field = {
+		key: 'tipo',
+		type: 'select',
+		config: { choices: [ 'a', 'b' ] },
+		i18n: { it: { label: 'Tipo', options: { a: 'A', b: 'B' } } },
+	};
+	const notification = {
+		name: 'Admin',
+		recipients: '{{admin_email}}',
+		i18n: { it: { subject: 'Ciao', body: '' } },
+	};
+	const form = {
+		title: 'Contatti',
+		i18n: { it: { submit_label: 'Invia', success_url: null } },
+		fields: [ field ],
+		notifications: [ notification ],
+	};
+	const problem = ( changes ) => formProblem( { ...form, ...changes }, 'it' );
+	const choices = ( values ) => [ { ...field, config: { choices: values } } ];
+	const text = ( changes ) => ( { it: { ...form.i18n.it, ...changes } } );
+
+	assert.equal( problem( {} ), null );
+	assert.deepEqual( problem( { title: ' ' } ), { code: 'title' } );
+	assert.equal( problem( { fields: [ field, field ] } ).code, 'key_taken' );
+	assert.equal(
+		problem( { fields: [ { ...field, key: 'Tipo' } ] } ).code,
+		'key_format'
+	);
+	assert.deepEqual(
+		problem( { fields: choices( [ 'a', '' ] ) } ).code,
+		'choice_empty'
+	);
+	assert.deepEqual( problem( { fields: choices( [ 'a', 'b', 'a' ] ) } ), {
+		code: 'choice_taken',
+		field: choices( [ 'a', 'b', 'a' ] )[ 0 ],
+		value: 'a',
+	} );
+	assert.equal(
+		problem( { i18n: text( { submit_label: '' } ) } ).code,
+		'submit'
+	);
+	assert.equal(
+		problem( { i18n: text( { success_url: 'grazie' } ) } ).code,
+		'url'
+	);
+	assert.equal(
+		problem( {
+			i18n: { ...form.i18n, en: { success_url: 'www.example.com' } },
+		} ).code,
+		'url'
+	);
+	assert.equal(
+		problem( { i18n: text( { success_url: '/grazie/' } ) } ),
+		null
+	);
+	for ( const [ changes, code ] of [
+		[ { name: '' }, 'notification_name' ],
+		[ { recipients: ' ' }, 'recipients' ],
+		[ { i18n: { it: { subject: '', body: '' } } }, 'subject' ],
+	] ) {
+		assert.deepEqual(
+			problem( {
+				notifications: [
+					notification,
+					{ ...notification, ...changes },
+				],
+			} ),
+			{ code, name: changes.name ?? 'Admin', number: 2 }
+		);
+	}
 } );
 
 test( 'a value typed over the value of another choice keeps both labels', () => {

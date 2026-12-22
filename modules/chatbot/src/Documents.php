@@ -38,8 +38,13 @@ final class Documents {
 	// ingresso; per i PDF lunghi, dividerli in PHP.
 	private const PAGES = 5;
 
-	// Il word/document.xml più grande che si legge: uno zip piccolo può gonfiarsi molto.
-	private const XML_BYTES = 50 * MB_IN_BYTES;
+	// Il PDF più lungo che si legge: il costo cresce con il quadrato delle pagine, e un catalogo di 400 collegato in una
+	// pagina costerebbe 8 milioni di token.
+	private const MAX_PAGES = 200;
+
+	// Il word/document.xml più grande che si legge: uno zip piccolo può gonfiarsi molto, e leggerlo chiede qualche volta
+	// la sua memoria.
+	private const XML_BYTES = 20 * MB_IN_BYTES;
 
 	private const CONTEXT = 'at most 400 characters, in the language of the document, that say what the whole document is, when and where it applies and for whom, with the dates, places and people exactly as the document writes them and nothing it does not say.';
 
@@ -87,12 +92,16 @@ final class Documents {
 	/**
 	 * Un passo dell'estrazione del primo documento che aspetta: un gruppo di pagine di un PDF, un'immagine, o un file da
 	 * leggere qui con il suo Contesto. Ciò che non si legge (il file manca, non ha testo, è troppo lungo) lascia l'errore
-	 * ed elimina il file caricato; dopo un errore di Google il file resta, e si riprova dalla stessa pagina.
+	 * ed elimina il file caricato; dopo un errore di Google il file resta, e si riprova dalla stessa pagina. Con le
+	 * richieste del mese finite aspetta: i documenti sono la spesa più grande del chatbot.
 	 *
-	 * @return bool|WP_Error Se ne possono restare altri.
+	 * @param list<string> $types
+	 * @param bool         $linked Anche quelli collegati, solo con il chatbot acceso: partono da soli.
+	 * @param list<int>    $failed Le fonti che in questo giro hanno già avuto un errore.
+	 * @return bool Se ne possono restare altri.
 	 */
-	public static function extract(): bool|WP_Error {
-		$source = SourceRepository::waiting();
+	public static function extract( array $types, bool $linked, array &$failed ): bool {
+		$source = AiUsage::full( 'chatbot' ) ? null : SourceRepository::waiting( $types, $linked, $failed );
 		if ( null === $source ) {
 			return false;
 		}
@@ -104,6 +113,7 @@ final class Documents {
 			SourceRepository::reset( $source['id'] );
 			return true;
 		}
+		SourceRepository::start( $source['id'] );
 		$file = match ( true ) {
 			! is_file( $path ) => $link ? __( 'The file is missing.', 'barrio-suite' ) : __( 'The file is missing: upload it again.', 'barrio-suite' ),
 			// Senza il limite degli upload: il file è già sul sito.
@@ -119,8 +129,18 @@ final class Documents {
 			$read = self::too_long();
 		}
 		if ( is_wp_error( $read ) ) {
-			SourceRepository::fail( $source['id'], $read->get_error_message() );
-			return $read;
+			// Con l'MD5, perché compare() non lo prenda per un file nuovo e non lo rimetta in testa ogni notte.
+			SourceRepository::fail(
+				$source['id'],
+				$read->get_error_message(),
+				[
+					'hash'     => null,
+					'checksum' => $md5,
+				]
+			);
+			$failed[] = $source['id'];
+			$next     = SourceRepository::waiting( $types, $linked, $failed );
+			return Knowledge::refused( $read ) && null !== $next && ! $next['failed'];
 		}
 		if ( is_string( $read ) ) {
 			SourceRepository::unreadable( $source['id'], $read, $md5 );
@@ -137,13 +157,13 @@ final class Documents {
 	/**
 	 * I documenti collegati di $attachment, o tutti, il cui file non è più quello letto: si leggono di nuovo dalla prima
 	 * pagina. Con l'MD5 e non con data e peso, che cambiano quando si sposta il sito e farebbero rileggere (e ripagare)
-	 * tutto. Un file che manca non si confronta: lo dice la riga quando si legge.
+	 * tutto. Un file che manca, o troppo grande per leggerlo, non si confronta: lo dice la riga quando si legge.
 	 */
 	public static function compare( int $attachment = 0 ): void {
 		$changed = false;
 		foreach ( SourceRepository::links( $attachment ) as $link ) {
 			$path = (string) get_attached_file( $link['post_id'] );
-			$md5  = is_file( $path ) ? md5_file( $path ) : false;
+			$md5  = is_file( $path ) && filesize( $path ) <= self::BYTES ? md5_file( $path ) : false;
 			if ( false !== $md5 && $md5 !== $link['checksum'] ) {
 				SourceRepository::reset( $link['id'] );
 				$changed = true;
@@ -157,10 +177,12 @@ final class Documents {
 	/**
 	 * update_attached_file e wp_update_attachment_metadata, che Sostituisci degli Agenti AI ed Enable Media Replace
 	 * chiamano con il file nuovo già al suo posto. Con un percorso nuovo il primo vede ancora il vecchio: lo trova il
-	 * secondo.
+	 * secondo. Qualche plugin applica quei filtri senza l'allegato.
 	 */
-	public static function attached( mixed $value, int $attachment ): mixed {
-		self::compare( $attachment );
+	public static function attached( mixed $value, mixed $attachment = 0 ): mixed {
+		if ( is_numeric( $attachment ) && $attachment > 0 ) {
+			self::compare( (int) $attachment );
+		}
 		return $value;
 	}
 
@@ -236,6 +258,11 @@ final class Documents {
 		if ( ! is_array( $json ) ) {
 			return $json instanceof WP_Error ? $json : new WP_Error( 'barrio_ai_json', __( 'The answer of Google is not valid. Try again, or choose another model.', 'barrio-suite' ), [ 'status' => 502 ] );
 		}
+		$pages = (int) ( $json['pages'] ?? 0 );
+		if ( $first && $pages > self::MAX_PAGES ) {
+			/* translators: 1: number of pages of a PDF, 2: maximum number of pages. */
+			return sprintf( __( 'This PDF has %1$d pages, and the chatbot reads up to %2$d: split it into shorter files.', 'barrio-suite' ), $pages, self::MAX_PAGES );
+		}
 		$text = self::clean( implode( "\n", array_filter( (array) ( $json['lines'] ?? [] ), 'is_string' ) ) );
 		if ( $first && '' === $text ) {
 			return __( 'There is no text in this file.', 'barrio-suite' );
@@ -243,7 +270,7 @@ final class Documents {
 		return [
 			'text'    => $text,
 			'context' => $first ? self::context( $json['context'] ?? '' ) : null,
-			'next'    => $pdf && '' !== $text && $last < (int) ( $json['pages'] ?? 0 ) ? $last + 1 : null,
+			'next'    => $pdf && '' !== $text && $last < $pages ? $last + 1 : null,
 		];
 	}
 
@@ -341,11 +368,12 @@ final class Documents {
 				'generationConfig' => $config,
 			]
 		);
-		if ( is_wp_error( $answer ) ) {
-			return $answer;
+		$tokens = Ai::used( $answer );
+		// Una risposta vuota o troncata si paga come le altre.
+		if ( ! is_wp_error( $answer ) || $tokens[0] ) {
+			AiUsage::count( 'chatbot', 1, ...$tokens, automatic: true );
 		}
-		AiUsage::count( 'chatbot', 1, $answer['input'], $answer['output'], true );
-		return $answer['text'];
+		return is_wp_error( $answer ) ? $answer : $answer['text'];
 	}
 
 	// Testo semplice a righe, come quello dei contenuti.

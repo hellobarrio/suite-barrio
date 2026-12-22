@@ -6,11 +6,15 @@ import { test } from 'node:test';
 import { status } from '../../modules/hours/assets/frontend/hours.js';
 
 // Le stesse fixture di tests/Unit/HoursStatusTest.php: le due implementazioni non possono divergere.
-const { days, text, cases } = JSON.parse(
+const {
+	days: week,
+	text,
+	cases,
+} = JSON.parse(
 	readFileSync( new URL( '../fixtures/hours-status.json', import.meta.url ) )
 );
 
-for ( const { name, open, now, status: expected } of cases ) {
+for ( const { name, days = week, open, now, status: expected } of cases ) {
 	test( name, () =>
 		assert.deepEqual( status( { days, open, text }, now ), expected )
 	);

@@ -10,20 +10,25 @@ use BarrioSuite\I18n;
  */
 final class Sitemaps {
 
-	/**
-	 * @param array<string, mixed> $args
-	 * @return array<string, mixed>
-	 */
-	public static function posts( array $args, string $post_type ): array {
-		return Meta::indexable( 'post_types', $post_type ) + $args;
+	public static function hook(): void {
+		add_filter( 'wp_sitemaps_posts_query_args', [ self::class, 'posts' ], 10, 2 );
+		add_filter( 'wp_sitemaps_taxonomies_query_args', [ self::class, 'terms' ], 10, 2 );
 	}
 
 	/**
-	 * @param array<string, mixed> $args
-	 * @return array<string, mixed>
+	 * @param mixed $args array<string, mixed>
+	 * @return mixed array<string, mixed>
 	 */
-	public static function terms( array $args, string $taxonomy ): array {
-		return Meta::indexable( 'taxonomies', $taxonomy ) + $args;
+	public static function posts( mixed $args, string $post_type ): mixed {
+		return is_array( $args ) ? Meta::indexable( 'post_types', $post_type, $args ) : $args;
+	}
+
+	/**
+	 * @param mixed $args array<string, mixed>
+	 * @return mixed array<string, mixed>
+	 */
+	public static function terms( mixed $args, string $taxonomy ): mixed {
+		return is_array( $args ) ? Meta::indexable( 'taxonomies', $taxonomy, $args ) : $args;
 	}
 
 	// Gli autori solo con i loro archivi indicizzati.
@@ -50,11 +55,15 @@ final class Sitemaps {
 		if ( ! $server->registry->get_providers() ) {
 			$server->register_sitemaps();
 		}
+		// Con un altro plugin SEO (Module::outputs()) i filtri si aggiungono solo per questo giro.
+		$hooked = has_filter( 'wp_sitemaps_posts_query_args', [ self::class, 'posts' ] );
+		self::hook();
+		$providers = array_filter( $server->registry->get_providers(), static fn( mixed $provider, string $name ): bool => (bool) self::provider( $provider, $name ), ARRAY_FILTER_USE_BOTH );
 		foreach ( I18n::languages() as $lang ) {
 			I18n::in(
 				$lang,
-				static function () use ( $server, $callback ): void {
-					foreach ( $server->registry->get_providers() as $name => $provider ) {
+				static function () use ( $providers, $callback ): void {
+					foreach ( $providers as $name => $provider ) {
 						foreach ( array_keys( $provider->get_object_subtypes() ?: [ '' => null ] ) as $subtype ) {
 							$pages = $provider->get_max_num_pages( (string) $subtype );
 							foreach ( $pages ? range( 1, $pages ) : [ 0 ] as $page ) {
@@ -64,6 +73,10 @@ final class Sitemaps {
 					}
 				}
 			);
+		}
+		if ( false === $hooked ) {
+			remove_filter( 'wp_sitemaps_posts_query_args', [ self::class, 'posts' ] );
+			remove_filter( 'wp_sitemaps_taxonomies_query_args', [ self::class, 'terms' ] );
 		}
 	}
 }

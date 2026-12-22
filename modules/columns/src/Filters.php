@@ -20,6 +20,9 @@ final class Filters {
 
 	public const PARAM = 'barrio_filter';
 
+	// Oltre questi termini una tassonomia non ha la sua sezione: 20.000 tag sono 750 KB di pagina a ogni apertura.
+	private const MAX_TERMS = 500;
+
 	/**
 	 * Le colonne filtrabili della lista, con il tipo di filtro: text, number e date (da, a) o choice. Anche quelle che la
 	 * lista non mostra: un filtro nell'indirizzo vale lo stesso, e il pannello lo mostra per toglierlo.
@@ -109,7 +112,8 @@ final class Filters {
 
 	/**
 	 * Le sezioni del pannello Filters: le colonne filtrabili della lista nel suo ordine, poi quelle filtrate che non sono
-	 * più nella lista (una colonna tolta dopo averla filtrata), con le scelte.
+	 * più nella lista (una colonna tolta dopo averla filtrata), con le scelte. Una tassonomia con troppi termini c'è solo
+	 * se è filtrata, con il termine scelto, per toglierla.
 	 *
 	 * @param array<string, Source> $sources
 	 * @param array<string, string> $labels Il nome delle colonne della lista, in ordine.
@@ -121,12 +125,16 @@ final class Filters {
 		$names    = Sources::taxonomies( $list_key ) + array_map( static fn( array $source ): string => $source['label'], $sources ) + [ 'author' => __( 'Author', 'barrio-suite' ) ];
 		$sections = [];
 		foreach ( array_keys( array_intersect_key( $labels + $values, $types ) ) as $key ) {
-			$key        = (string) $key;
+			$key     = (string) $key;
+			$options = 'choice' === $types[ $key ] ? self::options( $list_key, $key, $sources[ $key ] ?? null, (int) ( is_string( $values[ $key ] ?? null ) ? $values[ $key ] : 0 ) ) : [];
+			if ( null === $options ) {
+				continue;
+			}
 			$sections[] = [
 				'key'   => $key,
 				'label' => $labels[ $key ] ?? $names[ $key ] ?? $key,
 				'type'  => $types[ $key ],
-			] + ( 'choice' === $types[ $key ] ? [ 'options' => self::options( $list_key, $key, $sources[ $key ] ?? null ) ] : [] );
+			] + ( 'choice' === $types[ $key ] ? [ 'options' => $options ] : [] );
 		}
 		return $sections;
 	}
@@ -147,12 +155,12 @@ final class Filters {
 
 	/**
 	 * Le scelte di un filtro: gli autori del tipo, i termini della tassonomia (della colonna o della sorgente), sì e no, le
-	 * scelte della sorgente, o con un valore e vuoto.
+	 * scelte della sorgente, o con un valore e vuoto. Null se i termini sono troppi e nessuno è scelto ($chosen, l'ID).
 	 *
 	 * @param Source|null $source
-	 * @return list<array{value: string, label: string}>
+	 * @return list<array{value: string, label: string}>|null
 	 */
-	private static function options( string $list_key, string $key, ?array $source ): array {
+	private static function options( string $list_key, string $key, ?array $source, int $chosen ): ?array {
 		if ( 'author' === $key ) {
 			$ids     = ListRepository::authors( explode( '/', $list_key, 2 )[1] ?? '' );
 			$choices = $ids ? wp_list_pluck(
@@ -167,15 +175,19 @@ final class Filters {
 				'ID'
 			) : [];
 		} elseif ( null === $source || isset( $source['taxonomy'] ) ) {
-			// ponytail: tutti i termini, come la tendina delle categorie di WordPress; con decine di migliaia di tag, una
-			// ricerca dalla REST.
-			$choices = get_terms(
-				[
-					'taxonomy'   => $source['taxonomy'] ?? ( 'tags' === $key ? 'post_tag' : substr( $key, 9 ) ),
-					'hide_empty' => false,
-					'fields'     => 'id=>name',
-				]
-			);
+			// ponytail: nessuna scelta oltre MAX_TERMS; una ricerca dalla REST se un sito la chiede.
+			$args = [
+				'taxonomy'   => $source['taxonomy'] ?? ( 'tags' === $key ? 'post_tag' : substr( $key, 9 ) ),
+				'hide_empty' => false,
+			];
+			$many = wp_count_terms( $args );
+			if ( is_numeric( $many ) && $many > self::MAX_TERMS ) {
+				if ( ! $chosen ) {
+					return null;
+				}
+				$args['include'] = [ $chosen ];
+			}
+			$choices = get_terms( $args + [ 'fields' => 'id=>name' ] );
 		} else {
 			$choices = match ( $source['format'] ) {
 				Format::Boolean => [

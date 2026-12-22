@@ -15,7 +15,7 @@ use DateTimeImmutable;
  * @phpstan-import-type Settings from Module
  * @phpstan-import-type Slot from Module
  * @phpstan-import-type Special from Module
- * @phpstan-type Window array{days: list<array{at: int, name: string, today: string}>, open: list<array{0: int, 1: int, 2: string, 3: string}>, text: array<string, string>}
+ * @phpstan-type Window array{days: list<array{at: int, name: string, date: string, today: string}>, open: list<array{0: int, 1: int, 2: string, 3: string}>, text: array<string, string>}
  */
 final class Render {
 
@@ -44,7 +44,8 @@ final class Render {
 	}
 
 	/**
-	 * Senza orari niente: un blocco vuoto non dice "chiuso" tutti i giorni.
+	 * Senza orari niente: un blocco vuoto non dice "chiuso" tutti i giorni. Gli orari di Google con il suo nome, che le
+	 * regole di Places chiedono accanto ai dati, così com'è scritto e non tradotto.
 	 *
 	 * @param Settings $settings
 	 * @param string   $show     week, today o status.
@@ -54,6 +55,12 @@ final class Render {
 		if ( ! array_filter( $settings['week'] ) && ! $settings['exceptions'] ) {
 			return '';
 		}
+		$html = self::hours( $settings, $show, $group );
+		return 'google' === $settings['source'] ? '<div class="barrio-hours__google">' . $html . '<p class="barrio-hours__source" translate="no">Google Maps</p></div>' : $html;
+	}
+
+	/** @param Settings $settings */
+	private static function hours( array $settings, string $show, bool $group ): string {
 		$today = current_datetime()->setTime( 0, 0 );
 		if ( ! in_array( $show, [ 'today', 'status' ], true ) ) {
 			return self::week( $settings, $group );
@@ -71,8 +78,8 @@ final class Render {
 	}
 
 	/**
-	 * I dati dello stato e di oggi per i prossimi giorni: l'inizio di ogni giorno (l'ultimo segna la fine), il nome e il
-	 * testo di oggi; i periodi aperti uniti, dalla fascia di ieri che passa la mezzanotte, con le ore già scritte; i
+	 * I dati dello stato e di oggi per i prossimi giorni: l'inizio di ogni giorno (l'ultimo segna la fine), il nome, la
+	 * data e il testo di oggi; i periodi aperti uniti, dalla fascia di ieri che passa la mezzanotte, con le ore già scritte; i
 	 * testi dello stato.
 	 *
 	 * @param Settings $settings
@@ -88,6 +95,7 @@ final class Render {
 				$days[] = [
 					'at'    => $date->getTimestamp(),
 					'name'  => $wp_locale->get_weekday( (int) $date->format( 'w' ) ),
+					'date'  => (string) wp_date( self::short_date(), $date->getTimestamp() ),
 					/* translators: %s: today's opening hours, like 9:00–13:00, or Closed. */
 					'today' => sprintf( __( 'Today: %s', 'barrio-suite' ), self::day_text( $settings, $date ) ),
 				];
@@ -125,15 +133,20 @@ final class Render {
 				'opensTomorrow' => __( 'Closed · opens tomorrow at %s', 'barrio-suite' ),
 				/* translators: 1: day of the week; 2: opening time. */
 				'opensOn'       => __( 'Closed · opens %1$s at %2$s', 'barrio-suite' ),
+				/* translators: 1: date without the year, like Jan 7; 2: closing time. */
+				'closesOnDate'  => __( 'Open · closes on %1$s at %2$s', 'barrio-suite' ),
+				/* translators: 1: date without the year, like Jan 7; 2: opening time. */
+				'opensOnDate'   => __( 'Closed · opens on %1$s at %2$s', 'barrio-suite' ),
 			],
 		];
 	}
 
 	/**
 	 * Aperto o chiuso a $now, con il testo: lo stesso calcolo di status() in assets/frontend/hours.js, sugli stessi dati
-	 * (tests/fixtures/hours-status.json). Null fuori dai giorni dei dati.
+	 * (tests/fixtures/hours-status.json). Null fuori dai giorni dei dati. Dopo sei giorni la data: il nome del giorno da
+	 * solo sembrerebbe di questa settimana.
 	 *
-	 * @param array{days: list<array{at: int, name: string}>, open: list<array{0: int, 1: int, 2: string, 3: string}>, text: array<string, string>} $data Da window().
+	 * @param array{days: list<array{at: int, name: string, date?: string}>, open: list<array{0: int, 1: int, 2: string, 3: string}>, text: array<string, string>} $data Da window().
 	 * @return array{open: bool, text: string}|null
 	 */
 	public static function status( array $data, int $now ): ?array {
@@ -153,7 +166,7 @@ final class Render {
 		foreach ( $data['open'] as [ $start, $end, $opens, $closes ] ) {
 			if ( $start <= $now && $now < $end ) {
 				$on      = $day( $end );
-				$message = sprintf( $text['closesOn'], $days[ $on ]['name'], $closes );
+				$message = $on > $today + 6 ? sprintf( $text['closesOnDate'], $days[ $on ]['date'] ?? '', $closes ) : sprintf( $text['closesOn'], $days[ $on ]['name'], $closes );
 				if ( $start <= $days[0]['at'] && $end >= $days[ $last ]['at'] ) {
 					$message = $text['always'];
 				} elseif ( $on <= $today + 1 ) {
@@ -168,10 +181,11 @@ final class Render {
 				$on = $day( $start );
 				return [
 					'open' => false,
-					'text' => match ( $on ) {
-						$today     => sprintf( $text['opens'], $opens ),
-						$today + 1 => sprintf( $text['opensTomorrow'], $opens ),
-						default    => sprintf( $text['opensOn'], $days[ $on ]['name'], $opens ),
+					'text' => match ( true ) {
+						$on === $today     => sprintf( $text['opens'], $opens ),
+						$on === $today + 1 => sprintf( $text['opensTomorrow'], $opens ),
+						$on > $today + 6   => sprintf( $text['opensOnDate'], $days[ $on ]['date'] ?? '', $opens ),
+						default            => sprintf( $text['opensOn'], $days[ $on ]['name'], $opens ),
 					},
 				];
 			}
@@ -183,19 +197,22 @@ final class Render {
 	}
 
 	/**
-	 * Le fasce di un giorno, quelle del giorno speciale che lo comprende o della settimana, e il giorno speciale.
+	 * Le fasce di un giorno, quelle del giorno speciale che lo comprende o della settimana, e il giorno speciale. Se più
+	 * d'uno lo comprende il più breve: il 10 agosto aperto dentro un agosto chiuso.
 	 *
 	 * @param Settings $settings
 	 * @return array{0: list<Slot>, 1: Special|null}
 	 */
 	public static function slots( array $settings, DateTimeImmutable $date ): array {
-		$ymd = $date->format( 'Y-m-d' );
+		$ymd    = $date->format( 'Y-m-d' );
+		$length = static fn( array $special ): int => (int) strtotime( $special['to'] ) - (int) strtotime( $special['from'] );
+		$found  = null;
 		foreach ( $settings['exceptions'] as $special ) {
-			if ( $special['from'] <= $ymd && $ymd <= $special['to'] ) {
-				return [ $special['hours'], $special ];
+			if ( $special['from'] <= $ymd && $ymd <= $special['to'] && ( null === $found || $length( $special ) < $length( $found ) ) ) {
+				$found = $special;
 			}
 		}
-		return [ $settings['week'][ (int) $date->format( 'N' ) ], null ];
+		return [ $found ? $found['hours'] : $settings['week'][ (int) $date->format( 'N' ) ], $found ];
 	}
 
 	/**
@@ -215,11 +232,15 @@ final class Render {
 	 * @param Special $special
 	 */
 	public static function dates( array $special ): string {
-		$soon = $special['to'] < current_datetime()->modify( '+1 year' )->format( 'Y-m-d' );
-		/* translators: short date format without the year, for the special days within a year: see https://www.php.net/manual/datetime.format.php */
-		$short  = $soon ? __( 'M j', 'barrio-suite' ) : (string) get_option( 'date_format' );
+		$soon   = $special['to'] < current_datetime()->modify( '+1 year' )->format( 'Y-m-d' );
+		$short  = $soon ? self::short_date() : (string) get_option( 'date_format' );
 		$format = static fn( string $date ): string => (string) mysql2date( $short, $date );
 		return $special['from'] === $special['to'] ? $format( $special['from'] ) : $format( $special['from'] ) . ' – ' . $format( $special['to'] );
+	}
+
+	private static function short_date(): string {
+		/* translators: short date format without the year, for the special days within a year: see https://www.php.net/manual/datetime.format.php */
+		return __( 'M j', 'barrio-suite' );
 	}
 
 	/**

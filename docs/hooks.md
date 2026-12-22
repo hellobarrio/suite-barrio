@@ -10,8 +10,8 @@ plugin o servizi di terzi. Nove esempi completi, in `extensions/`:
 | [`barrio-suite-recaptcha`](../extensions/barrio-suite-recaptcha/barrio-suite-recaptcha.php) | Un captcha: solo impostazioni globali (la chiave del sito, da una tendina con `options`), il service account del core, `barrio_forms_render`, `beforeSubmit` nel browser e `barrio_forms_spam_check`; il filtro `barrio_recaptcha_threshold` cambia il punteggio minimo (0.5) |
 | [`barrio-suite-wpml`](../extensions/barrio-suite-wpml/barrio-suite-wpml.php) | Le lingue da un plugin multilingua, con i filtri `barrio_languages` e seguenti |
 | [`barrio-suite-wpgraphql`](../extensions/barrio-suite-wpgraphql/barrio-suite-wpgraphql.php) | Un'altra porta per i moduli: lo schema GraphQL `hb*` sopra `FormRepository`, `Submission::process()`, `Seo\Meta` e i dati degli altri moduli, un file per modulo, e la card Frontend headless di Barrio → Impostazioni, con le sue rotte e la revalidation (vedi [GraphQL](#graphql)) |
-| [`barrio-suite-mcp`](../extensions/barrio-suite-mcp/barrio-suite-mcp.php) | Un server di un altro plugin: il server MCP degli Agenti AI su MCP Adapter, a `/wp-json/barrio/mcp`, con gli strumenti di `Agents\Abilities::enabled()` che l'utente può usare (`Abilities::usable()`), a cui si collega ogni utente con i suoi permessi (`Agents\Channel::Mcp->cap()`, `read`); lo schema di input si rilegge a ogni elenco (`mcp_adapter_tools_list`), perché il server nasce prima delle rotte di `wp/v2`. Alla pagina Barrio → AI dà `mcp` in `barrio_admin_data`: l'indirizzo del server e se c'è l'adapter |
-| [`barrio-suite-acf`](../extensions/barrio-suite-acf/barrio-suite-acf.php) | Le colonne di un altro plugin: i campi di ACF nelle liste del modulo Colonne con `barrio_columns_sources`, un formato per tipo di campo. Negli Agenti AI, con `barrio_agents_rows`: "Leggi i campi di un tipo", il campo REST `barrio_acf` dei contenuti (solo nel contesto `edit` e per chi può modificarli) in Crea e Modifica un contenuto, e il `check` che rifiuta di pubblicare con un obbligatorio vuoto; con `barrio_agents_groups` il gruppo ACF (tipi di contenuto, tassonomie e gruppi di campi salvati nel database, nel formato dell'esportazione di ACF), con le rotte `barrio/v1/acf` per la capability di ACF. Nel chatbot, con `barrio_chatbot_text`, i valori dei campi di un contenuto e dei suoi blocchi ACF senza un modello, e con `barrio_chatbot_files` i documenti dei loro campi File e Galleria e quelli linkati nei campi WYSIWYG, Link e URL |
+| [`barrio-suite-mcp`](../extensions/barrio-suite-mcp/barrio-suite-mcp.php) | Un server di un altro plugin: il server MCP degli Agenti AI su MCP Adapter, a `/wp-json/barrio/mcp`, con gli strumenti di `Agents\Abilities::enabled()` che l'utente può usare (`Abilities::usable()`), a cui si collega ogni utente con i suoi permessi (`Agents\Channel::Mcp->cap()`, `read`); lo schema di input si rilegge a ogni elenco (`mcp_adapter_tools_list`), perché il server nasce prima delle rotte di `wp/v2`. Vuole MCP Adapter 0.7: con uno di prima il server non nasce e `mcp_adapter_tools_list` non si tocca, perché romperebbe gli elenchi degli altri server. Alla pagina Barrio → AI dà `mcp` in `barrio_admin_data`: l'indirizzo del server, se c'è l'adapter e se è di prima della 0.7 (`outdated`) |
+| [`barrio-suite-acf`](../extensions/barrio-suite-acf/barrio-suite-acf.php) | Le colonne di un altro plugin: i campi di ACF nelle liste del modulo Colonne con `barrio_columns_sources`, un formato per tipo di campo. Negli Agenti AI, con `barrio_agents_rows`: "Leggi i campi di un tipo", il campo REST `barrio_acf` dei contenuti (solo nel contesto `edit` e per chi può modificarli) in Crea e Modifica un contenuto, e il `check` che rifiuta di pubblicare con un obbligatorio vuoto e di togliere, aggiungere o spostare le righe di un campo che hanno dentro una password (ACF le scrive per posizione, e la password, che l'AI non vede, resterebbe alla riga sbagliata); con `barrio_agents_groups`, da ACF 6.1, il gruppo ACF (tipi di contenuto, tassonomie e gruppi di campi salvati nel database, nel formato dell'esportazione di ACF), con le rotte `barrio/v1/acf` per la capability di ACF. Nel chatbot, solo con Campi di ACF acceso nella Conoscenza (`acf`, spento di default; l'interruttore c'è con `chatbotAcf` in `barrio_admin_data`), con `barrio_chatbot_text`, i valori dei campi di un contenuto e dei suoi blocchi ACF senza un modello, e con `barrio_chatbot_files` i documenti dei loro campi File e Galleria e quelli linkati nei campi WYSIWYG, Link e URL |
 | [`barrio-suite-migration`](../extensions/barrio-suite-migration/barrio-suite-migration.php) | Un'importazione: legge le tabelle e le opzioni di un altro plugin e scrive con `FormRepository::create()` (con l'ID), `EntryRepository::create()` (con data e stato di lettura), `Seo\Settings::save()`, `RedirectRepository::create()`, `PopupRepository::save()`, `BannerRepository::save()`, `ColumnRepository::save()` e le opzioni dei moduli, da Barrio → Migration (rotte `barrio/v1/migration`); tiene spento un modulo finché i dati non sono migrati (vedi [Migrazione dal prototipo](#migrazione-dal-prototipo)) |
 | [`barrio-suite-whatsapp`](../extensions/barrio-suite-whatsapp/barrio-suite-whatsapp.php) | Un altro client della chat degli Agenti AI: riceve le richieste firmate di un instradatore WhatsApp (`POST barrio/v1/whatsapp`) e chiama con `rest_do_request()` le rotte della chat e di Annulla come l'utente collegato (o `Chat::ask_undo()`, se Annulla perde anche delle modifiche venute dopo), con `barrio_agents_chat_instructions` e `barrio_agents_chat_channel` solo nelle sue richieste. Alla pagina Barrio → AI dà `whatsapp` in `barrio_admin_data` (vedi [WhatsApp](#whatsapp)) |
 
@@ -40,6 +40,12 @@ add_action( 'barrio_forms_loaded', static function (): void {
 acceso (Barrio → Impostazioni → Moduli) e il suo database è aggiornato. Le funzioni `barrio_forms_*` esistono solo da lì in poi, quindi un'estensione senza
 Barrio Suite non fa niente e non dà errori. Su `init` le stringhe tradotte (`__()`) delle etichette
 funzionano: prima WordPress segnala le traduzioni caricate troppo presto.
+
+Un'estensione di questo repository dice nella costante `BARRIO_<NOME>_CORE` del file principale da quale versione di
+Barrio Suite funziona. Con una più vecchia `barrio_<nome>_core()` la ferma a ogni aggancio, prima che registri qualcosa,
+e lo dice un avviso in admin. Chi deve collegarsi prima di `init` lo fa su `plugins_loaded` a priorità 9, non quando si
+carica il file: `BARRIO_SUITE_VERSION` lì non c'è ancora. La costante si alza quando l'estensione usa qualcosa di nuovo
+del core.
 
 Hook e filtri che servono solo con Barrio Suite (per esempio `barrio_forms_spam_check`) si aggiungono
 dentro `barrio_forms_loaded`, come fa `barrio-suite-recaptcha`.
@@ -92,7 +98,7 @@ diventa un interruttore, con `type: number` un campo numerico. Formati del plugi
 
 | `format` | Valore | Controllo |
 |---|---|---|
-| `password` | stringa, solo nelle impostazioni globali (in quelle per form non sarebbe cifrata) | Campo password. Si salva cifrato (`Crypto`, chiave dai salt di WordPress), non torna mai dalla REST e vuoto vuol dire "resta quello salvato" |
+| `password` | stringa, solo nelle impostazioni globali (in quelle per form non sarebbe cifrata) | Campo password. Si salva cifrato (`Crypto`, chiave dai salt di WordPress), non torna mai dalla REST, vuoto vuol dire "resta quello salvato" e `null` lo elimina (il pulsante Rimuovi) |
 | `field` | la chiave di un campo del form | Tendina dei campi |
 | `field:email`, `field:consent,checkbox` | la chiave di un campo di quei tipi | Tendina dei soli campi di quei tipi |
 | `field_map` | lista di coppie `[nome nel servizio, chiave del campo]` | Righe con un testo e un campo, come le scelte |
@@ -126,7 +132,10 @@ Gira nella lingua di chi ha compilato (`switch_to_locale()`), come le email. I v
 
 `true` scrive "Sent to Mailchimp." nello storico della registrazione; un `WP_Error`, o un'eccezione,
 "Could not send to Mailchimp: …" con il messaggio. Ogni altro valore, anche `null`, è un errore: l'esito non è
-noto. Un errore non ferma l'invio né le altre integrazioni.
+noto. Un errore non ferma l'invio né le altre integrazioni. L'ultimo errore di un'integrazione resta anche in un avviso
+per gli amministratori, fino al primo invio riuscito o per una settimana. Un errore che riguarda solo quel contatto,
+non il servizio (chi si è disiscritto, un'email che manca), non dà l'avviso: è un `WP_Error` con
+`[ 'entry_only' => true ]` tra i dati, come in `barrio-suite-mailchimp`.
 Le note sono nella lingua del sito. Le chiamate HTTP devono avere un timeout breve (10 secondi): l'invio
 le aspetta.
 
@@ -151,7 +160,7 @@ test copy of the site.".
 | `barrio_forms_loaded` | azione | — | Su `init`: il momento per registrarsi |
 | `barrio_forms_render` | azione | `Form` | Un form sta per comparire nella pagina (blocco o shortcode): per gli script di un captcha |
 | `barrio_forms_spam_check` | filtro | `?WP_Error`, `array $input`, `Form` | Dopo honeypot e limite per IP. Restituire un `WP_Error` (con `status`) rifiuta l'invio; se arriva già un errore, va restituito così com'è |
-| `barrio_forms_rate_limit` | filtro | `int $limit`, `?string $ip` | Invii per IP ogni 10 minuti (10), compresi quelli respinti dall'antispam; 0 toglie il limite, per esempio dietro un proxy che non ripristina l'IP del visitatore. Chi può scrivere almeno un tipo di contenuto (`Roles::writes()`), come l'utente di un frontend headless, non ha limite e `$ip` è `null`. Di un IPv6 `$ip` è il suo /64 (`Visitor::ip()`) |
+| `barrio_forms_rate_limit` | filtro | `int $limit`, `?string $ip` | Invii per IP ogni 10 minuti (10), compresi quelli respinti dall'antispam; 0 toglie il limite. Dietro un proxy che non ripristina l'IP del visitatore il limite varrebbe per tutti insieme: con un indirizzo privato o riservato non c'è (`$ip` è `null`); quelli di Cloudflare sono pubblici e non si riconoscono, ma se arriva `CF-Connecting-IP` diverso da `REMOTE_ADDR` gli amministratori vedono un avviso. Chi può scrivere almeno un tipo di contenuto (`Roles::writes()`), come l'utente di un frontend headless, non ha limite e `$ip` è `null`. Di un IPv6 `$ip` è il suo /64 (`Visitor::ip()`) |
 | `barrio_forms_entry_data` | filtro | `Entry`, `Form` | La registrazione prima del salvataggio (senza `id`) |
 | `barrio_forms_after_submission` | azione | `Entry`, `Form`, `array $input` | Dopo il salvataggio: notifiche (10) e integrazioni (20). Un'eccezione finisce nelle note |
 | `barrio_outbound` | filtro | `bool $allowed` | Se il sito può scrivere fuori: le email (`pre_wp_mail`, comprese quelle di WordPress), le integrazioni dei form e le richieste all'instradatore WhatsApp, che firmerebbero come la produzione e ne scollegherebbero i numeri. Falso su una copia di prova, cioè con `WP_ENVIRONMENT_TYPE` uguale a `staging` o `development` in `wp-config.php` (`local` no: lo usano wp-env e i test). Le registrazioni si salvano lo stesso, con una nota per ogni notifica e integrazione non inviata, e la revalidation del frontend headless parte comunque |
@@ -169,13 +178,15 @@ test copy of the site.".
 | `barrio_popups_loaded`, `barrio_banners_loaded`, `barrio_hours_loaded`, `barrio_company_loaded` | azione | — | Su `init` (priorità 5), solo con il modulo acceso: il momento per collegarsi a Popup, Banner, Orari e Dati aziendali, come `barrio_forms_loaded`. L'estensione WPGraphQL vi registra `hbPopup`, `hbBanner`, `hbOpeningHours` e `hbCompanyInfo` |
 | `barrio_agents_loaded` | azione | — | Su `init` (priorità 5), solo con il modulo Agenti AI acceso: il momento per collegarsi agli Agenti AI, come `barrio_forms_loaded`. L'estensione MCP vi aggancia il suo server a MCP Adapter |
 | `barrio_agents_groups` | filtro | `array $groups` | I gruppi di strumenti delle estensioni, per chiave (`acf`): `label` (il nome nella card Strumenti, già tradotto), `switches` (`[ 'read', 'write' ]`, o solo `read`) e, se si vuole, `help`, per interruttore la frase tradotta che dice cosa permette (senza, la card elenca i nomi dei suoi strumenti). Ogni gruppo ha i suoi interruttori, per i due canali, spenti finché non si accendono; un gruppo del modulo (`content`, `media`…) non si cambia. Da aggiungere dentro `barrio_agents_loaded` |
-| `barrio_agents_rows` | filtro | `array $rows` | Le abilità, per nome senza namespace (`acf-list`: minuscole, cifre e trattini, al più 51 caratteri, perché il nome dello strumento MCP `barrio-suite-…` ne ha 64). Una riga ha `group` (del modulo o di `barrio_agents_groups`: con un altro gruppo si salta), `label` e `description` (ciò che l'AI legge per scegliere), e richiama una rotta REST (`route`, `method`, `args`, `query`…) o una funzione (`execute`); `check` (`callable( array $input ): ?WP_Error`) la ferma prima, con il suo errore nel registro. Le chiavi sono quelle di `Agents\Abilities::rows()`, con i loro commenti. Si aggiunge una riga, o si cambia una del modulo (gli `args` di Crea un contenuto per un campo REST nuovo), dentro `barrio_agents_loaded` |
+| `barrio_agents_rows` | filtro | `array $rows` | Le abilità, per nome senza namespace (`acf-list`: minuscole, cifre e trattini, al più 51 caratteri, perché il nome dello strumento MCP `barrio-suite-…` ne ha 64). Una riga ha `group` (del modulo o di `barrio_agents_groups`: con un altro gruppo si salta), `label` e `description` (ciò che l'AI legge per scegliere), e richiama una rotta REST (`route`, `method`, `args`, `query`…) o una funzione (`execute`); `check` (`callable( array $input ): ?WP_Error`) la ferma prima, con il suo errore nel registro; `destructive` e `live` (`true`, o il nome di un argomento che, se dato, conta: `is_enabled`, `url`) la fanno aspettare la Conferma nella chat (vedi [Conferma](#conferma)). Le chiavi sono quelle di `Agents\Abilities::rows()`, con i loro commenti. Si aggiunge una riga, o si cambia una del modulo (gli `args` di Crea un contenuto per un campo REST nuovo), dentro `barrio_agents_loaded` |
 | `barrio_agents_chat_instructions` | filtro | `string $text` | Le frasi delle istruzioni della chat su come la pagina mostra le risposte (testo senza Markdown), in inglese come il resto delle istruzioni. Un client della chat che non è la pagina le sostituisce solo nelle sue richieste: `barrio-suite-whatsapp` con la formattazione di WhatsApp e Annulla sotto il messaggio |
 | `barrio_agents_chat_channel` | filtro | `string $channel` | Il canale della chat nel registro e nelle conversazioni: `chat`, o `whatsapp` per `barrio-suite-whatsapp`, che lo dà solo nelle sue richieste. Un altro valore vale `chat`. WhatsApp ha i permessi e gli interruttori della chat; ogni canale elenca, apre e continua solo le sue conversazioni, e la memoria cerca in tutte |
 | `barrio_chatbot_loaded` | azione | — | Su `init` (priorità 5), solo con il modulo Chatbot acceso: il momento per collegarsi al chatbot, come `barrio_forms_loaded`. L'estensione ACF vi aggiunge `barrio_chatbot_text` e `barrio_chatbot_files`, l'estensione WPGraphQL vi registra `hbChatbot` e `hbAskChatbot` |
-| `barrio_chatbot_text` | filtro | `string $text`, `WP_Post $post` | Il testo di un contenuto nella conoscenza del chatbot, prima dei pezzi: quello di `the_content`, senza tag e a righe. Un'estensione aggiunge le righe che `the_content` non dà: `barrio-suite-acf` una "Etichetta: valore" per ogni campo del contenuto e dei suoi blocchi ACF senza un modello (quelli con un modello sono già nel testo), tranne le password e ciò che non è testo. Gira in WP-Cron, nella lingua del contenuto, a ogni sua modifica |
-| `barrio_chatbot_files` | filtro | `list<int> $files`, `WP_Post $post` | I documenti collegati di un contenuto: gli ID degli allegati PDF, DOCX, TXT e MD linkati in `the_content` (l'indirizzo del file, la pagina dell'allegato o `?attachment_id=`). Un'estensione aggiunge quelli che `the_content` non dà, e per i link in un altro HTML ha `BarrioSuite\Chatbot\Knowledge::linked( $html )`, che li trova come per `the_content`: `barrio-suite-acf` i documenti dei campi File e Galleria e quelli linkati nei campi WYSIWYG, Link e URL, del contenuto e dei suoi blocchi ACF senza un modello. Il core tiene solo gli allegati di quei tipi. Gira in WP-Cron, nella lingua del contenuto, a ogni suo confronto, solo con Documenti collegati acceso |
+| `barrio_chatbot_source` | filtro | `bool $source`, `WP_Post $post` | Se un contenuto pubblicato entra nella conoscenza del chatbot: `false` lo lascia senza testo e senza documenti, e `the_content` non gira. Serve per i contenuti che un plugin riserva ai suoi iscritti: il chatbot risponde a chiunque. Per esempio `add_filter( 'barrio_chatbot_source', fn( $source, $post ) => $source && ! has_term( 'soci', 'category', $post ), 10, 2 )`. Gira in WP-Cron, a ogni modifica del contenuto: perché valga su quelli già letti, `wp option update barrio_chatbot_relink "$(date -u '+%F %T')"` e `wp cron event schedule barrio_chatbot_index` li fanno confrontare di nuovo |
+| `barrio_chatbot_text` | filtro | `string $text`, `WP_Post $post` | Il testo di un contenuto nella conoscenza del chatbot, prima dei pezzi: quello di `the_content`, senza tag e a righe. Un'estensione aggiunge le righe che `the_content` non dà: `barrio-suite-acf` una "Etichetta: valore" per ogni campo del contenuto e dei suoi blocchi ACF senza un modello (quelli con un modello sono già nel testo), tranne le password e ciò che non è testo, solo con Campi di ACF acceso. Gira in WP-Cron, nella lingua del contenuto, a ogni sua modifica |
+| `barrio_chatbot_files` | filtro | `list<int> $files`, `WP_Post $post` | I documenti collegati di un contenuto: gli ID degli allegati PDF, DOCX, TXT e MD linkati in `the_content` (l'indirizzo del file, la pagina dell'allegato o `?attachment_id=`). Un'estensione aggiunge quelli che `the_content` non dà, e per i link in un altro HTML ha `BarrioSuite\Chatbot\Knowledge::linked( $html )`, che li trova come per `the_content`: `barrio-suite-acf` i documenti dei campi File e Galleria e quelli linkati nei campi WYSIWYG, Link e URL, del contenuto e dei suoi blocchi ACF senza un modello, solo con Campi di ACF acceso. Il core tiene solo gli allegati di quei tipi. Gira in WP-Cron, nella lingua del contenuto, a ogni suo confronto, solo con Documenti collegati acceso |
 | `barrio_seo_url` | filtro | `string $url` | L'URL di una pagina in ogni punto in cui il modulo SEO lo scrive (`Seo\Meta::url()`: canonical, `og:url`, JSON-LD, llms.txt); le immagini restano su WordPress. Serve a portare gli URL su un frontend headless. La canonical dei singoli nell'head la stampa il core e non passa da qui |
+| `barrio_seo_output` | filtro | `bool $output`, `?string $rival` | Se il modulo SEO scrive nel sito il titolo, l'head, il JSON-LD, le regole della sitemap e llms.txt. Con un altro plugin SEO attivo (`$rival`, il suo nome: Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework) è `false`, perché uscirebbero due volte; restano i redirect, l'admin e i dati per GraphQL. `add_filter( 'barrio_seo_output', '__return_true' )` li scrive comunque, `__return_false` li spegne senza un altro plugin. Si legge su `init` (priorità 5): va aggiunto da un plugin o dal `functions.php` del tema |
 | `barrio_seo_changed` | azione | `string $what`, `int $id = 0` | Sono cambiati le impostazioni SEO (`'settings'`), i redirect (`'redirects'`, anche quelli automatici) o i meta SEO di un contenuto (`'post'`) o di un termine (`'term'`) con il suo ID, una volta per richiesta: per svuotare la cache di un frontend |
 | `barrio_hours_changed` | azione | — | Sono cambiati gli orari (`barrio_hours`): un salvataggio, o la sincronizzazione con Google, anche quella di ogni notte. Per svuotare la cache di un frontend |
 | `barrio_company_changed` | azione | — | Sono cambiati i Dati aziendali (`barrio_company`). Per svuotare la cache di un frontend, anche quella dello schema del SEO, che ne prende nome, contatti e indirizzo |
@@ -187,6 +198,21 @@ test copy of the site.".
 | `barrio_columns_loaded` | azione | — | Su `init` (priorità 5), solo con il modulo Colonne acceso: il momento per aggiungere colonne alle liste dell'admin, come `barrio_forms_loaded` |
 | `barrio_columns_sources` | filtro | `array $sources`, `string $list_key` | Le colonne da aggiungere a una lista (`post/{tipo}`), oltre a quelle di WordPress e dei plugin, per chiave della colonna (lettere, cifre e `_.:-`; `barrio_*` sono del modulo): `label`, `group` (il gruppo nella modale Columns, come "ACF — Libro"), `format` (un caso di `BarrioSuite\Columns\Format`, che decide cella, ordinamento e filtro) e `value` (`callable( int $id ): mixed`, il valore grezzo di una riga). Facoltativi: `meta` (la chiave del meta: abilita l'ordinamento dei formati che si ordinano e il filtro del pannello Filters), `orderby` (un ordinamento della query di WordPress, come `menu_order`), `choices` (`[ valore => etichetta ]`), `multiple` (scelte multiple, che non si ordinano e si filtrano nel valore serializzato), `storage` (il `DateStorage` di una data) e `taxonomy` (la tassonomia dei termini del formato `terms`, che allora si filtrano per un termine invece che con un valore o vuoto). Una sorgente senza `label`, `group`, `format` o `value` si salta |
 
+### L'ordine manuale nelle query
+
+Con l'ordine manuale acceso per un tipo (Barrio → Funzionalità → Ordinamento), vale in ogni `WP_Query` di quel tipo che
+non chiede un ordine o chiede la data decrescente, che la REST e il Query Loop mandano sempre: quindi anche negli
+elenchi dei contenuti recenti (`wp_get_recent_posts()`, il widget Articoli recenti) e con `?orderby=date`. Restano fuori
+la ricerca, i feed e la colonna Data delle liste dell'admin. Una query che vuole davvero la data la chiede come array:
+
+```php
+new WP_Query( [ 'post_type' => 'post', 'orderby' => [ 'date' => 'DESC' ] ] );
+```
+
+I termini seguono l'ordine manuale quando la query chiede il nome crescente, il predefinito. Una tassonomia che un altro
+plugin ordina già da solo (`get_terms_defaults`, come WooCommerce con le categorie dei prodotti) non si offre: le sue
+query chiedono un altro ordine, e il nostro non varrebbe.
+
 ## Nel browser
 
 Il form è lo script module `@barrio/forms`. Uno script di un'estensione che ne ha bisogno è a sua volta
@@ -195,10 +221,14 @@ dipendenze di `wp_enqueue_script_module()`):
 
 - `window.barrioForms.beforeSubmit( fn )`: `fn( form, data )` può aggiungere valori a `data`
   (`FormData`) e restituire una Promise; se la Promise è rifiutata (o `fn` lancia un errore), il form
-  mostra il suo messaggio d'errore e non invia. Meglio una funzione `async`: un errore lanciato dentro
-  un callback (come fa Google con una chiave non valida) altrimenti lascerebbe il form in attesa.
-- `window.barrioForms.init( form )`: attiva un form arrivato dopo il caricamento della pagina, come
-  quelli che una transizione di pagina (Barba, Swup) mette nel DOM senza eseguire gli script. Su un
+  mostra un messaggio d'errore e non invia: quello in `barrioMessage` dell'errore, se c'è (come fa
+  `barrio-suite-recaptcha` quando lo script di Google è bloccato), altrimenti quello generico. Meglio una
+  funzione `async`: un errore lanciato dentro un callback (come fa Google con una chiave non valida)
+  altrimenti lascerebbe il form in attesa.
+- `window.barrioForms.init( form )`: attiva un form, compreso il pulsante di invio, che nell'HTML è
+  `disabled` (prima dello script un clic ricaricherebbe la pagina senza inviare). Serve per un form
+  arrivato dopo il caricamento della pagina, come quelli che una transizione di pagina (Barba, Swup)
+  mette nel DOM senza eseguire gli script. Su un
   form già attivo non fa niente; i `beforeSubmit` valgono anche per lui. Con Barba, nell'hook
   `afterEnter` sui form di `next.container`. Stile e script si caricano solo nelle pagine con un
   form: perché ci siano anche quando si arriva da una pagina senza, il tema li accoda in tutte su
@@ -213,7 +243,8 @@ non possono, quindi non si scontrano con un campo. Un frontend headless deve inv
 Il popup della pagina (`@barrio/popups`) si apre anche con un link a `#barrio-popup-ID` o un clic su un elemento con
 `data-barrio-popup="ID"`, anche se chi guarda l'aveva chiuso. Un link da un'altra pagina con quell'ancora lo apre
 all'arrivo. Il tema cambia l'aspetto con le custom property di `.barrio-popup` (`--barrio-popup-background`,
-`--barrio-popup-color`, `--barrio-popup-width`, `--barrio-popup-radius`).
+`--barrio-popup-color`, `--barrio-popup-width`, `--barrio-popup-radius`). Non si apre da solo mentre si scrive in un
+campo né durante il precaricamento della pagina, e dopo l'invio di un form nel suo testo resta aperto con il messaggio.
 
 Il chatbot (`@barrio/chatbot`) si apre anche con un link a `#barrio-chatbot`, da un menu o da un'altra pagina: il
 pulsante flottante apre il suo pannello, il chatbot nella pagina riceve il fuoco. Cambia aspetto con le custom property
@@ -241,19 +272,22 @@ query si provano in `WpGraphqlTest`.
   il prototipo (`hbOrari`, `hbSeoSite`, `hbSchemaRaw`) restano suoi.
 - **Lingua**: `language` è una lingua attiva, altrimenti la principale.
 - **Frontend headless** (`frontend.php`, collegato sempre, anche con i moduli spenti): l'indirizzo del frontend e il
-  token nell'opzione `barrio_frontend` (`url`, `token`), con le rotte `GET` e `PUT /barrio/v1/frontend` e
+  token nell'opzione `barrio_frontend` (`url`, `secret`), con le rotte `GET` e `PUT /barrio/v1/frontend` e
   `POST /barrio/v1/frontend/clear` (`tags`, svuota a mano la cache di alcuni tag; senza, rimanda quelli in
   sospeso), tutte con `manage_options`. Le usa
   la card Frontend headless di Barrio → Impostazioni (`assets/src/general/Frontend.js`, nel core), che compare solo
   con `frontend` in `barrio_admin_data`, come la pagina Migrazione con `migration`. L'indirizzo è `https://` o
   `http://` con un host, anche con un percorso (il `basePath` di Next.js), senza query; scritto senza protocollo
-  prende `https://`. Il token si salva com'è, in chiaro, e la `GET` lo restituisce: è un'eccezione voluta rispetto
-  agli altri segreti, perché va copiato nel frontend e permette solo di svuotarne la cache; ammette lettere, numeri e
-  `. _ ~ + / = -`. La revalidation
+  prende `https://`; con `http://` verso un host non locale la card avvisa. Il token si salva cifrato (`Crypto`; uno in
+  chiaro di prima della 1.0.0, in `token`, si converte da solo), ma la `GET` lo restituisce: è un'eccezione voluta
+  rispetto agli altri segreti, perché va copiato nel frontend e permette solo di svuotarne la cache; ammette lettere,
+  numeri e `. _ ~ + / = -`. La revalidation
   di Next.js è quella del prototipo, con la stessa chiamata e gli stessi tag, così i frontend non cambiano: alla fine
   della richiesta, in una chiamata ogni 100 tag (quasi sempre una sola), `GET {frontend}/api/revalidate/?tag=a,b` con
-  `Authorization: Bearer {token}` se c'è il token. Senza indirizzo nessuna chiamata. Con PHP-FPM la risposta a chi
-  salva parte prima della chiamata (`fastcgi_finish_request()`), e un frontend che non risponde, o che risponde 401
+  `Authorization: Bearer {token}` se c'è il token. Un redirect si segue solo sullo stesso host (il `www.` non conta),
+  perché il token non arrivi a un altro. Senza indirizzo nessuna chiamata. Con PHP-FPM e LiteSpeed la risposta a chi
+  salva parte prima della chiamata (`fastcgi_finish_request()`, `litespeed_finish_request()`); sugli altri server chi
+  salva la aspetta al più 2 secondi per blocco. Un frontend che non risponde, o che risponde 401
   (token) o 404 (indirizzo o rotta), ferma le chiamate della richiesta. I tag di una chiamata non riuscita (il frontend non risponde, o risponde con un codice da 300 in
   su), e quelli che dopo non sono partiti, restano nell'opzione `barrio_frontend_pending` con il primo errore e
   l'ora: partono con la chiamata successiva, con un solo tentativo automatico 5 minuti dopo (l'evento
@@ -263,8 +297,9 @@ query si provano in `WpGraphqlTest`.
   I tag:
   - un contenuto di un tipo `show_in_graphql` (non le immagini), se era o è pubblico:
     `wp:uri:{percorso con _ al posto di /},wp:type:{tipo},page_{id}`, la home `wp:uri:`; anche l'URI di prima, se uno
-    slug, il cestino o una bozza lo tolgono. Bozze, revisioni e salvataggi automatici niente. Con WordPress in una
-    sottocartella il percorso è senza quello della home, come l'`uri` di WPGraphQL;
+    slug, il cestino o una bozza lo tolgono. Se un tipo gerarchico cambia indirizzo, anche i suoi discendenti
+    pubblicati, con l'URI di prima e quello di adesso. Bozze, revisioni e salvataggi automatici niente. Con WordPress in
+    una sottocartella il percorso è senza quello della home, come l'`uri` di WPGraphQL;
   - il testo alternativo di un'immagine (`_wp_attachment_image_alt`), scritto a mano o generato: i tag del contenuto
     a cui è allegata; un'immagine non allegata niente;
   - un termine di una tassonomia pubblica `show_in_graphql`, modificato o eliminato: `wp:uri:{percorso}`, anche quello
@@ -287,7 +322,8 @@ query si provano in `WpGraphqlTest`.
 `hbForm(id, language)`, `hbForms` e `hbSubmitForm`.
 
 - **`hbForm`**: `null` se il form non c'è o è nel cestino. `fields` sono tutti i campi, `steps` gli stessi divisi
-  dalle interruzioni di pagina. `title` è interno: solo per chi vede l'elenco dei form.
+  dalle interruzioni di pagina. `title` è interno: solo per chi vede l'elenco dei form. `isOpen` è `false` se il form
+  è chiuso: il frontend lo dice al posto dei campi, perché ogni invio è rifiutato.
 - **Consenso**: i frontend headless non conoscono il tipo `consent` (`hello_standard` non lo mostra), quindi arriva
   come la checkbox della privacy del prototipo: `type: checkbox`, etichetta vuota e una scelta con valore `1` ed
   etichetta il testo con il link; `"Etichetta: true"` torna come consenso dato.
@@ -296,7 +332,9 @@ query si provano in `WpGraphqlTest`.
   nella lingua del form) o valori separati da virgole, date come `dd/MM/yyyy` (il `format` del campo), file come JSON
   `{"content": base64, "filename": "…"}` scritto in un file temporaneo che passa da `FileStore::check()`.
   `pageUrl` diventa la pagina della registrazione (senza query string). I valori per le estensioni stanno tra i campi
-  (`{name: "_barrio_recaptcha", value: token}`).
+  (`{name: "_barrio_recaptcha", value: token}`). Tra questi `_barrio_id`, facoltativo: una stringa casuale per
+  compilazione, la stessa se il visitatore riprova. Per un'ora un invio già salvato torna con successo senza una seconda
+  registrazione; `form.js` lo manda da sé.
 - **Esito**: un invio rifiutato torna con `success: false`, non come errore GraphQL. `errors` ne ha uno per campo,
   con `name` la chiave del campo e `message` senza l'etichetta, oppure uno solo con `name: null` per un errore del
   form (non trovato, chiuso, limite per IP); `message` è il primo errore con la sua etichetta. Un'eccezione la
@@ -313,7 +351,8 @@ query si provano in `WpGraphqlTest`.
 ### SEO
 
 `seo` sui contenuti e sui termini, `hbSeoSettings`, `hbSeoSchema(uri)`, `hbSitemap`, `hbRedirects`, `hbLlms` e
-`hbLlmsFull`. I dati sono quelli dell'head, della sitemap e di llms.txt di WordPress: nessuna logica a parte.
+`hbLlmsFull`. I dati sono quelli dell'head, della sitemap e di llms.txt di WordPress: nessuna logica a parte. Con un
+altro plugin SEO attivo il modulo non li scrive nel sito (`barrio_seo_output`), ma GraphQL risponde lo stesso con i suoi.
 
 - **`seo`** (`HbSeo`) su ogni post type pubblico e su ogni tassonomia del SEO esposti in GraphQL: `Seo\Meta::post()`
   e `Seo\Meta::term()`. `title` è senza il nome del sito, `robots` è `index,follow` e simili, `ogType` è `article`
@@ -331,7 +370,9 @@ query si provano in `WpGraphqlTest`.
   non va indicizzato. `loc` è relativo; `type` è `post`, `term` o `user` (gli archivi degli autori, se
   indicizzati); `databaseId` è 0 per la home con gli ultimi articoli. Il campo è pubblico e leggere tutti gli URL
   costa: l'elenco sta nel transient `barrio_wpgraphql_sitemap_entries` per un giorno al più, svuotato dagli stessi
-  hook che svuotano llms.txt (contenuti, termini, impostazioni del SEO, nome del sito).
+  hook che svuotano llms.txt (contenuti, termini, impostazioni e meta del SEO, nome del sito). Lo prepara una richiesta alla
+  volta (`GET_LOCK`): le altre aspettano fino a 10 secondi, poi ricevono un errore di GraphQL da riprovare. 30.000 URL
+  stanno in 128 MB di PHP; se un sito ne ha molti di più, il campo va paginato.
 - **`hbRedirects`**: tutti i redirect. `from` ha la `/` finale dei permalink (le sorgenti nel database non ce
   l'hanno), perché i frontend la confrontano con il percorso della pagina; non l'hanno quelle con la query string o
   con un'estensione (`/pagina.html`). Un 410 ha `to` null. `note` solo per chi ha `barrio_manage_seo` (nel prototipo
@@ -370,6 +411,8 @@ query si provano in `WpGraphqlTest`.
   `HH:MM`, nel fuso del sito (`generalSettings.timezone`). Una chiusura non dopo l'apertura è il giorno dopo:
   `00:00 - 00:00` è aperto tutto il giorno. I nomi dei giorni sono di `WP_Locale` nella lingua chiesta, con la
   maiuscola (servono i pacchetti di lingua). `source` è `MANUAL` o `GOOGLE`; `syncedAt` c'è solo con la fonte Google.
+  Con `GOOGLE` il frontend scrive "Google Maps", non tradotto, accanto agli orari, come fa il sito: lo chiedono le
+  regole di Places.
   Il nome del luogo su Google e l'ultimo errore di Google restano nell'admin.
 
 ### Dati aziendali
@@ -393,8 +436,9 @@ del blocco. Sono pubblici, come nel footer e nel JSON-LD.
 
 - **`hbChatbot`**: `null` con il chatbot spento o senza l'AI di Google, come il widget (`Chatbot\Widget::on()`).
   `name` e `welcome` sono i testi delle impostazioni nella lingua chiesta, o in quella principale, poi quelli standard
-  (`Module::texts()`). `notice` comincia sempre con "An AI answers." tradotto (`Widget::notice()`), e il frontend lo
-  mostra sotto il campo: è l'obbligo di trasparenza dell'AI Act. `isFloating` è l'interruttore del pulsante
+  (`Module::texts()`). `notice` comincia sempre con "An AI answers." tradotto, o con "An AI answers, and the
+  conversation is saved." con Salva le conversazioni acceso (`Widget::notice()`), e il frontend lo mostra sotto il
+  campo: è l'obbligo di trasparenza dell'AI Act. `isFloating` è l'interruttore del pulsante
   flottante: spento, il frontend mette il chatbot solo dove serve.
 - **`hbAskChatbot`**: `question` (da 1 a 500 caratteri, altrimenti un errore GraphQL), `language` (la lingua della
   pagina), `history` (`[{role: USER|MODEL, text}]`, di cui il modello legge gli ultimi 6 messaggi) e `token`. Risponde
@@ -439,14 +483,17 @@ estensione si eliminano.
 La pagina è React nel core (`assets/src/migration`), perché le estensioni non hanno una build. I passaggi le arrivano
 con `barrio_admin_data`, in `migration`: `id`, `title`, `description`, `status` (`pending`, `migrated`, `empty`),
 `path`, `items` e `columns` (le colonne del resoconto con il loro nome). La pagina chiama `POST {path}` con `dry_run`:
-per un passaggio con `items` (i form) uno per richiesta con `item`, poi una senza `item` che chiude; la risposta ha
-`rows`, `notes`, `warnings` e lo `step` aggiornato. Un'altra importazione (Popup Maker) può dare i suoi passaggi allo
-stesso modo. Una richiesta alla volta (`GET_LOCK`): una seconda, mentre la prima lavora, riceve 409. Un errore del
-database arriva con il suo motivo (500), non come errore critico di WordPress. Ogni richiesta porta `set_time_limit()`
-a 300 secondi dove è più basso, ma il limite dell'hosting resta: un form che lo supera si annulla da solo, perché è
-una transazione, le copie dei suoi file nella cartella protetta si eliminano alla chiusura della richiesta
-(`shutdown`), e si rilancia; se succede sempre, va migrato a lotti di registrazioni. Se è l'hosting a uccidere il
-processo, le copie restano in `uploads/barrio-suite/forms/AAAA/MM` senza una registrazione che le nomini.
+per un passaggio con `items` (i form, o i blocchi di 2.000 ID di contenuti e termini del SEO) uno per richiesta con
+`item`, poi una senza `item` che chiude; la risposta ha `rows`, `notes`, `warnings` e lo `step` aggiornato. Le righe con
+lo stesso `data` da più item si sommano in una, e un avviso ripetuto si mostra una volta. Un'altra importazione (Popup
+Maker) può dare i suoi passaggi allo stesso modo. Una richiesta alla volta (`GET_LOCK`): una seconda, mentre la prima
+lavora, riceve 409. Un errore del database arriva con il suo motivo (500), non come errore critico di WordPress. Ogni
+richiesta porta `set_time_limit()` a 300 secondi dove è più basso, ma il limite dell'hosting resta: un form che lo
+supera si annulla da solo, perché è una transazione, le copie dei suoi file nella cartella protetta si eliminano alla
+chiusura della richiesta (`shutdown`), e si rilancia; se succede sempre, si alza il limite dell'hosting o si migra quel
+form da riga di comando, come dice il [readme dell'estensione](../extensions/barrio-suite-migration/readme.txt). Se è
+l'hosting a uccidere il processo, le copie restano in `uploads/barrio-suite/forms/AAAA/MM` senza una registrazione che
+le nomini.
 
 ### Form
 
@@ -482,12 +529,13 @@ processo, le copie restano in `uploads/barrio-suite/forms/AAAA/MM` senza una reg
   `group_id` tradotti, e l'opt-in come condizione `not_empty` (il prototipo iscriveva solo chi spuntava):
   sono le impostazioni che l'estensione MailUp dovrà dichiarare.
 - **Shortcode**: alla fine, quando tutti i form sono in Barrio Suite, `[suite_barrio_form` e `[wpb_form` diventano
-  `[barrio_form`, in PHP: nei contenuti con un `REPLACE` SQL, nei meta dei contenuti (i page builder) e nelle opzioni
-  (i widget) deserializzando, sostituendo e salvando, perché nel testo serializzato cambierebbero le lunghezze. La
-  prova a vuoto conta solo contenuti, meta e opzioni da riscrivere. Gli attributi, cioè l'ID, restano. Con un form
-  rimasto indietro non si riscrive niente, con un avviso: un ID non migrato mostrerebbe un altro form. Non tocca i
-  file del tema: uno shortcode scritto lì (`do_shortcode()`) continua a funzionare finché l'estensione è attiva, che li
-  registra quando il prototipo non li usa.
+  `[barrio_form`, in PHP: nei contenuti e nelle descrizioni dei termini con un `REPLACE` SQL, nei meta di contenuti e
+  termini (i page builder) e nelle opzioni (i widget) deserializzando, sostituendo e salvando, perché nel testo
+  serializzato cambierebbero le lunghezze, e nei popup che Barrio Suite ha già. Un popup del prototipo cambia lo
+  shortcode quando si migra. La prova a vuoto conta solo ciò che c'è da riscrivere. Gli attributi, cioè l'ID, restano.
+  Con un form rimasto indietro non si riscrive niente, con un avviso: un ID non migrato mostrerebbe un altro form. Non
+  tocca i file del tema: uno shortcode scritto lì (`do_shortcode()`) continua a funzionare finché l'estensione è attiva,
+  che li registra quando il prototipo non li usa.
 - **Dopo**: spento il modulo Forms del prototipo e svuotata la cache delle pagine, l'estensione si può eliminare.
   Il prototipo solo se il sito non usa nient'altro di suo: è anche popup, banner, cookie banner con il registro
   dei consensi, SEO, orari, dati aziendali, llms.txt, accessibilità, e i frontend come `hello_standard` leggono
@@ -577,7 +625,8 @@ processo, le copie restano in `uploads/barrio-suite/forms/AAAA/MM` senza una reg
   non hanno righe e restano in fondo. Una lista che Barrio Suite ha già resta com'è. Impostazioni schermata torna a
   valere: chi aveva nascosto una colonna che il prototipo mostrava a forza non la vede più.
 - **Testi alternativi**: `suite_barrio_alt_ai_auto_upload` diventa `on_upload`; provider, chiavi, modello, lingua,
-  tono, stile, contesto e parole chiave restano, con un avviso.
+  tono, stile, contesto e parole chiave restano, con un avviso. `barrio_alt` c'è sempre, dalla sua migrazione: resta
+  com'è se ha già `on_upload`.
 - **Statistiche**: `property_id` diventa `properties/{id}`, `replace_dashboard` passa com'è. La migrazione chiede a
   Google se il service account vede la proprietà (anche nella prova a vuoto) e, se no, dice quale email aggiungere come
   Visualizzatore. Client OAuth e token non passano: `suite_barrio_stats_tokens` (un refresh token in chiaro) si
@@ -586,6 +635,25 @@ processo, le copie restano in `uploads/barrio-suite/forms/AAAA/MM` senza una reg
 - **Dopo**: il modulo del prototipo è spento (`suite_barrio_tools_modules`) e quello di Barrio Suite acceso; i Dati
   aziendali fanno partire `barrio_company_changed`, popup e banner il loro `_changed`. Le tabelle `wpb_popups*` e
   `wpb_banners*` e le opzioni del prototipo restano: si eliminano a mano dopo la verifica.
+
+## Conferma
+
+Nella chat della pagina e in quella di WhatsApp aspettano Conferma (`Chat::confirms()`) le chiamate che cambiano o
+tolgono qualcosa (`destructive`), che mettono online subito o scaricano un file da un indirizzo (`live`), tranne una
+foto trovata da Cerca foto libere nella stessa conversazione, che aggiungono codice a un testo, e Annulla le tue
+modifiche. Codice è ciò che `wp_kses_post()` toglierebbe: script, iframe, form, attributi `on*`, indirizzi
+`javascript:` (`Agents\Markup`). Quello che c'era già e non cambia non conta, e a chi non ha `unfiltered_html` lo toglie
+WordPress.
+
+Le righe della Conferma (`Agents\Changes::lines()`) sono `{label, value}`, con `whole` se il valore non si accorcia e non
+si toglie, qualunque sia lo spazio: gli indirizzi dei link aggiunti, il codice aggiunto e l'indirizzo di un file da
+scaricare. Con `code` il valore è il testo di un file del gruppo `code`, intero se il file è nuovo, altrimenti le righe
+tolte (`-`) e aggiunte (`+`): la pagina lo apre con un clic, WhatsApp lo scrive nei messaggi prima dei pulsanti, e oltre
+12.288 caratteri dice quanti ne mancano. Un client nuovo della chat rispetta `whole`.
+
+Per MCP il server non chiede niente: è il client a mostrare all'utente la chiamata intera, con i suoi argomenti, prima di
+eseguirla, con `readOnlyHint` e `destructiveHint` di ogni strumento. Chi autorizza uno strumento per sempre nel client ci
+rinuncia: restano gli interruttori dei gruppi, i permessi dell'utente, il registro e Annulla.
 
 ## WhatsApp
 
@@ -607,17 +675,20 @@ estensioni, con uno zip suo (`npm run zip:router`) da aggiornare a mano. Il prot
   `barrio_whatsapp_taken`: prima si scollega quello di adesso), tranne Manda di nuovo, la propria attesa con lo stesso
   numero. Se il 409 arriva lo stesso, l'instradatore ha un numero che il sito non ha più (uno scollegamento che non gli
   è arrivato): il sito scollega `all` e chiede di nuovo. Al giorno l'instradatore manda al massimo 5 modelli per sito e
-  3 per numero, su tutti i siti (429 `hb_whatsapp_limit`, che il sito traduce). L'instradatore chiama `POST barrio/v1/whatsapp` del sito con un
+  3 per numero, su tutti i siti (429 `hb_whatsapp_limit`), e dopo Non sono io nessuno di quel sito a quel numero per 30
+  giorni (429 `hb_whatsapp_denied`); il sito li traduce. L'instradatore chiama `POST barrio/v1/whatsapp` del sito con un
   evento per un utente collegato (`message`, `continue`, `confirm`, `undo`, `new`, `linked`, `unlinked`), e il sito
   risponde il passo della chat. `undo` annulla subito, o, se si perdono anche delle modifiche venute dopo agli stessi
-  oggetti (`Log::later()`), risponde il passo con Annulla le tue modifiche che aspetta Conferma. Un `message` porta un
-  testo e i file: foto, video e documenti mandati insieme arrivano all'instradatore uno per messaggio, e lui li manda in
-  un `message` solo, con le didascalie e i testi di fila a capo e fino a 10 file e 20 MB. Un 410
+  oggetti (`Log::later()`), risponde il passo con Annulla le tue modifiche che aspetta Conferma; con `notice` dice che
+  del codice non è tornato, perché WordPress non lo lascia scrivere a chi annulla. Un `message` porta un testo e i
+  file: foto, video e documenti mandati insieme arrivano all'instradatore uno per messaggio, e lui li manda in un
+  `message` solo, con le didascalie e i testi di fila a capo e fino a 10 file e 20 MB. Un 410
   `barrio_whatsapp_unlinked` toglie il collegamento anche nell'instradatore; un errore sotto il 500 con un codice
   `barrio_*` arriva su WhatsApp con il suo testo (non la firma né una richiesta non valida), gli altri con un testo
   fisso.
 - Il token di Meta resta all'instradatore: i siti non parlano mai con Meta. Il sito accetta solo un utente con quel
-  numero collegato e `barrio_use_chat`.
+  numero collegato e `barrio_use_chat`. Quando un numero si collega l'utente riceve un'email, nella sua lingua; un
+  cambio di password non lo scollega. Esporta e Cancella i dati personali di WordPress comprendono il numero.
 
 Nel sito, React nel core e solo con `whatsapp` in `barrio_admin_data`: la sezione `whatsappSection`, la card WhatsApp
 della scheda Agenti di Barrio → AI per chi gestisce gli agenti (la chiave: `barrio/v1/whatsapp/settings`), e la
