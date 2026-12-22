@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite Migration
  * Description:       Moves the data of Suite Barrio, the previous plugin, to Barrio Suite from Barrio → Migration, one module at a time: forms, SEO, company details, popups, banners, opening hours, blocks, ordering, duplication, columns, alt text and analytics. Once done, it can be removed.
- * Version:           0.1.7
+ * Version:           1.0.0
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio
@@ -27,7 +27,7 @@ defined( 'ABSPATH' ) || exit;
 
 // Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
 // file: Barrio Suite si carica dopo (ordine alfabetico).
-const BARRIO_MIGRATION_CORE = '0.1.7';
+const BARRIO_MIGRATION_CORE = '1.0.0';
 
 function barrio_migration_core(): bool {
 	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_MIGRATION_CORE, '>=' ) ) {

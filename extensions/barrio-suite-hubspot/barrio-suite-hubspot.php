@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite HubSpot
  * Description:       Sends who fills in a Barrio Suite form to a HubSpot form, with the privacy consent and the subscription.
- * Version:           0.1.7
+ * Version:           1.0.0
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio
@@ -26,7 +26,7 @@ load_plugin_textdomain( 'barrio-suite-hubspot', false, dirname( plugin_basename(
 
 // Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
 // file: Barrio Suite si carica dopo (ordine alfabetico).
-const BARRIO_HUBSPOT_CORE = '0.1.7';
+const BARRIO_HUBSPOT_CORE = '1.0.0';
 
 function barrio_hubspot_core(): bool {
 	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_HUBSPOT_CORE, '>=' ) ) {

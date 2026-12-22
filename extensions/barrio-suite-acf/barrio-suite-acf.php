@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite ACF
  * Description:       The fields of Advanced Custom Fields in the columns of the admin lists of Barrio Suite, to sort and filter, in its AI agents, to read and fill in, with the content types, taxonomies and field groups of ACF, and in the knowledge of its chatbot.
- * Version:           0.1.7
+ * Version:           1.0.0
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio
@@ -22,7 +22,7 @@ load_plugin_textdomain( 'barrio-suite-acf', false, dirname( plugin_basename( __F
 
 // Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
 // file: Barrio Suite si carica dopo (ordine alfabetico).
-const BARRIO_ACF_CORE = '0.1.7';
+const BARRIO_ACF_CORE = '1.0.0';
 
 function barrio_acf_core(): bool {
 	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_ACF_CORE, '>=' ) ) {

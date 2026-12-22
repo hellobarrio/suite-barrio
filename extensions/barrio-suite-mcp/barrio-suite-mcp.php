@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite MCP
  * Description:       The MCP server of the Barrio Suite AI agents: Claude and other AI clients read and change the site with the permissions of who connects. Needs the MCP Adapter plugin.
- * Version:           0.1.7
+ * Version:           1.0.0
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio
@@ -33,7 +33,7 @@ load_plugin_textdomain( 'barrio-suite-mcp', false, dirname( plugin_basename( __F
 
 // Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
 // file: Barrio Suite si carica dopo (ordine alfabetico).
-const BARRIO_MCP_CORE = '0.1.7';
+const BARRIO_MCP_CORE = '1.0.0';
 
 function barrio_mcp_core(): bool {
 	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_MCP_CORE, '>=' ) ) {

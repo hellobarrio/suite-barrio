@@ -4,7 +4,7 @@ Tags: mcp, ai, claude, abilities, agents
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.7
+Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,6 +32,10 @@ It needs Barrio Suite and the MCP Adapter plugin, 0.7 or later. Without MCP Adap
 This extension calls no external service. The AI client that connects to the site (for example Claude Code) reads what its tools return and sends it to its provider, under the terms of that client: which data it can read depends on the groups turned on for MCP and on the permissions of the user it connects with.
 
 == Changelog ==
+
+= 1.0.0 =
+* It needs MCP Adapter 0.7: with an older one it asks to update it, and no longer breaks the other MCP servers of the site.
+* It needs Barrio Suite 1.0.0: with an older one it does nothing and says so.
 
 = 0.1.7 =
 * No changes: released with Barrio Suite 0.1.7.

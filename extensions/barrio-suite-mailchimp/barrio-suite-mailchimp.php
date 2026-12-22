@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite Mailchimp
  * Description:       Adds who fills in a Barrio Suite form to a Mailchimp audience.
- * Version:           0.1.7
+ * Version:           1.0.0
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio
@@ -26,7 +26,7 @@ load_plugin_textdomain( 'barrio-suite-mailchimp', false, dirname( plugin_basenam
 
 // Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
 // file: Barrio Suite si carica dopo (ordine alfabetico).
-const BARRIO_MAILCHIMP_CORE = '0.1.7';
+const BARRIO_MAILCHIMP_CORE = '1.0.0';
 
 function barrio_mailchimp_core(): bool {
 	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_MAILCHIMP_CORE, '>=' ) ) {

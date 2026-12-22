@@ -4,7 +4,7 @@ Tags: seo, contact form, form builder, schema, multilingual
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.7
+Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -116,6 +116,29 @@ The Analytics module (analyticsdata.googleapis.com, analyticsadmin.googleapis.co
 This plugin installs and updates itself and its extensions from GitHub. When WordPress checks for plugin updates, when an administrator opens Barrio → Extensions or Barrio → Settings, and at night if automatic updates are on, the site downloads `catalog.json` from the latest release of https://github.com/hellobarrio/suite-barrio (at most once an hour); installing or updating downloads the zip files of that release. No data about the site or its users is sent, apart from what any HTTP request carries (the site's IP address and the WordPress user agent). GitHub terms: https://docs.github.com/site-policy/github-terms/github-terms-of-service — privacy: https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
 
 == Changelog ==
+
+= 1.0.0 =
+* Before you update: update Barrio Suite and its extensions together. If you use the WhatsApp router, update the router first, then Barrio Suite, then the extensions.
+* Before you update: the Duplicate module leaves the products of WooCommerce to its own Duplicate, unless you turn it on for them in Features. On a site that had set up the chatbot, Linked documents and ACF fields start off: turn them on in Knowledge, also on a headless site.
+* Compatibility: the site no longer stops with an error when the Gutenberg plugin is active, or when another plugin or a snippet gives WordPress a value of the wrong type.
+* Updates of the database: administrators no longer lose the access to some Barrio pages when two visits arrive during an update, and those who had lost it get it back; the update works also after a change of the table prefix; pages served in the meantime are not kept by page caches; archives received with the forms of the first versions are kept.
+* Networks of sites: deleting a site deletes its Barrio data, if Barrio Suite is active on the main site or on the whole network, and a site without the Barrio tables no longer breaks.
+* Forms: a new form notifies the site administrator by email, and a reply goes to the visitor. A wrong recipient is reported before saving, and more than one can be separated by semicolons.
+* Forms: sending again after a slow answer no longer saves the entry twice; fields that accept JPG accept .jpeg too; the limit against spam no longer stops every visitor behind a private proxy; a form in a page cached for long still works; the send button waits for the script of the form.
+* Forms: long CSV exports are no longer cut off, the automatic deletion goes on when a file cannot be removed and tells the administrators, a notice shows the last error of an integration, and its saved key can be removed.
+* SEO: with another SEO plugin active it only does the redirects. The title of the home page stays the one of WordPress until you write your own. Private and hidden texts no longer enter the descriptions, llms.txt and llms-full.txt.
+* SEO: an automatic redirect no longer hides a new content at the same address, a redirect of the home page no longer catches searches, previews and feeds, the redirect of a WooCommerce product no longer adds it to the cart twice, and a business without an address is an Organization. Faster on sites with thousands of contents.
+* Opening hours: hours that come from Google show "Google Maps" next to them, and a reopening more than a week away shows its date.
+* Popups: a popup no longer opens while someone writes, nor closes by itself after a form; the close button stays on the screen with a long text; a text written with the visual editor turned off is saved.
+* Banners: the text scrolls only when it does not fit, and has a button to pause it.
+* Alt text: a text written by hand while Google AI answers is kept. Filling the images of the contents with the text of the Media Library is now a choice, off on new sites.
+* Chatbot: Linked documents reads the documents of the media library linked in the contents. A content or a document that fails no longer stops the others, the limits hold with many questions at once, and the note says when the conversation is saved.
+* AI agents: Confirm shows the addresses of the links and the code a change adds, and is asked also for files from an address and for code in drafts. An interrupted step goes on without repeating what it did.
+* AI agents: Undo puts back comments, menu levels and the terms of the media, and says when WordPress removed some code. Logs and conversations are deleted after 90 days also with the module off. Replacing a document gives no PHP warnings.
+* Admin: what you write while a page is saving is no longer lost, and two people can save the same settings. Better with the keyboard, screen readers, high contrast and right-to-left languages; clearer messages, also when the session has expired. The Dashboard no longer has a color for each module.
+* Columns, Ordering, Duplicate, Blocks and Analytics: lighter lists on sites with many tags, up to 2,000 items to reorder, a notice when a copy loses some HTML, and each part of the report on its own when one fails.
+* Updates: "View details" shows what changes in the new version, and Dashboard → Updates says whether it was tested with your WordPress. In a network, automatic updates say when they cannot run because Barrio Suite is not active on the main site.
+* AI agents, Theme code: a full disk no longer cuts a file, the check of the site also opens the Dashboard and refuses a change that leaves the home page empty, a headless site can change PHP files, and a file that is not in UTF-8 is not changed.
 
 = 0.1.7 =
 * Chatbot: a new module that answers the visitors from the contents of the site, the documents (PDF, DOCX, TXT, MD and images) and the texts you give it, through Google AI; when it does not know, it says so and gives the contact. On the site it is a floating button, a block or the [barrio_chatbot] shortcode. Knowledge lists the sources, Conversations the questions without an answer, and Try shows the pieces given to the AI. It does nothing until you set it up.

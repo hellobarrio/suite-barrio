@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite reCAPTCHA
  * Description:       Invisible reCAPTCHA Enterprise check on the Barrio Suite forms, against spam bots.
- * Version:           0.1.7
+ * Version:           1.0.0
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio
@@ -27,7 +27,7 @@ load_plugin_textdomain( 'barrio-suite-recaptcha', false, dirname( plugin_basenam
 
 // Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
 // file: Barrio Suite si carica dopo (ordine alfabetico).
-const BARRIO_RECAPTCHA_CORE = '0.1.7';
+const BARRIO_RECAPTCHA_CORE = '1.0.0';
 
 function barrio_recaptcha_core(): bool {
 	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_RECAPTCHA_CORE, '>=' ) ) {
@@ -207,7 +207,7 @@ function barrio_recaptcha_enqueue(): void {
 		) . ';',
 		'before'
 	);
-	wp_enqueue_script_module( '@barrio/recaptcha', plugins_url( 'recaptcha.js', __FILE__ ), [ '@barrio/forms' ], '0.1.7' );
+	wp_enqueue_script_module( '@barrio/recaptcha', plugins_url( 'recaptcha.js', __FILE__ ), [ '@barrio/forms' ], '1.0.0' );
 }
 
 /**

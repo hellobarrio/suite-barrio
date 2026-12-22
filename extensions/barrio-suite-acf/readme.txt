@@ -4,7 +4,7 @@ Tags: acf, custom fields, columns, filters, ai
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.7
+Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,11 @@ It works with Advanced Custom Fields, ACF PRO and Secure Custom Fields (repeater
 It needs Barrio Suite.
 
 == Changelog ==
+
+= 1.0.0 =
+* Chatbot: the fields are read only with ACF fields turned on in Knowledge, off by default because they include those the theme does not show.
+* AI agents: the ACF group needs ACF 6.1; creating a content type, a taxonomy or a field group in the chat waits for Confirm; the rows of a repeater with a password inside are not added, removed or moved.
+* It needs Barrio Suite 1.0.0: with an older one it does nothing and says so.
 
 = 0.1.7 =
 * Chatbot: the fields of each content, and of its ACF blocks without a template, are part of what the chatbot knows; of the contents a field links to, only the published ones without a password.
