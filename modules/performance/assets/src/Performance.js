@@ -19,7 +19,6 @@ export const PERFORMANCE = {
 		'Image formats, speculative loading and page head',
 		'barrio-suite'
 	),
-	color: 'linear-gradient(135deg, #7c2d12, #c2410c)',
 };
 
 const FORMATS = {

@@ -38,7 +38,6 @@ const CONTENTS = {
 		'Tools for writing and managing the contents',
 		'barrio-suite'
 	),
-	color: 'linear-gradient(135deg, #4c1d95, #6d28d9)',
 };
 
 // Per strumento: la scheda della pagina ([ tab, nome, componente ]) e i numeri della card. Si chiama una volta per

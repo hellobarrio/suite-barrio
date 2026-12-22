@@ -29,7 +29,6 @@ export const POPUPS = {
 	icon: 'format-chat',
 	title: __( 'Popups', 'barrio-suite' ),
 	description: __( 'A window in the middle of every page', 'barrio-suite' ),
-	color: 'linear-gradient(135deg, #701a75, #a21caf)',
 };
 
 // Module::admin_data(), a chi gestisce i popup. Con il modulo spento manca.

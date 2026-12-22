@@ -981,17 +981,14 @@ const LOCALE = document.documentElement.lang || undefined;
  * e ogni numero stanno in una riga; il testo che non ci sta finisce con … e si legge intero al passaggio.
  *
  * @param {Object}                          props
- * @param {Object}                          props.module   icon, title, description e color del modulo.
+ * @param {Object}                          props.module   icon, title e description del modulo.
  * @param {Array<[string, number]>|null}    props.stats    [ etichetta, numero ]; null mentre si caricano. Oltre il terzo non si mostrano.
  * @param {Array<[string, string, string]>} props.actions  [ testo, link, icona ], la prima è la principale.
  * @param {Object}                          [props.notice] Un errore nel caricare i numeri.
  */
 export const ModuleCard = ( { module, stats, actions, notice } ) => (
 	<section className="barrio-card barrio-module">
-		<header
-			className="barrio-module__head"
-			style={ { background: module.color } }
-		>
+		<header className="barrio-module__head">
 			<span className="barrio-module__icon">
 				<Icon name={ module.icon } />
 			</span>

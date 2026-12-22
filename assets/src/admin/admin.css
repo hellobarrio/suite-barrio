@@ -788,7 +788,7 @@ html:has(.barrio-bar) {
 	}
 }
 
-/* Bacheca: una card per modulo, intestazione colorata come nel prototipo. */
+/* Bacheca: una card per modulo. */
 
 .barrio-modules {
 	display: grid;
@@ -807,7 +807,8 @@ html:has(.barrio-bar) {
 	gap: 12px;
 	align-items: center;
 	padding: 16px 20px;
-	color: #fff;
+	border-bottom: 1px solid var(--barrio-line);
+	background: var(--barrio-soft);
 }
 
 .barrio-module__icon {
@@ -817,7 +818,8 @@ html:has(.barrio-bar) {
 	width: 40px;
 	height: 40px;
 	border-radius: var(--barrio-radius-small);
-	background: rgb(255 255 255 / 18%);
+	background: var(--barrio-ink);
+	color: #fff;
 }
 
 .barrio-module__icon .dashicons {
@@ -828,7 +830,7 @@ html:has(.barrio-bar) {
 
 .barrio-admin .barrio-module__title {
 	margin: 0;
-	color: #fff;
+	color: var(--barrio-ink);
 	font-size: 15px;
 	font-weight: 700;
 }
@@ -841,7 +843,7 @@ html:has(.barrio-bar) {
 .barrio-module__head p {
 	margin: 4px 0 0;
 	overflow: hidden;
-	color: #fff;
+	color: var(--barrio-muted);
 	font-size: 12px;
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -2812,7 +2814,7 @@ a.barrio-badge {
 }
 
 /*
- * Messa online: il banner della Bacheca (scuro da fare, verde se il sito è
+ * Messa online: il banner della Bacheca (scuro da fare, chiaro se il sito è
  * pronto) e i passaggi della guida.
  */
 
@@ -2828,9 +2830,9 @@ a.barrio-badge {
 }
 
 .barrio-launch.is-done {
-	border: 1px solid #b8e6bf;
-	background: var(--barrio-success-soft);
-	color: #1e4620;
+	border: 1px solid var(--barrio-line);
+	background: #fff;
+	color: var(--barrio-ink);
 }
 
 .barrio-launch__icon {
@@ -2844,7 +2846,7 @@ a.barrio-badge {
 }
 
 .barrio-launch.is-done .barrio-launch__icon {
-	background: var(--barrio-success);
+	background: var(--barrio-ink);
 	color: #fff;
 }
 
@@ -2872,7 +2874,7 @@ a.barrio-badge {
 }
 
 /*
- * Non nel banner verde: i link ai passaggi saltati scenderebbero sotto il
+ * Non nel banner chiaro: i link ai passaggi saltati scenderebbero sotto il
  * contrasto 4.5:1.
  */
 .barrio-launch:not(.is-done) p {

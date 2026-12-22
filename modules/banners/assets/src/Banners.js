@@ -24,7 +24,6 @@ export const BANNERS = {
 	icon: 'megaphone',
 	title: __( 'Banners', 'barrio-suite' ),
 	description: __( 'Announcements at the top of pages', 'barrio-suite' ),
-	color: 'linear-gradient(135deg, #164e63, #0e7490)',
 };
 
 // Module::admin_data(), a chi gestisce i banner. Con il modulo spento manca.
