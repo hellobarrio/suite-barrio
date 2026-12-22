@@ -29,7 +29,6 @@ export const COMPANY = {
 		'Name, contacts, legal details and profiles, for the footer and the schema',
 		'barrio-suite'
 	),
-	color: 'linear-gradient(135deg, #1e293b, #475569)',
 };
 
 // Module::admin_data(), a chi modifica i dati aziendali. Con il modulo spento manca.
@@ -519,10 +518,7 @@ export function CompanyCard() {
 	const labels = Object.fromEntries( FIELDS );
 	return (
 		<section className="barrio-card barrio-module barrio-company-card">
-			<header
-				className="barrio-module__head"
-				style={ { background: COMPANY.color } }
-			>
+			<header className="barrio-module__head">
 				<span className="barrio-module__icon">
 					<Icon name={ COMPANY.icon } />
 				</span>

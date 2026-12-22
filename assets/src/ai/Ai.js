@@ -42,7 +42,6 @@ const AI = {
 	icon: 'superhero-alt',
 	title: __( 'AI', 'barrio-suite' ),
 	description: __( 'Chat, agents, chatbot and alt text', 'barrio-suite' ),
-	color: 'linear-gradient(135deg, #312e81, #6d28d9)',
 };
 
 // Una scheda con le sezioni di General. Si chiama una volta per scheda, qui sotto: le sezioni restano lo stesso array

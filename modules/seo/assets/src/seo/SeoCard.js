@@ -18,7 +18,6 @@ export const SEO = {
 		'Titles, descriptions, sitemap and redirects',
 		'barrio-suite'
 	),
-	color: 'linear-gradient(135deg, #1e3a8a, #1d4ed8)',
 };
 
 const { canManageSeo } = seoData;

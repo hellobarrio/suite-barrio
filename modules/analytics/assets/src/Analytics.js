@@ -36,7 +36,6 @@ export const ANALYTICS = {
 		'The visits of the site, from Google Analytics',
 		'barrio-suite'
 	),
-	color: 'linear-gradient(135deg, #78350f, #b45309)',
 };
 
 // Module::admin_data(), a chi legge le statistiche: missing ('account', 'property' o ''), yesterday e first. Con il modulo

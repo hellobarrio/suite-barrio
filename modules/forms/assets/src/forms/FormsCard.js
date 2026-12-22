@@ -17,7 +17,6 @@ export const FORMS = {
 		'Contact forms with a drag & drop builder',
 		'barrio-suite'
 	),
-	color: 'linear-gradient(135deg, #065f46, #047857)',
 };
 
 const { canManageForms, canManageEntries } = formsData;

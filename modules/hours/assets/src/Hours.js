@@ -43,7 +43,6 @@ export const HOURS = {
 		'Hours and special days, also from Google',
 		'barrio-suite'
 	),
-	color: 'linear-gradient(135deg, #14532d, #15803d)',
 };
 
 // Module::admin_data(), a chi modifica gli orari. Con il modulo spento manca.
