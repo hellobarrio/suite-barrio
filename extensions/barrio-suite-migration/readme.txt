@@ -4,7 +4,7 @@ Tags: migration, import, forms, seo, popups
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.7
+Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,6 +23,12 @@ Until a module of Suite Barrio is migrated, the extension keeps the same module 
 It needs Barrio Suite.
 
 == Changelog ==
+
+= 1.0.0 =
+* The shortcodes of the forms in popups and term descriptions are rewritten too.
+* The SEO moves in blocks, so it ends also on sites with tens of thousands of contents.
+* Deleted halfway, it turns on again the modules it kept off.
+* It needs Barrio Suite 1.0.0: with an older one it does nothing and says so.
 
 = 0.1.7 =
 * Blocks: Page Break is turned off for the roles the prototype did not allow it to, like the other blocks.

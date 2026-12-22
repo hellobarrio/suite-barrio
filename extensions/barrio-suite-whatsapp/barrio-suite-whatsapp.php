@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Barrio Suite WhatsApp
  * Description:       Write to the chat of the Barrio Suite AI agents from WhatsApp, with the permissions of the linked user, through a Barrio WhatsApp Router.
- * Version:           0.1.7
+ * Version:           1.0.0
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hellobarrio
@@ -28,7 +28,7 @@ defined( 'ABSPATH' ) || exit;
 
 // Con un Barrio Suite più vecchio di così l'estensione non si collega. Si guarda agli agganci e non quando si carica il
 // file: Barrio Suite si carica dopo (ordine alfabetico).
-const BARRIO_WHATSAPP_CORE = '0.1.7';
+const BARRIO_WHATSAPP_CORE = '1.0.0';
 
 function barrio_whatsapp_core(): bool {
 	if ( defined( 'BARRIO_SUITE_VERSION' ) && version_compare( BARRIO_SUITE_VERSION, BARRIO_WHATSAPP_CORE, '>=' ) ) {
